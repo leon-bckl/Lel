@@ -17,6 +17,8 @@ HeapAlloc
 HeapFree
 FreeConsole
 SetConsoleCtrlHandler
+GetStdHandle
+WriteConsoleW
 VirtualAlloc
 VirtualProtect
 VirtualFree
@@ -24,9 +26,6 @@ GetSystemInfo
 CreateThread
 TerminateThread
 GetCurrentThreadId
-CreateEventW
-SetEvent
-ResetEvent
 CreateSemaphore
 ReleaseSemaphore
 CreateMutexW
@@ -52,6 +51,7 @@ SetFilePointerEx
 QueryPerformanceCounter
 QueryPerformanceFrequency
 Sleep
+OutputDebugStringA
 OutputDebugStringW
 MultiByteToWideChar
 WideCharToMultiByte

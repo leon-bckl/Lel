@@ -149,6 +149,13 @@ typedef SIGNAL_HANDLER(HANDLER_ROUTINE);
 
 DLLIMPORT BOOL WINAPI SetConsoleCtrlHandler(HANDLER_ROUTINE* HandlerRoutine, BOOL Add);
 
+#define STD_INPUT_HANDLE ((DWORD)-10)
+#define STD_OUTPUT_HANDLE ((DWORD)-11)
+#define STD_ERROR_HANDLE ((DWORD)-12)
+
+DLLIMPORT HANDLE WINAPI GetStdHandle(DWORD nStdHandle);
+DLLIMPORT BOOL WINAPI WriteConsoleW(HANDLE hConsoleOutput, const wchar_t* lpBuffer, DWORD nNumberOfCharsToWrite, DWORD* lpNumberOfCharsWritten, void* lpReserved);
+
 #define PAGE_NOACCESS          0x01
 #define PAGE_READONLY          0x02
 #define PAGE_READWRITE         0x04
@@ -201,13 +208,7 @@ DLLIMPORT HANDLE WINAPI CreateThread(SECURITY_ATTRIBUTES* lpThreadAttributes,
                                      DWORD* lpThreadId);
 DLLIMPORT BOOL WINAPI TerminateThread(HANDLE hThread, DWORD dwExitCode);
 DLLIMPORT DWORD WINAPI GetCurrentThreadId(void);
-
-DLLIMPORT HANDLE WINAPI CreateEventW(SECURITY_ATTRIBUTES* lpEventAttributes, BOOL bManualReset, BOOL bInitialState, const wchar_t* lpName);
-DLLIMPORT BOOL WINAPI SetEvent(HANDLE hEvent);
-DLLIMPORT BOOL WINAPI ResetEvent(HANDLE hEvent);
-
 DLLIMPORT HANDLE WINAPI CreateSemaphoreW(SECURITY_ATTRIBUTES* lpSemaphoreAttributes, LONG lInitialCount, LONG lMaximumCount, const wchar_t* lpName);
-
 DLLIMPORT BOOL WINAPI ReleaseSemaphore(HANDLE hSemaphore, LONG lReleaseCount, LONG* lpPreviousCount);
 
 #define SYNCHRONIZE 0x00100000L
@@ -307,6 +308,7 @@ DLLIMPORT BOOL WINAPI QueryPerformanceCounter(LARGE_INTEGER* lpPerformanceCount)
 DLLIMPORT BOOL WINAPI QueryPerformanceFrequency(LARGE_INTEGER* lpFrequency);
 DLLIMPORT void WINAPI Sleep(DWORD dwMilliseconds);
 
+DLLIMPORT void WINAPI OutputDebugStringA(const char* lpOutputString);
 DLLIMPORT void WINAPI OutputDebugStringW(const wchar_t* lpOutputString);
 
 #define CP_UTF8 65001
@@ -330,6 +332,17 @@ DLLIMPORT int WINAPI WideCharToMultiByte(UINT CodePage,
 /*
  * User32
  */
+
+#define MB_OK                0x00000000L
+#define MB_OKCANCEL          0x00000001L
+#define MB_ABORTRETRYIGNORE  0x00000002L
+#define MB_YESNOCANCEL       0x00000003L
+#define MB_YESNO             0x00000004L
+#define MB_RETRYCANCEL       0x00000005L
+#define MB_CANCELTRYCONTINUE 0x00000006L
+
+#define MB_ICONERROR         0x00000010L
+#define MB_ICONWARNING       0x00000030L
 
 #define SM_CXSCREEN        0
 #define SM_CYSCREEN        1
@@ -428,17 +441,6 @@ typedef struct{
 #define SWP_NOCOPYBITS     0x0100
 #define SWP_NOOWNERZORDER  0x0200
 #define SWP_NOSENDCHANGING 0x0400
-
-#define MB_OK                0x00000000L
-#define MB_OKCANCEL          0x00000001L
-#define MB_ABORTRETRYIGNORE  0x00000002L
-#define MB_YESNOCANCEL       0x00000003L
-#define MB_YESNO             0x00000004L
-#define MB_RETRYCANCEL       0x00000005L
-#define MB_CANCELTRYCONTINUE 0x00000006L
-
-#define MB_ICONERROR         0x00000010L
-#define MB_ICONWARNING       0x00000030L
 
 #define KLF_NOTELLSHELL 0x00000080
 
@@ -634,6 +636,7 @@ typedef struct {
 #define RID_INPUT 0x10000003
 
 #define USER32_FUNCS \
+	WIN32_FUNC(MessageBoxW, int, (HWND hWnd, const wchar_t* lpText, const wchar_t* lpCaption, UINT uType)) \
 	WIN32_FUNC(GetSystemMetrics, int, (int nIndex)) \
 	WIN32_FUNC(PostQuitMessage, void, (int nExitCode)) \
 	WIN32_FUNC(PeekMessageW, BOOL, (MSG* lpMsg, HWND hWnd, UINT wMsgFilterMin, UINT wMsgFilterMax, UINT wRemoveMsg)) \
@@ -652,7 +655,6 @@ typedef struct {
 	WIN32_FUNC(SetWindowPos, BOOL, (HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags)) \
 	WIN32_FUNC(IsZoomed, BOOL, (HWND hWnd)) \
 	WIN32_FUNC(GetWindowRect, BOOL, (HWND hWnd, RECT* lpRect)) \
-	WIN32_FUNC(MessageBoxW, int, (HWND hWnd, const wchar_t* lpText, const wchar_t* lpCaption, UINT uType)) \
 	WIN32_FUNC(GetKeyboardLayout, HKL, (DWORD idThread)) \
 	WIN32_FUNC(LoadKeyboardLayoutW, HKL, (const wchar_t* pwszKLID, UINT Flags)) \
 	WIN32_FUNC(ActivateKeyboardLayout, HKL, (HKL hkl, UINT Flags)) \

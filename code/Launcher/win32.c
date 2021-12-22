@@ -19,17 +19,21 @@ static keyboard_key              KeysByKeyCode[256]; // Mapping between windows 
 
 static u64                       TimerFrequency;
 
-static struct input_state        Input;
-
 static b8                        ExitRequested;
-
-static b32                       ErrorMessageBox = true;
 
 #define WIN32_FUNC(name, ret, args) static ret(WINAPI*name)args;
 USER32_FUNCS
 #undef WIN32_FUNC
 
 // Helpers
+
+#if DEBUG || defined(DEBUG_OUTPUT)
+	#define DEBUG_PRINTW(msg) OutputDebugStringW(msg)
+	#define DEBUG_PRINTA(msg) OutputDebugStringA(msg)
+#else
+	#define DEBUG_PRINTW(msg)
+	#define DEBUG_PRINTA(msg)
+#endif
 
 struct window_user_data{
 	struct application_data* App;
@@ -45,6 +49,7 @@ static b8 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD Buffer
 
 		return true;
 	}else if(Path.Size >= BufferSize){
+		DEBUG_PRINTW(L"ConvertToWindowsPath: Buffer size not large enough\n");
 		return false;
 	}
 
@@ -58,6 +63,8 @@ static b8 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD Buffer
 
 		return true;
 	}
+
+	DEBUG_PRINTW(L"ConvertToWindowsPath: MultiByteToWideChar failed\n");
 
 	return false;
 }
@@ -96,8 +103,10 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 
 	DWORD Len = (DWORD)WideStringLength(BasePath);
 
-	if(BufferSize <= Len)
+	if(BufferSize <= Len){
+		DEBUG_PRINTW(L"AssemblePath: Buffer not large enough\n");
 		return false;
+	}
 
 	CopyMemory(Buffer, BasePath, Len * sizeof(wchar_t));
 	Buffer[Len] = '\0';
@@ -123,7 +132,7 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
  * Windowing
  */
 
-static void Win32SetWindowUserData(HWND Window, struct window_user_data* UserData){
+static void SetWindowUserData(HWND Window, struct window_user_data* UserData){
 	SetWindowLongPtrW(Window, GWLP_USERDATA, (LONG_PTR)UserData);
 	SetWindowPos(Window, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOOWNERZORDER | SWP_NOREDRAW | SWP_NOSIZE);
 }
@@ -133,9 +142,12 @@ static struct window_user_data* GetWindowUserData(HWND Window){
 }
 
 static WINDOW_PROC(WindowProc){
+	struct window_user_data* WindowData = GetWindowUserData(hWnd);
+	struct application_data* App = WindowData ? WindowData->App : NULL;
+
 	switch(Msg){
 	case WM_INPUT:
-		{
+		if(App && App->Input){
 			RAWINPUT RawInput;
 			UINT RawInputSize = sizeof(RawInput);
 
@@ -200,41 +212,41 @@ static WINDOW_PROC(WindowProc){
 					}
 
 					if(KeyCode < ARRAY_SIZE(KeysByKeyCode))
-						Input.Keys[KeysByKeyCode[KeyCode]] = (Keyboard->Flags & RI_KEY_BREAK) == 0;
+						App->Input->Keys[KeysByKeyCode[KeyCode]] = (Keyboard->Flags & RI_KEY_BREAK) == 0;
 				}else if(RawInput.header.dwType == RIM_TYPEMOUSE){
 					const RAWMOUSE* Mouse = &RawInput.data.mouse;
 
 					// Buttons
 
 					if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_DOWN)
-						Input.Buttons[MouseButton_Left] = true;
+						App->Input->Buttons[MouseButton_Left] = true;
 					else if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_UP)
-						Input.Buttons[MouseButton_Left] = false;
+						App->Input->Buttons[MouseButton_Left] = false;
 
 					if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_DOWN)
-						Input.Buttons[MouseButton_Right] = true;
+						App->Input->Buttons[MouseButton_Right] = true;
 					else if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_UP)
-						Input.Buttons[MouseButton_Right] = false;
+						App->Input->Buttons[MouseButton_Right] = false;
 
 					if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_DOWN)
-						Input.Buttons[MouseButton_Middle] = true;
+						App->Input->Buttons[MouseButton_Middle] = true;
 					else if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_UP)
-						Input.Buttons[MouseButton_Middle] = false;
+						App->Input->Buttons[MouseButton_Middle] = false;
 
 					if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_DOWN)
-						Input.Buttons[MouseButton_Extra1] = true;
+						App->Input->Buttons[MouseButton_Extra1] = true;
 					else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_UP)
-						Input.Buttons[MouseButton_Extra1] = false;
+						App->Input->Buttons[MouseButton_Extra1] = false;
 
 					if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_DOWN)
-						Input.Buttons[MouseButton_Extra2] = true;
+						App->Input->Buttons[MouseButton_Extra2] = true;
 					else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_UP)
-						Input.Buttons[MouseButton_Extra2] = false;
+						App->Input->Buttons[MouseButton_Extra2] = false;
 
 					// Wheel
 
 					if(Mouse->usButtonFlags & RI_MOUSE_WHEEL)
-						Input.VerticalScroll = (SHORT)Mouse->usButtonData / (float)WHEEL_DELTA;
+						App->Input->VerticalScroll = (SHORT)Mouse->usButtonData / (float)WHEEL_DELTA;
 
 					// Movement
 
@@ -249,42 +261,44 @@ static WINDOW_PROC(WindowProc){
 						static float PrevY = -1.0f;
 
 						if(PrevX >= 0.0f){ // Prevent initial high relative movement
-							Input.RelMouseX = X - PrevX;
-							Input.RelMouseY = Y - PrevY;
+							App->Input->RelMouseX = X - PrevX;
+							App->Input->RelMouseY = Y - PrevY;
 						}
 
 						PrevX = X;
 						PrevY = Y;
 					}else if(Mouse->lLastX != 0 || Mouse->lLastY != 0){
-						Input.RelMouseX = (float)Mouse->lLastX;
-						Input.RelMouseY = (float)Mouse->lLastY;
+						App->Input->RelMouseX = (float)Mouse->lLastX;
+						App->Input->RelMouseY = (float)Mouse->lLastY;
 					}
 				}
 			}
 
 			DefWindowProcW(hWnd, Msg, wParam, lParam);
-
-			return 0;
 		}
+
+		return 0;
 	case WM_MOUSEMOVE:
-		{
-			Input.MouseX = MAX(GET_X_LPARAM(lParam), 0);
-			Input.MouseY = MAX(GET_Y_LPARAM(lParam), 0);
+		if(App && App->Input){
+			App->Input->MouseX = MAX(GET_X_LPARAM(lParam), 0);
+			App->Input->MouseY = MAX(GET_Y_LPARAM(lParam), 0);
 
-			return 0;
 		}
+
+		return 0;
 	case WM_CHAR:
-		{
-			int BufferSize = (int)sizeof(Input.Chars) - (int)Input.NumChars;
+		if(App && App->Input){
+			int BufferSize = (int)sizeof(App->Input->Chars) - (int)App->Input->NumChars;
 
 			if(BufferSize > 0){
 				wchar_t InputChar = LOWORD(wParam);
 
-				Input.NumChars += WideCharToMultiByte(CP_UTF8, 0, &InputChar, 1, &Input.Chars[Input.NumChars], BufferSize, NULL, NULL);
+				App->Input->NumChars += WideCharToMultiByte(CP_UTF8, 0, &InputChar, 1, &App->Input->Chars[App->Input->NumChars], BufferSize, NULL, NULL);
 			}
 
-			return 0;
 		}
+
+		return 0;
 #if 0
 	case WM_PAINT:
 		{
@@ -348,8 +362,8 @@ static WINDOW_PROC(WindowProc){
 
 #define MAIN_WINDOWCLASS_NAME L"LelMainWindow"
 
-static HWND Win32CreateWindow(const char* Title, u32 Width, u32 Height, b32 Maximize, struct window_user_data* UserData){
-	static b8 WindowClassRegistered = false;
+static HWND CreateWindow(const char* Title, u32 Width, u32 Height, b32 Maximize, struct window_user_data* UserData){
+	static b32 WindowClassRegistered = false;
 
 	if(!WindowClassRegistered){
 		// Register main window class
@@ -398,7 +412,7 @@ static HWND Win32CreateWindow(const char* Title, u32 Width, u32 Height, b32 Maxi
 		return NULL;
 
 	ShowWindow(Window, Maximize ? SW_MAXIMIZE : SW_SHOWNORMAL); // NOTE: Initial call to ShowWindow ignores the second parameter
-	Win32SetWindowUserData(Window, UserData);
+	SetWindowUserData(Window, UserData);
 
 	// Register raw input
 
@@ -447,25 +461,24 @@ static PLATFORM_FREE_MEMORY(Win32FreeMemory){
 static PLATFORM_CREATE_DIRECTORY(Win32CreateDirectory){
 	wchar_t Path[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_SIZE(Path)))
-		return false;
+	if(AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_SIZE(Path))){
+		for(wchar_t* p = Path; *p; ++p){
+			while(*p && *p != L'/' && *p != L'\\')
+				++p;
 
-	for(wchar_t* p = Path; *p; ++p){
-		while(*p && *p != L'/' && *p != L'\\')
-			++p;
+			wchar_t curr = *p;
 
-		wchar_t curr = *p;
+			*p = L'\0';
 
-		*p = L'\0';
+			DWORD attributes = GetFileAttributesW(Path);
 
-		DWORD attributes = GetFileAttributesW(Path);
+			if(attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0){
+				if(!CreateDirectoryW(Path, NULL))
+					return false;
+			}
 
-		if(attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0){
-			if(!CreateDirectoryW(Path, NULL))
-				return false;
+			*p = curr;
 		}
-
-		*p = curr;
 	}
 
 	return true;
@@ -479,20 +492,19 @@ static PLATFORM_FIND_FILE(Win32FindFile){
 	FileInfo.Prefix = RelativePath;
 	FileInfo.Name = STR_LIT("");
 
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(FileInfo.Directory, FileInfo.Prefix, FileInfo.Name, Path, ARRAY_SIZE(Path)))
-		return false;
+	if(PlatformPathIsAccessible(&FileInfo) && AssemblePath(FileInfo.Directory, FileInfo.Prefix, FileInfo.Name, Path, ARRAY_SIZE(Path))){
+		WIN32_FILE_ATTRIBUTE_DATA Attributes;
 
-	WIN32_FILE_ATTRIBUTE_DATA Attributes;
+		if(GetFileAttributesExW(Path, GetFileExInfoStandard, &Attributes)){
+			Out->Directory = Directory;
+			Out->Prefix = PathWithoutFileName(RelativePath);
+			Out->Name = FileNameFromPath(RelativePath);
+			Out->IsDirectory = (Attributes.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+			Out->Size = ((u64)Attributes.nFileSizeHigh << 32) | Attributes.nFileSizeLow;
+			Out->LastModified = ((u64)Attributes.ftLastWriteTime.dwHighDateTime << 32) | Attributes.ftLastWriteTime.dwLowDateTime;
 
-	if(GetFileAttributesExW(Path, GetFileExInfoStandard, &Attributes)){
-		Out->Directory = Directory;
-		Out->Prefix = PathWithoutFileName(RelativePath);
-		Out->Name = FileNameFromPath(RelativePath);
-		Out->IsDirectory = (Attributes.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-		Out->Size = ((u64)Attributes.nFileSizeHigh << 32) | Attributes.nFileSizeLow;
-		Out->LastModified = ((u64)Attributes.ftLastWriteTime.dwHighDateTime << 32) | Attributes.ftLastWriteTime.dwLowDateTime;
-
-		return true;
+			return true;
+		}
 	}
 
 	return false;
@@ -692,11 +704,23 @@ static PLATFORM_NANOSECONDS(Win32Nanoseconds){
 
 static PLATFORM_REPORT_ERROR(Win32ReportError){
 	wchar_t MsgW[1024];
+	DWORD MsgLen = MultiByteToWideChar(CP_UTF8, 0, Msg, -1, MsgW, ARRAY_SIZE(MsgW));
 
-	if(MultiByteToWideChar(CP_UTF8, 0, Msg, -1, MsgW, ARRAY_SIZE(MsgW))){
-#if DEBUG
-		OutputDebugStringW(MsgW);
-#endif
+	if(MsgLen){
+		DEBUG_PRINTW(MsgW);
+		DEBUG_PRINTW(L"\n");
+
+		HANDLE StdErrHandle = GetStdHandle(STD_ERROR_HANDLE);
+
+		if(StdErrHandle){
+			if(Error == Platform_Error_Fatal)
+				WriteConsoleW(StdErrHandle, L"FATAL ERROR: ", 13, NULL, NULL);
+			else
+				WriteConsoleW(StdErrHandle, L"ERROR: ", 7, NULL, NULL);
+
+			WriteConsoleW(StdErrHandle, MsgW, MsgLen, NULL, NULL);
+			WriteConsoleW(StdErrHandle, L"\n", 1, NULL, NULL);
+		}
 
 		if(MessageBoxW)
 			MessageBoxW(NULL, MsgW, Error == Platform_Error_Fatal ? L"FATAL ERROR" : L"ERROR", MB_OK | MB_ICONERROR);
@@ -725,21 +749,6 @@ static b8 InitializeWin32PlatformLayer(void){
 	SYSTEM_INFO SystemInfo;
 
 	GetSystemInfo(&SystemInfo);
-
-	// Load functions from User32.dll. TODO: Only load them if actually needed, i.e. the application is a GUI app
-#define WIN32_FUNC(name, ret, args) \
-	name = (ret(WINAPI*)args)GetProcAddress(User32, #name); \
-	if(!name) \
-		return false;
-
-	HMODULE User32 = LoadLibraryW(L"User32.dll");
-
-	if(!User32)
-		return false;
-
-	USER32_FUNCS
-
-#undef WIN32_FUNC
 
 	// Initialize functions
 
@@ -852,18 +861,34 @@ static b8 InitializeWin32PlatformLayer(void){
 	CopyMemory(TempDirectory + TempLen, AppNameW, AppNameLength * sizeof(wchar_t));
 	TempDirectory[TempLen + AppNameLength] = L'\\';
 
-#if DEBUG
-	OutputDebugStringW(L"Data directory: ");
-	OutputDebugStringW(DataDirectory);
-	OutputDebugStringW(L"\nUser directory: ");
-	OutputDebugStringW(UserDirectory);
-	OutputDebugStringW(L"\nSave directory: ");
-	OutputDebugStringW(SaveDirectory);
-	OutputDebugStringW(L"\nTemp directory: ");
-	OutputDebugStringW(TempDirectory);
-	OutputDebugStringW(L"\nCurr directory: ");
-	OutputDebugStringW(CurrDirectory);
-#endif
+	DEBUG_PRINTW(L"Data directory: ");
+	DEBUG_PRINTW(DataDirectory);
+	DEBUG_PRINTW(L"\nUser directory: ");
+	DEBUG_PRINTW(UserDirectory);
+	DEBUG_PRINTW(L"\nSave directory: ");
+	DEBUG_PRINTW(SaveDirectory);
+	DEBUG_PRINTW(L"\nTemp directory: ");
+	DEBUG_PRINTW(TempDirectory);
+	DEBUG_PRINTW(L"\nCurr directory: ");
+	DEBUG_PRINTW(CurrDirectory);
+	DEBUG_PRINTW(L"\n");
+
+	return true;
+}
+
+static void LoadUser32Functions(void){
+#define WIN32_FUNC(name, ret, args) \
+	name = (ret(WINAPI*)args)GetProcAddress(User32, STRINGIFY(name)); \
+	if(!name) \
+		Win32ReportError(Platform_Error_Fatal, "Required function not found in user32.dll");
+
+	HMODULE User32 = LoadLibraryW(L"user32.dll");
+
+	if(!User32)
+		Win32ReportError(Platform_Error_Fatal, "Failed to load user32.dll");
+
+	USER32_FUNCS
+#undef WIN32_FUNC
 
 	// Get us keyboard layout to translate all keys to
 
@@ -996,27 +1021,85 @@ static b8 InitializeWin32PlatformLayer(void){
 	MAP_KEY(Num7, VK_NUMPAD7)
 	MAP_KEY(Num8, VK_NUMPAD8)
 	MAP_KEY(Num9, VK_NUMPAD9)
-
 #undef MAP_KEY
-
-	return true;
 }
 
 struct module_info{
 	u64 LastModified;
 	HMODULE Handle;
-	const char* Name;
+	struct string Name;
 };
 
-static void UnloadModule(struct module_info* Module){
-	if(Module->Handle){
-		FreeLibrary(Module->Handle);
-		Module->Handle = NULL;
+static b8 ReloadModule(struct module_info* Module){
+	b8 Result = false;
+	struct platform_file_info FileInfo;
+
+	if(!Win32FindFile(PlatformDirectory_Base, STR_LIT("tmp.lock"), &FileInfo)){
+		char SrcPathBuffer[MAX_PATH_LENGTH] = "Modules/";
+		struct string SrcPath = C_STR(SrcPathBuffer);
+
+		SrcPath = ConcatenateStrings(SrcPathBuffer, SrcPath, Module->Name);
+
+		if(Win32FindFile(PlatformDirectory_Base, SrcPath, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
+			char DstPathBuffer[MAX_PATH_LENGTH] = "TmpModules/";
+			struct string DstPath = C_STR(DstPathBuffer);
+
+			Win32CreateDirectory(PlatformDirectory_Temp, DstPath);
+
+			if(Module->Handle){
+				FreeLibrary(Module->Handle);
+				Module->Handle = NULL;
+			}
+
+			if(Win32CopyFile(&FileInfo, PlatformDirectory_Temp, DstPath, Module->Name)){
+				wchar_t DllPathBuffer[MAX_PATH];
+
+				if(AssemblePath(PlatformDirectory_Temp, DstPath, Module->Name, DllPathBuffer, ARRAY_SIZE(DllPathBuffer))){
+					Module->Handle = LoadLibraryW(DllPathBuffer);
+
+					if(Module->Handle){
+						Module->LastModified = FileInfo.LastModified;
+
+						Result = true;
+					}
+				}
+			}
+		}
 	}
+
+	return Result;
+}
+
+static void ReloadAppModule(struct module_info* AppModule, struct application_interface* Interface){
+	if(ReloadModule(AppModule)){
+		initialize_application_interface* InitInterface = (initialize_application_interface*)GetProcAddress(AppModule->Handle, "InitializeApplicationInterface");
+
+		if(!InitInterface)
+			Win32ReportError(Platform_Error_Fatal, "InitializeApplicationInterface entry point not found in app module");
+
+		InitInterface(Interface);
+	}
+
+	if(!AppModule->Handle)
+		Win32ReportError(Platform_Error_Fatal, "Unable to load app module");
+}
+
+static void ReloadRenderModule(struct module_info* RenderModule, struct render_interface* Interface){
+	if(ReloadModule(RenderModule)){
+		initialize_render_interface* InitInterface = (initialize_render_interface*)GetProcAddress(RenderModule->Handle, "InitializeRenderInterface");
+
+		if(!InitInterface)
+			Win32ReportError(Platform_Error_Fatal, "InitializeRenderInterface entry point not found in render module");
+
+		InitInterface(Interface);
+	}
+
+	if(!RenderModule->Handle)
+		Win32ReportError(Platform_Error_Fatal, "Unable to load render module");
 }
 
 static BOOL WINAPI SignalHandler(DWORD Signal){
-	UNUSED(Signal); // All possible signals indicate termination so we just request exit here
+	UNUSED(Signal);
 	ExitRequested = true;
 
 	return true;
@@ -1070,19 +1153,62 @@ int main(int argc, char** argv){
 #endif
 	SetConsoleCtrlHandler(SignalHandler, true);
 
-	if(!InitializeWin32PlatformLayer()){
-#if DEBUG
-		OutputDebugStringW(L"ERROR: Failed to initialize win32 platform layer\n");
-#endif
-		ExitProcess(1);
-	}
+	if(!InitializeWin32PlatformLayer())
+		Win32ReportError(Platform_Error_Fatal, "Failed to initialize win32 platform layer");
 
 	struct application_data App = {0};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
-	struct module_info AppModule = {0};
+	struct module_info AppModule = {.Name = STR_LIT("App.dll")};
+	struct application_interface AppInterface;
 
-	UNUSED(StartupInfo);
-	UNUSED(AppModule);
+	ReloadAppModule(&AppModule, &AppInterface);
+
+	if(!AppInterface.Initialize(&App, argc, argv, &StartupInfo, &Win32Platform))
+		Win32ReportError(Platform_Error_Fatal, "Failed to initialize app");
+
+	if(StartupInfo.AppType == App_GUI){
+		LoadUser32Functions();
+
+		struct renderer_data Renderer = {0};
+		struct module_info RenderModule = {.Name = STR_LIT("LelD3D11.dll")};
+		struct window_user_data WindowData = {.App = &App, .Renderer = &Renderer};
+		HWND MainWindow = CreateWindow(APP_DISPLAY_NAME, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
+
+		ReloadRenderModule(&RenderModule, &Renderer.Impl);
+
+		if(!Renderer.Impl.Initialize(&Renderer, MainWindow, &Win32Platform))
+			Win32ReportError(Platform_Error_Fatal, "Failed to initialize renderer");
+
+		while(!ExitRequested){
+			ReloadAppModule(&AppModule, &AppInterface);
+			ReloadRenderModule(&RenderModule, &Renderer.Impl);
+
+			MSG Msg;
+
+			while(PeekMessageW(&Msg, NULL, 0, 0, PM_REMOVE)){
+				TranslateMessage(&Msg);
+				DispatchMessageW(&Msg);
+
+				if(Msg.message == WM_QUIT)
+					ExitRequested = true;
+			}
+
+			Renderer.Impl.BeginFrame(&Renderer);
+
+			App.IsRunning = !ExitRequested;
+
+			AppInterface.Update(&App, &Renderer);
+
+			ExitRequested = !App.IsRunning;
+
+			Renderer.Impl.EndFrame(&Renderer);
+			Renderer.Impl.Present(&Renderer);
+		}
+
+		Renderer.Impl.Shutdown(&Renderer);
+		DestroyWindow(MainWindow);
+		AppInterface.Shutdown(&App);
+	}
 
 	ExitProcess((UINT)App.ExitCode);
 }
@@ -1091,4 +1217,5 @@ int main(int argc, char** argv){
 #include "../lel.c"
 #else
 #include "../platform.c"
+#include "../string.c"
 #endif

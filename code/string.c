@@ -1,0 +1,231 @@
+#include "string.h"
+#include "memory.h"
+
+struct string ConcatenateStrings(char* Buffer, struct string S1, struct string S2){
+	MoveMemory(Buffer, S1.Data, S1.Size);
+	CopyMemory(Buffer + S1.Size, S2.Data, S2.Size);
+
+	return MakeString(Buffer, S1.Size + S2.Size);
+}
+
+i32 CompareStrings(struct string S1, struct string S2){
+	i32 Result = 0;
+
+	for(mem_size i = 0; i < MIN(S1.Size, S2.Size); ++i){
+		if(S1.Data[i] != S2.Data[i]){
+			Result = S1.Data[i] - S2.Data[i];
+
+			break;
+		}
+	}
+
+	if(Result == 0){
+		if(S1.Size > S2.Size)
+			Result = 1;
+		else if(S1.Size > S2.Size)
+			Result = -1;
+	}
+
+	return Result;
+}
+
+i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
+	i32 Result = 0;
+
+	for(mem_size i = 0; i < MIN(S1.Size, S2.Size); ++i){
+		char Lower1 = ToLower(S1.Data[i]);
+		char Lower2 = ToLower(S2.Data[i]);
+
+		if(Lower1 !=  Lower2){
+			Result = Lower1 - Lower2;
+
+			break;
+		}
+	}
+
+	if(Result == 0){
+		if(S1.Size > S2.Size)
+			Result = 1;
+		else if(S1.Size > S2.Size)
+			Result = -1;
+	}
+
+	return Result;
+}
+
+// Hash function from https://stackoverflow.com/a/7666577/5257359
+// Good enough for now...
+
+u32 HashString(struct string Str){
+	u32 Hash = 5381;
+
+	for(mem_size i = 0; i < Str.Size; ++i)
+		Hash = ((Hash << 5) + Hash) + Str.Data[i];
+
+	return Hash;
+}
+
+u32 HashStringCaseInsensitive(struct string Str){
+	u32 Hash = 5381;
+
+	for(mem_size i = 0; i < Str.Size; ++i)
+		Hash = ((Hash << 5) + Hash) + ToLower(Str.Data[i]);
+
+	return Hash;
+}
+INLINE b8 IsHexDigit(char C){
+	return IsDigit(C) || (C >= 'A' && C <= 'Z') || (C >= 'a' && C <= 'z');
+}
+
+u64 StringToU64Impl(struct string Str, int IsSigned, b8* Error){
+	TrimStringLeft(Str);
+
+	if(Str.Size == 0)
+		return 0;
+
+	int IsNegative = 0;
+
+	if(*Str.Data == '-' || *Str.Data == '+'){
+		IsNegative = *Str.Data == '-';
+		++Str.Data;
+		--Str.Size;
+		TrimStringLeft(Str);
+
+		if(Str.Size == 0)
+			return 0;
+	}
+
+	u64 Result = 0;
+
+	if(Str.Size > 2 && *Str.Data == '0' && (Str.Data[1] == 'x' || Str.Data[1] == 'X') && IsHexDigit(Str.Data[2])){
+		Str.Data += 2; // Skip 0x
+		Str.Size -= 2;
+
+		while(Str.Size && IsHexDigit(*Str.Data)){
+			u64 OverflowCheck = Result;
+
+			Result *= 16;
+
+			if(Result < OverflowCheck){
+				if(Error)
+					*Error = true;
+
+				return 0;
+			}
+
+			if(*Str.Data >= 'a')
+				Result += *Str.Data - 'a' + 10;
+			else if(*Str.Data >= 'A')
+				Result += *Str.Data - 'A' + 10;
+			else if(*Str.Data >= '0')
+				Result += *Str.Data - '0';
+
+			if(IsSigned && Result > (u64)I64_MAX + IsNegative){
+				if(Error)
+					*Error = true;
+
+				return 0;
+			}
+
+			++Str.Data;
+			--Str.Size;
+		}
+	}else{
+		while(Str.Size && IsDigit(*Str.Data)){
+			u64 OverflowCheck = Result;
+
+			Result *= 10;
+
+			if(Result < OverflowCheck){
+				if(Error)
+					*Error = true;
+
+				return 0;
+			}
+
+			Result += *Str.Data - '0';
+
+			if(IsSigned && Result > (u64)I64_MAX + IsNegative){
+				if(Error)
+					*Error = true;
+
+				return 0;
+			}
+
+			++Str.Data;
+			--Str.Size;
+		}
+	}
+
+	if(IsNegative)
+		Result = ~Result + 1; // Same as -Result but avoids compiler warning
+
+	if(Error)
+		*Error = false;
+
+	return (i64)Result;
+}
+
+i64 StringToI64(struct string Str, b8* Error){
+	return (i64)StringToU64Impl(Str, true, Error);
+}
+
+u64 StringToU64(struct string Str, b8* Error){
+	return StringToU64Impl(Str, false, Error);
+}
+
+struct string I64ToString(i64 Number, char Buffer[22]){
+	if(Number == 0)
+		return MakeString("0", 1);
+
+	mem_size Size = 0;
+	i64 Remainder;
+
+	if(Number < 0){
+		Remainder = -(Number % 10);
+		Buffer[0] = '-';
+		Buffer[1] = '0' + (char)Remainder;
+		Size = 2;
+		Number = -(Number / 10);
+	}
+
+	while(Number > 0){
+		Remainder = Number % 10;
+		Number /= 10;
+		Buffer[Size] = '0' + (char)Remainder;
+		++Size;
+	}
+
+	for(mem_size i = Buffer[0] == '-' ? 1 : 0, j = Size - 1; i < Size / 2; ++i, --j){
+		char Temp = Buffer[i];
+
+		Buffer[i] = Buffer[j];
+		Buffer[j] = Temp;
+	}
+
+	return MakeString(Buffer, Size);
+}
+
+struct string U64ToString(u64 Number, char Buffer[22]){
+	if(Number == 0)
+		return MakeString("0", 1);
+
+	mem_size Size = 0;
+	u64 Remainder;
+
+	while(Number > 0){
+		Remainder = Number % 10;
+		Number /= 10;
+		Buffer[Size] = '0' + (char)Remainder;
+		++Size;
+	}
+
+	for(mem_size i = 0, j = Size - 1; i < Size / 2; ++i, --j){
+		char Temp = Buffer[i];
+
+		Buffer[i] = Buffer[j];
+		Buffer[j] = Temp;
+	}
+
+	return MakeString(Buffer, Size);
+}

@@ -76,9 +76,9 @@ cl %CL_FLAGS% /Fe:%APP_NAME%.exe "%CODE_DIR%\Launcher\win32.c" /link %LINKER_FLA
 rem ==================================================================Modules==================================================================
 
 if "%NO_TEST_APP%" == "" (
-	echo Building TestApp.dll
+	echo Building App.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\TestApp.dll"  "%CODE_DIR%\TestApp\testApp.c" /link /DLL %LINKER_FLAGS%
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\App.dll"  "%CODE_DIR%\TestApp\testApp.c" /link /DLL %LINKER_FLAGS%
 )
 
 if "%NO_RENDERER%" == "" (

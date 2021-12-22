@@ -220,7 +220,7 @@ STATIC_ASSERT(sizeof(double) == 8, DoubleSize);
 #define I32_MAX 2147483647
 #define U32_MIN 0
 #define U32_MAX 4294967295
-#define I64_MIN (-9223372036854775807LL)
+#define I64_MIN (-9223372036854775808LL)
 #define I64_MAX 9223372036854775807LL
 #define U64_MIN 0ULL
 #define U64_MAX 18446744073709551615ULL
@@ -358,9 +358,10 @@ typedef void(CDECL*void_func)(void);
 #endif
 
 #if COMPILER_MSVC && defined(NO_CRT)
-// Need to declare memset and memcpy to get rid of warning C4164: intrinsic function not declared
-void* __cdecl memset(void* Dest, int Fill, mem_size Size);
-void* __cdecl memcpy(void* Dest, const void* Src, mem_size Size);
+// Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared
+void* CDECL memset(void* Dest, int Fill, mem_size Size);
+void* CDECL memcpy(void* Dest, const void* Src, mem_size Size);
+void* CDECL memmove(void* Dest, const void* Src, mem_size Size);
 #endif
 
 #endif // LEL_GLOBAL_INCLUDED

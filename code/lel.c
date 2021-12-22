@@ -6,3 +6,4 @@
 #include "math.c"
 #include "memory.c"
 #include "platform.c"
+#include "string.c"

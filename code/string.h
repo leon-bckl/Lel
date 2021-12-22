@@ -13,72 +13,6 @@ INLINE b8 IsAlphanumeric(char c){ return IsAlpha(c) || IsDigit(c); }
 INLINE char ToUpper(char c){ return c >= 'a' && c <= 'z' ? c - 32 : c; }
 INLINE char ToLower(char c){ return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 
-INLINE i32 CompareStrings(struct string S1, struct string S2){
-	i32 Result = 0;
-
-	for(mem_size i = 0; i < MIN(S1.Size, S2.Size); ++i){
-		if(S1.Data[i] != S2.Data[i]){
-			Result = S1.Data[i] - S2.Data[i];
-
-			break;
-		}
-	}
-
-	if(Result == 0){
-		if(S1.Size > S2.Size)
-			Result = 1;
-		else if(S1.Size > S2.Size)
-			Result = -1;
-	}
-
-	return Result;
-}
-
-INLINE i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
-	i32 Result = 0;
-
-	for(mem_size i = 0; i < MIN(S1.Size, S2.Size); ++i){
-		char Lower1 = ToLower(S1.Data[i]);
-		char Lower2 = ToLower(S2.Data[i]);
-
-		if(Lower1 !=  Lower2){
-			Result = Lower1 - Lower2;
-
-			break;
-		}
-	}
-
-	if(Result == 0){
-		if(S1.Size > S2.Size)
-			Result = 1;
-		else if(S1.Size > S2.Size)
-			Result = -1;
-	}
-
-	return Result;
-}
-
-// Hash function from https://stackoverflow.com/a/7666577/5257359
-// Good enough for now...
-
-INLINE u32 HashString(struct string Str){
-	u32 Hash = 5381;
-
-	for(mem_size i = 0; i < Str.Size; ++i)
-		Hash = ((Hash << 5) + Hash) + Str.Data[i];
-
-	return Hash;
-}
-
-INLINE u32 HashStringCaseInsensitive(struct string Str){
-	u32 Hash = 5381;
-
-	for(mem_size i = 0; i < Str.Size; ++i)
-		Hash = ((Hash << 5) + Hash) + ToLower(Str.Data[i]);
-
-	return Hash;
-}
-
 INLINE struct string MakeString(const char* Data, mem_size Size){
 	struct string Result;
 
@@ -107,6 +41,36 @@ INLINE struct string StringFromCString(const char* CStr){
 }
 
 #define C_STR(str) StringFromCString(str)
+
+struct string ConcatenateStrings(char* Buffer, struct string S1, struct string S2);
+
+INLINE struct string TrimStringLeft(struct string Str){
+	while(Str.Size > 0 && IsWhitespace(*Str.Data)){
+		++Str.Data;
+		--Str.Size;
+	}
+
+	return Str;
+}
+
+INLINE struct string TrimStringRight(struct string Str){
+	while(Str.Size > 0 && IsWhitespace(Str.Data[Str.Size - 1]))
+		--Str.Size;
+
+	return Str;
+}
+
+INLINE struct string TrimString(struct string Str){
+	Str = TrimStringLeft(Str);
+	Str = TrimStringRight(Str);
+
+	return Str;
+}
+
+i32 CompareStrings(struct string S1, struct string S2);
+i32 CompareStringsCaseInsensitive(struct string S1, struct string S2);
+u32 HashString(struct string Str);
+u32 HashStringCaseInsensitive(struct string Str);
 
 /*
  * File path operations
@@ -204,6 +168,15 @@ INLINE u32 CodePointFromUtf8(const char* Char){
 
 	return Result;
 }
+
+/*
+ * String to int
+ */
+
+i64           StringToI64(struct string Str, b8* Error);
+u64           StringToU64(struct string Str, b8* Error);
+struct string I64ToString(i64 Number, char Buffer[22]);
+struct string U64ToString(u64 Number, char Buffer[22]);
 
 END_API
 

@@ -8,11 +8,13 @@ END_IGNORE_WARNINGS
 
 static HINSTANCE LelD3DInstance;
 
-int STDCALL DllMain(void* hDllHandle, unsigned long dwReason, void* lpReserved){
+#ifndef STATIC_BUILD
+int STDCALL DllMain(void* hDllHandle, DWORD dwReason, void* lpReserved){
 	LelD3DInstance = hDllHandle;
 
 	return true;
 }
+#endif
 
 struct ALIGN_TYPE(8) leld3d11_handle{
 	u32 Id;
@@ -148,7 +150,11 @@ struct lel_d3d11{
 	GUID                             IID_ID3D11Texture2D;
 };
 
+#if DEBUG
 #define ASSERT_HR(hr) ASSERT(SUCCEEDED(hr))
+#else
+#define ASSERT_HR(hr) UNUSED(hr)
+#endif
 
 static void HandleD3D11DeviceLost(struct renderer_data* Renderer);
 
@@ -376,80 +382,80 @@ static struct leld3d11_input_layout* GetCachedInputLayout(struct lel_d3d11* LelD
 		D3D11_INPUT_ELEMENT_DESC InputDesc[MAX_VERTEX_COMPONENTS];
 
 		for(u32 i = 0; i < VertexBufferDesc->ComponentCount; ++i){
-			const char* SemanticName = NULL;
-			UINT        SemanticIndex = 0;
-			DXGI_FORMAT Format = DXGI_FORMAT_UNKNOWN;
-			const char* TypeName = NULL;
+			struct string SemanticName = {0};
+			UINT          SemanticIndex = 0;
+			DXGI_FORMAT   Format = DXGI_FORMAT_UNKNOWN;
+			struct string TypeName = {0};
 
 			switch(VertexBufferDesc->Components[i].Type){
 			case VertexComponent_Position:
-				SemanticName = "POSITION";
+				SemanticName = STR_LIT("POSITION");
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = "float3";
+				TypeName = STR_LIT("float3");
 				break;
 			case VertexComponent_Normal:
-				SemanticName = "NORMAL";
+				SemanticName = STR_LIT("NORMAL");
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = "float3";
+				TypeName = STR_LIT("float3");
 				break;
 			case VertexComponent_Color:
-				SemanticName = "COLOR";
+				SemanticName = STR_LIT("COLOR");
 				Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-				TypeName = "float4";
+				TypeName = STR_LIT("float4");
 				break;
 			case VertexComponent_TexCoord2D_0:
-				SemanticName = "TEXCOORD2D";
+				SemanticName = STR_LIT("TEXCOORD2D");
 				SemanticIndex = 0;
 				Format = DXGI_FORMAT_R32G32_FLOAT;
-				TypeName = "float2";
+				TypeName = STR_LIT("float2");
 				break;
 			case VertexComponent_TexCoord2D_1:
-				SemanticName = "TEXCOORD2D";
+				SemanticName = STR_LIT("TEXCOORD2D");
 				SemanticIndex = 1;
 				Format = DXGI_FORMAT_R32G32_FLOAT;
-				TypeName = "float2";
+				TypeName = STR_LIT("float2");
 				break;
 			case VertexComponent_TexCoord2D_2:
-				SemanticName = "TEXCOORD2D";
+				SemanticName = STR_LIT("TEXCOORD2D");
 				SemanticIndex = 2;
 				Format = DXGI_FORMAT_R32G32_FLOAT;
-				TypeName = "float2";
+				TypeName = STR_LIT("float2");
 				break;
 			case VertexComponent_TexCoord2D_3:
-				SemanticName = "TEXCOORD2D";
+				SemanticName = STR_LIT("TEXCOORD2D");
 				SemanticIndex = 3;
 				Format = DXGI_FORMAT_R32G32_FLOAT;
-				TypeName = "float2";
+				TypeName = STR_LIT("float2");
 				break;
 			case VertexComponent_TexCoord3D_0:
-				SemanticName = "TEXCOORD3D";
+				SemanticName = STR_LIT("TEXCOORD3D");
 				SemanticIndex = 0;
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = "float3";
+				TypeName = STR_LIT("float3");
 				break;
 			case VertexComponent_TexCoord3D_1:
-				SemanticName = "TEXCOORD3D";
+				SemanticName = STR_LIT("TEXCOORD3D");
 				SemanticIndex = 1;
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = "float3";
+				TypeName = STR_LIT("float3");
 				break;
 			case VertexComponent_TexCoord3D_2:
-				SemanticName = "TEXCOORD3D";
+				SemanticName = STR_LIT("TEXCOORD3D");
 				SemanticIndex = 2;
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = "float3";
+				TypeName = STR_LIT("float3");
 				break;
 			case VertexComponent_TexCoord3D_3:
-				SemanticName = "TEXCOORD3D";
+				SemanticName = STR_LIT("TEXCOORD3D");
 				SemanticIndex = 3;
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = "float3";
+				TypeName = STR_LIT("float3");
 				break;
 			default:
 				ASSERT(!"Invalid vertex component function");
 			}
 
-			InputDesc[i].SemanticName = SemanticName;
+			InputDesc[i].SemanticName = SemanticName.Data;
 			InputDesc[i].SemanticIndex = SemanticIndex;
 			InputDesc[i].Format = Format;
 			InputDesc[i].InputSlot = VertexBufferDesc->Components[i].BufferIndex;
@@ -457,12 +463,15 @@ static struct leld3d11_input_layout* GetCachedInputLayout(struct lel_d3d11* LelD
 			InputDesc[i].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
 			InputDesc[i].InstanceDataStepRate = 0;
 
-#ifdef NO_CRT
-			UNUSED(TypeName);
-			ASSERT(!"NEED TO PROVIDE A SPRINTF IMPLEMENTATION");
-#else
-			ShaderText.Size += PushStringf(&Arena, "%s var%i : %s%i;", TypeName, i, SemanticName, SemanticIndex).Size;
-#endif
+			char NumberBuffer[22];
+
+			ShaderText.Size += PushString(&Arena, TypeName).Size;
+			ShaderText.Size += PushString(&Arena, STR_LIT(" var")).Size;
+			ShaderText.Size += PushString(&Arena, U64ToString(i, NumberBuffer)).Size;
+			ShaderText.Size += PushString(&Arena, STR_LIT(":")).Size;
+			ShaderText.Size += PushString(&Arena, SemanticName).Size;
+			ShaderText.Size += PushString(&Arena, U64ToString(SemanticIndex, NumberBuffer)).Size;
+			ShaderText.Size += PushString(&Arena, STR_LIT(";")).Size;
 		}
 
 		ShaderText.Size += PushString(&Arena, STR_LIT("};void vs_main(VS_INPUT input){}")).Size;
@@ -506,9 +515,8 @@ static HMODULE LoadD3DCompilerDll(const wchar_t* DllName){
 	HMODULE Handle = LoadLibraryW(DllName);
 
 	if(!Handle){
-		ASSERT(LelD3DInstance);
 		wchar_t Buffer[MAX_PATH];
-		DWORD PathLen = GetModuleFileNameW(LelD3DInstance, Buffer, ARRAY_SIZE(Buffer));
+		DWORD PathLen = GetModuleFileNameW(LelD3DInstance ? LelD3DInstance : GetModuleHandleW(NULL), Buffer, ARRAY_SIZE(Buffer));
 		DWORD NameLen = 0;
 
 		for(const wchar_t* P = DllName; *P; ++P)
@@ -547,40 +555,6 @@ static RENDERER_INITIALIZE(LelD3D11Initialize){
 	LelD3D11->Window = PlatformWindow;
 	Renderer->Data = LelD3D11;
 
-	LelD3D11->D3D11Dll = LoadLibraryW(L"d3d11.dll");
-
-	if(!LelD3D11->D3D11Dll)
-		return false;
-
-	LelD3D11->D3DCompilerDll = LoadD3DCompilerDll(L"D3DCompiler_47.dll");
-
-	if(!LelD3D11->D3DCompilerDll)
-		LelD3D11->D3DCompilerDll = LoadD3DCompilerDll(L"D3DCompiler_43.dll");
-
-	if(!LelD3D11->D3DCompilerDll)
-		return false;
-
-	LelD3D11->D3DCompile = (d3d_compile)GetProcAddress(LelD3D11->D3DCompilerDll, "D3DCompile");
-
-	HMODULE User32 = GetModuleHandleW(L"User32.dll"); // User32 is always loaded at this point
-
-	if(!User32)
-		return false;
-
-#define WIN32_FUNC(name, ret, args) \
-	LelD3D11->name = (ret(WINAPI*)args)GetProcAddress(User32, #name); \
-	if(!LelD3D11->name) \
-		return false;
-	USER32_FUNCS
-#undef WIN32_FUNC
-
-	// Initialize UUIDs
-
-	LelD3D11->IID_IDXGIFactory = (GUID){0x7b7166ec, 0x21c7, 0x44ae, {0xb2, 0x1a, 0xc9, 0xae, 0x32, 0x1a, 0xe3, 0x69}};
-	LelD3D11->IID_ID3D11InfoQueue = (GUID){0x6543dbb6, 0x1b48, 0x42f5, {0xab, 0x82, 0xe9, 0x7e, 0xc7, 0x43, 0x26, 0xf6}};
-	LelD3D11->IID_ID3D11Debug = (GUID){0x79cf2233, 0x7536, 0x4948, {0x9d, 0x36, 0x1e, 0x46, 0x92, 0xdc, 0x57, 0x60}};
-	LelD3D11->IID_ID3D11Texture2D = (GUID){0x6f15aaf2, 0xd208, 0x4e89, {0x9a, 0xb4, 0x48, 0x95, 0x35, 0xd3, 0x4f, 0x9c}};
-
 	// Initialize resource handles
 
 	for(u32 i = 0; i < MAX_CACHED_INDEX_BUFFERS; ++i){
@@ -601,27 +575,41 @@ static RENDERER_INITIALIZE(LelD3D11Initialize){
 		LelD3D11->FreeInputLayouts[i] = i;
 	}
 
-	// Create swap chain, device and context
+	// Load required functions from user32
+
+	HMODULE User32 = GetModuleHandleW(L"user32.dll"); // User32 must always be loaded at this point
+
+	if(!User32){
+		LelD3D11->Platform->ReportError(Platform_Error_Fatal, "user32.dll not loaded");
+		goto error_cleanup;
+	}
+
+#define WIN32_FUNC(name, ret, args) \
+	LelD3D11->name = (ret(WINAPI*)args)GetProcAddress(User32, STRINGIFY(name)); \
+	if(!LelD3D11->name){ \
+		LelD3D11->Platform->ReportError(Platform_Error_NonFatal, "Unable to load required procedures from user32.dll"); \
+		goto error_cleanup; \
+	}
+	USER32_FUNCS
+#undef WIN32_FUNC
+
+	// Initialize UUIDs
+
+	LelD3D11->IID_IDXGIFactory = (GUID){0x7b7166ec, 0x21c7, 0x44ae, {0xb2, 0x1a, 0xc9, 0xae, 0x32, 0x1a, 0xe3, 0x69}};
+	LelD3D11->IID_ID3D11InfoQueue = (GUID){0x6543dbb6, 0x1b48, 0x42f5, {0xab, 0x82, 0xe9, 0x7e, 0xc7, 0x43, 0x26, 0xf6}};
+	LelD3D11->IID_ID3D11Debug = (GUID){0x79cf2233, 0x7536, 0x4948, {0x9d, 0x36, 0x1e, 0x46, 0x92, 0xdc, 0x57, 0x60}};
+	LelD3D11->IID_ID3D11Texture2D = (GUID){0x6f15aaf2, 0xd208, 0x4e89, {0x9a, 0xb4, 0x48, 0x95, 0x35, 0xd3, 0x4f, 0x9c}};
+
+	// Load d3d11.dll
+
+	LelD3D11->D3D11Dll = LoadLibraryW(L"d3d11.dll");
+
+	if(!LelD3D11->D3D11Dll){
+		LelD3D11->Platform->ReportError(Platform_Error_NonFatal, "Unable to load d3d11.dll");
+		goto error_cleanup;
+	}
 
 	HRESULT Hr;
-
-	DXGI_SWAP_CHAIN_DESC SwapChainDesc = {
-		.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM,
-		.SampleDesc = {1, 0},
-		.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
-		.BufferCount = 2,
-		.OutputWindow = PlatformWindow,
-		.Windowed = TRUE,
-		.SwapEffect = DXGI_SWAP_EFFECT_DISCARD,
-		.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH
-	};
-
-#if 0
-	if(IsWindows10OrGreater())
-		SwapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-	else if(IsWindows8OrGreater())
-		SwapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
-#endif
 
 	typedef HRESULT(WINAPI*create_device_and_swap_chain)(IDXGIAdapter*,
 	                                                     D3D_DRIVER_TYPE,
@@ -638,30 +626,63 @@ static RENDERER_INITIALIZE(LelD3D11Initialize){
 
 	create_device_and_swap_chain D3D11CreateDeviceAndSwapChain = (create_device_and_swap_chain)GetProcAddress(LelD3D11->D3D11Dll, "D3D11CreateDeviceAndSwapChain");
 
-	if(!D3D11CreateDeviceAndSwapChain)
-		return false;
+	if(!D3D11CreateDeviceAndSwapChain){
+		LelD3D11->Platform->ReportError(Platform_Error_NonFatal, "Procedure D3DCreateDeviceAndSwapChain not found in d3d11.dll");
+		goto error_cleanup;
+	}
+
+	// Create swap chain, device and context
+
+	DXGI_SWAP_CHAIN_DESC SwapChainDesc = {
+		.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM,
+		.SampleDesc = {1, 0},
+		.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
+		.BufferCount = 2,
+		.OutputWindow = PlatformWindow,
+		.Windowed = TRUE,
+		.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD,
+		.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH
+	};
+
+	HMODULE NtDll = GetModuleHandleW(L"ntdll.dll");
+	ASSERT(NtDll);
+
+	typedef NTSTATUS(WINAPI*rtl_get_version)(RTL_OSVERSIONINFOW* lpVersionInformation);
+
+	rtl_get_version RtlGetVersion = (rtl_get_version)GetProcAddress(NtDll, "RtlGetVersion");
+	ASSERT(RtlGetVersion);
+
+	OSVERSIONINFOW VersionInfo = {0};
+
+	if(RtlGetVersion(&VersionInfo) == 0){
+		if(VersionInfo.dwMajorVersion == 6){
+			if(VersionInfo.dwMinorVersion >= 2) // Windows 8
+				SwapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+			else // Windows 7 or Vista
+				SwapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+		}else if(VersionInfo.dwMajorVersion < 6){ // Windows versions lower than 6 do not support d3d11 and we shouldn't even have gotten this far
+			SwapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+		}
+	}
 
 	D3D_FEATURE_LEVEL FeatureLevels[] = {D3D_FEATURE_LEVEL_11_0};
-	UINT Flags = DEBUG ? D3D11_CREATE_DEVICE_DEBUG : 0;
 
 	Hr = D3D11CreateDeviceAndSwapChain(NULL,
-									   D3D_DRIVER_TYPE_HARDWARE,
-									   NULL,
-									   Flags,
-									   FeatureLevels,
-									   ARRAY_SIZE(FeatureLevels),
-									   D3D11_SDK_VERSION,
-									   &SwapChainDesc,
-									   &LelD3D11->SwapChain,
-									   &LelD3D11->Device,
-									   NULL,
-									   &LelD3D11->Context);
+	                                   D3D_DRIVER_TYPE_HARDWARE,
+	                                   NULL,
+	                                   DEBUG ? D3D11_CREATE_DEVICE_DEBUG : 0,
+	                                   FeatureLevels,
+	                                   ARRAY_SIZE(FeatureLevels),
+	                                   D3D11_SDK_VERSION,
+	                                   &SwapChainDesc,
+	                                   &LelD3D11->SwapChain,
+	                                   &LelD3D11->Device,
+	                                   NULL,
+	                                   &LelD3D11->Context);
 
 	if(FAILED(Hr)){
-		// Non-fatal error because the platform layer will handle the return value of this function and might try to switch to a different renderer
-		Platform->ReportError(Platform_Error_NonFatal, "Failed to create D3D11 Device");
-
-		return false;
+		Platform->ReportError(Platform_Error_NonFatal, "Failed to create D3D11 Device and swap chain");
+		goto error_cleanup;
 	}
 
 
@@ -735,6 +756,20 @@ static RENDERER_INITIALIZE(LelD3D11Initialize){
 	Hr = ID3D11Device_CreateDepthStencilState(LelD3D11->Device, &DepthStencilDesc, &LelD3D11->DepthStencilState);
 	ASSERT_HR(Hr);
 
+	// Load shader compiler dll
+
+	LelD3D11->D3DCompilerDll = LoadD3DCompilerDll(L"D3DCompiler_47.dll");
+
+	if(!LelD3D11->D3DCompilerDll)
+		LelD3D11->D3DCompilerDll = LoadD3DCompilerDll(L"D3DCompiler_43.dll");
+
+	if(!LelD3D11->D3DCompilerDll){
+		LelD3D11->Platform->ReportError(Platform_Error_NonFatal, "Unable to load supported d3dcompiler.dll");
+		goto error_cleanup;
+	}
+
+	LelD3D11->D3DCompile = (d3d_compile)GetProcAddress(LelD3D11->D3DCompilerDll, "D3DCompile");
+
 	// Create default vertex and pixel shaders
 
 	const char hlsl[] =
@@ -769,19 +804,24 @@ static RENDERER_INITIALIZE(LelD3D11Initialize){
 	ID3DBlob* VBlob;
 	Hr = LelD3D11->D3DCompile(hlsl, sizeof(hlsl), NULL, NULL, NULL, VERTEX_SHADER_ENTRY_POINT, VERTEX_SHADER_VERSION, 0, 0, &VBlob, &Error);
 
-	if(FAILED(Hr))
-		LelD3D11->Platform->ReportError(Platform_Error_Fatal, ID3D10Blob_GetBufferPointer(Error));
+	if(FAILED(Hr)){
+		ID3D10Blob_Release(VBlob);
+		LelD3D11->Platform->ReportError(Platform_Error_NonFatal, ID3D10Blob_GetBufferPointer(Error));
+		goto error_cleanup;
+	}
 
 	ID3DBlob* PBlob;
 
 	Hr = LelD3D11->D3DCompile(hlsl, sizeof(hlsl), NULL, NULL, NULL, PIXEL_SHADER_ENTRY_POINT, PIXEL_SHADER_VERSION, 0, 0, &PBlob, &Error);
 
-	if(FAILED(Hr))
-		LelD3D11->Platform->ReportError(Platform_Error_Fatal, ID3D10Blob_GetBufferPointer(Error));
+	if(FAILED(Hr)){
+		ID3D10Blob_Release(PBlob);
+		LelD3D11->Platform->ReportError(Platform_Error_NonFatal, ID3D10Blob_GetBufferPointer(Error));
+		goto error_cleanup;
+	}
 
 	Hr = ID3D11Device_CreateVertexShader(LelD3D11->Device, ID3D10Blob_GetBufferPointer(VBlob), ID3D10Blob_GetBufferSize(VBlob), NULL, &LelD3D11->VShader);
 	ASSERT_HR(Hr);
-
 
 	Hr = ID3D11Device_CreatePixelShader(LelD3D11->Device, ID3D10Blob_GetBufferPointer(PBlob), ID3D10Blob_GetBufferSize(PBlob), NULL, &LelD3D11->PShader);
 	ASSERT_HR(Hr);
@@ -790,10 +830,17 @@ static RENDERER_INITIALIZE(LelD3D11Initialize){
 	ID3D10Blob_Release(PBlob);
 
 	return true;
+
+error_cleanup:
+	Renderer->Impl.Shutdown(Renderer);
+
+	return false;
 }
 
 static RENDERER_SHUTDOWN(LelD3D11Shutdown){
 	struct lel_d3d11* LelD3D11 = Renderer->Data;
+
+	Renderer->Impl.FlushResources(Renderer);
 
 #if 1
 	if(LelD3D11->VShader)
@@ -812,40 +859,48 @@ static RENDERER_SHUTDOWN(LelD3D11Shutdown){
 		ID3D11RasterizerState_Release(LelD3D11->RasterizerState);
 #endif
 
-	Renderer->Impl.FlushResources(Renderer);
-	Renderer->Impl.SetFullscreenMode(Renderer, Fullscreen_None);
-
 	if(LelD3D11->RenderTargetView)
 		ID3D11RenderTargetView_Release(LelD3D11->RenderTargetView);
 
 	if(LelD3D11->DepthStencilView)
 		ID3D11DepthStencilView_Release(LelD3D11->DepthStencilView);
 
-	IDXGISwapChain_Release(LelD3D11->SwapChain);
+	if(LelD3D11->SwapChain){
+		Renderer->Impl.SetFullscreenMode(Renderer, Fullscreen_None);
+		IDXGISwapChain_Release(LelD3D11->SwapChain);
+	}
 
+	if(LelD3D11->Context){
 #if DEBUG
-	// Clear and flush context to remove objects with Refcount and Intref == 0 from debug output
-	ID3D11DeviceContext_ClearState(LelD3D11->Context);
-	ID3D11DeviceContext_Flush(LelD3D11->Context);
+		// Clear and flush context to remove objects with Refcount and Intref == 0 from debug output
+		ID3D11DeviceContext_ClearState(LelD3D11->Context);
+		ID3D11DeviceContext_Flush(LelD3D11->Context);
+#endif
+		ID3D11DeviceContext_Release(LelD3D11->Context);
+	}
+
+	if(LelD3D11->Device){
+#if DEBUG
+		ID3D11Debug* DebugDevice;
+		HRESULT Hr;
+
+		Hr = ID3D11Device_QueryInterface(LelD3D11->Device, &LelD3D11->IID_ID3D11Debug, (void**)&DebugDevice);
+		ASSERT_HR(Hr);
+		Hr = ID3D11Debug_ReportLiveDeviceObjects(DebugDevice, D3D11_RLDO_DETAIL);
+		ASSERT_HR(Hr);
+
+		ID3D11Debug_Release(DebugDevice);
 #endif
 
-	ID3D11DeviceContext_Release(LelD3D11->Context);
+		ID3D11Device_Release(LelD3D11->Device);
+	}
 
-#if DEBUG
-	ID3D11Debug* DebugDevice;
-	HRESULT Hr;
+	if(LelD3D11->D3DCompilerDll)
+		FreeLibrary(LelD3D11->D3DCompilerDll);
 
-	Hr = ID3D11Device_QueryInterface(LelD3D11->Device, &LelD3D11->IID_ID3D11Debug, (void**)&DebugDevice);
-	ASSERT_HR(Hr);
-	Hr = ID3D11Debug_ReportLiveDeviceObjects(DebugDevice, D3D11_RLDO_DETAIL);
-	ASSERT_HR(Hr);
+	if(LelD3D11->D3D11Dll)
+		FreeLibrary(LelD3D11->D3D11Dll);
 
-	ID3D11Debug_Release(DebugDevice);
-#endif
-
-	ID3D11Device_Release(LelD3D11->Device);
-	FreeLibrary(LelD3D11->D3DCompilerDll);
-	FreeLibrary(LelD3D11->D3D11Dll);
 	LelD3D11->Platform->FreeMemory(LelD3D11, sizeof(struct lel_d3d11));
 
 	Renderer->Data = NULL;
@@ -1199,11 +1254,12 @@ static void HandleD3D11DeviceLost(struct renderer_data* Renderer){
 		Platform->ReportError(Platform_Error_Fatal, "D3D11: Device lost");
 }
 
+#ifndef STATIC_BUILD
+#include "../memory.c"
+#include "../string.c"
 #ifdef NO_CRT
 #define USER_DLLMAIN
 #include "../crt.c"
 #endif
 
-#ifndef STATIC_BUILD
-#include "../memory.c"
 #endif

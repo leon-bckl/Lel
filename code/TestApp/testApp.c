@@ -1,5 +1,10 @@
 #include "../lel.h"
 
+struct test_app{
+	const struct platform_interface* Platform;
+	struct input_state               Input;
+};
+
 static APPLICATION_INITIALIZE(TestAppInitialize){
 	UNUSED(App);
 	UNUSED(argc);
@@ -10,7 +15,18 @@ static APPLICATION_INITIALIZE(TestAppInitialize){
 	App->WaitEvents = true;
 	App->Data = (void*)Platform;
 
-	return true;
+	struct test_app* AppData = Platform->ReserveMemory(sizeof(struct test_app));
+
+	if(AppData){
+		Platform->CommitMemory(AppData, sizeof(struct test_app));
+		AppData->Platform = Platform;
+		App->Input = &AppData->Input;
+		App->Data = AppData;
+
+		return true;
+	}
+
+	return false;
 }
 
 static VERTEX_BUFFER_GET_DATA(GetTestVertexData){
@@ -107,11 +123,14 @@ static APPLICATION_UPDATE(TestAppUpdate){
 	if(App->Input)
 		CopyMemory(&PrevInput, App->Input, sizeof(struct input_state));
 
-	((const struct platform_interface*)App->Data)->Sleep(32);
+	((struct test_app*)App->Data)->Platform->Sleep(32);
 }
 
 static APPLICATION_SHUTDOWN(TestAppShutdown){
-	UNUSED(App);
+	const struct platform_interface* Platform = ((struct test_app*)App->Data)->Platform;
+
+	Platform->FreeMemory(App->Data, sizeof(struct test_app));
+	App->Data = NULL;
 }
 
 static APPLICATION_FOCUS_CHANGE(TestAppFocusChange){
@@ -126,7 +145,7 @@ EXPORT INITIALIZE_APPLICATION_INTERFACE(InitializeApplicationInterface){
 	Interface->FocusChange = TestAppFocusChange;
 }
 
-#ifdef NO_CRT
+#if !defined(STATIC_BUILD) && defined(NO_CRT)
 #include "../crt.c"
 #endif
 

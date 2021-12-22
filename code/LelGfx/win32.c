@@ -25,7 +25,3 @@ LELGFX_PLATFORM_PRESENT{
 }
 
 #include "lelgfx.c"
-
-#ifdef NO_CRT
-#include "../crt.c"
-#endif

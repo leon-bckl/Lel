@@ -36,6 +36,25 @@
 		return Dest;
 	}
 
+#if COMPILER_MSVC
+	#pragma function(memmove)
+#endif
+	void* CDECL memmove(void* Dest, const void* Src, mem_size Size){
+		if(Dest == Src || Size == 0)
+			return Dest;
+
+		if((byte*)Dest >= (byte*)Src + Size || Dest > Src){
+			CopyMemory(Dest, Src, Size);
+		}else{
+			while(Size){
+				--Size;
+				((byte*)Dest)[Size] = ((byte*)Src)[Size];
+			}
+		}
+
+		return Dest;
+	}
+
 #if COMPILER_GCC
 #define _DllMainCRTStartup DllMainCRTStartup
 #endif

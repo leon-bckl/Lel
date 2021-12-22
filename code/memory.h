@@ -50,7 +50,7 @@ INLINE void* PushBytes(struct memory_arena* Arena, mem_size Size){
 		Block = Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
 	}
 
-	void* Result = (u8*)Arena->CurrentBlock->Memory + Arena->CurrentBlock->Used;
+	void* Result = (u8*)Block->Memory + Block->Used;
 
 	Block->Used += Size;
 
@@ -75,7 +75,7 @@ INLINE void* PushBytesAligned(struct memory_arena* Arena, mem_size Size, u32 Ali
 		AlignmentOffset = ALIGN_POW2((uint_ptr)Ptr, Alignment) - (uint_ptr)Ptr;
 	}
 
-	void* Result = (u8*)Arena->CurrentBlock->Memory + Arena->CurrentBlock->Used + AlignmentOffset;
+	void* Result = (u8*)Block->Memory + Block->Used + AlignmentOffset;
 
 	Block->Used += Size;
 
