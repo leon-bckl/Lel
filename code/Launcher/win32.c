@@ -1167,6 +1167,9 @@ int main(int argc, char** argv){
 		Win32ReportError(Platform_Error_Fatal, "Failed to initialize app");
 
 	if(StartupInfo.AppType == App_GUI){
+#if !DEBUG
+		FreeConsole();
+#endif
 		LoadUser32Functions();
 
 		struct renderer_data Renderer = {0};
