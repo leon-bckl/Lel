@@ -1,0 +1,78 @@
+#ifndef INDEX_LEL_HASH_INCLUDED
+#define INDEX_LEL_HASH_INCLUDED
+
+#include "global.h"
+
+struct index_hash{
+	i32* HashIndices;
+	i32* Indices;
+	u32  HashSize;
+	u32  NumIndices;
+};
+
+INLINE void InitializeIndexHash(struct index_hash* Hash, i32* HashIndices, u32 HashSize, i32* Indices, u32 NumIndices){
+	ASSERT(IS_POW2(HashSize));
+
+	Hash->HashIndices = HashIndices;
+	Hash->Indices = Indices;
+	Hash->HashSize = HashSize;
+	Hash->NumIndices = NumIndices;
+
+	for(u32 i = 0; i < Hash->HashSize; ++i)
+		Hash->HashIndices[i] = INVALID_INDEX;
+}
+
+INLINE void AddHashIndex(struct index_hash* Hash, u32 HashValue, i32 Index){
+	ASSERT(Hash->NumIndices > (u32)Index);
+
+	u32 HashIndex = HashValue & (Hash->HashSize - 1);
+	Hash->Indices[Index] = Hash->HashIndices[HashIndex];
+	Hash->HashIndices[HashIndex] = Index;
+}
+
+INLINE void RemoveHashIndex(struct index_hash* Hash, i32 Index){
+	i32* Tmp = NULL;
+
+	// Search for Index in the hash array
+
+	for(u32 i = 0; i < Hash->HashSize; ++i){
+		if(Hash->HashIndices[i] == Index){
+			Tmp = &Hash->HashIndices[i];
+
+			break;
+		}
+	}
+
+	// If not found, search for Index in the Indices array
+
+	if(!Tmp){
+		for(u32 i = 0; i < Hash->NumIndices; ++i){
+			if(Hash->Indices[i] == Index){
+				Tmp = &Hash->Indices[i];
+
+				break;
+			}
+		}
+	}
+
+	// If found, remove Index and replace with next value
+
+	if(Tmp){
+		do{
+			i32* NextIndex = &Hash->Indices[*Tmp];
+
+			*Tmp = *NextIndex;
+			Tmp = NextIndex;
+		}while(*Tmp != INVALID_INDEX);
+	}
+}
+
+INLINE i32 FirstHashIndex(const struct index_hash* Hash, u32 HashValue){
+	return Hash->HashIndices[HashValue & (Hash->HashSize - 1)];
+}
+
+INLINE i32 NextHashIndex(const struct index_hash* Hash, i32 Index){
+	return Hash->Indices[Index];
+}
+
+#endif // INDEX_LEL_HASH_INCLUDED

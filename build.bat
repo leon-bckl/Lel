@@ -1,0 +1,103 @@
+@echo off
+
+PUSHD %CD%
+
+set CODE_DIR=%~dp0\code
+
+rem Detect compiler
+
+call "%~dp0\misc\detect_compiler.bat"
+if not %ERRORLEVEL% == 0 exit /B
+
+if not "%COMPILER%" == "cl" (
+	echo ERROR: Unknown compiler "%COMPILER%"
+	exit /B
+)
+
+echo Compiler: %COMPILER%
+
+rem Get custom settings from the environment
+
+if "%APP_NAME%" == "" set APP_NAME=Launcher
+
+rem Setup build directory
+
+if not exist build mkdir build
+cd build
+
+set BUILD_DIR=%CD%
+set MODULE_DIR=%BUILD_DIR%\Modules
+
+if not exist %MODULE_DIR% mkdir %MODULE_DIR%
+
+if not %ERRORLEVEL% == 0 (
+	echo ERROR: Failed to create build directory
+	exit /B
+)
+
+rem Set common compiler flags
+
+set CL_FLAGS=/nologo /Zi /W4 /TC
+set LINKER_FLAGS=/NOIMPLIB /INCREMENTAL:NO /SUBSYSTEM:CONSOLE
+set RC_FLAGS=/nologo
+
+rem Check for release or debug build
+
+if /I "%1" == "release" (
+	set CL_FLAGS=%CL_FLAGS% /O2 /DNDEBUG
+) else (
+	set CL_FLAGS=%CL_FLAGS% /Od /DDEBUG=1
+)
+
+if "%VSCMD_ARG_TGT_ARCH%" == "x64" (
+	set CL_FLAGS=%CL_FLAGS% /GS- /Gs9999999 /DNO_CRT
+	set LINKER_FLAGS=%LINKER_FLAGS% /NODEFAULTLIB /STACK:0x100000,0x100000
+
+	rem Create import library for kernel32
+
+	lib "/DEF:%CODE_DIR%\kernel32.def" "/OUT:%BUILD_DIR%\kernel32.lib" /MACHINE:x64
+) else (
+	set CL_FLAGS=%CL_FLAGS% /MT
+	set LINKER_FLAGS=%LINKER_FLAGS% kernel32.lib
+)
+
+rem Create lock file
+
+echo Waiting for PDB > tmp.lock
+
+rem ==================================================================Launcher==================================================================
+
+echo Building %APP_NAME%.exe
+
+rc %RC_FLAGS% /fo "%BUILD_DIR%\Launcher.res.obj" "%CODE_DIR%\Launcher\Res\Launcher.rc"
+
+cl %CL_FLAGS% /Fe:%APP_NAME%.exe "%CODE_DIR%\Launcher\win32.c" /link %LINKER_FLAGS% Launcher.res.obj kernel32.lib
+
+rem ==================================================================Modules==================================================================
+
+if "%NO_TEST_APP%" == "" (
+	echo Building TestApp.dll
+
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\TestApp.dll"  "%CODE_DIR%\TestApp\testApp.c" /link /DLL %LINKER_FLAGS%
+)
+
+if "%NO_RENDERER%" == "" (
+	echo Building LelGfx.dll
+
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\LelGfx.dll" "%CODE_DIR%\LelGfx\win32.c" /link /DLL %LINKER_FLAGS%
+
+	echo Building LelD3D11.dll
+
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\LelD3D11.dll" "%CODE_DIR%\LelD3D11\lelD3D11.c" /link /DLL %LINKER_FLAGS% kernel32.lib
+)
+
+del /S /Q tmp.lock > NUL 2> NUL
+del /S /Q kernel32.lib > NUL 2> NUL
+del /S /Q *.obj > NUL 2> NUL
+del /S /Q *.ilk > NUL 2> NUL
+del /S /Q *.exp > NUL 2> NUL
+del /S /Q vc140.pdb > NUL 2> NUL
+
+POPD
+
+exit /B

@@ -1,0 +1,57 @@
+#ifndef LEL_APPLICATION_INCLUDED
+#define LEL_APPLICATION_INCLUDED
+
+#include "global.h"
+
+BEGIN_API
+
+struct platform_interface;
+struct application_data;
+struct renderer_data;
+struct input_state;
+
+ENUM(application_type, u32){
+	App_Console,
+	App_GUI
+};
+
+struct app_startup_info{
+	application_type    AppType;
+	u32                 WindowWidth;
+	u32                 WindowHeight;
+	b32                 MaximizeWindow;
+};
+
+#define APPLICATION_INITIALIZE(name) b8 CALL name(struct application_data* App, int argc, char** argv, struct app_startup_info* StartupInfo, const struct platform_interface* Platform)
+typedef APPLICATION_INITIALIZE(application_initialize);
+
+#define APPLICATION_UPDATE(name) void CALL name(struct application_data* App, struct renderer_data* Renderer)
+typedef APPLICATION_UPDATE(application_update);
+
+#define APPLICATION_SHUTDOWN(name) void CALL name(struct application_data* App)
+typedef APPLICATION_SHUTDOWN(application_shutdown);
+
+#define APPLICATION_FOCUS_CHANGE(name) void CALL name(struct application_data* App, b8 Focus)
+typedef APPLICATION_FOCUS_CHANGE(application_focus_change);
+
+struct application_interface{
+	application_initialize*   Initialize;
+	application_update*       Update;
+	application_shutdown*     Shutdown;
+	application_focus_change* FocusChange;
+};
+
+#define INITIALIZE_APPLICATION_INTERFACE(name) void CDECL name(struct application_interface* Interface)
+typedef INITIALIZE_APPLICATION_INTERFACE(initialize_application_interface);
+
+struct application_data{
+	void*               Data;
+	struct input_state* Input; // The input state the app wants the platform layer to use. Can be NULL
+	b32                 IsRunning;
+	b32                 WaitEvents;
+	i32                 ExitCode;
+};
+
+END_API
+
+#endif // LEL_APPLICATION_INCLUDED

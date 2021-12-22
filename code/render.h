@@ -1,0 +1,180 @@
+#ifndef LEL_RENDER_INCLUDED
+#define LEL_RENDER_INCLUDED
+
+#include "global.h"
+
+BEGIN_API
+
+/*
+ * Render resources
+ */
+
+typedef u64 render_handle;
+
+#define INVALID_RENDER_HANDLE 0
+
+ENUM(render_storage_hint, u32){
+	RenderStorage_Static,
+	RenderStorage_Dynamic
+};
+
+// Index buffer
+
+ENUM(index_buffer_type, u32){
+	IndexBuffer_U16,
+	IndexBuffer_U32
+};
+
+struct index_buffer;
+
+#define INDEX_BUFFER_GET_DATA(name) void CDECL name(struct index_buffer* Buffer, void* Dest)
+typedef INDEX_BUFFER_GET_DATA(index_buffer_get_data);
+
+struct index_buffer{
+	render_handle          Handle;
+	render_storage_hint    Storage;
+	u32                    Revision;
+	void*                  Data;
+	index_buffer_type      Type;
+	mem_size               Size;
+	index_buffer_get_data* GetData;
+};
+
+// Vertex buffer
+
+ENUM(vertex_component_type, u32){
+	VertexComponent_Position,     // vec3
+	VertexComponent_Normal,       // vec3
+	VertexComponent_Color,        // rgba_color
+	VertexComponent_TexCoord2D_0, // vec2
+	VertexComponent_TexCoord2D_1,
+	VertexComponent_TexCoord2D_2,
+	VertexComponent_TexCoord2D_3,
+	VertexComponent_TexCoord3D_0, // vec3
+	VertexComponent_TexCoord3D_1,
+	VertexComponent_TexCoord3D_2,
+	VertexComponent_TexCoord3D_3,
+	MAX_VERTEX_COMPONENTS
+};
+
+#define MAX_VERTEX_BUFFERS 8
+
+struct vertex_buffer;
+
+#define VERTEX_BUFFER_GET_DATA(name) void CALL name(struct vertex_buffer* Buffer, void* Dest)
+typedef VERTEX_BUFFER_GET_DATA(vertex_buffer_get_data);
+
+struct vertex_buffer{
+	render_handle           Handle;
+	render_storage_hint     Storage;
+	u32                     Revision;
+	u32                     Stride;
+	mem_size                Size;
+	void*                   Data;
+	vertex_buffer_get_data* GetData;
+};
+
+struct vertex_component{
+	vertex_component_type Type;
+	u32                   Offset;
+	u32                   BufferIndex;
+};
+
+struct vertex_buffer_desc{
+	render_handle           Handle;
+	u32                     BufferCount;
+	u32                     ComponentCount;
+	struct vertex_component Components[MAX_VERTEX_COMPONENTS];
+};
+
+/*
+ * Render interface
+ */
+
+struct platform_interface;
+struct renderer_data;
+
+#define RENDERER_INITIALIZE(name) b8 CALL name(struct renderer_data* Renderer, void* PlatformWindow, const struct platform_interface* Platform)
+typedef RENDERER_INITIALIZE(renderer_initialize);
+
+#define RENDERER_SHUTDOWN(name) void CALL name(struct renderer_data* Renderer)
+typedef RENDERER_SHUTDOWN(renderer_shutdown);
+
+#define RENDERER_BEGIN_FRAME(name) b8 CALL name(struct renderer_data* Renderer)
+typedef RENDERER_BEGIN_FRAME(renderer_begin_frame);
+
+#define RENDERER_END_FRAME(name) void CALL name(struct renderer_data* Renderer)
+typedef RENDERER_END_FRAME(renderer_end_frame);
+
+#define RENDERER_PRESENT(name) void CALL name(struct renderer_data* Renderer)
+typedef RENDERER_PRESENT(renderer_present);
+
+ENUM(fullscreen_mode, u32){
+	Fullscreen_None,
+	Fullscreen_Borderless,
+	Fullscreen_Exclusive
+};
+
+#define RENDERER_GET_FULLSCREEN_MODE(name) fullscreen_mode CALL name(struct renderer_data* Renderer)
+typedef RENDERER_GET_FULLSCREEN_MODE(renderer_get_fullscreen_mode);
+
+#define RENDERER_SET_FULLSCREEN_MODE(name) void CALL name(struct renderer_data* Renderer, fullscreen_mode Mode)
+typedef RENDERER_SET_FULLSCREEN_MODE(renderer_set_fullscreen_mode);
+
+#define RENDERER_RESOLUTION(name) void CALL name(struct renderer_data* Renderer, u32* Width, u32* Height)
+typedef RENDERER_RESOLUTION(renderer_resolution);
+
+#define RENDERER_FLUSH_RESOURCES(name) void CALL name(struct renderer_data* Renderer)
+typedef RENDERER_FLUSH_RESOURCES(renderer_flush_resources);
+
+#define RENDERER_CLEAR(name) void CALL name(struct renderer_data* Renderer, b8 ClearColor, struct rgba_color Color, b8 ClearDepth, float Depth, b8 ClearStencil, u8 Stencil)
+typedef RENDERER_CLEAR(renderer_clear);
+
+#define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct renderer_data* Renderer, struct index_buffer* IndexBuffer)
+typedef RENDERER_SET_INDEX_BUFFER(renderer_set_index_buffer);
+
+#define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct renderer_data* Renderer, struct vertex_buffer_desc* Desc, struct vertex_buffer** VertexBuffers)
+typedef RENDERER_SET_VERTEX_BUFFERS(renderer_set_vertex_buffers);
+
+ENUM(render_primitive, u32){
+	Render_Points,
+	Render_Lines,
+	Render_LineStrip,
+	Render_Triangles,
+	Render_TriangleStrip
+};
+
+#define RENDERER_DRAW(name) void CALL name(struct renderer_data* Renderer, render_primitive Primitive, u32 Count)
+typedef RENDERER_DRAW(renderer_draw);
+
+#define RENDERER_DRAW_INDEXED(name) void CALL name(struct renderer_data* Renderer, render_primitive Primitive, u32 IndexCount, u32 FirstIndex)
+typedef RENDERER_DRAW_INDEXED(renderer_draw_indexed);
+
+struct render_interface{
+	renderer_initialize*          Initialize;
+	renderer_shutdown*            Shutdown;
+	renderer_begin_frame*         BeginFrame;
+	renderer_end_frame*           EndFrame;
+	renderer_present*             Present;
+	renderer_get_fullscreen_mode* FullscreenMode;
+	renderer_set_fullscreen_mode* SetFullscreenMode;
+	renderer_resolution*          Resolution;
+	renderer_flush_resources*     FlushResources;
+	renderer_clear*               Clear;
+	renderer_set_index_buffer*    SetIndexBuffer;
+	renderer_set_vertex_buffers*  SetVertexBuffers;
+	renderer_draw*                Draw;
+	renderer_draw_indexed*        DrawIndexed;
+};
+
+#define INITIALIZE_RENDER_INTERFACE(name) void CDECL name(struct render_interface* Interface)
+typedef INITIALIZE_RENDER_INTERFACE(initialize_render_interface);
+
+struct renderer_data{
+	void*                   Data;
+	struct render_interface Impl;
+};
+
+END_API
+
+#endif // LEL_RENDER_INCLUDED
