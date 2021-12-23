@@ -802,25 +802,52 @@ static b8 InitializeWin32PlatformLayer(void){
 		return false;
 
 	HMODULE Shell32 = LoadLibraryW(L"Shell32.dll");
-	HMODULE Ole32 = LoadLibraryW(L"Ole32.dll");
 
-	if(!Shell32 || !Ole32)
+	if(!Shell32)
 		return false;
 
 	typedef HRESULT(WINAPI*sh_get_known_folder_path)(const GUID*, DWORD, HANDLE, wchar_t**);
 	sh_get_known_folder_path SHGetKnownFolderPath = (sh_get_known_folder_path)GetProcAddress(Shell32, "SHGetKnownFolderPath");
 	typedef void(WINAPI*co_task_mem_free)(void*);
-	co_task_mem_free CoTaskMemFree = (co_task_mem_free)GetProcAddress(Ole32, "CoTaskMemFree");
+	co_task_mem_free CoTaskMemFree = NULL;
+	HMODULE Ole32 = NULL;
+	typedef HRESULT(WINAPI*sh_get_folder_pathw)(HWND, int, HANDLE, DWORD, wchar_t*);
+	sh_get_folder_pathw SHGetFolderPathW = NULL;
 
-	if(!SHGetKnownFolderPath || !CoTaskMemFree)
-		return false;
+	if(SHGetKnownFolderPath){
+		Ole32 = LoadLibraryW(L"Ole32.dll");
 
+		if(!Ole32)
+			return false;
+
+		CoTaskMemFree = (co_task_mem_free)GetProcAddress(Ole32, "CoTaskMemFree");
+
+		if(!CoTaskMemFree)
+			return false;
+	}else{
+		SHGetFolderPathW = (sh_get_folder_pathw)GetProcAddress(Shell32, "SHGetFolderPathW");
+
+		if(!SHGetFolderPathW)
+			return false;
+	}
+
+	wchar_t PathBuffer[MAX_PATH];
 	wchar_t* TempPath;
 	mem_size PathLength;
 	mem_size AppNameLength = WideStringLength(AppNameW);
-	const GUID FOLDERID_LocalAppData = {0xF1B32785, 0x6FBA, 0x4FCF, {0x9D, 0x55, 0x7B, 0x8E, 0x7F, 0x15, 0x70, 0x91}};
 
-	SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &TempPath);
+	if(SHGetKnownFolderPath){
+		const GUID FOLDERID_LocalAppData = {0xF1B32785, 0x6FBA, 0x4FCF, {0x9D, 0x55, 0x7B, 0x8E, 0x7F, 0x15, 0x70, 0x91}};
+
+		if(SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &TempPath) != 0)
+			return false;
+	}else{
+		if(SHGetFolderPathW(NULL, 0x1C, NULL, 0, PathBuffer) != 0)
+			return false;
+
+		TempPath = PathBuffer;
+	}
+
 	PathLength = WideStringLength(TempPath);
 
 	if(PathLength + AppNameLength + 2 >= ARRAY_SIZE(UserDirectory))
@@ -832,11 +859,23 @@ static b8 InitializeWin32PlatformLayer(void){
 	CopyMemory(UserDirectory + PathLength, AppNameW, AppNameLength * sizeof(wchar_t));
 	PathLength += AppNameLength;
 	UserDirectory[PathLength] = L'\\';
-	CoTaskMemFree(TempPath);
 
-	const GUID FOLDERID_SavedGames = {0x4c5c32ff, 0xbb9d, 0x43b0, {0xb5, 0xb4, 0x2d, 0x72, 0xe5, 0x4e, 0xaa, 0xa4}};
+	if(TempPath != PathBuffer){
+		ASSERT(CoTaskMemFree);
+		CoTaskMemFree(TempPath);
+	}
 
-	SHGetKnownFolderPath(&FOLDERID_SavedGames, 0, NULL, &TempPath);
+	if(SHGetKnownFolderPath){
+		const GUID FOLDERID_SavedGames = {0x4c5c32ff, 0xbb9d, 0x43b0, {0xb5, 0xb4, 0x2d, 0x72, 0xe5, 0x4e, 0xaa, 0xa4}};
+
+		SHGetKnownFolderPath(&FOLDERID_SavedGames, 0, NULL, &TempPath);
+	}else{
+		if(SHGetFolderPathW(NULL, 0x5, NULL,50, PathBuffer) != 0)
+			return false;
+
+		TempPath = PathBuffer;
+	}
+
 	PathLength = WideStringLength(TempPath);
 
 	if(PathLength + AppNameLength + 2 >= ARRAY_SIZE(SaveDirectory))
@@ -848,10 +887,16 @@ static b8 InitializeWin32PlatformLayer(void){
 	CopyMemory(SaveDirectory + PathLength, AppNameW, AppNameLength * sizeof(wchar_t));
 	PathLength += AppNameLength;
 	SaveDirectory[PathLength] = L'\\';
-	CoTaskMemFree(TempPath);
+
+	if(TempPath != PathBuffer){
+		ASSERT(CoTaskMemFree);
+		CoTaskMemFree(TempPath);
+	}
 
 	FreeLibrary(Shell32);
-	FreeLibrary(Ole32);
+
+	if(Ole32)
+		FreeLibrary(Ole32);
 
 	DWORD TempLen = GetTempPathW(ARRAY_SIZE(TempDirectory), TempDirectory);
 
