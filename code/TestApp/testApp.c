@@ -1,8 +1,36 @@
 #include "../lel.h"
 
+static VERTEX_BUFFER_GET_DATA(GetTestVertexData){
+	CopyMemory(Dest, Buffer->Data, Buffer->Size);
+}
+
+struct test_vertex{
+	struct vec3       Position;
+	struct rgba_color Color;
+};
+
+static struct test_vertex TestVertexData[] = {
+	{{0.0f, 0.5f, 0.0f}, {255, 0, 0, 255}},
+	{{-0.5f, -0.5f, 0.0f}, {0, 255, 0, 255}},
+	{{0.5f, -0.5f, 0.0f}, {0, 0, 255, 255}}
+};
+
+static u16 IndexBufferData[] = {
+	0, 1, 2
+};
+
+static INDEX_BUFFER_GET_DATA(GetTestIndexData){
+	CopyMemory(Dest, Buffer->Data, Buffer->Size);
+}
+
 struct test_app{
 	const struct platform_interface* Platform;
 	struct input_state               Input;
+	struct input_state               PrevInput;
+	b32                              IsFullscreen;
+	struct vertex_buffer             TestVertexBuffer;
+	struct vertex_buffer_desc        TestVertexBufferDesc;
+	struct index_buffer              TestIndexBuffer;
 };
 
 static APPLICATION_INITIALIZE(TestAppInitialize){
@@ -23,107 +51,83 @@ static APPLICATION_INITIALIZE(TestAppInitialize){
 		App->Input = &AppData->Input;
 		App->Data = AppData;
 
+		AppData->TestVertexBuffer = (struct vertex_buffer){
+			INVALID_RENDER_HANDLE,
+			RenderStorage_Static,
+			0,
+			sizeof(struct test_vertex),
+			sizeof(TestVertexData),
+			TestVertexData,
+			GetTestVertexData
+		};
+
+		AppData->TestVertexBufferDesc = (struct vertex_buffer_desc){
+			INVALID_RENDER_HANDLE,
+			1,
+			2,
+			{
+				{VertexComponent_Position, OFFSETOF(struct test_vertex, Position), 0},
+				{VertexComponent_Color, OFFSETOF(struct test_vertex, Color), 0}
+			}
+		};
+
+		AppData->TestIndexBuffer = (struct index_buffer){
+			INVALID_RENDER_HANDLE,
+			RenderStorage_Static,
+			0,
+			IndexBufferData,
+			IndexBuffer_U16,
+			sizeof(IndexBufferData),
+			GetTestIndexData
+		};
+
 		return true;
 	}
 
 	return false;
 }
 
-static VERTEX_BUFFER_GET_DATA(GetTestVertexData){
-	CopyMemory(Dest, Buffer->Data, Buffer->Size);
-}
-
-struct test_vertex{
-	struct vec3       Position;
-	struct rgba_color Color;
-};
-
-static struct test_vertex TestVertexData[] = {
-	{{0.0f, 0.5f, 0.0f}, {255, 0, 0, 255}},
-	{{-0.5f, -0.5f, 0.0f}, {0, 255, 0, 255}},
-	{{0.5f, -0.5f, 0.0f}, {0, 0, 255, 255}}
-};
-
-static struct vertex_buffer TestVertexBuffer = {
-	INVALID_RENDER_HANDLE,
-	RenderStorage_Static,
-	0,
-	sizeof(struct test_vertex),
-	sizeof(TestVertexData),
-	TestVertexData,
-	GetTestVertexData
-};
-
-static struct vertex_buffer_desc BufferDesc = {
-	INVALID_RENDER_HANDLE,
-	1,
-	2,
-	{
-		{VertexComponent_Position, OFFSETOF(struct test_vertex, Position), 0},
-		{VertexComponent_Color, OFFSETOF(struct test_vertex, Color), 0}
-	}
-};
-
-static u16 IndexBufferData[] = {
-	0, 1, 2
-};
-
-static INDEX_BUFFER_GET_DATA(GetTestIndexData){
-	CopyMemory(Dest, Buffer->Data, Buffer->Size);
-}
-
-static struct index_buffer TestIndexBuffer = {
-	INVALID_RENDER_HANDLE,
-	RenderStorage_Static,
-	0,
-	IndexBufferData,
-	IndexBuffer_U16,
-	sizeof(IndexBufferData),
-	GetTestIndexData
-};
-
 static APPLICATION_UPDATE(TestAppUpdate){
-	static struct input_state PrevInput;
-	static b8 IsFullscreen = false;
+	struct test_app* TestApp = App->Data;
 
 	if(App->Input && App->Input->Keys[Key_Escape])
 		App->IsRunning = false;
 
 	if(Renderer){
-		if(!PrevInput.Keys[Key_F11] && App->Input->Keys[Key_F11]){
-			Renderer->Impl.SetFullscreenMode(Renderer, IsFullscreen ? Fullscreen_None : Fullscreen_Borderless);
-			IsFullscreen = !IsFullscreen;
+		if(!TestApp->PrevInput.Keys[Key_F11] && App->Input->Keys[Key_F11]){
+			Renderer->Impl.SetFullscreenMode(Renderer, TestApp->IsFullscreen ? Fullscreen_None : Fullscreen_Borderless);
+			TestApp->IsFullscreen = !TestApp->IsFullscreen;
 		}
 
 		struct rgba_color ClearColor;
 
-		ClearColor.R = IsFullscreen ? 255 : 0;
+		ClearColor.R = TestApp->IsFullscreen ? 255 : 0;
 		ClearColor.G = 64;
 		ClearColor.B = 64;
 		ClearColor.A = 255;
 
 		Renderer->Impl.Clear(Renderer, true, ClearColor, true, 1.0f, false, 0);
 		struct vertex_buffer* VertexBuffers[] = {
-			&TestVertexBuffer,
+			&TestApp->TestVertexBuffer,
 		};
-		Renderer->Impl.SetVertexBuffers(Renderer, &BufferDesc, VertexBuffers);
-		Renderer->Impl.SetIndexBuffer(Renderer, &TestIndexBuffer);
+		Renderer->Impl.SetVertexBuffers(Renderer, &TestApp->TestVertexBufferDesc, VertexBuffers);
+		Renderer->Impl.SetIndexBuffer(Renderer, &TestApp->TestIndexBuffer);
 		//Renderer->Impl.DrawIndexed(Renderer, Render_Triangles, 3, 0);
 		Renderer->Impl.Draw(Renderer, Render_Triangles, 1);
 
-		if(!PrevInput.Keys[Key_Tab] && App->Input->Keys[Key_Tab])
+		if(!TestApp->PrevInput.Keys[Key_Tab] && App->Input->Keys[Key_Tab])
 			Renderer->Impl.FlushResources(Renderer);
 
-		if(!PrevInput.Keys[Key_Space] && App->Input->Keys[Key_Space]){
+		if(!TestApp->PrevInput.Keys[Key_Space] && App->Input->Keys[Key_Space]){
 			TestVertexData[0].Color.G += 25;
-			++TestVertexBuffer.Revision;
+			++TestApp->TestVertexBuffer.Revision;
 		}
 	}
 
 	if(App->Input)
-		CopyMemory(&PrevInput, App->Input, sizeof(struct input_state));
+		CopyMemory(&TestApp->PrevInput, App->Input, sizeof(struct input_state));
 
-	((struct test_app*)App->Data)->Platform->Sleep(32);
+	TestApp->Platform->Sleep(32);
 }
 
 static APPLICATION_SHUTDOWN(TestAppShutdown){
