@@ -55,16 +55,16 @@
 
 // Architecture detection
 
-#define ARCH_x86    0
-#define ARCH_x86_64 0
+#define ARCH_X86    0
+#define ARCH_X86_64 0
 
 #if defined(_M_IX86) || defined(__i386__)
-	#undef ARCH_x86
-	#define ARCH_x86 1
+	#undef ARCH_X86
+	#define ARCH_X86 1
 	#define POINTER_SIZE 4
 #elif defined(_M_X64) || defined(__amd64__)
-	#undef ARCH_x86_64
-	#define ARCH_x86_64 1
+	#undef ARCH_X86_64
+	#define ARCH_X86_64 1
 	#define POINTER_SIZE 8
 #else
 	#error Unsupported target architecture or missing preprocessor define
@@ -77,7 +77,7 @@
 	#define IMPORT __declspec(dllimport)
 
 	#if !defined(CALL) && !defined(VARARGS_CALL)
-		#if ARCH_x86
+		#if ARCH_X86
 			#define STDCALL __stdcall
 			#define CDECL __cdecl
 			#define CALL __stdcall
@@ -357,11 +357,19 @@ typedef void(CDECL*void_func)(void);
 	#endif
 #endif
 
-#if COMPILER_MSVC && defined(NO_CRT)
 // Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared
+#if COMPILER_MSVC && defined(NO_CRT)
 void* CDECL memset(void* Dest, int Fill, mem_size Size);
+#pragma intrinsic(memset)
 void* CDECL memcpy(void* Dest, const void* Src, mem_size Size);
+#pragma intrinsic(memcpy)
 void* CDECL memmove(void* Dest, const void* Src, mem_size Size);
+#pragma intrinsic(memmove)
+
+#define CopyMemory(dest, src, size) memcpy(dest, src, size)
+#define MoveMemory(dest, src, size) memmove(dest, src, size)
+#define ZeroMemory(dest, size) memset(dest, 0, size)
+#define FillMemory(dest, size, fill) memset(dest, fill, size)
 #endif
 
 #endif // LEL_GLOBAL_INCLUDED

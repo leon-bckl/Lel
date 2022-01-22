@@ -68,6 +68,8 @@ typedef HANDLE             HCURSOR;
 typedef HANDLE             HBRUSH;
 typedef HANDLE             HKL;
 typedef HANDLE             HRAWINPUT;
+typedef HANDLE             HDC;
+typedef HANDLE             HGLRC;
 
 typedef union{
 	struct{
@@ -125,6 +127,7 @@ typedef struct{
  * Kernel32
  */
 
+typedef int(WINAPI*PROC)(void);
 typedef int(WINAPI*FARPROC)(void);
 
 DLLIMPORT __declspec(noreturn) void WINAPI ExitProcess(UINT uExitCode);
@@ -655,6 +658,7 @@ typedef struct {
 	WIN32_FUNC(SetWindowPos, BOOL, (HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags)) \
 	WIN32_FUNC(IsZoomed, BOOL, (HWND hWnd)) \
 	WIN32_FUNC(GetWindowRect, BOOL, (HWND hWnd, RECT* lpRect)) \
+	WIN32_FUNC(GetDC, HDC, (HWND hWnd)) \
 	WIN32_FUNC(GetKeyboardLayout, HKL, (DWORD idThread)) \
 	WIN32_FUNC(LoadKeyboardLayoutW, HKL, (const wchar_t* pwszKLID, UINT Flags)) \
 	WIN32_FUNC(ActivateKeyboardLayout, HKL, (HKL hkl, UINT Flags)) \
@@ -667,6 +671,51 @@ typedef struct {
 #ifdef __cplusplus
 }
 #endif
+
+/*
+ * Gdi32
+ */
+
+#define PFD_DRAW_TO_WINDOW 0x00000004
+#define PFD_SUPPORT_OPENGL 0x00000020
+#define PFD_DOUBLEBUFFER   0x00000001
+#define PFD_DEPTH_DONTCARE 0x20000000
+
+#define PFD_TYPE_RGBA 0
+
+typedef struct{
+	WORD  nSize;
+	WORD  nVersion;
+	DWORD dwFlags;
+	BYTE  iPixelType;
+	BYTE  cColorBits;
+	BYTE  cRedBits;
+	BYTE  cRedShift;
+	BYTE  cGreenBits;
+	BYTE  cGreenShift;
+	BYTE  cBlueBits;
+	BYTE  cBlueShift;
+	BYTE  cAlphaBits;
+	BYTE  cAlphaShift;
+	BYTE  cAccumBits;
+	BYTE  cAccumRedBits;
+	BYTE  cAccumGreenBits;
+	BYTE  cAccumBlueBits;
+	BYTE  cAccumAlphaBits;
+	BYTE  cDepthBits;
+	BYTE  cStencilBits;
+	BYTE  cAuxBuffers;
+	BYTE  iLayerType;
+	BYTE  bReserved;
+	DWORD dwLayerMask;
+	DWORD dwVisibleMask;
+	DWORD dwDamageMask;
+} PIXELFORMATDESCRIPTOR;
+
+#define GDI32_FUNCS \
+	WIN32_FUNC(ChoosePixelFormat, int, (HDC hdc, const PIXELFORMATDESCRIPTOR* ppfd)) \
+	WIN32_FUNC(SetPixelFormat, BOOL, (HDC hdc, int format, const PIXELFORMATDESCRIPTOR* ppfd)) \
+	WIN32_FUNC(SwapBuffers, BOOL, (HDC hdc))
 
 #ifdef _MSC_VER
 	#pragma warning(pop)

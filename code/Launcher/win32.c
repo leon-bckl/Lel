@@ -367,7 +367,6 @@ static HWND CreateWindow(const char* Title, u32 Width, u32 Height, b32 Maximize,
 
 	if(!WindowClassRegistered){
 		// Register main window class
-
 		WNDCLASSEXW WindowClass;
 		HINSTANCE ExecutableInstance = GetModuleHandleW(NULL);
 
@@ -1218,7 +1217,7 @@ int main(int argc, char** argv){
 		LoadUser32Functions();
 
 		struct renderer_data Renderer = {0};
-		struct module_info RenderModule = {.Name = STR_LIT("LelD3D11.dll")};
+		struct module_info RenderModule = {.Name = STR_LIT("LelOpenGL.dll")};
 		struct window_user_data WindowData = {.App = &App, .Renderer = &Renderer};
 		HWND MainWindow = CreateWindow(APP_DISPLAY_NAME, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
 
@@ -1267,3 +1266,7 @@ int main(int argc, char** argv){
 #include "../platform.c"
 #include "../string.c"
 #endif
+
+// Force use of dedicated gpu
+EXPORT DWORD NvOptimusEnablement = 1;
+EXPORT DWORD AmdPowerXpressRequestHighPerformance = 1;

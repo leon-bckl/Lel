@@ -302,21 +302,24 @@ static RENDERER_INITIALIZE(LelGfxInitialize){
 	InitializeDynamicCommitArena(&LelGfx->ResourceMem, RESOURCE_MEMORY, Platform);
 	InitializeHeap(&LelGfx->ResourceHeap, &LelGfx->ResourceMem, RESOURCE_MEMORY, 0);
 
+	LelGfx->InputLayouts[0].Handle.Revision = U32_MAX; // Set initial revision to U32_MAX to invalidate all zero handles
+
 	for(u32 i = 0; i < MAX_CACHED_INPUT_LAYOUTS; ++i){
 		LelGfx->InputLayouts[i].Handle.Id = i;
-		LelGfx->InputLayouts[i].Handle.Revision = U32_MAX; // Set initial revision to U32_MAX to invalidate all zero handles
 		LelGfx->FreeInputLayouts[i] = i;
 	}
 
+	LelGfx->IndexBuffers[0].Handle.Revision = U32_MAX; // Set initial revision to U32_MAX to invalidate all zero handles
+
 	for(u32 i = 0; i < MAX_CACHED_INDEX_BUFFERS; ++i){
 		LelGfx->IndexBuffers[i].Handle.Id = i;
-		LelGfx->IndexBuffers[i].Handle.Revision = U32_MAX; // Set initial revision to U32_MAX to invalidate all zero handles
 		LelGfx->FreeIndexBuffers[i] = i;
 	}
 
+	LelGfx->VertexBuffers[0].Handle.Revision = U32_MAX; // Set initial revision to U32_MAX to invalidate all zero handles
+
 	for(u32 i = 0; i < MAX_CACHED_VERTEX_BUFFERS; ++i){
 		LelGfx->VertexBuffers[i].Handle.Id = i;
-		LelGfx->VertexBuffers[i].Handle.Revision = U32_MAX; // Set initial revision to U32_MAX to invalidate all zero handles
 		LelGfx->FreeVertexBuffers[i] = i;
 	}
 
@@ -448,7 +451,7 @@ static RENDERER_DRAW(LelGfxDraw){
 		break;
 	case Render_Triangles:
 		{
-			for(u32 i = 0; i < Count; ++i){
+			for(u32 i = 0; i < VertexCount / 3; ++i){
 				DrawTriangle(LelGfx, *(struct vec3*)Pos, *(struct vec3*)(Pos + PosStride), *(struct vec3*)(Pos + PosStride * 2));
 				Pos += PosStride * 3;
 			}
@@ -460,9 +463,6 @@ static RENDERER_DRAW(LelGfxDraw){
 	default:
 		ASSERT(!"Invalid render primitive");
 	}
-
-	UNUSED(Primitive);
-	UNUSED(Count);
 }
 
 static RENDERER_DRAW_INDEXED(LelGfxDrawIndexed){
@@ -473,7 +473,6 @@ static RENDERER_DRAW_INDEXED(LelGfxDrawIndexed){
 
 	UNUSED(Primitive);
 	UNUSED(IndexCount);
-	UNUSED(FirstIndex);
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){

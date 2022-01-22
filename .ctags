@@ -2,3 +2,4 @@
 --exclude=.git
 --exclude=build
 --c-kinds=+pf
+-I

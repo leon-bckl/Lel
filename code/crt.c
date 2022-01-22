@@ -1,7 +1,7 @@
 #include "global.h"
 
 #if PLATFORM_WINDOWS
-	#if COMPILER_MSVC && ARCH_x86
+	#if COMPILER_MSVC && ARCH_X86
 		#error 32 bit build needs CRT
 	#endif
 
@@ -44,7 +44,7 @@
 			return Dest;
 
 		if((byte*)Dest >= (byte*)Src + Size || Dest > Src){
-			CopyMemory(Dest, Src, Size);
+			memcpy(Dest, Src, Size);
 		}else{
 			while(Size){
 				--Size;

@@ -30,6 +30,10 @@ struct memory_arena{
 	arena_type                       Type;         // Type determines how the arena manages it's memory
 };
 
+INLINE struct memory_block* GetArenaCurrentBlock(struct memory_arena* Arena){
+	return Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
+}
+
 void          InitializeStaticArena(struct memory_arena* Arena, void* Mem, mem_size Size);
 void          InitializeDynamicArena(struct memory_arena* Arena, mem_size InitialBlockSize, const struct platform_interface* Platform);
 void          InitializeDynamicCommitArena(struct memory_arena* Arena, mem_size TotalSize, const struct platform_interface* Platform);
@@ -41,13 +45,13 @@ struct string PushStringf(struct memory_arena* Arena, const char* Fmt, ...);
 #endif
 
 INLINE void* PushBytes(struct memory_arena* Arena, mem_size Size){
-	struct memory_block* Block = Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
+	struct memory_block* Block = GetArenaCurrentBlock(Arena);
 
 	if(Block->Committed - Block->Used < Size){
 		if(!ExpandArena(Arena, Size, 1))
 			return NULL;
 
-		Block = Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
+		Block = GetArenaCurrentBlock(Arena);
 	}
 
 	void* Result = (u8*)Block->Memory + Block->Used;
@@ -60,9 +64,9 @@ INLINE void* PushBytes(struct memory_arena* Arena, mem_size Size){
 INLINE void* PushBytesAligned(struct memory_arena* Arena, mem_size Size, u32 Alignment){
 	ASSERT(IS_POW2(Alignment));
 
-	struct memory_block* Block = Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
+	struct memory_block* Block = GetArenaCurrentBlock(Arena);
 	b8* Ptr = (u8*)Block->Memory + Block->Used;
-	mem_size AlignmentOffset = ALIGN_POW2((uint_ptr)Ptr, Alignment) - (uint_ptr)Ptr;
+	mem_size AlignmentOffset = ALIGN_POW2((uint_ptr)Ptr, (uint_ptr)Alignment) - (uint_ptr)Ptr;
 
 	Size += AlignmentOffset;
 
@@ -70,16 +74,16 @@ INLINE void* PushBytesAligned(struct memory_arena* Arena, mem_size Size, u32 Ali
 		if(!ExpandArena(Arena, Size, Alignment))
 			return NULL;
 
-		Block = Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
+		Block = GetArenaCurrentBlock(Arena);
 		Ptr = (u8*)Block->Memory + Block->Used;
-		AlignmentOffset = ALIGN_POW2((uint_ptr)Ptr, Alignment) - (uint_ptr)Ptr;
+		AlignmentOffset = ALIGN_POW2((uint_ptr)Ptr, (uint_ptr)Alignment) - (uint_ptr)Ptr;
 	}
 
 	void* Result = (u8*)Block->Memory + Block->Used + AlignmentOffset;
 
 	Block->Used += Size;
 
-	ASSERT((uint_ptr)Result & (Alignment - 1));
+	ASSERT(((uint_ptr)Result & ((uint_ptr)Alignment - 1)) == 0);
 
 	return Result;
 }
@@ -122,6 +126,22 @@ void  FreeHeapMemory(struct memory_heap*, void* Ptr);
 void* AllocateMaxHeapMemory(struct memory_heap* Heap, mem_size* Size);
 
 // Helper functions
+
+#ifndef NO_CRT
+#include <string.h>
+#ifndef CopyMemory
+	#define CopyMemory(dest, src, size) memcpy(dest, src, size)
+#endif
+#ifndef MoveMemory
+	#define MoveMemory(dest, src, size) memmove(dest, src, size)
+#endif
+#ifndef ZeroMemory
+	#define ZeroMemory(dest, size) memset(dest, 0, size)
+#endif
+#ifndef FillMemory
+	#define FillMemory(dest, size, fill) memset(dest, fill, size)
+#endif
+#endif
 
 #ifndef CopyMemory
 INLINE void CopyMemory(void* Dest, const void* Src, mem_size Size){
@@ -176,7 +196,6 @@ INLINE void FillMemory(void* Dest, mem_size Size, byte Fill){
 	}
 }
 #endif
-
 
 END_API
 

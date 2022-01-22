@@ -37,16 +37,16 @@ if not %ERRORLEVEL% == 0 (
 
 rem Set common compiler flags
 
-set CL_FLAGS=/nologo /Zi /W4 /TC
+set CL_FLAGS=/nologo /W4 /TC
 set LINKER_FLAGS=/NOIMPLIB /INCREMENTAL:NO /SUBSYSTEM:CONSOLE
 set RC_FLAGS=/nologo
 
 rem Check for release or debug build
 
 if /I "%1" == "release" (
-	set CL_FLAGS=%CL_FLAGS% /O2 /DNDEBUG
+	set CL_FLAGS=%CL_FLAGS% /O2iy /DNDEBUG
 ) else (
-	set CL_FLAGS=%CL_FLAGS% /Od /DDEBUG=1
+	set CL_FLAGS=%CL_FLAGS% /Zi /Od /DDEBUG=1
 )
 
 if "%VSCMD_ARG_TGT_ARCH%" == "x64" (
@@ -89,6 +89,10 @@ if "%NO_RENDERER%" == "" (
 	echo Building LelD3D11.dll
 
 	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\LelD3D11.dll" "%CODE_DIR%\LelD3D11\lelD3D11.c" /link /DLL %LINKER_FLAGS% kernel32.lib
+
+	echo Building LelOpenGL.dll
+
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\LelOpenGL.dll" "%CODE_DIR%\LelOpenGL\lelOpenGL.c" /link /DLL %LINKER_FLAGS% kernel32.lib
 )
 
 del /S /Q tmp.lock > NUL 2> NUL

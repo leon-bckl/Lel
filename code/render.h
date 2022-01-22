@@ -144,10 +144,10 @@ ENUM(render_primitive, u32){
 	Render_TriangleStrip
 };
 
-#define RENDERER_DRAW(name) void CALL name(struct renderer_data* Renderer, render_primitive Primitive, u32 Count)
+#define RENDERER_DRAW(name) void CALL name(struct renderer_data* Renderer, render_primitive Primitive, u32 VertexCount)
 typedef RENDERER_DRAW(renderer_draw);
 
-#define RENDERER_DRAW_INDEXED(name) void CALL name(struct renderer_data* Renderer, render_primitive Primitive, u32 IndexCount, u32 FirstIndex)
+#define RENDERER_DRAW_INDEXED(name) void CALL name(struct renderer_data* Renderer, render_primitive Primitive, u32 IndexCount)
 typedef RENDERER_DRAW_INDEXED(renderer_draw_indexed);
 
 struct render_interface{

@@ -161,7 +161,7 @@ void InitializeDynamicCommitArena(struct memory_arena* Arena, mem_size TotalSize
 b8 ExpandArena(struct memory_arena* Arena, mem_size Size, u32 Alignment){
 	ASSERT(IS_POW2(Alignment));
 
-	struct memory_block* Block = Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
+	struct memory_block* Block = GetArenaCurrentBlock(Arena);
 
 	if(Arena->Type == Arena_Dynamic){
 		mem_size BlockSize = Block->Size;
@@ -172,14 +172,14 @@ b8 ExpandArena(struct memory_arena* Arena, mem_size Size, u32 Alignment){
 		Block = AllocateBlock(BlockSize, true, NULL, Arena->Platform);
 		Block->Prev = Arena->CurrentBlock;
 		Arena->CurrentBlock = Block;
-		Block->Used += ALIGN_POW2(Block->Used, Alignment) - Block->Used;
+		Block->Used += ALIGN_POW2(Block->Used, (mem_size)Alignment) - Block->Used;
 	}else if(Arena->Type == Arena_DynamicCommit){
 		mem_size CommitSize = ALIGN_POW2(Size, Arena->Platform->AllocationGranularity);
 
 		if(Block->Committed + CommitSize <= Block->Size){
 			Arena->Platform->CommitMemory((u8*)Block->Memory + Block->Committed, CommitSize);
 			Block->Committed += CommitSize;
-			Block->Used += ALIGN_POW2(Block->Used, Alignment) - Block->Used;
+			Block->Used += ALIGN_POW2(Block->Used, (mem_size)Alignment) - Block->Used;
 		}else{
 			return false;
 		}
@@ -223,7 +223,7 @@ struct string PushString(struct memory_arena* Arena, struct string Str){
 #ifndef NO_CRT
 struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* Fmt, ...){
 	va_list Ap;
-	struct memory_block* Block = Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
+	struct memory_block* Block = GetArenaCurrentBlock(Arena);
 	mem_size MaxLen = Block->Committed - Block->Used;
 	char* Buffer = (char*)Block->Memory + Block->Used;
 	int Len;
@@ -236,7 +236,7 @@ struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* F
 
 	if((mem_size)Len >= MaxLen){
 		Buffer = PushBytes(Arena, (mem_size)Len);
-		Block = Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
+		Block = GetArenaCurrentBlock(Arena);
 		MaxLen = Block->Committed - Block->Used;
 
 		va_start(Ap, Fmt);
@@ -291,12 +291,13 @@ void KeepTemporaryMemory(struct temporary_memory* TempMem){
 void InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, mem_size InitialSize, u32 Flags){
 	ASSERT(InitialSize > ALLOCATION_HEADER_SIZE);
 
+	struct allocation_header* Header = PushBytesAligned(Arena, InitialSize, MAX_ALIGN);
+
 	Heap->Arena = Arena;
-	Heap->FreeList = PushBytesAligned(Arena, InitialSize, MAX_ALIGN);
+	Heap->FreeList = Header;
 	Heap->FreeList->Size = InitialSize - ALLOCATION_HEADER_SIZE;
 	Heap->Last = Heap->FreeList;
 	Heap->Flags = Flags;
-	Arena->CurrentBlock->Used = Arena->CurrentBlock->Committed;
 }
 
 void InitializeStaticHeap(struct memory_heap* Heap, void* Memory, mem_size Size, u32 Flags){
@@ -336,8 +337,11 @@ void* AllocateHeapMemory(struct memory_heap* Heap, mem_size Size){
 		if(!Header)
 			return NULL;
 
-		Heap->Arena->CurrentBlock->Used = Heap->Arena->CurrentBlock->Committed;
-		Header->Size = Heap->Arena->CurrentBlock->Committed - (mem_size)((u8*)Header - (u8*)Heap->Arena->CurrentBlock->Memory) + ALLOCATION_HEADER_SIZE;
+		struct memory_block* Block = GetArenaCurrentBlock(Heap->Arena);
+
+		// FIXME: Should the block really just take all of the available space in the arena?
+		Block->Used = Block->Committed;
+		Header->Size = Block->Committed - (mem_size)((u8*)Header - (u8*)Block->Memory) + ALLOCATION_HEADER_SIZE;
 		Header->NextFree = Heap->FreeList;
 		Heap->FreeList = Header;
 		Heap->Last->Next = Header;

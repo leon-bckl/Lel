@@ -1,5 +1,6 @@
 if has('win32')
-	map <silent> <F4> :wa \| :set makeprg=build.bat \| :make! \| :cwindow <CR>
+	set errorformat+=%f\ :\ error\ %m
+	map <silent> <F4> :wa \| :set makeprg=build.bat \| :make! \| :cwindow <CR><CR>
 	map <F5> :!build\\Launcher.exe <CR>
 elseif has('macunix')
 	map <silent> <F4> :wa \| :set makeprg=./build.sh \| :make! --testapp \| :cwindow <CR>

@@ -1,7 +1,7 @@
 #pragma code_page(65001) // UTF-8
 
 1 VERSIONINFO
-FILEVERSION 0,0,0,0
+FILEVERSION 0,1,0,0
 BEGIN
 	BLOCK "StringFileInfo"
 	BEGIN
@@ -11,7 +11,7 @@ BEGIN
 			VALUE "OriginalFilename", "Launcher.exe"
 			VALUE "ProductVersion", "0.1.0-alpha"
 			VALUE "FileDescription", "Lel Launcher"
-			VALUE "LegalCopyright", "© 2019-2021 Leon Buckel"
+			VALUE "LegalCopyright", "© 2019-2022 Leon Buckel"
 		END
 	END
 	BLOCK "VarFileInfo"
