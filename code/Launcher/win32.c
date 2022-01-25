@@ -44,22 +44,22 @@ struct window_user_data{
 };
 
 static b8 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD BufferSize){
-	if(Path.Size == 0){
+	if(Path.Length == 0){
 		*Buffer = L'\0';
 
 		return true;
-	}else if(Path.Size >= BufferSize){
+	}else if(Path.Length >= BufferSize){
 		DEBUG_PRINTW(L"ConvertToWindowsPath: Buffer size not large enough\n");
 		return false;
 	}
 
-	if(MultiByteToWideChar(CP_UTF8, 0, Path.Data, (int)Path.Size, Buffer, BufferSize)){
+	if(MultiByteToWideChar(CP_UTF8, 0, Path.Data, (int)Path.Length, Buffer, BufferSize)){
 		for(wchar_t* c = Buffer; *c; ++c){
 			if(*c == L'/')
 				*c = L'\\';
 		}
 
-		Buffer[Path.Size] = L'\0';
+		Buffer[Path.Length] = L'\0';
 
 		return true;
 	}
@@ -116,7 +116,7 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 
 	Len += (DWORD)WideStringLength(Buffer + Len);
 
-	if(Len > 0 && Buffer[Len - 1] != '/' && Buffer[Len - 1] != '\\' && FileName.Size > 0 && FileName.Data[0] != '/'){
+	if(Len > 0 && Buffer[Len - 1] != '/' && Buffer[Len - 1] != '\\' && FileName.Length > 0 && FileName.Data[0] != '/'){
 		if(Len >= BufferSize)
 			return false;
 
@@ -211,7 +211,7 @@ static WINDOW_PROC(WindowProc){
 						}
 					}
 
-					if(KeyCode < ARRAY_SIZE(KeysByKeyCode))
+					if(KeyCode < ARRAY_COUNT(KeysByKeyCode))
 						App->Input->Keys[KeysByKeyCode[KeyCode]] = (Keyboard->Flags & RI_KEY_BREAK) == 0;
 				}else if(RawInput.header.dwType == RIM_TYPEMOUSE){
 					const RAWMOUSE* Mouse = &RawInput.data.mouse;
@@ -391,7 +391,7 @@ static HWND CreateWindow(const char* Title, u32 Width, u32 Height, b32 Maximize,
 
 	wchar_t TitleW[64] = {0};
 
-	if(!MultiByteToWideChar(CP_UTF8, 0, Title, -1, TitleW, ARRAY_SIZE(TitleW)))
+	if(!MultiByteToWideChar(CP_UTF8, 0, Title, -1, TitleW, ARRAY_COUNT(TitleW)))
 		return NULL;
 
 	HWND Window = CreateWindowExW(DEBUG ? WS_EX_TOPMOST : 0,
@@ -427,7 +427,7 @@ static HWND CreateWindow(const char* Title, u32 Width, u32 Height, b32 Maximize,
 	RawInput[1].dwFlags = 0;
 	RawInput[1].hwndTarget = Window;
 
-	RegisterRawInputDevices(RawInput, ARRAY_SIZE(RawInput), sizeof(RAWINPUTDEVICE));
+	RegisterRawInputDevices(RawInput, ARRAY_COUNT(RawInput), sizeof(RAWINPUTDEVICE));
 
 	return Window;
 }
@@ -460,7 +460,7 @@ static PLATFORM_FREE_MEMORY(Win32FreeMemory){
 static PLATFORM_CREATE_DIRECTORY(Win32CreateDirectory){
 	wchar_t Path[MAX_PATH_LENGTH];
 
-	if(AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_SIZE(Path))){
+	if(AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_COUNT(Path))){
 		for(wchar_t* p = Path; *p; ++p){
 			while(*p && *p != L'/' && *p != L'\\')
 				++p;
@@ -491,7 +491,7 @@ static PLATFORM_FIND_FILE(Win32FindFile){
 	FileInfo.Prefix = RelativePath;
 	FileInfo.Name = STR_LIT("");
 
-	if(PlatformPathIsAccessible(&FileInfo) && AssemblePath(FileInfo.Directory, FileInfo.Prefix, FileInfo.Name, Path, ARRAY_SIZE(Path))){
+	if(PlatformPathIsAccessible(&FileInfo) && AssemblePath(FileInfo.Directory, FileInfo.Prefix, FileInfo.Name, Path, ARRAY_COUNT(Path))){
 		WIN32_FILE_ATTRIBUTE_DATA Attributes;
 
 		if(GetFileAttributesExW(Path, GetFileExInfoStandard, &Attributes)){
@@ -518,11 +518,11 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	FileInfo.Prefix = Prefix;
 	FileInfo.Name = Pattern;
 
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, Pattern, TempPath, ARRAY_SIZE(TempPath)))
+	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, Pattern, TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
-	CopyMemory(PrefixPath, Prefix.Data, Prefix.Size);
-	CopyMemory(PrefixPath + Prefix.Size, Pattern.Data, Pattern.Size);
+	CopyMemory(PrefixPath, Prefix.Data, Prefix.Length);
+	CopyMemory(PrefixPath + Prefix.Length, Pattern.Data, Pattern.Length);
 
 	WIN32_FIND_DATAW FindData;
 	HANDLE FindHandle = FindFirstFileW(TempPath, &FindData);
@@ -530,13 +530,13 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	if(FindHandle != INVALID_HANDLE_VALUE){
 		char TempFileName[128];
 
-		FileInfo.Prefix = PathWithoutFileName(MakeString(PrefixPath, Prefix.Size + Pattern.Size));
+		FileInfo.Prefix = PathWithoutFileName(MakeString(PrefixPath, Prefix.Length + Pattern.Length));
 
 		do{
 			if((FindData.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0 || FindData.cFileName[0] == L'.')
 				continue;
 
-			if(!WideCharToMultiByte(CP_UTF8, 0, FindData.cFileName, -1, TempFileName, ARRAY_SIZE(TempFileName), NULL, NULL))
+			if(!WideCharToMultiByte(CP_UTF8, 0, FindData.cFileName, -1, TempFileName, ARRAY_COUNT(TempFileName), NULL, NULL))
 				continue;
 
 			FileInfo.Directory = Directory;
@@ -556,12 +556,12 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 static PLATFORM_REAL_PATH(Win32RealPath){
 	wchar_t TempPath[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, TempPath, ARRAY_SIZE(TempPath)))
+	if(!AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, TempPath, ARRAY_COUNT(TempPath)))
 		return false;
 
 	wchar_t RealPath[MAX_PATH_LENGTH];
 
-	if(!GetFullPathNameW(TempPath, ARRAY_SIZE(RealPath), RealPath, NULL))
+	if(!GetFullPathNameW(TempPath, ARRAY_COUNT(RealPath), RealPath, NULL))
 		return false;
 
 	DWORD Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, -1, Buffer, MAX_PATH_LENGTH, NULL, NULL);
@@ -582,7 +582,7 @@ static PLATFORM_OPEN_FILE(Win32OpenFile){
 	if(!PlatformPathIsAccessible(Info))
 		return;
 
-	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_SIZE(Path))){
+	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path))){
 		DWORD Access;
 		DWORD Create;
 
@@ -672,10 +672,10 @@ static PLATFORM_COPY_FILE(Win32CopyFile){
 	wchar_t SrcPath[MAX_PATH_LENGTH];
 	wchar_t DstPath[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, SrcPath, ARRAY_SIZE(SrcPath)))
+	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, SrcPath, ARRAY_COUNT(SrcPath)))
 		return false;
 
-	if(!AssemblePath(DestDir, DestPrefix, DestName, DstPath, ARRAY_SIZE(DstPath)))
+	if(!AssemblePath(DestDir, DestPrefix, DestName, DstPath, ARRAY_COUNT(DstPath)))
 		return false;
 
 	return CopyFileW(SrcPath, DstPath, false) != false;
@@ -684,7 +684,7 @@ static PLATFORM_COPY_FILE(Win32CopyFile){
 static PLATFORM_DELETE_FILE(Win32DeleteFile){
 	wchar_t Path[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_SIZE(Path)))
+	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path)))
 		return false;
 
 	if(Info->IsDirectory)
@@ -703,7 +703,7 @@ static PLATFORM_NANOSECONDS(Win32Nanoseconds){
 
 static PLATFORM_REPORT_ERROR(Win32ReportError){
 	wchar_t MsgW[1024];
-	DWORD MsgLen = MultiByteToWideChar(CP_UTF8, 0, Msg, -1, MsgW, ARRAY_SIZE(MsgW));
+	DWORD MsgLen = MultiByteToWideChar(CP_UTF8, 0, Msg, -1, MsgW, ARRAY_COUNT(MsgW));
 
 	if(MsgLen){
 		DEBUG_PRINTW(MsgW);
@@ -774,7 +774,7 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	// Initialize data and current working directory
 
-	DWORD ModuleNameLength = GetModuleFileNameW(NULL, DataDirectory, ARRAY_SIZE(DataDirectory));
+	DWORD ModuleNameLength = GetModuleFileNameW(NULL, DataDirectory, ARRAY_COUNT(DataDirectory));
 
 	if(ModuleNameLength == 0)
 		return false;
@@ -786,9 +786,9 @@ static b8 InitializeWin32PlatformLayer(void){
 		}
 	}
 
-	DWORD CwdLen = GetCurrentDirectoryW(ARRAY_SIZE(CurrDirectory), CurrDirectory);
+	DWORD CwdLen = GetCurrentDirectoryW(ARRAY_COUNT(CurrDirectory), CurrDirectory);
 
-	if(CwdLen == 0 || CwdLen >= ARRAY_SIZE(CurrDirectory) - 1)
+	if(CwdLen == 0 || CwdLen >= ARRAY_COUNT(CurrDirectory) - 1)
 		return false;
 
 	CurrDirectory[CwdLen] = L'\\';
@@ -797,7 +797,7 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	wchar_t AppNameW[128];
 
-	if(!ConvertToWindowsPath(STR_LIT(APP_SHORT_NAME), AppNameW, ARRAY_SIZE(AppNameW)))
+	if(!ConvertToWindowsPath(STR_LIT(APP_SHORT_NAME), AppNameW, ARRAY_COUNT(AppNameW)))
 		return false;
 
 	HMODULE Shell32 = LoadLibraryW(L"Shell32.dll");
@@ -849,7 +849,7 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	PathLength = WideStringLength(TempPath);
 
-	if(PathLength + AppNameLength + 2 >= ARRAY_SIZE(UserDirectory))
+	if(PathLength + AppNameLength + 2 >= ARRAY_COUNT(UserDirectory))
 		return false;
 
 	CopyMemory(UserDirectory, TempPath, PathLength * sizeof(wchar_t));
@@ -877,7 +877,7 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	PathLength = WideStringLength(TempPath);
 
-	if(PathLength + AppNameLength + 2 >= ARRAY_SIZE(SaveDirectory))
+	if(PathLength + AppNameLength + 2 >= ARRAY_COUNT(SaveDirectory))
 		return false;
 
 	CopyMemory(SaveDirectory, TempPath, PathLength * sizeof(wchar_t));
@@ -897,9 +897,9 @@ static b8 InitializeWin32PlatformLayer(void){
 	if(Ole32)
 		FreeLibrary(Ole32);
 
-	DWORD TempLen = GetTempPathW(ARRAY_SIZE(TempDirectory), TempDirectory);
+	DWORD TempLen = GetTempPathW(ARRAY_COUNT(TempDirectory), TempDirectory);
 
-	if(TempLen + AppNameLength >= ARRAY_SIZE(TempDirectory) - 1)
+	if(TempLen + AppNameLength >= ARRAY_COUNT(TempDirectory) - 1)
 		return false;
 
 	CopyMemory(TempDirectory + TempLen, AppNameW, AppNameLength * sizeof(wchar_t));
@@ -1098,7 +1098,7 @@ static b8 ReloadModule(struct module_info* Module){
 			if(Win32CopyFile(&FileInfo, PlatformDirectory_Temp, DstPath, Module->Name)){
 				wchar_t DllPathBuffer[MAX_PATH];
 
-				if(AssemblePath(PlatformDirectory_Temp, DstPath, Module->Name, DllPathBuffer, ARRAY_SIZE(DllPathBuffer))){
+				if(AssemblePath(PlatformDirectory_Temp, DstPath, Module->Name, DllPathBuffer, ARRAY_COUNT(DllPathBuffer))){
 					Module->Handle = LoadLibraryW(DllPathBuffer);
 
 					if(Module->Handle){

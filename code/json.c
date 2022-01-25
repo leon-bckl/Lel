@@ -57,7 +57,7 @@ struct json_lexer{
 
 static void JsonLexerInitialize(struct json_lexer* Lexer, struct string Text, b32 ParseIdentifiers){
 	Lexer->Pos = Text.Data;
-	Lexer->End = Text.Data + Text.Size;
+	Lexer->End = Text.Data + Text.Length;
 	Lexer->Error = JsonLexer_NoError;
 	Lexer->Line = 1;
 	Lexer->Column = 1;
@@ -133,7 +133,7 @@ static b8 LexerNextToken(struct json_lexer* Lexer, struct json_lexer_token* Toke
 
 	PrevPos = Lexer->Pos;
 	Token->Str.Data = Lexer->Pos;
-	Token->Str.Size = 0;
+	Token->Str.Length = 0;
 	Token->Line = Lexer->Line;
 	Token->Column = Lexer->Column;
 	Token->Type = JsonToken_Invalid;
@@ -257,9 +257,9 @@ static b8 LexerNextToken(struct json_lexer* Lexer, struct json_lexer_token* Toke
 		++Lexer->Pos;
 	}
 
-	Token->Str.Size = (mem_size)(int_ptr)(Lexer->Pos - PrevPos);
+	Token->Str.Length = (mem_size)(int_ptr)(Lexer->Pos - PrevPos);
 
-	ASSERT(Token->Str.Size > 0);
+	ASSERT(Token->Str.Length > 0);
 	ASSERT(Token->Type != JsonToken_Invalid);
 
 	JsonLexerUpdateLineAndColumn(Lexer, PrevPos);
@@ -273,7 +273,7 @@ error:
 	if(Lexer->Error != JsonLexer_UnmatchedMultilineComment && Lexer->Error != JsonLexer_UnmatchedDoubleQuote)
 		JsonLexerUpdateLineAndColumn(Lexer, PrevPos);
 
-	Token->Str.Size = (mem_size)(int_ptr)(Lexer->Pos - PrevPos);
+	Token->Str.Length = (mem_size)(int_ptr)(Lexer->Pos - PrevPos);
 	Token->Type = JsonToken_Invalid;
 
 	return false;
@@ -380,7 +380,7 @@ static void* JsonPushBytes(struct json_parser* Parser, struct memory_arena* Aren
 struct string JsonPushString(struct json_parser* Parser, struct memory_arena* Arena, struct string Str){
 	struct string Result = PushString(Arena, Str);
 
-	if(Result.Size == 0 && Str.Size > 0)
+	if(Result.Length == 0 && Str.Length > 0)
 		JsonSetError(Parser, Parser->Lexer.Line, Parser->Lexer.Column, JsonError_OutOfMemory);
 
 	return Result;
@@ -516,7 +516,7 @@ static b8 ParseJsonObject(struct json_parser* Parser, union json_value* Out, str
 			struct string Key = Parser->CurrentToken.Str;
 
 			++Key.Data;
-			Key.Size -= 2;
+			Key.Length -= 2;
 			JSON_PUSH_STRING(Parser, Arena, Key, (*Property)->Key);
 
 			if(!JsonNextToken(Parser))
@@ -610,14 +610,14 @@ static b8 ParseJsonValue(struct json_parser* Parser, union json_value* Out, stru
 
 			errno = 0;
 
-			if(Parser->CurrentToken.Str.Size >= ARRAY_SIZE(TempBuffer) - 1){
+			if(Parser->CurrentToken.Str.Length >= ARRAY_COUNT(TempBuffer) - 1){
 				Result = false; // Unreasonably large number
 			}else{
 				// Workaround for GCC on windows:
 				// strtold crashes due to a stack overflow if the input string is very large.
 				// This is fixed by only copying the part we care about to a temporary zero terminated buffer.
-				CopyMemory(TempBuffer, Parser->CurrentToken.Str.Data, Parser->CurrentToken.Str.Size);
-				TempBuffer[Parser->CurrentToken.Str.Size] = '\0';
+				CopyMemory(TempBuffer, Parser->CurrentToken.Str.Data, Parser->CurrentToken.Str.Length);
+				TempBuffer[Parser->CurrentToken.Str.Length] = '\0';
 
 				long double Number = strtold(TempBuffer, NULL);
 
@@ -640,7 +640,7 @@ static b8 ParseJsonValue(struct json_parser* Parser, union json_value* Out, stru
 			struct string String = Parser->CurrentToken.Str;
 
 			++String.Data;
-			String.Size -= 2;
+			String.Length -= 2;
 			Out->Type = Json_String;
 			JSON_PUSH_STRING(Parser, Arena, String, Out->String.Value);
 
@@ -668,18 +668,18 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 #define DO_INDENT(num) \
 	for(u32 IndentIndex = 0; IndentIndex < (num); ++IndentIndex) \
 		PushString(Arena, Indent); \
-	UsedSize += (num) * Indent.Size
+	UsedSize += (num) * Indent.Length
 
 #define DO_NEWLINE \
-	if(Indent.Size > 0) \
-		UsedSize += PushString(Arena, STR_LIT("\n")).Size
+	if(Indent.Length > 0) \
+		UsedSize += PushString(Arena, STR_LIT("\n")).Length
 
 	switch(Value->Type){
 	case Json_Null:
-		UsedSize += PushString(Arena, STR_LIT("null")).Size;
+		UsedSize += PushString(Arena, STR_LIT("null")).Length;
 		break;
 	case Json_Bool:
-		UsedSize += PushString(Arena, Value->Bool.Value ? STR_LIT("true") : STR_LIT("false")).Size;
+		UsedSize += PushString(Arena, Value->Bool.Value ? STR_LIT("true") : STR_LIT("false")).Length;
 		break;
 	case Json_Number:
 		{
@@ -689,15 +689,15 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			InitializeStaticArena(&TempArena, TempBuffer, sizeof(TempBuffer));
 
 			struct string Number = PushStringf(&TempArena, "%Lf", Value->Number.Value);
-			mem_size NumberSize = Number.Size;
+			mem_size NumberSize = Number.Length;
 
 			// Strip trailing zeroes behind decimal point
-			for(mem_size i = Number.Size; i > 0; --i){
+			for(mem_size i = Number.Length; i > 0; --i){
 				if(Number.Data[i - 1] == '.'){
-					--Number.Size;
+					--Number.Length;
 					break;
 				}else if(Number.Data[i - 1] == '0'){
-					--Number.Size;
+					--Number.Length;
 				}else{
 					// Prevent stripping when there is no decimal point
 					while(i > 0){
@@ -706,21 +706,21 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 						if(Number.Data[i] == '.')
 							break;
 						else if(i == 0)
-							Number.Size = NumberSize;
+							Number.Length = NumberSize;
 					}
 
 					break;
 				}
 			}
 
-			UsedSize += PushString(Arena, Number).Size;
+			UsedSize += PushString(Arena, Number).Length;
 			break;
 		}
 	case Json_String: // TODO: Escape special characters in string
-		UsedSize += PushStringf(Arena, "\"%.*s\"", EXPAND_STRING(Value->String.Value)).Size;
+		UsedSize += PushStringf(Arena, "\"%.*s\"", EXPAND_STRING(Value->String.Value)).Length;
 		break;
 	case Json_Array:
-		UsedSize += PushString(Arena, STR_LIT("[")).Size;
+		UsedSize += PushString(Arena, STR_LIT("[")).Length;
 
 		for(u32 i = 0; i < Value->Array.Count; ++i){
 			DO_NEWLINE;
@@ -734,7 +734,7 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			UsedSize += Size;
 
 			if(i != Value->Array.Count - 1){
-				UsedSize += PushString(Arena, STR_LIT(",")).Size;
+				UsedSize += PushString(Arena, STR_LIT(",")).Length;
 			}else{
 				DO_NEWLINE;
 				DO_INDENT(NumIndents);
@@ -742,15 +742,15 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			}
 		}
 
-		UsedSize += PushString(Arena, STR_LIT("]")).Size;
+		UsedSize += PushString(Arena, STR_LIT("]")).Length;
 		break;
 	case Json_Object:
-		UsedSize += PushString(Arena, STR_LIT("{")).Size;
+		UsedSize += PushString(Arena, STR_LIT("{")).Length;
 
 		for(u32 i = 0; i < Value->Object.PropertyCount; ++i){
 			DO_NEWLINE;
 			DO_INDENT(NumIndents + 1);
-			UsedSize += PushStringf(Arena, "\"%.*s\":%s", EXPAND_STRING(Value->Object.Properties[i]->Key), Indent.Size > 0 ? " " : "").Size;
+			UsedSize += PushStringf(Arena, "\"%.*s\":%s", EXPAND_STRING(Value->Object.Properties[i]->Key), Indent.Length > 0 ? " " : "").Length;
 
 			mem_size Size = PushJsonValueString(Arena, &Value->Object.Properties[i]->Value, Indent, NumIndents + 1);
 
@@ -760,7 +760,7 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			UsedSize += Size;
 
 			if(i != Value->Object.PropertyCount - 1){
-				UsedSize += PushString(Arena, STR_LIT(",")).Size;
+				UsedSize += PushString(Arena, STR_LIT(",")).Length;
 			}else{
 				DO_NEWLINE;
 				DO_INDENT(NumIndents);
@@ -768,7 +768,7 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			}
 		}
 
-		UsedSize += PushString(Arena, STR_LIT("}")).Size;
+		UsedSize += PushString(Arena, STR_LIT("}")).Length;
 	}
 
 #undef DO_NEWLINE
@@ -870,7 +870,7 @@ union json_value* FindJsonValue(union json_value* Parent, struct string Key){
 				struct string KeyStr = Token.Str;
 
 				++KeyStr.Data;
-				KeyStr.Size -= 2;
+				KeyStr.Length -= 2;
 
 				struct index_hash* Hash = &Value->Object.PropertyHash;
 				union json_value* Temp = NULL;
@@ -922,9 +922,9 @@ struct string JsonToString(struct memory_arena* Arena, const union json_value* J
 	BeginTemporaryMemory(&TempMem, Arena);
 
 	Result = PushString(Arena, STR_LIT(""));
-	Result.Size = PushJsonValueString(Arena, Json, Indent, 0);
+	Result.Length = PushJsonValueString(Arena, Json, Indent, 0);
 
-	if(Result.Size > 0)
+	if(Result.Length > 0)
 		KeepTemporaryMemory(&TempMem);
 	else
 		EndTemporaryMemory(&TempMem);

@@ -6,9 +6,9 @@
 
 b8 gPlatformIsAbsolutePath(struct string Path){
 #if PLATFORM_WINDOWS
-	return Path.Size >= 2 && IsAlpha(Path.Data[0]) && Path.Data[1] == ':';
+	return Path.Length >= 2 && IsAlpha(Path.Data[0]) && Path.Data[1] == ':';
 #elif PLATFORM_APPLE || PLATFORM_LINUX
-	return Path.Size >= 1 && Path.Data[0] == '/';
+	return Path.Length >= 1 && Path.Data[0] == '/';
 #else
 	#error PlatformIsAbsolutePath needs to be implemented
 	return false;
@@ -19,35 +19,35 @@ static int CheckRelativePath(struct string Path){
 	int Level = 0; // Incremented when path advances (A/B) and decremented when path goes backwards (A/..)
 	int MinLevel = 0;
 
-	while(Path.Size > 0){
+	while(Path.Length > 0){
 		// Skip initial path separators
-		while(Path.Size > 0 &&
+		while(Path.Length > 0 &&
 			  (Path.Data[0] == '/'
 #if PLATFORM_WINDOWS
 			  || Path.Data[0] == '\\'
 #endif
 			  )){
 			++Path.Data;
-			--Path.Size;
+			--Path.Length;
 		}
 
 		struct string Segment = MakeString(Path.Data, 0);
 
 		// Find next segment
-		while(Path.Size > 0 &&
+		while(Path.Length > 0 &&
 			  (Path.Data[0] != '/'
 #if PLATFORM_WINDOWS
 			  && Path.Data[0] != '\\'
 #endif
 			  )){
-			++Segment.Size;
+			++Segment.Length;
 			++Path.Data;
-			--Path.Size;
+			--Path.Length;
 		}
 
-		if(Segment.Size == 2 && Segment.Data[0] == '.' && Segment.Data[1] == '.')
+		if(Segment.Length == 2 && Segment.Data[0] == '.' && Segment.Data[1] == '.')
 			--Level;
-		else if(Segment.Size > 0 && (Segment.Size != 1 && Segment.Data[0] != '.'))
+		else if(Segment.Length > 0 && (Segment.Length != 1 && Segment.Data[0] != '.'))
 			++Level;
 
 		MinLevel = MIN(MinLevel, Level);

@@ -2,16 +2,16 @@
 #include "memory.h"
 
 struct string ConcatenateStrings(char* Buffer, struct string S1, struct string S2){
-	MoveMemory(Buffer, S1.Data, S1.Size);
-	CopyMemory(Buffer + S1.Size, S2.Data, S2.Size);
+	MoveMemory(Buffer, S1.Data, S1.Length);
+	CopyMemory(Buffer + S1.Length, S2.Data, S2.Length);
 
-	return MakeString(Buffer, S1.Size + S2.Size);
+	return MakeString(Buffer, S1.Length + S2.Length);
 }
 
 i32 CompareStrings(struct string S1, struct string S2){
 	i32 Result = 0;
 
-	for(mem_size i = 0; i < MIN(S1.Size, S2.Size); ++i){
+	for(mem_size i = 0; i < MIN(S1.Length, S2.Length); ++i){
 		if(S1.Data[i] != S2.Data[i]){
 			Result = S1.Data[i] - S2.Data[i];
 
@@ -20,9 +20,9 @@ i32 CompareStrings(struct string S1, struct string S2){
 	}
 
 	if(Result == 0){
-		if(S1.Size > S2.Size)
+		if(S1.Length > S2.Length)
 			Result = 1;
-		else if(S1.Size > S2.Size)
+		else if(S1.Length > S2.Length)
 			Result = -1;
 	}
 
@@ -32,7 +32,7 @@ i32 CompareStrings(struct string S1, struct string S2){
 i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
 	i32 Result = 0;
 
-	for(mem_size i = 0; i < MIN(S1.Size, S2.Size); ++i){
+	for(mem_size i = 0; i < MIN(S1.Length, S2.Length); ++i){
 		char Lower1 = ToLower(S1.Data[i]);
 		char Lower2 = ToLower(S2.Data[i]);
 
@@ -44,9 +44,9 @@ i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
 	}
 
 	if(Result == 0){
-		if(S1.Size > S2.Size)
+		if(S1.Length > S2.Length)
 			Result = 1;
-		else if(S1.Size > S2.Size)
+		else if(S1.Length > S2.Length)
 			Result = -1;
 	}
 
@@ -59,7 +59,7 @@ i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
 u32 HashString(struct string Str){
 	u32 Hash = 5381;
 
-	for(mem_size i = 0; i < Str.Size; ++i)
+	for(mem_size i = 0; i < Str.Length; ++i)
 		Hash = ((Hash << 5) + Hash) + Str.Data[i];
 
 	return Hash;
@@ -68,7 +68,7 @@ u32 HashString(struct string Str){
 u32 HashStringCaseInsensitive(struct string Str){
 	u32 Hash = 5381;
 
-	for(mem_size i = 0; i < Str.Size; ++i)
+	for(mem_size i = 0; i < Str.Length; ++i)
 		Hash = ((Hash << 5) + Hash) + ToLower(Str.Data[i]);
 
 	return Hash;
@@ -80,7 +80,7 @@ INLINE b8 IsHexDigit(char C){
 u64 StringToU64Impl(struct string Str, int IsSigned, b8* Error){
 	TrimStringLeft(Str);
 
-	if(Str.Size == 0)
+	if(Str.Length == 0)
 		return 0;
 
 	int IsNegative = 0;
@@ -88,20 +88,20 @@ u64 StringToU64Impl(struct string Str, int IsSigned, b8* Error){
 	if(*Str.Data == '-' || *Str.Data == '+'){
 		IsNegative = *Str.Data == '-';
 		++Str.Data;
-		--Str.Size;
+		--Str.Length;
 		TrimStringLeft(Str);
 
-		if(Str.Size == 0)
+		if(Str.Length == 0)
 			return 0;
 	}
 
 	u64 Result = 0;
 
-	if(Str.Size > 2 && *Str.Data == '0' && (Str.Data[1] == 'x' || Str.Data[1] == 'X') && IsHexDigit(Str.Data[2])){
+	if(Str.Length > 2 && *Str.Data == '0' && (Str.Data[1] == 'x' || Str.Data[1] == 'X') && IsHexDigit(Str.Data[2])){
 		Str.Data += 2; // Skip 0x
-		Str.Size -= 2;
+		Str.Length -= 2;
 
-		while(Str.Size && IsHexDigit(*Str.Data)){
+		while(Str.Length && IsHexDigit(*Str.Data)){
 			u64 OverflowCheck = Result;
 
 			Result *= 16;
@@ -128,10 +128,10 @@ u64 StringToU64Impl(struct string Str, int IsSigned, b8* Error){
 			}
 
 			++Str.Data;
-			--Str.Size;
+			--Str.Length;
 		}
 	}else{
-		while(Str.Size && IsDigit(*Str.Data)){
+		while(Str.Length && IsDigit(*Str.Data)){
 			u64 OverflowCheck = Result;
 
 			Result *= 10;
@@ -153,7 +153,7 @@ u64 StringToU64Impl(struct string Str, int IsSigned, b8* Error){
 			}
 
 			++Str.Data;
-			--Str.Size;
+			--Str.Length;
 		}
 	}
 

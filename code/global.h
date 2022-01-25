@@ -257,10 +257,10 @@ typedef u32 b32;
 
 struct string{
 	const char* Data;
-	mem_size    Size;
+	mem_size    Length;
 };
 
-#define EXPAND_STRING(str) (int)(str).Size, (str).Data
+#define EXPAND_STRING(str) (int)(str).Length, (str).Data
 
 #ifdef __cplusplus
 	#define STR_LIT(str) {str, sizeof(str) - 1}
@@ -329,7 +329,7 @@ typedef void(CDECL*void_func)(void);
 #define STRINGIFY(x) STR(x)
 
 #define UNUSED(x) (void)(x)
-#define ARRAY_SIZE(a) (sizeof(a) / sizeof(a[0]))
+#define ARRAY_COUNT(a) (sizeof(a) / sizeof(a[0]))
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
