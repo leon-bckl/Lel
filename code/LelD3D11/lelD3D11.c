@@ -476,21 +476,21 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 
 			char NumberBuffer[22];
 
-			ShaderText.Size += PushString(&Arena, TypeName).Size;
-			ShaderText.Size += PushString(&Arena, STR_LIT(" var")).Size;
-			ShaderText.Size += PushString(&Arena, U64ToString(i, NumberBuffer)).Size;
-			ShaderText.Size += PushString(&Arena, STR_LIT(":")).Size;
-			ShaderText.Size += PushString(&Arena, SemanticName).Size;
-			ShaderText.Size += PushString(&Arena, U64ToString(SemanticIndex, NumberBuffer)).Size;
-			ShaderText.Size += PushString(&Arena, STR_LIT(";")).Size;
+			ShaderText.Length += PushString(&Arena, TypeName).Size;
+			ShaderText.Length += PushString(&Arena, STR_LIT(" var")).Size;
+			ShaderText.Length += PushString(&Arena, U64ToString(i, NumberBuffer)).Size;
+			ShaderText.Length += PushString(&Arena, STR_LIT(":")).Size;
+			ShaderText.Length += PushString(&Arena, SemanticName).Size;
+			ShaderText.Length += PushString(&Arena, U64ToString(SemanticIndex, NumberBuffer)).Size;
+			ShaderText.Length += PushString(&Arena, STR_LIT(";")).Size;
 		}
 
-		ShaderText.Size += PushString(&Arena, STR_LIT("};void vs_main(VS_INPUT input){}")).Size;
+		ShaderText.Length += PushString(&Arena, STR_LIT("};void vs_main(VS_INPUT input){}")).Size;
 
 		ID3DBlob* Error;
 		ID3DBlob* VBlob;
 
-		HRESULT Hr = D3D11->D3DCompile(ShaderText.Data, ShaderText.Size, NULL, NULL, NULL, "vs_main", VERTEX_SHADER_VERSION, 0, 0, &VBlob, &Error);
+		HRESULT Hr = D3D11->D3DCompile(ShaderText.Data, ShaderText.Length, NULL, NULL, NULL, "vs_main", VERTEX_SHADER_VERSION, 0, 0, &VBlob, &Error);
 
 		if(FAILED(Hr))
 			D3D11->Platform->ReportError(Platform_Error_Fatal, ID3D10Blob_GetBufferPointer(Error));
@@ -531,13 +531,13 @@ static HMODULE LoadD3DCompilerDll(const wchar_t* DllName){
 
 	if(!Handle){
 		wchar_t Buffer[MAX_PATH];
-		DWORD PathLen = GetModuleFileNameW(DllInstance ? DllInstance : GetModuleHandleW(NULL), Buffer, ARRAY_SIZE(Buffer));
+		DWORD PathLen = GetModuleFileNameW(DllInstance ? DllInstance : GetModuleHandleW(NULL), Buffer, ARRAY_COUNT(Buffer));
 		DWORD NameLen = 0;
 
 		for(const wchar_t* P = DllName; *P; ++P)
 			++NameLen;
 
-		if(PathLen + NameLen + 2 < ARRAY_SIZE(Buffer)){
+		if(PathLen + NameLen + 2 < ARRAY_COUNT(Buffer)){
 			Buffer[PathLen] = L'\\';
 			CopyMemory(Buffer + PathLen + 1, DllName, NameLen);
 			Buffer[PathLen + 1 + NameLen] = '\0';
@@ -690,7 +690,7 @@ static RENDERER_INITIALIZE(D3D11Initialize){
 	                                   NULL,
 	                                   DEBUG ? D3D11_CREATE_DEVICE_DEBUG : 0,
 	                                   FeatureLevels,
-	                                   ARRAY_SIZE(FeatureLevels),
+	                                   ARRAY_COUNT(FeatureLevels),
 	                                   D3D11_SDK_VERSION,
 	                                   &SwapChainDesc,
 	                                   &D3D11->SwapChain,

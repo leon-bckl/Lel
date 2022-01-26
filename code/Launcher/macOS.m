@@ -19,7 +19,7 @@
 
 static struct platform_interface MacOSPlatform;
 
-static char                      DataDirectory[MAX_PATH_LENGTH];
+static char                      BaseDirectory[MAX_PATH_LENGTH];
 static char                      UserDirectory[MAX_PATH_LENGTH];
 static char                      SaveDirectory[MAX_PATH_LENGTH];
 static char                      TempDirectory[MAX_PATH_LENGTH];
@@ -32,63 +32,53 @@ static b32                       ErrorMessageBox = true;
 
 // Helpers
 
-static b8 ConcatenateStrings(char* Dst, size_t BufferSize, struct string Src){
-	size_t DstLen = CStringLength(Dst);
+#if DEBUG || defined(DEBUG_OUTPUT)
+	#define DEBUG_NSLOG(...) NSLog(__VA_ARGS__)
+#else
+	#define DEBUG_NSLOG(...)
+#endif
 
-	if(DstLen + Src.Size >= BufferSize)
-		return false;
-
-	CopyMemory(Dst + DstLen, Src.Data, Src.Size);
-
-	return true;
-}
-
-static b8 AssemblePath(platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, size_t BufferSize){
-	const char* BasePath = NULL;
+static b8 AssemblePath(platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, mem_size BufferSize){
+	struct string BasePath;
 
 	switch(Directory){
 	case PlatformDirectory_None:
-		BasePath = "";
+		BasePath = STR_LIT("");
 		break;
 	case PlatformDirectory_Base:
-		BasePath = DataDirectory;
+		BasePath = C_STR(BaseDirectory);
 		break;
 	case PlatformDirectory_User:
-		BasePath = UserDirectory;
+		BasePath = C_STR(UserDirectory);
 		break;
 	case PlatformDirectory_Save:
-		BasePath = SaveDirectory;
+		BasePath = C_STR(SaveDirectory);
 		break;
 	case PlatformDirectory_Temp:
-		BasePath = TempDirectory;
+		BasePath = C_STR(TempDirectory);
 		break;
 	case PlatformDirectory_Curr:
-		BasePath = CurrDirectory;
+		BasePath = C_STR(CurrDirectory);
 	}
 
-	size_t Len = CStringLength(BasePath);
-
-	if(BufferSize <= Len)
+	if(BufferSize <= BasePath.Length + Prefix.Length + FileName.Length + 2){
+		DEBUG_NSLOG(@"AssemblePath: Buffer not large enough");
 		return false;
-
-	CopyMemory(Buffer, BasePath, Len);
-	Buffer[Len] = '\0';
-
-	if(!ConcatenateStrings(Buffer + Len, BufferSize - Len, Prefix))
-		return false;
-
-	Len += CStringLength(Buffer + Len);
-
-	if(Len > 0 && Buffer[Len - 1] != '/' && FileName.Size > 0 && FileName.Data[0] != '/'){
-		if(Len >= BufferSize)
-			return false;
-
-		Buffer[Len] = '/';
-		Buffer[Len + 1] = '\0';
-		++Len;
 	}
 
-	return ConcatenateStrings(Buffer + Len, BufferSize - Len, FileName);
+	CopyMemory(Buffer + BasePath.Length, Prefix.Data, Prefix.Length);
+
+	struct string Path = MakeString(Buffer, BasePath.Length + Prefix.Length);
+
+	if(Path.Data[Path.Length - 1] != '/'){
+		Buffer[Path.Length] = '/';
+		++Path.Length;
+	}
+
+	CopyMemory(Buffer + Path.Length, FileName.Data, FileName.Length);
+	Buffer[Path.Length] = '\0';
+
+	return true;
 }
 
 /*
@@ -126,7 +116,7 @@ static PLATFORM_FREE_MEMORY(MacOSFreeMemory){
 static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory){
 	char Path[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_SIZE(Path)))
+	if(!AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_COUNT(Path)))
 		return false;
 
 	for(char* c = *Path == '/' ? Path + 1 : Path; *c; ++c){
@@ -156,7 +146,7 @@ static PLATFORM_FIND_FILE(MacOSFindFile){
 	FileInfo.Prefix = RelativePath;
 	FileInfo.Name = STR_LIT("");
 
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, STR_LIT(""), RelativePath, Path, ARRAY_SIZE(Path)))
+	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, STR_LIT(""), RelativePath, Path, ARRAY_COUNT(Path)))
 		return false;
 
 	struct stat sb;
@@ -177,29 +167,32 @@ static PLATFORM_FIND_FILE(MacOSFindFile){
 
 static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 	char   TempPath[MAX_PATH_LENGTH];
-	char   FileNamePattern[128];
 	struct platform_file_info FileInfo;
 
 	FileInfo.Directory = Directory;
 	FileInfo.Prefix = Prefix;
 	FileInfo.Name = Pattern;
 
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, PathWithoutFileName(Pattern), TempPath, ARRAY_SIZE(TempPath)))
+	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, PathWithoutFileName(Pattern), TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
-	size_t DirPathLen = CStringLength(TempPath);
+	mem_size DirPathLen = CStringLength(TempPath);
 
-	FileNamePattern[0] = '\0';
+	struct string FileNamePattern = FileNameFromPath(Pattern);
+	char          PatternBuffer[128];
 
-	if(!ConcatenateStrings(FileNamePattern, ARRAY_SIZE(FileNamePattern), FileNameFromPath(Pattern)))
+	if(FileNamePattern.Length >= ARRAY_COUNT(PatternBuffer) - 1)
 		return;
+
+	CopyMemory(PatternBuffer, FileNamePattern.Data, FileNamePattern.Length);
+	PatternBuffer[FileNamePattern.Length] = '\0';
 
 	DIR* Dir = opendir(TempPath);
 
 	if(!Dir)
 		return;
 
-	mem_size PrefixLen = Prefix.Size + PathWithoutFileName(Pattern).Size;
+	mem_size PrefixLen = Prefix.Length + PathWithoutFileName(Pattern).Length;
 
 	FileInfo.Prefix = MakeString(TempPath + DirPathLen - PrefixLen, PrefixLen);
 
@@ -207,13 +200,18 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 		if(Entry->d_name[0] == '.')
 			continue;
 
-		if(fnmatch(FileNamePattern, Entry->d_name, FNM_CASEFOLD) != 0)
+		if(fnmatch(PatternBuffer, Entry->d_name, FNM_CASEFOLD) != 0)
 			continue;
 
 		TempPath[DirPathLen] = '\0';
 
-		if(!ConcatenateStrings(TempPath + DirPathLen, ARRAY_SIZE(TempPath) - DirPathLen, C_STR(Entry->d_name)))
+		struct string EntryName = C_STR(Entry->d_name);
+
+		if(DirPathLen + EntryName.Length >= ARRAY_COUNT(TempPath))
 			continue;
+
+		CopyMemory(TempPath + DirPathLen, EntryName.Data, EntryName.Length);
+		TempPath[DirPathLen + EntryName.Length] = '\0';
 
 		struct stat sb;
 
@@ -244,7 +242,7 @@ static PLATFORM_REAL_PATH(MacOSRealPath){
 	if(!RealPath)
 		return false;
 
-	size_t Len = CStringLength(RealPath);
+	mem_size Len = CStringLength(RealPath);
 
 	if(Len > MAX_PATH_LENGTH){
 		free(RealPath);
@@ -267,7 +265,7 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile){
 	if(!PlatformPathIsAccessible(Info))
 		return;
 
-	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_SIZE(Path))){
+	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path))){
 		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
 
 		if(Mode == PlatformFile_WriteTruncate)
@@ -324,10 +322,10 @@ static PLATFORM_COPY_FILE(MacOSCopyFile){
 	char SrcPath[MAX_PATH_LENGTH];
 	char DstPath[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, SrcPath, ARRAY_SIZE(SrcPath)))
+	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, SrcPath, ARRAY_COUNT(SrcPath)))
 		return false;
 
-	if(!AssemblePath(DestDir, DestPrefix, DestName, DstPath, ARRAY_SIZE(DstPath)))
+	if(!AssemblePath(DestDir, DestPrefix, DestName, DstPath, ARRAY_COUNT(DstPath)))
 		return false;
 
 	return copyfile(SrcPath, DstPath, NULL, 0) >= COPYFILE_ALL;
@@ -336,7 +334,7 @@ static PLATFORM_COPY_FILE(MacOSCopyFile){
 static PLATFORM_DELETE_FILE(MacOSDeleteFile){
 	char Path[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_SIZE(Path)))
+	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path)))
 		return false;
 
 	return remove(Path) == 0;
@@ -602,7 +600,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 			while(*Chars){
 				u32 CharSize = Utf8CharSize(*Chars);
 
-				if(Input->NumChars + CharSize >= ARRAY_SIZE(Input->Chars))
+				if(Input->NumChars + CharSize >= ARRAY_COUNT(Input->Chars))
 					break;
 
 				u32 CodePoint = CodePointFromUtf8(Chars);
@@ -811,17 +809,16 @@ static b8 InitializeMacOSPlatformLayer(){
 
 		struct string ResourcesDir = C_STR([[[[NSBundle mainBundle] resourceURL] path] UTF8String]);
 
-		if(ResourcesDir.Size >= ARRAY_SIZE(DataDirectory) - 2)
+		if(ResourcesDir.Length >= ARRAY_COUNT(BaseDirectory) - 2)
 			return false;
 
-		CopyMemory(DataDirectory, ResourcesDir.Data, ResourcesDir.Size);
-		DataDirectory[ResourcesDir.Size] = '/';
+		CopyMemory(BaseDirectory, ResourcesDir.Data, ResourcesDir.Length);
+		BaseDirectory[ResourcesDir.Length] = '/';
 
-		if(!getcwd(CurrDirectory, ARRAY_SIZE(CurrDirectory)))
+		if(!getcwd(CurrDirectory, ARRAY_COUNT(CurrDirectory) - 1))
 			return false;
 
-		if(!ConcatenateStrings(CurrDirectory, ARRAY_SIZE(CurrDirectory), STR_LIT("/")))
-			return false;
+		CurrDirectory[CStringLength(CurrDirectory)] = '/';
 
 		// Initialize user directories that depend on app name
 
@@ -829,35 +826,40 @@ static b8 InitializeMacOSPlatformLayer(){
 		struct string ApplicationSupportDir = C_STR([ApplicationSupportNSString UTF8String]);
 		struct string AppShortName = C_STR(APP_SHORT_NAME);
 
-		if(ApplicationSupportDir.Size + AppShortName.Size + 2 >= ARRAY_SIZE(UserDirectory) - 1)
+		if(ApplicationSupportDir.Length + AppShortName.Length + 2 >= ARRAY_COUNT(UserDirectory) - 1)
 			return false;
 
-		CopyMemory(UserDirectory, ApplicationSupportDir.Data, ApplicationSupportDir.Size);
-		UserDirectory[ApplicationSupportDir.Size] = '/';
-		CopyMemory(UserDirectory + ApplicationSupportDir.Size + 1, AppShortName.Data, AppShortName.Size);
-		UserDirectory[ApplicationSupportDir.Size + AppShortName.Size + 1] = '/';
-		CopyMemory(SaveDirectory, UserDirectory, ARRAY_SIZE(UserDirectory));
+		CopyMemory(UserDirectory, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
+		UserDirectory[ApplicationSupportDir.Length] = '/';
+		CopyMemory(UserDirectory + ApplicationSupportDir.Length + 1, AppShortName.Data, AppShortName.Length);
+		UserDirectory[ApplicationSupportDir.Length + AppShortName.Length + 1] = '/';
+		CopyMemory(SaveDirectory, UserDirectory, ARRAY_COUNT(UserDirectory));
 
-		if(!ConcatenateStrings(SaveDirectory, ARRAY_SIZE(SaveDirectory), STR_LIT("Save/")))
+		mem_size DirNameLength = CStringLength(SaveDirectory);
+		struct string SaveDirName = STR_LIT("Save/");
+
+		if(DirNameLength + SaveDirName.Length >= ARRAY_COUNT(SaveDirectory))
 			return false;
+
+		CopyMemory(SaveDirectory + DirNameLength, SaveDirName.Data, SaveDirName.Length);
 
 		NSString* TempDirNSString = NSTemporaryDirectory();
 		struct string TempDir = C_STR([TempDirNSString UTF8String]);
 
-		if(TempDir.Size + AppShortName.Size + 1 >= ARRAY_SIZE(UserDirectory) - 1)
+		if(TempDir.Length + AppShortName.Length + 1 >= ARRAY_COUNT(UserDirectory) - 1)
 			return false;
 
-		CopyMemory(TempDirectory, TempDir.Data, TempDir.Size);
-		CopyMemory(TempDirectory + TempDir.Size, AppShortName.Data, AppShortName.Size);
-		TempDirectory[TempDir.Size + AppShortName.Size] = '/';
+		CopyMemory(TempDirectory, TempDir.Data, TempDir.Length);
+		CopyMemory(TempDirectory + TempDir.Length, AppShortName.Data, AppShortName.Length);
+		TempDirectory[TempDir.Length + AppShortName.Length] = '/';
 
-		NSLog(@"App short name: %s", APP_SHORT_NAME);
-		NSLog(@"App display name: %s", APP_DISPLAY_NAME);
-		NSLog(@"Data directory: %s", DataDirectory);
-		NSLog(@"User directory: %s", UserDirectory);
-		NSLog(@"Save directory: %s", SaveDirectory);
-		NSLog(@"Temp directory: %s", TempDirectory);
-		NSLog(@"Curr directory: %s", CurrDirectory);
+		DEBUG_NSLOG(@"App short name: %s", APP_SHORT_NAME);
+		DEBUG_NSLOG(@"App display name: %s", APP_DISPLAY_NAME);
+		DEBUG_NSLOG(@"Base directory: %s", BaseDirectory);
+		DEBUG_NSLOG(@"User directory: %s", UserDirectory);
+		DEBUG_NSLOG(@"Save directory: %s", SaveDirectory);
+		DEBUG_NSLOG(@"Temp directory: %s", TempDirectory);
+		DEBUG_NSLOG(@"Curr directory: %s", CurrDirectory);
 	}
 
 	return true;

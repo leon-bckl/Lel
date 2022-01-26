@@ -71,10 +71,10 @@ static u32              MutexCount;
 static b8 ConcatenateStrings(char* Dst, size_t BufferSize, struct string Src){
 	size_t DstLen = strlen(Dst);
 
-	if(DstLen + Src.Size >= BufferSize)
+	if(DstLen + Src.Length >= BufferSize)
 		return false;
 
-	strncat(Dst + DstLen, Src.Data, Src.Size);
+	strncat(Dst + DstLen, Src.Data, Src.Length);
 
 	return true;
 }
@@ -115,7 +115,7 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 
 	Len += strlen(Buffer + Len);
 
-	if(Len > 0 && Buffer[Len - 1] != '/' && FileName.Size > 0 && FileName.Data[0] != '/'){
+	if(Len > 0 && Buffer[Len - 1] != '/' && FileName.Length > 0 && FileName.Data[0] != '/'){
 		if(Len >= BufferSize)
 			return false;
 
@@ -225,7 +225,7 @@ static PLATFORM_FREE_MEMORY(LinuxFreeMemory){
 static PLATFORM_CREATE_DIRECTORY(LinuxCreateDirectory){
 	char Path[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_SIZE(Path)))
+	if(!AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_COUNT(Path)))
 		return false;
 
 	for(char* c = *Path == '/' ? Path + 1 : Path; *c; ++c){
@@ -255,7 +255,7 @@ static PLATFORM_FIND_FILE(LinuxFindFile){
 	FileInfo.Prefix = RelativePath;
 	FileInfo.Name = STR_LIT("");
 
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, STR_LIT(""), RelativePath, Path, ARRAY_SIZE(Path)))
+	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, STR_LIT(""), RelativePath, Path, ARRAY_COUNT(Path)))
 		return false;
 
 	struct stat sb;
@@ -283,14 +283,14 @@ static PLATFORM_FIND_MATCHING_FILES(LinuxFindMatchingFiles){
 	FileInfo.Prefix = Prefix;
 	FileInfo.Name = Pattern;
 
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, PathWithoutFileName(Pattern), TempPath, ARRAY_SIZE(TempPath)))
+	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, PathWithoutFileName(Pattern), TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
 	size_t DirPathLen = strlen(TempPath);
 
 	FileNamePattern[0] = '\0';
 
-	if(!ConcatenateStrings(FileNamePattern, ARRAY_SIZE(FileNamePattern), FileNameFromPath(Pattern)))
+	if(!ConcatenateStrings(FileNamePattern, ARRAY_COUNT(FileNamePattern), FileNameFromPath(Pattern)))
 		return;
 
 	DIR* Dir = opendir(TempPath);
@@ -298,7 +298,7 @@ static PLATFORM_FIND_MATCHING_FILES(LinuxFindMatchingFiles){
 	if(!Dir)
 		return;
 
-	mem_size PrefixLen = Prefix.Size + PathWithoutFileName(Pattern).Size;
+	mem_size PrefixLen = Prefix.Length + PathWithoutFileName(Pattern).Size;
 
 	FileInfo.Prefix = MakeString(TempPath + DirPathLen - PrefixLen, PrefixLen);
 
@@ -311,7 +311,7 @@ static PLATFORM_FIND_MATCHING_FILES(LinuxFindMatchingFiles){
 
 		TempPath[DirPathLen] = '\0';
 
-		if(!ConcatenateStrings(TempPath + DirPathLen, ARRAY_SIZE(TempPath) - DirPathLen, C_STR(Entry->d_name)))
+		if(!ConcatenateStrings(TempPath + DirPathLen, ARRAY_COUNT(TempPath) - DirPathLen, C_STR(Entry->d_name)))
 			continue;
 
 		struct stat sb;
@@ -322,7 +322,7 @@ static PLATFORM_FIND_MATCHING_FILES(LinuxFindMatchingFiles){
 		FileInfo.Directory = Directory;
 		FileInfo.Name = C_STR(Entry->d_name);
 		FileInfo.IsDirectory = S_ISDIR(sb.st_mode);
-		FileInfo.Size = sb.st_size;
+		FileInfo.Length = sb.st_size;
 		FileInfo.LastModified = sb.st_mtime;
 
 		if(!Callback(&FileInfo, UserData))
@@ -365,7 +365,7 @@ static PLATFORM_OPEN_FILE(LinuxOpenFile){
 	if(!PlatformPathIsAccessible(Info))
 		return;
 
-	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_SIZE(Path))){
+	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path))){
 		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
 
 		if(Mode == PlatformFile_WriteTruncate)
@@ -422,10 +422,10 @@ static PLATFORM_COPY_FILE(LinuxCopyFile){
 	char SrcPath[MAX_PATH_LENGTH];
 	char DstPath[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, SrcPath, ARRAY_SIZE(SrcPath)))
+	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, SrcPath, ARRAY_COUNT(SrcPath)))
 		return false;
 
-	if(!AssemblePath(DestDir, DestPrefix, DestName, DstPath, ARRAY_SIZE(DstPath)))
+	if(!AssemblePath(DestDir, DestPrefix, DestName, DstPath, ARRAY_COUNT(DstPath)))
 		return false;
 
 	int SrcFile = open(SrcPath, O_RDONLY);
@@ -454,7 +454,7 @@ static PLATFORM_COPY_FILE(LinuxCopyFile){
 static PLATFORM_DELETE_FILE(LinuxDeleteFile){
 	char Path[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_SIZE(Path)))
+	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path)))
 		return false;
 
 	return remove(Path) == 0;
@@ -622,12 +622,12 @@ static b8 InitializeLinuxPlatformLayer(int* argc, char*** argv){
 	if(readlink("/proc/self/exe", DataDirectory, MAX_PATH_LENGTH) < 0)
 		return false;
 
-	DataDirectory[PathWithoutFileName(C_STR(DataDirectory)).Size] = '\0'; // Remove executable name from data directory
+	DataDirectory[PathWithoutFileName(C_STR(DataDirectory)).Length] = '\0'; // Remove executable name from data directory
 
-	if(!getcwd(CurrDirectory, ARRAY_SIZE(CurrDirectory)))
+	if(!getcwd(CurrDirectory, ARRAY_COUNT(CurrDirectory)))
 		return false;
 
-	if(!ConcatenateStrings(CurrDirectory, ARRAY_SIZE(CurrDirectory), STR_LIT("/")))
+	if(!ConcatenateStrings(CurrDirectory, ARRAY_COUNT(CurrDirectory), STR_LIT("/")))
 		return false;
 
 	// Parse platform layer command line arguments and config file to get app name and display name
@@ -678,7 +678,7 @@ static b8 LoadModule(struct module_info* Module, const char** SymbolNames, void*
 
 	char ModulePath[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(ModuleFile.Directory, ModuleFile.Prefix, ModuleFile.Name, ModulePath, ARRAY_SIZE(ModulePath)))
+	if(!AssemblePath(ModuleFile.Directory, ModuleFile.Prefix, ModuleFile.Name, ModulePath, ARRAY_COUNT(ModulePath)))
 		return false;
 
 	if(Module->Handle){

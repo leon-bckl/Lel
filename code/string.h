@@ -17,7 +17,7 @@ INLINE struct string MakeString(const char* Data, mem_size Size){
 	struct string Result;
 
 	Result.Data = Data;
-	Result.Size = Size;
+	Result.Length = Size;
 
 	return Result;
 }
@@ -35,7 +35,7 @@ INLINE struct string StringFromCString(const char* CStr){
 	struct string Result;
 
 	Result.Data = CStr;
-	Result.Size = CStringLength(CStr);
+	Result.Length = CStringLength(CStr);
 
 	return Result;
 }
@@ -45,17 +45,17 @@ INLINE struct string StringFromCString(const char* CStr){
 struct string ConcatenateStrings(char* Buffer, struct string S1, struct string S2);
 
 INLINE struct string TrimStringLeft(struct string Str){
-	while(Str.Size > 0 && IsWhitespace(*Str.Data)){
+	while(Str.Length > 0 && IsWhitespace(*Str.Data)){
 		++Str.Data;
-		--Str.Size;
+		--Str.Length;
 	}
 
 	return Str;
 }
 
 INLINE struct string TrimStringRight(struct string Str){
-	while(Str.Size > 0 && IsWhitespace(Str.Data[Str.Size - 1]))
-		--Str.Size;
+	while(Str.Length > 0 && IsWhitespace(Str.Data[Str.Length - 1]))
+		--Str.Length;
 
 	return Str;
 }
@@ -77,9 +77,9 @@ u32 HashStringCaseInsensitive(struct string Str);
  */
 
 INLINE struct string FileExtensionFromPath(struct string Path){
-	for(mem_size i = Path.Size; i > 0; --i){
+	for(mem_size i = Path.Length; i > 0; --i){
 		if(Path.Data[i - 1] == '.'){
-			return MakeString(Path.Data + i, Path.Size - i);
+			return MakeString(Path.Data + i, Path.Length - i);
 		}else if(Path.Data[i - 1] == '/'
 #if PLATFORM_WINDOWS
 				|| Path.Data[i -1] == '\\'
@@ -93,14 +93,14 @@ INLINE struct string FileExtensionFromPath(struct string Path){
 }
 
 INLINE struct string FileNameFromPath(struct string Path){
-	for(mem_size i = Path.Size; i > 0; --i){
+	for(mem_size i = Path.Length; i > 0; --i){
 		if(Path.Data[i - 1] == '/'
 #if PLATFORM_WINDOWS
 		   || Path.Data[i - 1] == '\\'
 #endif
 		){
 			Path.Data += i;
-			Path.Size -= i;
+			Path.Length -= i;
 			break;
 		}
 	}
@@ -109,13 +109,13 @@ INLINE struct string FileNameFromPath(struct string Path){
 }
 
 INLINE struct string PathWithoutFileName(struct string Path){
-	for(mem_size i = Path.Size; i > 0; --i){
+	for(mem_size i = Path.Length; i > 0; --i){
 		if(Path.Data[i - 1] == '/'
 #if PLATFORM_WINDOWS
 		   || Path.Data[i - 1] == '\\'
 #endif
 		){
-			Path.Size = i;
+			Path.Length = i;
 
 			return Path;
 		}
@@ -142,7 +142,7 @@ INLINE u32 Utf8CharSize(char c){
 INLINE u32 Utf8StringLength(struct string Str){
 	u32 Len = 0;
 
-	for(mem_size i = 0; i < Str.Size; ++i)
+	for(mem_size i = 0; i < Str.Length; ++i)
 		Len  += Utf8CharSize(Str.Data[i]);
 
 	return Len;

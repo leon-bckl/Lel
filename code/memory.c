@@ -208,14 +208,14 @@ void FreeArena(struct memory_arena* Arena){
 }
 
 struct string PushString(struct memory_arena* Arena, struct string Str){
-	char* Buffer = PushBytes(Arena, Str.Size);
+	char* Buffer = PushBytes(Arena, Str.Length);
 
-	CopyMemory(Buffer, Str.Data, Str.Size);
+	CopyMemory(Buffer, Str.Data, Str.Length);
 
 	struct string Result;
 
 	Result.Data = Buffer;
-	Result.Size = Str.Size;
+	Result.Length = Str.Length;
 
 	return Result;
 }
@@ -252,7 +252,7 @@ struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* F
 	struct string Result;
 
 	Result.Data = Buffer;
-	Result.Size = Len;
+	Result.Length = Len;
 
 	return Result;
 }
