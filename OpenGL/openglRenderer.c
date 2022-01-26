@@ -413,14 +413,14 @@ static RENDERER_INITIALIZE(OpenGLInitialize){
 	OpenGL->Gdi32Dll = LoadLibraryW(L"gdi32.dll");
 
 	if(!OpenGL->Gdi32Dll){
-		Platform->ReportError(Platform_Error_NonFatal, "Unable to load gdi32.dll");
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to load gdi32.dll"));
 		goto error_cleanup;
 	}
 
 #define WIN32_FUNC(name, ret, args) \
 	OpenGL->name = (ret(WINAPI*)args)GetProcAddress(OpenGL->Gdi32Dll, #name); \
 	if(!OpenGL->name){ \
-		Platform->ReportError(Platform_Error_NonFatal, "Unable to find function '" #name "' in gdi32.dll"); \
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to find function '" #name "' in gdi32.dll")); \
 		goto error_cleanup; \
 	}
 
@@ -430,14 +430,14 @@ static RENDERER_INITIALIZE(OpenGLInitialize){
 	OpenGL->OpenGL32Dll = LoadLibraryW(L"opengl32.dll");
 
 	if(!OpenGL->OpenGL32Dll){
-		Platform->ReportError(Platform_Error_NonFatal, "Unable to load opengl32.dll");
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to load opengl32.dll"));
 		goto error_cleanup;
 	}
 
 #define WGL_FUNC(name, ret, args) \
 	OpenGL->wgl ## name = (ret(OPENGL_CALL*)args)GetProcAddress(OpenGL->OpenGL32Dll, "wgl" # name); \
 	if(!OpenGL->wgl ## name){ \
-		Platform->ReportError(Platform_Error_NonFatal, "Unable to find function 'wgl" #name "' in opengl32.dll"); \
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to find function 'wgl" #name "' in opengl32.dll")); \
 		goto error_cleanup; \
 	}
 
@@ -447,7 +447,7 @@ static RENDERER_INITIALIZE(OpenGLInitialize){
 #define GL_FUNC(name, ret, args) \
 	OpenGL->gl ## name = (ret(OPENGL_CALL*)args)GetProcAddress(OpenGL->OpenGL32Dll, "gl" # name); \
 	if(!OpenGL->gl ## name){ \
-		Platform->ReportError(Platform_Error_NonFatal, "Unable to find function 'gl" #name "' in opengl32.dll"); \
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to find function 'gl" #name "' in opengl32.dll")); \
 		goto error_cleanup; \
 	}
 
@@ -481,26 +481,26 @@ static RENDERER_INITIALIZE(OpenGLInitialize){
 	int PixelFormat = OpenGL->ChoosePixelFormat(OpenGL->DeviceContext, &Pfd);
 
 	if(PixelFormat == 0){
-		Platform->ReportError(Platform_Error_NonFatal, "Unable to find matching pixel format");
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to find matching pixel format"));
 		goto error_cleanup;
 	}
 
 	if(!OpenGL->SetPixelFormat(OpenGL->DeviceContext, PixelFormat, &Pfd)){
-		Platform->ReportError(Platform_Error_NonFatal, "Unable to set pixel format");
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to set pixel format"));
 		goto error_cleanup;
 	}
 
 	HGLRC TempContext = OpenGL->wglCreateContext(OpenGL->DeviceContext);
 
 	if(!TempContext){
-		Platform->ReportError(Platform_Error_NonFatal, "Unable to create OpenGL context");
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to create OpenGL context"));
 		goto error_cleanup;
 	}
 
 	OpenGL->OpenGLContext = TempContext;
 
 	if(!OpenGL->wglMakeCurrent(OpenGL->DeviceContext, TempContext)){
-		Platform->ReportError(Platform_Error_NonFatal, "Unable to make OpenGL context current");
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to make OpenGL context current"));
 		goto error_cleanup;
 	}
 
@@ -509,7 +509,7 @@ static RENDERER_INITIALIZE(OpenGLInitialize){
 #define GL_FUNC(name, ret, args) \
 	OpenGL->gl ## name = (ret(OPENGL_CALL*)args)OpenGL->wglGetProcAddress("gl" # name); \
 	if(!OpenGL->gl ## name){ \
-		Platform->ReportError(Platform_Error_NonFatal, "Unable to load required OpenGL function 'gl" #name "'"); \
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to load required OpenGL function 'gl" #name "'")); \
 		goto error_cleanup; \
 	}
 

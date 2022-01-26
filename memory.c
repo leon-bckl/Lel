@@ -102,7 +102,7 @@ static struct memory_block* AllocateBlock(mem_size Size, b8 Commit, struct memor
 	mem_size UsedSize = 0;
 
 	if(!Mem)
-		Platform->ReportError(Platform_Error_Fatal, "Failed to reserve memory");
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to reserve memory"));
 
 	if(Commit)
 		CommittedSize = BlockSize;

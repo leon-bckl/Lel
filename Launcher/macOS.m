@@ -349,25 +349,43 @@ static PLATFORM_NANOSECONDS(MacOSNanoseconds){
 	return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
 }
 
-static PLATFORM_REPORT_ERROR(MacOSReportError){
-	if(ErrorMessageBox){
-		@autoreleasepool{
+static PLATFORM_USER_MESSAGE(MacOSUserMessage){
+	@autoreleasepool{
+		NSString* MsgTypeStr[] = {
+			@"Info",
+			@"Warning",
+			@"Error",
+			@"Fatal Error"
+		};
+		NSString* MsgStr = [[NSString alloc] initWithBytes:Msg.Data length:Msg.Length encoding:NSUTF8StringEncoding];
+
+		DEBUG_NSLOG(@"%@: %@", MsgTypeStr[Type], MsgStr);
+
+		if(ErrorMessageBox){
 			NSAlert* Alert = [NSAlert new];
 
-			Alert.messageText = Error == Platform_Error_Fatal ? @"FATAL ERROR" : @"ERROR";
-			Alert.informativeText = [NSString stringWithUTF8String:Msg];
+			switch(Type){
+			case PlatformUserMessage_Warning:
+				Alert.alertStyle = NSAlertStyleWarning;
+				break;
+			case PlatformUserMessage_Error:
+			case PlatformUserMessage_FatalError:
+				Alert.alertStyle = NSAlertStyleCritical;
+				break;
+			default:
+				Alert.alertStyle = NSAlertStyleInformational;
+			}
+
+			Alert.messageText = MsgTypeStr[Type];
+			Alert.informativeText = MsgStr;
 			[Alert addButtonWithTitle:@"OK"];
-			[NSApp activateIgnoringOtherApps:YES]; // Make sure the alert is shown on top of other windows
+			[NSApp activateIgnoringOtherApps:YES];
 			[Alert runModal];
 		}
 	}
 
-	if(Error == Platform_Error_Fatal){
-		NSLog(@"FATAL ERROR: %s", Msg);
+	if(Type == PlatformUserMessage_FatalError)
 		abort();
-	}else{
-		NSLog(@"ERROR: %s", Msg);
-	}
 }
 
 static PLATFORM_SLEEP(MacOSSleep){
@@ -804,7 +822,7 @@ static b8 InitializeMacOSPlatformLayer(){
 	MacOSPlatform.CopyFile              = MacOSCopyFile;
 	MacOSPlatform.DeleteFile            = MacOSDeleteFile;
 	MacOSPlatform.Nanoseconds           = MacOSNanoseconds;
-	MacOSPlatform.ReportError           = MacOSReportError;
+	MacOSPlatform.UserMessage           = MacOSUserMessage;
 	MacOSPlatform.Sleep                 = MacOSSleep;
 
 	// Initialize directories

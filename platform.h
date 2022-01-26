@@ -94,27 +94,15 @@ typedef PLATFORM_DELETE_FILE(platform_delete_file);
 #define PLATFORM_NANOSECONDS(name) u64 CALL name(void)
 typedef PLATFORM_NANOSECONDS(platform_nanoseconds);
 
-ENUM(platform_error, u32){
-	Platform_Error_NonFatal,
-	Platform_Error_Fatal
+ENUM(platform_user_message_type, u32){
+	PlatformUserMessage_Info,
+	PlatformUserMessage_Warning,
+	PlatformUserMessage_Error,
+	PlatformUserMessage_FatalError // Platform layer should terminate the application if it receives a message of this type
 };
 
-#define PLATFORM_REPORT_ERROR(name) void CALL name(platform_error Error, const char* Msg)
-typedef PLATFORM_REPORT_ERROR(platform_report_error);
-
-typedef void* platform_mutex;
-
-#define PLATFORM_CREATE_MUTEX(name) platform_mutex CALL name(void)
-typedef PLATFORM_CREATE_MUTEX(platform_create_mutex);
-
-#define PLATFORM_DESTROY_MUTEX(name) void CALL name(platform_mutex Mutex)
-typedef PLATFORM_DESTROY_MUTEX(platform_destroy_mutex);
-
-#define PLATFORM_LOCK_MUTEX(name) void CALL name(platform_mutex Mutex)
-typedef PLATFORM_LOCK_MUTEX(platform_lock_mutex);
-
-#define PLATFORM_UNLOCK_MUTEX(name) void CALL name(platform_mutex Mutex)
-typedef PLATFORM_UNLOCK_MUTEX(platform_unlock_mutex);
+#define PLATFORM_USER_MESSAGE(name) void CALL name(platform_user_message_type Type, struct string Msg)
+typedef PLATFORM_USER_MESSAGE(platform_user_message);
 
 #define PLATFORM_SLEEP(name) void CALL name(u32 Milliseconds)
 typedef PLATFORM_SLEEP(platform_sleep);
@@ -138,7 +126,7 @@ struct platform_interface{
 	platform_copy_file*           CopyFile;
 	platform_delete_file*         DeleteFile;
 	platform_nanoseconds*         Nanoseconds;
-	platform_report_error*        ReportError;
+	platform_user_message*        UserMessage;
 	platform_sleep*               Sleep;
 };
 

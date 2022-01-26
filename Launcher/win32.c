@@ -706,9 +706,16 @@ static PLATFORM_NANOSECONDS(Win32Nanoseconds){
 	return (u64)Count.QuadPart * 1000000000ULL / TimerFrequency;
 }
 
-static PLATFORM_REPORT_ERROR(Win32ReportError){
+static PLATFORM_REPORT_ERROR(Win32UserMessage){
 	wchar_t MsgW[1024];
-	DWORD MsgLen = MultiByteToWideChar(CP_UTF8, 0, Msg, -1, MsgW, ARRAY_COUNT(MsgW));
+	DWORD MsgLen = MultiByteToWideChar(CP_UTF8, 0, Msg.Data, (int)Msg.Size, MsgW, ARRAY_COUNT(MsgW));
+
+	const wchar_t* MsgTypeStr[] = {
+		L"Info",
+		L"Warning",
+		L"Error",
+		L"Fatal Error"
+	};
 
 	if(MsgLen){
 		DEBUG_PRINTW(MsgW);
@@ -718,16 +725,29 @@ static PLATFORM_REPORT_ERROR(Win32ReportError){
 
 		if(StdErrHandle){
 			if(Error == Platform_Error_Fatal)
-				WriteConsoleW(StdErrHandle, L"FATAL ERROR: ", 13, NULL, NULL);
-			else
-				WriteConsoleW(StdErrHandle, L"ERROR: ", 7, NULL, NULL);
+				WriteConsoleW(StdErrHandle, MsgTypeStr[Type], WideStringLength(MsgTypeStr[Type]), NULL, NULL);
 
 			WriteConsoleW(StdErrHandle, MsgW, MsgLen, NULL, NULL);
 			WriteConsoleW(StdErrHandle, L"\n", 1, NULL, NULL);
 		}
 
-		if(MessageBoxW)
-			MessageBoxW(NULL, MsgW, Error == Platform_Error_Fatal ? L"FATAL ERROR" : L"ERROR", MB_OK | MB_ICONERROR);
+		if(MessageBoxW){
+			UINT MessageBoxType = MB_OK;
+
+			switch(Type){
+			case PlatformUserMessage_Warning:
+				MessageBoxType |= MB_ICONWARNING;
+				break;
+			case PlatformUserMessage_Error:
+			case PlatformUserMessage_FatalError:
+				MessageBoxType |= MB_ICONERROR;
+				break;
+			default:
+				MessageBoxType |= MB_ICONINFORMATION;
+			}
+
+			MessageBoxW(NULL, MsgW, MsgTypeStr[Type], MessageBoxType);
+		}
 	}
 
 	if(Error == Platform_Error_Fatal)
@@ -774,7 +794,7 @@ static b8 InitializeWin32PlatformLayer(void){
 	Win32Platform.CopyFile              = Win32CopyFile;
 	Win32Platform.DeleteFile            = Win32DeleteFile;
 	Win32Platform.Nanoseconds           = Win32Nanoseconds;
-	Win32Platform.ReportError           = Win32ReportError;
+	Win32Platform.UserMessage           = Win32UserMessage;
 	Win32Platform.Sleep                 = Win32Sleep;
 
 	// Initialize data and current working directory
@@ -929,12 +949,12 @@ static void LoadUser32Functions(void){
 #define WIN32_FUNC(name, ret, args) \
 	name = (ret(WINAPI*)args)GetProcAddress(User32, STRINGIFY(name)); \
 	if(!name) \
-		Win32ReportError(Platform_Error_Fatal, "Required function not found in user32.dll");
+		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Required function not found in user32.dll"));
 
 	HMODULE User32 = LoadLibraryW(L"user32.dll");
 
 	if(!User32)
-		Win32ReportError(Platform_Error_Fatal, "Failed to load user32.dll");
+		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to load user32.dll"));
 
 	USER32_FUNCS
 #undef WIN32_FUNC
@@ -1125,13 +1145,13 @@ static void ReloadAppModule(struct module_info* AppModule, struct application_in
 		initialize_application_interface* InitInterface = (initialize_application_interface*)GetProcAddress(AppModule->Handle, "InitializeApplicationInterface");
 
 		if(!InitInterface)
-			Win32ReportError(Platform_Error_Fatal, "InitializeApplicationInterface entry point not found in app module");
+			Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("InitializeApplicationInterface entry point not found in app module"));
 
 		InitInterface(Interface);
 	}
 
 	if(!AppModule->Handle)
-		Win32ReportError(Platform_Error_Fatal, "Unable to load app module");
+		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to load app module"));
 }
 
 static void ReloadRenderModule(struct module_info* RenderModule, struct render_interface* Interface){
@@ -1139,13 +1159,13 @@ static void ReloadRenderModule(struct module_info* RenderModule, struct render_i
 		initialize_render_interface* InitInterface = (initialize_render_interface*)GetProcAddress(RenderModule->Handle, "InitializeRenderInterface");
 
 		if(!InitInterface)
-			Win32ReportError(Platform_Error_Fatal, "InitializeRenderInterface entry point not found in render module");
+			Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("InitializeRenderInterface entry point not found in render module"));
 
 		InitInterface(Interface);
 	}
 
 	if(!RenderModule->Handle)
-		Win32ReportError(Platform_Error_Fatal, "Unable to load render module");
+		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to load render module"));
 }
 
 static BOOL WINAPI SignalHandler(DWORD Signal){
@@ -1204,7 +1224,7 @@ int main(int argc, char** argv){
 	SetConsoleCtrlHandler(SignalHandler, true);
 
 	if(!InitializeWin32PlatformLayer())
-		Win32ReportError(Platform_Error_Fatal, "Failed to initialize win32 platform layer");
+		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize win32 platform layer"));
 
 	struct application_data App = {0};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
@@ -1214,7 +1234,7 @@ int main(int argc, char** argv){
 	ReloadAppModule(&AppModule, &AppInterface);
 
 	if(!AppInterface.Initialize(&App, argc, argv, &StartupInfo, &Win32Platform))
-		Win32ReportError(Platform_Error_Fatal, "Failed to initialize app");
+		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
 #if !DEBUG
@@ -1230,7 +1250,7 @@ int main(int argc, char** argv){
 		ReloadRenderModule(&RenderModule, &Renderer.Impl);
 
 		if(!Renderer.Impl.Initialize(&Renderer, MainWindow, &Win32Platform))
-			Win32ReportError(Platform_Error_Fatal, "Failed to initialize renderer");
+			Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize renderer"));
 
 		while(!ExitRequested){
 			ReloadAppModule(&AppModule, &AppInterface);
