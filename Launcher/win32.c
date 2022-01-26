@@ -706,9 +706,9 @@ static PLATFORM_NANOSECONDS(Win32Nanoseconds){
 	return (u64)Count.QuadPart * 1000000000ULL / TimerFrequency;
 }
 
-static PLATFORM_REPORT_ERROR(Win32UserMessage){
+static PLATFORM_USER_MESSAGE(Win32UserMessage){
 	wchar_t MsgW[1024];
-	DWORD MsgLen = MultiByteToWideChar(CP_UTF8, 0, Msg.Data, (int)Msg.Size, MsgW, ARRAY_COUNT(MsgW));
+	DWORD MsgLen = MultiByteToWideChar(CP_UTF8, 0, Msg.Data, (int)Msg.Length, MsgW, ARRAY_COUNT(MsgW) - 1);
 
 	const wchar_t* MsgTypeStr[] = {
 		L"Info",
@@ -718,18 +718,10 @@ static PLATFORM_REPORT_ERROR(Win32UserMessage){
 	};
 
 	if(MsgLen){
+		MsgW[MsgLen] = L'\0';
+
 		DEBUG_PRINTW(MsgW);
 		DEBUG_PRINTW(L"\n");
-
-		HANDLE StdErrHandle = GetStdHandle(STD_ERROR_HANDLE);
-
-		if(StdErrHandle){
-			if(Error == Platform_Error_Fatal)
-				WriteConsoleW(StdErrHandle, MsgTypeStr[Type], WideStringLength(MsgTypeStr[Type]), NULL, NULL);
-
-			WriteConsoleW(StdErrHandle, MsgW, MsgLen, NULL, NULL);
-			WriteConsoleW(StdErrHandle, L"\n", 1, NULL, NULL);
-		}
 
 		if(MessageBoxW){
 			UINT MessageBoxType = MB_OK;
@@ -750,7 +742,7 @@ static PLATFORM_REPORT_ERROR(Win32UserMessage){
 		}
 	}
 
-	if(Error == Platform_Error_Fatal)
+	if(Type == PlatformUserMessage_FatalError)
 		ExitProcess(1);
 }
 

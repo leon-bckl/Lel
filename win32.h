@@ -346,6 +346,7 @@ DLLIMPORT int WINAPI WideCharToMultiByte(UINT CodePage,
 
 #define MB_ICONERROR         0x00000010L
 #define MB_ICONWARNING       0x00000030L
+#define MB_ICONINFORMATION   0x00000040L
 
 #define SM_CXSCREEN        0
 #define SM_CYSCREEN        1
