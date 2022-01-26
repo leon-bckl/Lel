@@ -1,5 +1,7 @@
-#include "../lel.h"
-#include "../opengl.h"
+#include "../platform.h"
+#include "../memory.h"
+#include "../render.h"
+#include "opengl.h"
 
 struct ALIGN_TYPE(8) opengl_handle{
 	u32 Id;
@@ -607,6 +609,7 @@ static RENDERER_BEGIN_FRAME(OpenGLBeginFrame){
 
 static RENDERER_END_FRAME(OpenGLEndFrame){
 	struct opengl* OpenGL = Renderer->Data;
+	UNUSED(OpenGL);
 	ASSERT(OpenGL->glGetError() == GL_NO_ERROR);
 }
 

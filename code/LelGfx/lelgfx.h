@@ -1,7 +1,9 @@
 #ifndef LEL_GFX_INCLUDED
 #define LEL_GFX_INCLUDED
 
-#include "../lel.h"
+#include "../platform.h"
+#include "../memory.h"
+#include "../render.h"
 
 #if PLATFORM_MACOS
 	#ifdef __OBJC__

@@ -5,10 +5,10 @@
  * OpenGL function prototypes for version 4.5 and above
  */
 
-#include "global.h"
+#include "../global.h"
 
 #if PLATFORM_WINDOWS
-#include "win32.h"
+#include "../win32.h"
 
 	#if ARCH_X86
 		#define OPENGL_CALL __stdcall

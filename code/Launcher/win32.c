@@ -1,5 +1,10 @@
+#include "../input.h"
 #include "../win32.h"
-#include "../lel.h"
+#include "../render.h"
+#include "../memory.h"
+#include "../string.h"
+#include "../platform.h"
+#include "../application.h"
 
 #define APP_SHORT_NAME "Lel"
 #define APP_DISPLAY_NAME "Lel Test App"
@@ -1082,7 +1087,8 @@ static b8 ReloadModule(struct module_info* Module){
 		char SrcPathBuffer[MAX_PATH_LENGTH] = "Modules/";
 		struct string SrcPath = C_STR(SrcPathBuffer);
 
-		SrcPath = ConcatenateStrings(SrcPathBuffer, SrcPath, Module->Name);
+		CopyMemory(SrcPathBuffer + SrcPath.Length, Module->Name.Data, Module->Name.Length);
+		SrcPath.Length += Module->Name.Length;
 
 		if(Win32FindFile(PlatformDirectory_Base, SrcPath, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
 			char DstPathBuffer[MAX_PATH_LENGTH] = "TmpModules/";
@@ -1217,7 +1223,7 @@ int main(int argc, char** argv){
 		LoadUser32Functions();
 
 		struct renderer_data Renderer = {0};
-		struct module_info RenderModule = {.Name = STR_LIT("LelOpenGL.dll")};
+		struct module_info RenderModule = {.Name = STR_LIT("render_opengl.dll")};
 		struct window_user_data WindowData = {.App = &App, .Renderer = &Renderer};
 		HWND MainWindow = CreateWindow(APP_DISPLAY_NAME, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
 
@@ -1264,7 +1270,6 @@ int main(int argc, char** argv){
 #include "../lel.c"
 #else
 #include "../platform.c"
-#include "../string.c"
 #endif
 
 // Force use of dedicated gpu

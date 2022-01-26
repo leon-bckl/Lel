@@ -84,15 +84,15 @@ if "%NO_TEST_APP%" == "" (
 if "%NO_RENDERER%" == "" (
 	echo Building LelGfx.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\LelGfx.dll" "%CODE_DIR%\LelGfx\win32.c" /link /DLL %LINKER_FLAGS%
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_lelgfx.dll" "%CODE_DIR%\LelGfx\win32.c" /link /DLL %LINKER_FLAGS%
 
-	echo Building LelD3D11.dll
+	echo Building render_d3d11.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\LelD3D11.dll" "%CODE_DIR%\LelD3D11\lelD3D11.c" /link /DLL %LINKER_FLAGS% kernel32.lib
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_d3d11.dll" "%CODE_DIR%\D3D11\d3d11Renderer.c" /link /DLL %LINKER_FLAGS% kernel32.lib
 
-	echo Building LelOpenGL.dll
+	echo Building render_opengl.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\LelOpenGL.dll" "%CODE_DIR%\LelOpenGL\lelOpenGL.c" /link /DLL %LINKER_FLAGS% kernel32.lib
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_opengl.dll" "%CODE_DIR%\OpenGL\openglRenderer.c" /link /DLL %LINKER_FLAGS% kernel32.lib
 )
 
 del /S /Q tmp.lock > NUL 2> NUL

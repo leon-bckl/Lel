@@ -1,4 +1,7 @@
-#include "../lel.h"
+#include "../platform.h"
+#include "../memory.h"
+#include "../render.h"
+#include "../string.h"
 
 BEGIN_IGNORE_WARNINGS
 #define COBJMACROS

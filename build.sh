@@ -105,7 +105,7 @@ build_module(){
 }
 
 if [ $LELGFX = YES ]; then
-	build_module LelGfx "$LEL_CODE_DIR/LelGfx/macOS.m" -framework Cocoa
+	build_module render_lelgfx "$LEL_CODE_DIR/LelGfx/macOS.m" -framework Cocoa
 fi
 
 export LEL_MODULE_DIR=$MODULE_DIR
@@ -132,7 +132,7 @@ if [ $TESTAPP = YES ]; then
 			TESTAPP_FLAGS+=(-rpath @executable_path/../Frameworks -ldl)
 			TESTAPP_BUNDLE+=(-r $MODULE_DIR)
 		else
-			TESTAPP_FLAGS+=($MODULE_DIR/TestApp.o $MODULE_DIR/LelGfx.o)
+			TESTAPP_FLAGS+=($MODULE_DIR/TestApp.o $MODULE_DIR/render_lelgfx.o)
 		fi
 
 		if clang $LEL_CODE_DIR/Launcher/macOS.m $TESTAPP_FLAGS -rpath @executable_path/../../Frameworks -o $TESTAPP; then
