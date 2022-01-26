@@ -476,16 +476,16 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 
 			char NumberBuffer[22];
 
-			ShaderText.Length += PushString(&Arena, TypeName).Size;
-			ShaderText.Length += PushString(&Arena, STR_LIT(" var")).Size;
-			ShaderText.Length += PushString(&Arena, U64ToString(i, NumberBuffer)).Size;
-			ShaderText.Length += PushString(&Arena, STR_LIT(":")).Size;
-			ShaderText.Length += PushString(&Arena, SemanticName).Size;
-			ShaderText.Length += PushString(&Arena, U64ToString(SemanticIndex, NumberBuffer)).Size;
-			ShaderText.Length += PushString(&Arena, STR_LIT(";")).Size;
+			ShaderText.Length += PushString(&Arena, TypeName).Length;
+			ShaderText.Length += PushString(&Arena, STR_LIT(" var")).Length;
+			ShaderText.Length += PushString(&Arena, U64ToString(i, NumberBuffer)).Length;
+			ShaderText.Length += PushString(&Arena, STR_LIT(":")).Length;
+			ShaderText.Length += PushString(&Arena, SemanticName).Length;
+			ShaderText.Length += PushString(&Arena, U64ToString(SemanticIndex, NumberBuffer)).Length;
+			ShaderText.Length += PushString(&Arena, STR_LIT(";")).Length;
 		}
 
-		ShaderText.Length += PushString(&Arena, STR_LIT("};void vs_main(VS_INPUT input){}")).Size;
+		ShaderText.Length += PushString(&Arena, STR_LIT("};void vs_main(VS_INPUT input){}")).Length;
 
 		ID3DBlob* Error;
 		ID3DBlob* VBlob;
