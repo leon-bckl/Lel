@@ -1,5 +1,5 @@
-#ifndef INDEX_LEL_HASH_INCLUDED
-#define INDEX_LEL_HASH_INCLUDED
+#ifndef LEL_INDEX_HASH_INCLUDED
+#define LEL_INDEX_HASH_INCLUDED
 
 #include "global.h"
 
@@ -75,4 +75,4 @@ INLINE i32 NextHashIndex(const struct index_hash* Hash, i32 Index){
 	return Hash->Indices[Index];
 }
 
-#endif // INDEX_LEL_HASH_INCLUDED
+#endif // LEL_INDEX_HASH_INCLUDED

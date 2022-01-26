@@ -49,8 +49,7 @@ fi
 
 BUILD_DIR=$(pwd)/build
 cd $(dirname $0)
-LEL_DIR=$(pwd)
-LEL_CODE_DIR=$LEL_DIR/code
+CODE_DIR=$(pwd)
 
 if ! [[ -d $BUILD_DIR ]]; then
 	mkdir $BUILD_DIR
@@ -105,7 +104,7 @@ build_module(){
 }
 
 if [ $LELGFX = YES ]; then
-	build_module render_lelgfx "$LEL_CODE_DIR/LelGfx/macOS.m" -framework Cocoa
+	build_module render_lelgfx "$CODE_DIR/LelGfx/macOS.m" -framework Cocoa
 fi
 
 export LEL_MODULE_DIR=$MODULE_DIR
@@ -113,18 +112,18 @@ export LEL_MODULE_DIR=$MODULE_DIR
 #==================================================================TestApp==================================================================
 
 if [ $TESTAPP = YES ]; then
-	build_module TestApp "$LEL_CODE_DIR/TestApp/testApp.c"
+	build_module TestApp "$CODE_DIR/TestApp/testApp.c"
 
 	if [ $LEL_MODULES_ONLY = YES ]; then
 		if [ $LINK_TYPE = dynamic ]; then
-			$LEL_DIR/misc/create_app_bundle.sh LelTest -r $MODULE_DIR # Only copy the modules into the bundle
+			$CODE_DIR/misc/create_app_bundle.sh LelTest -r $MODULE_DIR # Only copy the modules into the bundle
 		fi
 	else
 		TESTAPP_TEMP=$BUILD_DIR/TestAppTemp
 		TESTAPP_NAME=LelTest
 		TESTAPP=$TESTAPP_TEMP/$TESTAPP_NAME
 		TESTAPP_FLAGS=($CLANG_FLAGS -F $BUILD_DIR -framework Cocoa -framework Carbon)
-		TESTAPP_BUNDLE=(-r $LEL_CODE_DIR/Launcher/Res/Lel.icns)
+		TESTAPP_BUNDLE=(-r $CODE_DIR/Launcher/Res/Lel.icns)
 
 		mkdir -p $TESTAPP_TEMP
 
@@ -135,7 +134,7 @@ if [ $TESTAPP = YES ]; then
 			TESTAPP_FLAGS+=($MODULE_DIR/TestApp.o $MODULE_DIR/render_lelgfx.o)
 		fi
 
-		if clang $LEL_CODE_DIR/Launcher/macOS.m $TESTAPP_FLAGS -rpath @executable_path/../../Frameworks -o $TESTAPP; then
+		if clang $CODE_DIR/Launcher/macOS.m $TESTAPP_FLAGS -rpath @executable_path/../../Frameworks -o $TESTAPP; then
 			if [ BUILD_TYPE = release ]; then
 				strip -S $TESTAPP
 			fi
@@ -143,9 +142,9 @@ if [ $TESTAPP = YES ]; then
 			>&2 echo Failed to build $TESTAPP_NAME
 		fi
 
-		cp $LEL_CODE_DIR/Launcher/Res/Info.plist $TESTAPP_TEMP
-		$LEL_DIR/misc/patch_plist.sh -a LelTest $TESTAPP_TEMP/Info.plist -v "0.1.0"
-		$LEL_DIR/misc/create_app_bundle.sh LelTest -p $TESTAPP_TEMP/Info.plist -b $TESTAPP -b $TESTAPP.dSYM $TESTAPP_BUNDLE
+		cp $CODE_DIR/Launcher/Res/Info.plist $TESTAPP_TEMP
+		$CODE_DIR/misc/patch_plist.sh -a LelTest $TESTAPP_TEMP/Info.plist -v "0.1.0"
+		$CODE_DIR/misc/create_app_bundle.sh LelTest -p $TESTAPP_TEMP/Info.plist -b $TESTAPP -b $TESTAPP.dSYM $TESTAPP_BUNDLE
 
 		rm -rf $TESTAPP_TEMP
 	fi

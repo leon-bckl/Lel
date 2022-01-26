@@ -42,8 +42,6 @@ INLINE struct string StringFromCString(const char* CStr){
 
 #define C_STR(str) StringFromCString(str)
 
-struct string ConcatenateStrings(char* Buffer, struct string S1, struct string S2);
-
 INLINE struct string TrimStringLeft(struct string Str){
 	while(Str.Length > 0 && IsWhitespace(*Str.Data)){
 		++Str.Data;
@@ -67,6 +65,7 @@ INLINE struct string TrimString(struct string Str){
 	return Str;
 }
 
+struct string ConcatenateStrings(char* Buffer, struct string S1, struct string S2);
 i32 CompareStrings(struct string S1, struct string S2);
 i32 CompareStringsCaseInsensitive(struct string S1, struct string S2);
 u32 HashString(struct string Str);

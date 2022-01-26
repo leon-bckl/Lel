@@ -2,7 +2,7 @@
 
 PUSHD %CD%
 
-set CODE_DIR=%~dp0\code
+set CODE_DIR=%~dp0
 
 rem Detect compiler
 
