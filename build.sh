@@ -112,7 +112,7 @@ export LEL_MODULE_DIR=$MODULE_DIR
 #==================================================================TestApp==================================================================
 
 if [ $TESTAPP = YES ]; then
-	build_module TestApp "$CODE_DIR/TestApp/testApp.c"
+	build_module App "$CODE_DIR/TestApp/testApp.c"
 
 	if [ $LEL_MODULES_ONLY = YES ]; then
 		if [ $LINK_TYPE = dynamic ]; then

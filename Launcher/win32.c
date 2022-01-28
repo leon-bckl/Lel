@@ -1086,9 +1086,9 @@ static void LoadUser32Functions(void){
 }
 
 struct module_info{
-	u64 LastModified;
-	HMODULE Handle;
 	struct string Name;
+	u64           LastModified;
+	HMODULE       Handle;
 };
 
 static b8 ReloadModule(struct module_info* Module){

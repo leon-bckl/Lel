@@ -71,6 +71,7 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 		return false;
 	}
 
+	CopyMemory(Buffer, BasePath.Data, BasePath.Length);
 	CopyMemory(Buffer + BasePath.Length, Prefix.Data, Prefix.Length);
 
 	struct string Path = MakeString(Buffer, BasePath.Length + Prefix.Length);
@@ -81,6 +82,7 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 	}
 
 	CopyMemory(Buffer + Path.Length, FileName.Data, FileName.Length);
+	Path.Length += FileName.Length;
 	Buffer[Path.Length] = '\0';
 
 	return true;
@@ -888,6 +890,49 @@ static b8 InitializeMacOSPlatformLayer(){
 	return true;
 }
 
+struct module_info{
+	struct string Name;
+	u64           LastModified;
+	void*         Handle;
+};
+
+static b8 ReloadModule(struct module_info* Module){
+	b8 Result = false;
+	struct platform_file_info FileInfo;
+	char ModuleSearchPathBuffer[MAX_PATH_LENGTH] = "Modules/";
+	struct string ModuleSearchPath = C_STR(ModuleSearchPathBuffer);
+
+	CopyMemory(ModuleSearchPathBuffer + ModuleSearchPath.Length, Module->Name.Data, Module->Name.Length);
+	ModuleSearchPath.Length += Module->Name.Length;
+
+	if(MacOSFindFile(PlatformDirectory_Base, ModuleSearchPath, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
+		if(Module->Handle){
+			dlclose(Module->Handle);
+			Module->Handle = NULL;
+		}
+
+		char ModulePath[MAX_PATH_LENGTH];
+
+		if(AssemblePath(FileInfo.Directory, FileInfo.Prefix, FileInfo.Name, ModulePath, ARRAY_COUNT(ModulePath))){
+			Module->Handle = dlopen(ModulePath, RTLD_LAZY);
+			Result = Module->Handle != NULL;
+		}
+	}
+
+	return Result;
+}
+
+static void ReloadAppModule(struct module_info* Module, struct application_interface* Interface){
+	if(ReloadModule(Module)){
+		initialize_application_interface* InitInterface = (initialize_application_interface*)dlsym(Module->Handle, "InitializeApplicationInterface");
+
+		if(!InitInterface)
+			MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("InitializeApplicationInterface not found in app module"));
+
+		InitInterface(Interface);
+	}
+}
+
 // Entry point
 
 static void SignalHandler(int Signal){
@@ -910,13 +955,21 @@ int main(int argc, char** argv){
 	struct app_startup_info      StartupInfo = {0};
 	struct application_interface AppInterface = {0};
 	struct application_data      App = {0};
+	struct module_info           AppModule = {.Name = STR_LIT("App.dylib")};
 
-	UNUSED(StartupInfo);
-	UNUSED(AppInterface);
+	ReloadAppModule(&AppModule, &AppInterface);
 
-	NSWindow* MainWindow = MacOSCreateMainWindow("Lel Test App", 800, 600, false, false, NULL, NULL);
+	if(!AppInterface.Initialize(&App, argc, argv, &StartupInfo, &MacOSPlatform))
+		MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize app"));
+
+	NSWindow* MainWindow = nil;
+
+	if(StartupInfo.AppType == App_GUI)
+		MainWindow = MacOSCreateMainWindow("Lel Test App", 800, 600, false, false, NULL, NULL);
 
 	while(!ExitRequested){
+		ReloadAppModule(&AppModule, &AppInterface);
+
 		@autoreleasepool{
 			NSEvent* Event;
 
@@ -930,6 +983,10 @@ int main(int argc, char** argv){
 
 		if(Interrupted)
 			ExitRequested = true;
+
+		App.IsRunning = !ExitRequested;
+		AppInterface.Update(&App, NULL);
+		ExitRequested = !App.IsRunning;
 	}
 
 	MacOSDestroyWindow(MainWindow);
