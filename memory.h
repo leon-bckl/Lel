@@ -127,22 +127,6 @@ void* AllocateMaxHeapMemory(struct memory_heap* Heap, mem_size* Size);
 
 // Helper functions
 
-#ifndef NO_CRT
-#include <string.h>
-#ifndef CopyMemory
-	#define CopyMemory(dest, src, size) memcpy(dest, src, size)
-#endif
-#ifndef MoveMemory
-	#define MoveMemory(dest, src, size) memmove(dest, src, size)
-#endif
-#ifndef ZeroMemory
-	#define ZeroMemory(dest, size) memset(dest, 0, size)
-#endif
-#ifndef FillMemory
-	#define FillMemory(dest, size, fill) memset(dest, fill, size)
-#endif
-#endif
-
 #ifndef CopyMemory
 INLINE void CopyMemory(void* Dest, const void* Src, mem_size Size){
 	const byte* SrcByte = Src;
