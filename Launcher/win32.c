@@ -13,7 +13,7 @@
 
 static struct platform_interface Win32Platform;
 
-static wchar_t                   DataDirectory[MAX_PATH];
+static wchar_t                   BaseDirectory[MAX_PATH];
 static wchar_t                   UserDirectory[MAX_PATH];
 static wchar_t                   SaveDirectory[MAX_PATH];
 static wchar_t                   TempDirectory[MAX_PATH];
@@ -91,7 +91,7 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 		BasePath = L"";
 		break;
 	case PlatformDirectory_Base:
-		BasePath = DataDirectory;
+		BasePath = BaseDirectory;
 		break;
 	case PlatformDirectory_User:
 		BasePath = UserDirectory;
@@ -292,15 +292,42 @@ static WINDOW_PROC(WindowProc){
 
 		return 0;
 	case WM_CHAR:
-		if(App && App->Input){
-			int BufferSize = (int)sizeof(App->Input->Chars) - (int)App->Input->NumChars;
+		{
+			static wchar_t LowSurrogate = 0;
 
-			if(BufferSize > 0){
-				wchar_t InputChar = LOWORD(wParam);
+			wchar_t InputChar = LOWORD(wParam);
+			wchar_t WideChar[2];
+			int     WideCharCount = 0;
 
-				App->Input->NumChars += WideCharToMultiByte(CP_UTF8, 0, &InputChar, 1, &App->Input->Chars[App->Input->NumChars], BufferSize, NULL, NULL);
+			if(IS_LOW_SURROGATE(InputChar)){
+				LowSurrogate = InputChar;
+				InputChar = 0;
+			}else if(IS_HIGH_SURROGATE(InputChar)){
+				if(IS_SURROGATE_PAIR(LowSurrogate, InputChar)){
+					WideChar[0] = LowSurrogate;
+					WideChar[1] = InputChar;
+					WideCharCount = 2;
+				}
+			}else{
+				WideChar[0] = InputChar;
+				WideCharCount = 1;
+				LowSurrogate = 0;
 			}
 
+			if(App && App->Input && WideCharCount > 0){
+				int BufferSize = (int)sizeof(App->Input->Chars) - (int)App->Input->CharCount;
+
+				if(BufferSize > 0){
+					App->Input->CharCount += WideCharToMultiByte(CP_UTF8,
+					                                             0,
+					                                             WideChar,
+					                                             WideCharCount,
+					                                             &App->Input->Chars[App->Input->CharCount],
+					                                             BufferSize,
+					                                             NULL,
+					                                             NULL);
+				}
+			}
 		}
 
 		return 0;
@@ -791,14 +818,14 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	// Initialize data and current working directory
 
-	DWORD ModuleNameLength = GetModuleFileNameW(NULL, DataDirectory, ARRAY_COUNT(DataDirectory));
+	DWORD ModuleNameLength = GetModuleFileNameW(NULL, BaseDirectory, ARRAY_COUNT(BaseDirectory));
 
 	if(ModuleNameLength == 0)
 		return false;
 
 	for(DWORD i = ModuleNameLength - 1; i > 0; --i){
-		if(DataDirectory[i] == L'\\'){
-			DataDirectory[i + 1] = L'\0';
+		if(BaseDirectory[i] == L'\\'){
+			BaseDirectory[i + 1] = L'\0';
 			break;
 		}
 	}
@@ -923,7 +950,7 @@ static b8 InitializeWin32PlatformLayer(void){
 	TempDirectory[TempLen + AppNameLength] = L'\\';
 
 	DEBUG_PRINTW(L"Data directory: ");
-	DEBUG_PRINTW(DataDirectory);
+	DEBUG_PRINTW(BaseDirectory);
 	DEBUG_PRINTW(L"\nUser directory: ");
 	DEBUG_PRINTW(UserDirectory);
 	DEBUG_PRINTW(L"\nSave directory: ");
@@ -1261,13 +1288,14 @@ int main(int argc, char** argv){
 			Renderer.Impl.BeginFrame(&Renderer);
 
 			App.IsRunning = !ExitRequested;
-
 			AppInterface.Update(&App, &Renderer);
-
 			ExitRequested = !App.IsRunning;
 
 			Renderer.Impl.EndFrame(&Renderer);
 			Renderer.Impl.Present(&Renderer);
+
+			if(App.Input)
+				App.Input->CharCount = 0;
 		}
 
 		Renderer.Impl.Shutdown(&Renderer);

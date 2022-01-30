@@ -625,16 +625,16 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 			while(*Chars){
 				u32 CharSize = Utf8CharSize(*Chars);
 
-				if(Input->NumChars + CharSize >= ARRAY_COUNT(Input->Chars))
+				if(Input->CharCount + CharSize >= ARRAY_COUNT(Input->Chars))
 					break;
 
 				u32 CodePoint = CodePointFromUtf8(Chars);
 
 				if(CodePoint < 0xF700 || CodePoint > 0xF8FF){ // Ignore code points reserved for function keys
 					for(u32 i = 0; i < CharSize; ++i)
-						Input->Chars[Input->NumChars + i] = Chars[i];
+						Input->Chars[Input->CharCount + i] = Chars[i];
 
-					Input->NumChars += CharSize;
+					Input->CharCount += CharSize;
 				}
 
 				Chars += CharSize;
@@ -987,6 +987,10 @@ int main(int argc, char** argv){
 		App.IsRunning = !ExitRequested;
 		AppInterface.Update(&App, NULL);
 		ExitRequested = !App.IsRunning;
+		Interrupted = false;
+
+		if(App.Input)
+			App.Input->CharCount = 0;
 	}
 
 	MacOSDestroyWindow(MainWindow);

@@ -157,7 +157,7 @@ struct input_state{
 	float              RelMouseX;   // Platform specific values
 	float              RelMouseY;   // For accurate relative movement within a window use MouseX and MouseY
 	float              VerticalScroll;
-	u32                NumChars;
+	u32                CharCount;
 	char               Chars[32];
 };
 
