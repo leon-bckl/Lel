@@ -81,7 +81,7 @@ export LEL_CLANG_FLAGS=CLANG_FLAGS
 MODULE_DIR=$BUILD_DIR/Modules
 
 if [ $LINK_TYPE = dynamic ]; then
-	MODULE_EXT=.dylib
+	MODULE_EXT=.so
 	MODULE_FLAGS=(-bundle)
 else
 	MODULE_EXT=.o

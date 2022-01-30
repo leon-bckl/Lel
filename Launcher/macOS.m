@@ -955,7 +955,7 @@ int main(int argc, char** argv){
 	struct app_startup_info      StartupInfo = {0};
 	struct application_interface AppInterface = {0};
 	struct application_data      App = {0};
-	struct module_info           AppModule = {.Name = STR_LIT("App.dylib")};
+	struct module_info           AppModule = {.Name = STR_LIT("App.so")};
 
 	ReloadAppModule(&AppModule, &AppInterface);
 
