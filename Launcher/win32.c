@@ -1228,7 +1228,19 @@ static void MakeArgv(int* argc, char*** argv){
 
 static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
 	UNUSED(UserData);
-	Win32DeleteFile(FileInfo);
+
+	if(!Win32DeleteFile(FileInfo)){
+		wchar_t Path[MAX_PATH_LENGTH];
+
+		if(AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, Path, ARRAY_COUNT(Path))){
+			HMODULE Handle = GetModuleHandleW(Path);
+
+			if(Handle){
+				FreeLibrary(Handle);
+				Win32DeleteFile(FileInfo);
+			}
+		}
+	}
 
 	return true;
 }
@@ -1319,6 +1331,7 @@ int main(int argc, char** argv){
 #include "../lel.c"
 #else
 #include "../platform.c"
+#include "../string.c"
 #endif
 
 // Force use of dedicated gpu
