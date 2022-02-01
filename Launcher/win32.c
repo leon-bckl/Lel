@@ -1328,7 +1328,7 @@ int main(int argc, char** argv){
 }
 
 #ifdef STATIC_BUILD
-#include "../lel.c"
+#include "../build.c"
 #else
 #include "../platform.c"
 #include "../string.c"
