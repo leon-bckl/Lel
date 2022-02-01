@@ -29,6 +29,13 @@ LELGFX_PLATFORM_END_FRAME{
 
 LELGFX_PLATFORM_PRESENT{
 	CGContextRef Context = [[NSGraphicsContext currentContext] CGContext];
+
+	if(!Context){
+		LelGfx->PlatformWindow.contentView.needsDisplay = YES;
+
+		return;
+	}
+
 	CGColorSpaceRef ColorSpace = CGColorSpaceCreateDeviceRGB();
 	CGDataProviderRef Provider = CGDataProviderCreateWithData(NULL, LelGfx->ColorBuffer, LelGfx->Width * LelGfx->Height * 4, NULL);
 	CGImageRef Image = CGImageCreate(LelGfx->Width,

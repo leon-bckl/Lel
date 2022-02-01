@@ -116,8 +116,8 @@ static APPLICATION_UPDATE(TestAppUpdate){
 		};
 		Renderer->Impl.SetVertexBuffers(Renderer, &TestApp->TestVertexBufferDesc, VertexBuffers);
 		Renderer->Impl.SetIndexBuffer(Renderer, &TestApp->TestIndexBuffer);
-		Renderer->Impl.DrawIndexed(Renderer, Render_Triangles, 3);
-		//Renderer->Impl.Draw(Renderer, Render_Triangles, 3);
+		//Renderer->Impl.DrawIndexed(Renderer, Render_Triangles, 3);
+		Renderer->Impl.Draw(Renderer, Render_Triangles, 3);
 
 		if(!TestApp->PrevInput.Keys[Key_Tab] && App->Input->Keys[Key_Tab])
 			Renderer->Impl.FlushResources(Renderer);

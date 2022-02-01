@@ -1135,15 +1135,15 @@ static b8 ReloadModule(struct module_info* Module){
 
 			Win32CreateDirectory(PlatformDirectory_Temp, DstPath);
 
-			if(Module->Handle){
-				FreeLibrary(Module->Handle);
-				Module->Handle = NULL;
-			}
+			// NOTE: We don't actually call FreeLibrary(Module->Handle) because there might still be active pointers to strings or functions
 
-			if(Win32CopyFile(&FileInfo, PlatformDirectory_Temp, DstPath, Module->Name)){
+			char TempFileNameBuffer[32];
+			struct string TempFileName = ConcatenateStrings(TempFileNameBuffer, U64ToString(Win32Nanoseconds(), TempFileNameBuffer), STR_LIT(".dll"));
+
+			if(Win32CopyFile(&FileInfo, PlatformDirectory_Temp, DstPath, TempFileName)){
 				wchar_t DllPathBuffer[MAX_PATH];
 
-				if(AssemblePath(PlatformDirectory_Temp, DstPath, Module->Name, DllPathBuffer, ARRAY_COUNT(DllPathBuffer))){
+				if(AssemblePath(PlatformDirectory_Temp, DstPath, TempFileName, DllPathBuffer, ARRAY_COUNT(DllPathBuffer))){
 					Module->Handle = LoadLibraryW(DllPathBuffer);
 
 					if(Module->Handle){
@@ -1226,6 +1226,13 @@ static void MakeArgv(int* argc, char*** argv){
 	}
 }
 
+static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
+	UNUSED(UserData);
+	Win32DeleteFile(FileInfo);
+
+	return true;
+}
+
 #if COMPILER_MSVC
 int STDCALL mainCRTStartup(){
 #elif COMPILER_GCC
@@ -1291,8 +1298,8 @@ int main(int argc, char** argv){
 			AppInterface.Update(&App, &Renderer);
 			ExitRequested = !App.IsRunning;
 
-			Renderer.Impl.EndFrame(&Renderer);
 			Renderer.Impl.Present(&Renderer);
+			Renderer.Impl.EndFrame(&Renderer);
 
 			if(App.Input)
 				App.Input->CharCount = 0;
@@ -1303,6 +1310,8 @@ int main(int argc, char** argv){
 		AppInterface.Shutdown(&App);
 	}
 
+	// Clean temporary dlls
+	Win32FindMatchingFiles(PlatformDirectory_Temp, STR_LIT("TmpModules/"), STR_LIT("*.dll"), CleanDllsCallback, NULL);
 	ExitProcess((UINT)App.ExitCode);
 }
 

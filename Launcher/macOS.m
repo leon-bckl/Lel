@@ -906,15 +906,14 @@ static b8 ReloadModule(struct module_info* Module){
 	ModuleSearchPath.Length += Module->Name.Length;
 
 	if(MacOSFindFile(PlatformDirectory_Base, ModuleSearchPath, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
-		if(Module->Handle){
-			dlclose(Module->Handle);
-			Module->Handle = NULL;
-		}
+		// NOTE: We don't actually call dlclose(Module->Handle) because there might still be active pointers to strings or functions
 
 		char ModulePath[MAX_PATH_LENGTH];
 
 		if(AssemblePath(FileInfo.Directory, FileInfo.Prefix, FileInfo.Name, ModulePath, ARRAY_COUNT(ModulePath))){
+			DEBUG_NSLOG(@"Loading module: %*.s", EXPAND_STRING(Module->Name));
 			Module->Handle = dlopen(ModulePath, RTLD_LAZY);
+			Module->LastModified = FileInfo.LastModified;
 			Result = Module->Handle != NULL;
 		}
 	}
@@ -928,6 +927,17 @@ static void ReloadAppModule(struct module_info* Module, struct application_inter
 
 		if(!InitInterface)
 			MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("InitializeApplicationInterface not found in app module"));
+
+		InitInterface(Interface);
+	}
+}
+
+static void ReloadRenderModule(struct module_info* Module, struct render_interface* Interface){
+	if(ReloadModule(Module)){
+		initialize_render_interface* InitInterface = (initialize_render_interface*)dlsym(Module->Handle, "InitializeRenderInterface");
+
+		if(!InitInterface)
+			MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("InitializeRenderInterface not found in app module"));
 
 		InitInterface(Interface);
 	}
@@ -947,7 +957,7 @@ int main(int argc, char** argv){
 	signal(SIGTERM, SignalHandler);
 
 	if(!InitializeMacOSPlatformLayer()){
-		NSLog(@"ERROR: Failed to initialize macOS platform layer");
+		MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize application"));
 
 		return 1;
 	}
@@ -962,39 +972,56 @@ int main(int argc, char** argv){
 	if(!AppInterface.Initialize(&App, argc, argv, &StartupInfo, &MacOSPlatform))
 		MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize app"));
 
-	NSWindow* MainWindow = nil;
+	if(StartupInfo.AppType == App_GUI){
+		struct renderer_data Renderer = {0};
+		struct module_info   RenderModule = {.Name = STR_LIT("render_lelgfx.so")};
+		NSWindow* MainWindow = MacOSCreateMainWindow("Test App", 800, 600, false, false, &App, &Renderer);
 
-	if(StartupInfo.AppType == App_GUI)
-		MainWindow = MacOSCreateMainWindow("Lel Test App", 800, 600, false, false, NULL, NULL);
+		ReloadRenderModule(&RenderModule, &Renderer.Impl);
 
-	while(!ExitRequested){
-		ReloadAppModule(&AppModule, &AppInterface);
+		if(!Renderer.Impl.Initialize(&Renderer, (__bridge void*)MainWindow, &MacOSPlatform)){
+			MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize renderer"));
 
-		@autoreleasepool{
-			NSEvent* Event;
-
-			while((Event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES])){
-				[NSApp sendEvent:Event];
-
-				if(App.Input)
-					ProcessEvent(Event, App.Input);
-			}
+			return 1;
 		}
 
-		if(Interrupted)
-			ExitRequested = true;
+		while(!ExitRequested){
+			ReloadAppModule(&AppModule, &AppInterface);
+			ReloadRenderModule(&RenderModule, &Renderer.Impl);
 
-		App.IsRunning = !ExitRequested;
-		AppInterface.Update(&App, NULL);
-		ExitRequested = !App.IsRunning;
-		Interrupted = false;
+			@autoreleasepool{
+				NSEvent* Event;
 
-		if(App.Input)
-			App.Input->CharCount = 0;
+				while((Event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES])){
+					[NSApp sendEvent:Event];
+
+					if(App.Input)
+						ProcessEvent(Event, App.Input);
+				}
+			}
+
+			Renderer.Impl.BeginFrame(&Renderer);
+
+			if(Interrupted)
+				ExitRequested = true;
+
+			App.IsRunning = !ExitRequested;
+			AppInterface.Update(&App, &Renderer);
+			ExitRequested = !App.IsRunning;
+			Interrupted = false;
+
+			if(App.Input)
+				App.Input->CharCount = 0;
+
+			Renderer.Impl.Present(&Renderer);
+			Renderer.Impl.EndFrame(&Renderer);
+		}
+
+		Renderer.Impl.Shutdown(&Renderer);
+		AppInterface.Shutdown(&App);
+		MacOSDestroyWindow(MainWindow);
+		MainWindow = nil;
 	}
-
-	MacOSDestroyWindow(MainWindow);
-	MainWindow = nil;
 }
 
 #ifdef STATIC_BUILD
