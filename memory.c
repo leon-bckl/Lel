@@ -209,13 +209,16 @@ void FreeArena(struct memory_arena* Arena){
 
 struct string PushString(struct memory_arena* Arena, struct string Str){
 	char* Buffer = PushBytes(Arena, Str.Length);
-
-	CopyMemory(Buffer, Str.Data, Str.Length);
-
 	struct string Result;
 
-	Result.Data = Buffer;
-	Result.Length = Str.Length;
+	if(Buffer){
+		CopyMemory(Buffer, Str.Data, Str.Length);
+		Result.Data = Buffer;
+		Result.Length = Str.Length;
+	}else{
+		Result.Data = NULL;
+		Result.Length = 0;
+	}
 
 	return Result;
 }

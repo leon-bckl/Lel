@@ -42,6 +42,16 @@ INLINE struct string StringFromCString(const char* CStr){
 
 #define C_STR(str) StringFromCString(str)
 
+INLINE struct string Substring(struct string Str, mem_size First, mem_size Count){
+	if(First >= Str.Length)
+		return STR_LIT("");
+
+	Str.Length = Str.Length - First;
+	Str.Length = MIN(Str.Length, Count);
+
+	return Str;
+}
+
 INLINE struct string TrimStringLeft(struct string Str){
 	while(Str.Length > 0 && IsWhitespace(*Str.Data)){
 		++Str.Data;
@@ -71,21 +81,55 @@ i32 CompareStringsCaseInsensitive(struct string S1, struct string S2);
 u32 HashString(struct string Str);
 u32 HashStringCaseInsensitive(struct string Str);
 
+INLINE struct string StringLeft(struct string Str, mem_size Count){
+	Str.Length = MIN(Str.Length, Count);
+
+	return Str;
+}
+
+INLINE struct string StringRight(struct string Str, mem_size Count){
+	mem_size Length = MIN(Str.Length, Count);
+
+	Str.Data += Str.Length - Count;
+	Str.Length = Length;
+
+	return Str;
+}
+
+INLINE b8 StringStartsWith(struct string Str, struct string Start){
+	return Start.Length <= Str.Length && CompareStrings(StringLeft(Str, Start.Length), Start) == 0;
+}
+
+INLINE b8 StringStartsWithCaseInsensitive(struct string Str, struct string Start){
+	return Start.Length <= Str.Length && CompareStringsCaseInsensitive(StringLeft(Str, Start.Length), Start) == 0;
+}
+
+INLINE b8 StringEndsWith(struct string Str, struct string End){
+	return End.Length <= Str.Length && CompareStrings(StringRight(Str, End.Length), End) == 0;
+}
+
+INLINE b8 StringEndsWithCaseInsensitive(struct string Str, struct string End){
+	return End.Length <= Str.Length && CompareStringsCaseInsensitive(StringRight(Str, End.Length), End) == 0;
+}
+
 /*
  * File path operations
  */
 
+INLINE b8 IsPathSeparator(char C){
+#if PLATFORM_WINDOWS
+	return C == '/' || C == '\\';
+#else
+	return C == '/';
+#endif
+}
+
 INLINE struct string FileExtensionFromPath(struct string Path){
 	for(mem_size i = Path.Length; i > 0; --i){
-		if(Path.Data[i - 1] == '.'){
+		if(Path.Data[i - 1] == '.')
 			return MakeString(Path.Data + i, Path.Length - i);
-		}else if(Path.Data[i - 1] == '/'
-#if PLATFORM_WINDOWS
-				|| Path.Data[i -1] == '\\'
-#endif
-		){
+		else if(IsPathSeparator(Path.Data[i - 1]))
 			break;
-		}
 	}
 
 	return STR_LIT("");
@@ -93,11 +137,7 @@ INLINE struct string FileExtensionFromPath(struct string Path){
 
 INLINE struct string FileNameFromPath(struct string Path){
 	for(mem_size i = Path.Length; i > 0; --i){
-		if(Path.Data[i - 1] == '/'
-#if PLATFORM_WINDOWS
-		   || Path.Data[i - 1] == '\\'
-#endif
-		){
+		if(IsPathSeparator(Path.Data[i - 1])){
 			Path.Data += i;
 			Path.Length -= i;
 			break;
@@ -107,13 +147,22 @@ INLINE struct string FileNameFromPath(struct string Path){
 	return Path;
 }
 
+INLINE struct string FileNameWithoutExtension(struct string Path){
+	for(mem_size i = Path.Length; i > 0; --i){
+		if(Path.Data[i - 1] == '.'){
+			Path.Length = i - 1;
+			break;
+		}else if(IsPathSeparator(Path.Data[i - 1])){
+			break;
+		}
+	}
+
+	return Path;
+}
+
 INLINE struct string PathWithoutFileName(struct string Path){
 	for(mem_size i = Path.Length; i > 0; --i){
-		if(Path.Data[i - 1] == '/'
-#if PLATFORM_WINDOWS
-		   || Path.Data[i - 1] == '\\'
-#endif
-		){
+		if(IsPathSeparator(Path.Data[i - 1])){
 			Path.Length = i;
 
 			return Path;
