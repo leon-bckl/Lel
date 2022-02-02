@@ -1296,20 +1296,29 @@ int main(int argc, char** argv){
 			ReloadRenderModule(&RenderModule, &Renderer.Impl);
 
 			MSG Msg;
+			b8 ExitForced = false;
 
 			while(PeekMessageW(&Msg, NULL, 0, 0, PM_REMOVE)){
 				TranslateMessage(&Msg);
 				DispatchMessageW(&Msg);
 
 				if(Msg.message == WM_QUIT)
-					ExitRequested = true;
+					ExitForced = true;
 			}
 
 			Renderer.Impl.BeginFrame(&Renderer);
 
-			App.IsRunning = !ExitRequested;
+			if(ExitRequested)
+				App.State = AppState_ExitRequested;
+
+			if(ExitForced)
+				App.State = AppState_ExitForced;
+			else if(ExitRequested)
+				App.State = AppState_ExitRequested;
+
 			AppInterface.Update(&App, &Renderer);
-			ExitRequested = !App.IsRunning;
+
+			ExitRequested = ExitForced || App.State != AppState_Running;
 
 			Renderer.Impl.Present(&Renderer);
 			Renderer.Impl.EndFrame(&Renderer);

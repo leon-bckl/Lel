@@ -41,7 +41,7 @@ static APPLICATION_STARTUP(TestAppStartup){
 	UNUSED(App);
 
 	StartupInfo->AppType = PLATFORM_LINUX ? App_Console : App_GUI;
-	App->IsRunning = true;
+	App->State = AppState_Running;
 	App->WaitEvents = true;
 	App->Data = (void*)Platform->Interface;
 
@@ -93,7 +93,7 @@ static APPLICATION_UPDATE(TestAppUpdate){
 	struct test_app* TestApp = App->Data;
 
 	if(App->Input && App->Input->Keys[Key_Escape])
-		App->IsRunning = false;
+		App->State = AppState_ExitRequested;
 
 	if(Renderer){
 		if(!TestApp->PrevInput.Keys[Key_F11] && App->Input->Keys[Key_F11]){

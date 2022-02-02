@@ -54,10 +54,16 @@ struct application_interface{
 #define INITIALIZE_APPLICATION_INTERFACE(name) void CDECL name(struct application_interface* Interface)
 typedef INITIALIZE_APPLICATION_INTERFACE(initialize_application_interface);
 
+ENUM(application_state, u32){
+	AppState_Running,
+	AppState_ExitRequested,
+	AppState_ExitForced
+};
+
 struct application_data{
 	void*               Data;
 	struct input_state* Input; // The input state the app wants the platform layer to use. Can be NULL
-	b32                 IsRunning;
+	application_state   State;
 	b32                 WaitEvents;
 	i32                 ExitCode;
 };

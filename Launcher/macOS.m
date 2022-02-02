@@ -1006,9 +1006,12 @@ int main(int argc, char** argv){
 			if(Interrupted)
 				ExitRequested = true;
 
-			App.IsRunning = !ExitRequested;
+			if(ExitRequested)
+				App.State = AppState_ExitRequested;
+
 			AppInterface.Update(&App, &Renderer);
-			ExitRequested = !App.IsRunning;
+
+			ExitRequested = App.State != AppState_Running;
 			Interrupted = false;
 
 			if(App.Input)
