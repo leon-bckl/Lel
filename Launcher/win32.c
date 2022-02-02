@@ -1265,13 +1265,14 @@ int main(int argc, char** argv){
 		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize win32 platform layer"));
 
 	struct application_data App = {0};
+	struct app_platform_info PlatformInfo = {&Win32Platform, (u32)argc, argv, 3, {STR_LIT("d3d11"), STR_LIT("opengl"), STR_LIT("lelgfx")}};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
 	struct module_info AppModule = {.Name = STR_LIT("App.dll")};
 	struct application_interface AppInterface;
 
 	ReloadAppModule(&AppModule, &AppInterface);
 
-	if(!AppInterface.Initialize(&App, argc, argv, &StartupInfo, &Win32Platform))
+	if(!AppInterface.Startup(&App, &PlatformInfo, &StartupInfo))
 		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
@@ -1287,7 +1288,7 @@ int main(int argc, char** argv){
 
 		ReloadRenderModule(&RenderModule, &Renderer.Impl);
 
-		if(!Renderer.Impl.Initialize(&Renderer, MainWindow, &Win32Platform))
+		if(!Renderer.Impl.Startup(&Renderer, MainWindow, &Win32Platform))
 			Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize renderer"));
 
 		while(!ExitRequested){

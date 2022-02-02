@@ -755,8 +755,8 @@ int main(int argc, char** argv){
 
 	ReloadApp(&AppModule, &App);
 
-	if(App.Impl.Initialize){
-		if(!App.Impl.Initialize(&App, argc, argv, &StartupInfo)){
+	if(App.Impl.Startup){
+		if(!App.Impl.Startup(&App, argc, argv, &StartupInfo)){
 			fputs("Failed to initialize app\n", stderr);
 
 			return 1;

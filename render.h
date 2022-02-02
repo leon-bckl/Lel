@@ -94,8 +94,8 @@ struct vertex_buffer_desc{
 struct platform_interface;
 struct renderer_data;
 
-#define RENDERER_INITIALIZE(name) b8 CALL name(struct renderer_data* Renderer, void* PlatformWindow, const struct platform_interface* Platform)
-typedef RENDERER_INITIALIZE(renderer_initialize);
+#define RENDERER_STARTUP(name) b8 CALL name(struct renderer_data* Renderer, void* PlatformWindow, const struct platform_interface* Platform)
+typedef RENDERER_STARTUP(renderer_startup);
 
 #define RENDERER_SHUTDOWN(name) void CALL name(struct renderer_data* Renderer)
 typedef RENDERER_SHUTDOWN(renderer_shutdown);
@@ -151,7 +151,7 @@ typedef RENDERER_DRAW(renderer_draw);
 typedef RENDERER_DRAW_INDEXED(renderer_draw_indexed);
 
 struct render_interface{
-	renderer_initialize*          Initialize;
+	renderer_startup*             Startup;
 	renderer_shutdown*            Shutdown;
 	renderer_begin_frame*         BeginFrame;
 	renderer_end_frame*           EndFrame;

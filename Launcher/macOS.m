@@ -962,6 +962,7 @@ int main(int argc, char** argv){
 		return 1;
 	}
 
+	struct app_platform_info     PlatformInfo = {&MacOSPlatform, (u32)argc, argv, 1, {STR_LIT("lelgfx")}};
 	struct app_startup_info      StartupInfo = {0};
 	struct application_interface AppInterface = {0};
 	struct application_data      App = {0};
@@ -969,7 +970,7 @@ int main(int argc, char** argv){
 
 	ReloadAppModule(&AppModule, &AppInterface);
 
-	if(!AppInterface.Initialize(&App, argc, argv, &StartupInfo, &MacOSPlatform))
+	if(!AppInterface.Startup(&App, &PlatformInfo, &StartupInfo))
 		MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
@@ -979,7 +980,7 @@ int main(int argc, char** argv){
 
 		ReloadRenderModule(&RenderModule, &Renderer.Impl);
 
-		if(!Renderer.Impl.Initialize(&Renderer, (__bridge void*)MainWindow, &MacOSPlatform)){
+		if(!Renderer.Impl.Startup(&Renderer, (__bridge void*)MainWindow, &MacOSPlatform)){
 			MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize renderer"));
 
 			return 1;

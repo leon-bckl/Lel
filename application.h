@@ -10,6 +10,14 @@ struct application_data;
 struct renderer_data;
 struct input_state;
 
+struct app_platform_info{
+	const struct platform_interface* Interface;
+	u32                              ArgCount;
+	char**                           Args;
+	u32                              RendererCount;
+	struct string                    Renderers[8];
+};
+
 ENUM(application_type, u32){
 	App_Console,
 	App_GUI
@@ -17,13 +25,15 @@ ENUM(application_type, u32){
 
 struct app_startup_info{
 	application_type    AppType;
+	// The following values are optional and might be ignored by the platform layer
 	u32                 WindowWidth;
 	u32                 WindowHeight;
 	b32                 MaximizeWindow;
+	u32                 RendererIndex; // Index into app_platform_info::renderers
 };
 
-#define APPLICATION_INITIALIZE(name) b8 CALL name(struct application_data* App, int argc, char** argv, struct app_startup_info* StartupInfo, const struct platform_interface* Platform)
-typedef APPLICATION_INITIALIZE(application_initialize);
+#define APPLICATION_STARTUP(name) b8 CALL name(struct application_data* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo)
+typedef APPLICATION_STARTUP(application_startup);
 
 #define APPLICATION_UPDATE(name) void CALL name(struct application_data* App, struct renderer_data* Renderer)
 typedef APPLICATION_UPDATE(application_update);
@@ -35,7 +45,7 @@ typedef APPLICATION_SHUTDOWN(application_shutdown);
 typedef APPLICATION_FOCUS_CHANGE(application_focus_change);
 
 struct application_interface{
-	application_initialize*   Initialize;
+	application_startup*      Startup;
 	application_update*       Update;
 	application_shutdown*     Shutdown;
 	application_focus_change* FocusChange;

@@ -555,7 +555,7 @@ static HMODULE LoadD3DCompilerDll(const wchar_t* DllName){
  * Render interface implementation
  */
 
-static RENDERER_INITIALIZE(D3D11Initialize){
+static RENDERER_STARTUP(D3D11Startup){
 	ASSERT(ALIGNOF(struct d3d11_handle) == ALIGNOF(render_handle)); // Can't be a static assert because the ALIGNOF macro is not constexpr
 	ASSERT(!Renderer->Data); // Already initialized
 
@@ -1207,7 +1207,7 @@ static RENDERER_DRAW_INDEXED(D3D11DrawIndexed){
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
-	Interface->Initialize        = D3D11Initialize;
+	Interface->Startup           = D3D11Startup;
 	Interface->Shutdown          = D3D11Shutdown;
 	Interface->BeginFrame        = D3D11BeginFrame;
 	Interface->EndFrame          = D3D11EndFrame;
@@ -1231,7 +1231,7 @@ static void HandleD3D11DeviceLost(struct renderer_data* Renderer){
 	D3D11Shutdown(Renderer);
 	InitializeRenderInterface(&Renderer->Impl);
 
-	if(!D3D11Initialize(Renderer, Window, Platform))
+	if(!D3D11Startup(Renderer, Window, Platform))
 		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("D3D11: Device lost"));
 }
 

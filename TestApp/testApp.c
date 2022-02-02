@@ -37,21 +37,19 @@ struct test_app{
 	struct index_buffer              TestIndexBuffer;
 };
 
-static APPLICATION_INITIALIZE(TestAppInitialize){
+static APPLICATION_STARTUP(TestAppStartup){
 	UNUSED(App);
-	UNUSED(argc);
-	UNUSED(argv);
 
 	StartupInfo->AppType = PLATFORM_LINUX ? App_Console : App_GUI;
 	App->IsRunning = true;
 	App->WaitEvents = true;
-	App->Data = (void*)Platform;
+	App->Data = (void*)Platform->Interface;
 
-	struct test_app* AppData = Platform->ReserveMemory(sizeof(struct test_app));
+	struct test_app* AppData = Platform->Interface->ReserveMemory(sizeof(struct test_app));
 
 	if(AppData){
-		Platform->CommitMemory(AppData, sizeof(struct test_app));
-		AppData->Platform = Platform;
+		Platform->Interface->CommitMemory(AppData, sizeof(struct test_app));
+		AppData->Platform = Platform->Interface;
 		App->Input = &AppData->Input;
 		App->Data = AppData;
 
@@ -147,7 +145,7 @@ static APPLICATION_FOCUS_CHANGE(TestAppFocusChange){
 }
 
 EXPORT INITIALIZE_APPLICATION_INTERFACE(InitializeApplicationInterface){
-	Interface->Initialize  = TestAppInitialize;
+	Interface->Startup     = TestAppStartup;
 	Interface->Update      = TestAppUpdate;
 	Interface->Shutdown    = TestAppShutdown;
 	Interface->FocusChange = TestAppFocusChange;

@@ -287,7 +287,7 @@ static void DrawTriangle(struct lel_gfx* LelGfx, struct vec3 P1, struct vec3 P2,
  * Render interface implementation
  */
 
-static RENDERER_INITIALIZE(LelGfxInitialize){
+static RENDERER_STARTUP(LelGfxStartup){
 	if(!PlatformWindow)
 		return false;
 
@@ -476,7 +476,7 @@ static RENDERER_DRAW_INDEXED(LelGfxDrawIndexed){
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
-	Interface->Initialize        = LelGfxInitialize;
+	Interface->Startup           = LelGfxStartup;
 	Interface->Shutdown          = LelGfxShutdown;
 	Interface->BeginFrame        = LelGfxBeginFrame;
 	Interface->EndFrame          = LelGfxEndFrame;

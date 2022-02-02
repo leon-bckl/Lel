@@ -359,7 +359,7 @@ static struct opengl_vertex_array* GetCachedVertexArray(struct opengl* OpenGL, s
  * Render interface implementation
  */
 
-static RENDERER_INITIALIZE(OpenGLInitialize){
+static RENDERER_STARTUP(OpenGLStartup){
 	ASSERT(!Renderer->Data); // Already initialized
 
 	if(!PlatformWindow)
@@ -709,7 +709,7 @@ static RENDERER_DRAW_INDEXED(OpenGLDrawIndexed){
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
-	Interface->Initialize        = OpenGLInitialize;
+	Interface->Startup           = OpenGLStartup;
 	Interface->Shutdown          = OpenGLShutdown;
 	Interface->BeginFrame        = OpenGLBeginFrame;
 	Interface->EndFrame          = OpenGLEndFrame;
