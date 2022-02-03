@@ -896,6 +896,7 @@ struct module_info{
 	void*         Handle;
 };
 
+#ifndef STATIC_BUILD
 static b8 ReloadModule(struct module_info* Module){
 	b8 Result = false;
 	struct platform_file_info FileInfo;
@@ -911,8 +912,8 @@ static b8 ReloadModule(struct module_info* Module){
 		char ModulePath[MAX_PATH_LENGTH];
 
 		if(AssemblePath(FileInfo.Directory, FileInfo.Prefix, FileInfo.Name, ModulePath, ARRAY_COUNT(ModulePath))){
-			DEBUG_NSLOG(@"Loading module: %*.s", EXPAND_STRING(Module->Name));
 			Module->Handle = dlopen(ModulePath, RTLD_LAZY);
+			DEBUG_NSLOG(@"Loaded module: %*.s (%p)", EXPAND_STRING(Module->Name), Module->Handle);
 			Module->LastModified = FileInfo.LastModified;
 			Result = Module->Handle != NULL;
 		}
@@ -920,8 +921,14 @@ static b8 ReloadModule(struct module_info* Module){
 
 	return Result;
 }
+#endif
+
+#ifdef STATIC_BUILD
+void InitializeApplicationInterface(struct application_interface* Interface);
+#endif
 
 static void ReloadAppModule(struct module_info* Module, struct application_interface* Interface){
+#ifndef STATIC_BUILD
 	if(ReloadModule(Module)){
 		initialize_application_interface* InitInterface = (initialize_application_interface*)dlsym(Module->Handle, "InitializeApplicationInterface");
 
@@ -930,9 +937,18 @@ static void ReloadAppModule(struct module_info* Module, struct application_inter
 
 		InitInterface(Interface);
 	}
+#else
+	UNUSED(Module);
+	InitializeApplicationInterface(Interface);
+#endif
 }
 
+#ifdef STATIC_BUILD
+void InitializeRenderInterface(struct render_interface* Interface);
+#endif
+
 static void ReloadRenderModule(struct module_info* Module, struct render_interface* Interface){
+#ifndef STATIC_BUILD
 	if(ReloadModule(Module)){
 		initialize_render_interface* InitInterface = (initialize_render_interface*)dlsym(Module->Handle, "InitializeRenderInterface");
 
@@ -941,6 +957,10 @@ static void ReloadRenderModule(struct module_info* Module, struct render_interfa
 
 		InitInterface(Interface);
 	}
+#else
+	UNUSED(Module);
+	InitializeRenderInterface(Interface);
+#endif
 }
 
 // Entry point
@@ -987,8 +1007,10 @@ int main(int argc, char** argv){
 		}
 
 		while(!ExitRequested){
+#ifndef STATIC_BUILD
 			ReloadAppModule(&AppModule, &AppInterface);
 			ReloadRenderModule(&RenderModule, &Renderer.Impl);
+#endif
 
 			@autoreleasepool{
 				NSEvent* Event;
