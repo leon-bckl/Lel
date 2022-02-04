@@ -55,13 +55,15 @@ static b8 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD Buffer
 		return false;
 	}
 
-	if(MultiByteToWideChar(CP_UTF8, 0, Path.Data, (int)Path.Length, Buffer, BufferSize)){
+	int PathLen = MultiByteToWideChar(CP_UTF8, 0, Path.Data, (int)Path.Length, Buffer, BufferSize);
+
+	if(PathLen){
+		Buffer[PathLen] = L'\0';
+
 		for(wchar_t* c = Buffer; *c; ++c){
 			if(*c == L'/')
 				*c = L'\\';
 		}
-
-		Buffer[Path.Length] = L'\0';
 
 		return true;
 	}
@@ -418,10 +420,10 @@ static HWND CreateWindow(struct string Title, u32 Width, u32 Height, b32 Maximiz
 		WindowClassRegistered = true;
 	}
 
-	wchar_t TitleW[64] = {0};
+	wchar_t TitleW[256];
+	int TitleLen = MultiByteToWideChar(CP_UTF8, 0, Title.Data, (int)MIN(Title.Length, ARRAY_COUNT(TitleW) - 1), TitleW, ARRAY_COUNT(TitleW));
 
-	if(!MultiByteToWideChar(CP_UTF8, 0, Title.Data, (int)MIN(Title.Length, ARRAY_COUNT(TitleW)), TitleW, ARRAY_COUNT(TitleW)))
-		return NULL;
+	TitleW[TitleLen] = L'\0';
 
 	HWND Window = CreateWindowExW(DEBUG ? WS_EX_TOPMOST : 0,
 	                              MAIN_WINDOWCLASS_NAME,
@@ -593,7 +595,7 @@ static PLATFORM_REAL_PATH(Win32RealPath){
 	if(!GetFullPathNameW(TempPath, ARRAY_COUNT(RealPath), RealPath, NULL))
 		return false;
 
-	DWORD Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, -1, Buffer, MAX_PATH_LENGTH, NULL, NULL);
+	int Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, -1, Buffer, MAX_PATH_LENGTH, NULL, NULL);
 
 	if(Len == 0)
 		return false;
@@ -732,7 +734,7 @@ static PLATFORM_NANOSECONDS(Win32Nanoseconds){
 
 static PLATFORM_USER_MESSAGE(Win32UserMessage){
 	wchar_t MsgW[1024];
-	DWORD MsgLen = MultiByteToWideChar(CP_UTF8, 0, Msg.Data, (int)Msg.Length, MsgW, ARRAY_COUNT(MsgW) - 1);
+	int MsgLen = MultiByteToWideChar(CP_UTF8, 0, Msg.Data, (int)Msg.Length, MsgW, ARRAY_COUNT(MsgW) - 1);
 
 	const wchar_t* MsgTypeStr[] = {
 		L"Info",
@@ -741,29 +743,27 @@ static PLATFORM_USER_MESSAGE(Win32UserMessage){
 		L"Fatal Error"
 	};
 
-	if(MsgLen){
-		MsgW[MsgLen] = L'\0';
+	MsgW[MsgLen] = L'\0';
 
-		DEBUG_PRINTW(MsgW);
-		DEBUG_PRINTW(L"\n");
+	DEBUG_PRINTW(MsgW);
+	DEBUG_PRINTW(L"\n");
 
-		if(MessageBoxW){
-			UINT MessageBoxType = MB_OK;
+	if(MessageBoxW){
+		UINT MessageBoxType = MB_OK;
 
-			switch(Type){
-			case PlatformUserMessage_Warning:
-				MessageBoxType |= MB_ICONWARNING;
-				break;
-			case PlatformUserMessage_Error:
-			case PlatformUserMessage_FatalError:
-				MessageBoxType |= MB_ICONERROR;
-				break;
-			default:
-				MessageBoxType |= MB_ICONINFORMATION;
-			}
-
-			MessageBoxW(NULL, MsgW, MsgTypeStr[Type], MessageBoxType);
+		switch(Type){
+		case PlatformUserMessage_Warning:
+			MessageBoxType |= MB_ICONWARNING;
+			break;
+		case PlatformUserMessage_Error:
+		case PlatformUserMessage_FatalError:
+			MessageBoxType |= MB_ICONERROR;
+			break;
+		default:
+			MessageBoxType |= MB_ICONINFORMATION;
 		}
+
+		MessageBoxW(NULL, MsgW, MsgTypeStr[Type], MessageBoxType);
 	}
 
 	if(Type == PlatformUserMessage_FatalError)
