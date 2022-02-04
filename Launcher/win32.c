@@ -6,9 +6,6 @@
 #include "../platform.h"
 #include "../application.h"
 
-#define APP_SHORT_NAME "Lel"
-#define APP_DISPLAY_NAME "Lel Test App"
-
 // Globals
 
 static struct platform_interface Win32Platform;
@@ -394,7 +391,7 @@ static WINDOW_PROC(WindowProc){
 
 #define MAIN_WINDOWCLASS_NAME L"LelMainWindow"
 
-static HWND CreateWindow(const char* Title, u32 Width, u32 Height, b32 Maximize, struct window_user_data* UserData){
+static HWND CreateWindow(struct string Title, u32 Width, u32 Height, b32 Maximize, struct window_user_data* UserData){
 	static b32 WindowClassRegistered = false;
 
 	if(!WindowClassRegistered){
@@ -423,7 +420,7 @@ static HWND CreateWindow(const char* Title, u32 Width, u32 Height, b32 Maximize,
 
 	wchar_t TitleW[64] = {0};
 
-	if(!MultiByteToWideChar(CP_UTF8, 0, Title, -1, TitleW, ARRAY_COUNT(TitleW)))
+	if(!MultiByteToWideChar(CP_UTF8, 0, Title.Data, (int)MIN(Title.Length, ARRAY_COUNT(TitleW)), TitleW, ARRAY_COUNT(TitleW)))
 		return NULL;
 
 	HWND Window = CreateWindowExW(DEBUG ? WS_EX_TOPMOST : 0,
@@ -839,11 +836,6 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	// Initialize user directories that depend on the application name
 
-	wchar_t AppNameW[128];
-
-	if(!ConvertToWindowsPath(STR_LIT(APP_SHORT_NAME), AppNameW, ARRAY_COUNT(AppNameW)))
-		return false;
-
 	HMODULE Shell32 = LoadLibraryW(L"Shell32.dll");
 
 	if(!Shell32)
@@ -877,7 +869,6 @@ static b8 InitializeWin32PlatformLayer(void){
 	wchar_t PathBuffer[MAX_PATH];
 	wchar_t* TempPath;
 	mem_size PathLength;
-	mem_size AppNameLength = WideStringLength(AppNameW);
 
 	if(SHGetKnownFolderPath){
 		const GUID FOLDERID_LocalAppData = {0xF1B32785, 0x6FBA, 0x4FCF, {0x9D, 0x55, 0x7B, 0x8E, 0x7F, 0x15, 0x70, 0x91}};
@@ -893,15 +884,12 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	PathLength = WideStringLength(TempPath);
 
-	if(PathLength + AppNameLength + 2 >= ARRAY_COUNT(UserDirectory))
+	if(PathLength >= ARRAY_COUNT(UserDirectory) - 1)
 		return false;
 
 	CopyMemory(UserDirectory, TempPath, PathLength * sizeof(wchar_t));
 	UserDirectory[PathLength] = L'\\';
 	++PathLength;
-	CopyMemory(UserDirectory + PathLength, AppNameW, AppNameLength * sizeof(wchar_t));
-	PathLength += AppNameLength;
-	UserDirectory[PathLength] = L'\\';
 
 	if(TempPath != PathBuffer){
 		ASSERT(CoTaskMemFree);
@@ -921,15 +909,12 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	PathLength = WideStringLength(TempPath);
 
-	if(PathLength + AppNameLength + 2 >= ARRAY_COUNT(SaveDirectory))
+	if(PathLength >= ARRAY_COUNT(SaveDirectory) - 1)
 		return false;
 
 	CopyMemory(SaveDirectory, TempPath, PathLength * sizeof(wchar_t));
 	SaveDirectory[PathLength] = L'\\';
 	++PathLength;
-	CopyMemory(SaveDirectory + PathLength, AppNameW, AppNameLength * sizeof(wchar_t));
-	PathLength += AppNameLength;
-	SaveDirectory[PathLength] = L'\\';
 
 	if(TempPath != PathBuffer){
 		ASSERT(CoTaskMemFree);
@@ -940,14 +925,6 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	if(Ole32)
 		FreeLibrary(Ole32);
-
-	DWORD TempLen = GetTempPathW(ARRAY_COUNT(TempDirectory), TempDirectory);
-
-	if(TempLen + AppNameLength >= ARRAY_COUNT(TempDirectory) - 1)
-		return false;
-
-	CopyMemory(TempDirectory + TempLen, AppNameW, AppNameLength * sizeof(wchar_t));
-	TempDirectory[TempLen + AppNameLength] = L'\\';
 
 	DEBUG_PRINTW(L"Data directory: ");
 	DEBUG_PRINTW(BaseDirectory);
@@ -1284,7 +1261,7 @@ int main(int argc, char** argv){
 		struct renderer_data Renderer = {0};
 		struct module_info RenderModule = {.Name = STR_LIT("render_opengl.dll")};
 		struct window_user_data WindowData = {.App = &App, .Renderer = &Renderer};
-		HWND MainWindow = CreateWindow(APP_DISPLAY_NAME, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
+		HWND MainWindow = CreateWindow(StartupInfo.AppDisplayName, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
 
 		ReloadRenderModule(&RenderModule, &Renderer.Impl);
 

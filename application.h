@@ -25,6 +25,8 @@ ENUM(application_type, u32){
 
 struct app_startup_info{
 	application_type    AppType;
+	struct string       AppShortName;
+	struct string       AppDisplayName;
 	// The following values are optional and might be ignored by the platform layer
 	u32                 WindowWidth;
 	u32                 WindowHeight;

@@ -17,9 +17,6 @@
 #import <Cocoa/Cocoa.h>
 #import <Carbon/Carbon.h>
 
-#define APP_SHORT_NAME "Lel"
-#define APP_DISPLAY_NAME "Lel Test App"
-
 // Globals
 
 static struct platform_interface MacOSPlatform;
@@ -34,6 +31,7 @@ static b32                       ExitRequested;
 static volatile sig_atomic_t     Interrupted;
 
 static b32                       ErrorMessageBox = true;
+static b32                       AllowHotReload = true;
 
 // Helpers
 
@@ -762,14 +760,14 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 	}
 }
 
-static MacOSWindow* MacOSCreateMainWindow(const char* Title, u32 Width, u32 Height, b8 Maximize, b8 AlwaysOnTop, struct application_data* App, struct renderer_data* Renderer){
+static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b8 Maximize, b8 AlwaysOnTop, struct application_data* App, struct renderer_data* Renderer){
 	@autoreleasepool{
-		NSLog(@"Creating window - Title: '%s', Dimensions: %ix%i", Title, Width, Height);
+		DEBUG_NSLOG(@"Creating window - Title: '%*.s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
 		MacOSWindow* Window = [[MacOSWindow alloc] initWithApp:App width:Width height:Height];
 
 		[Window cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
-		[Window setTitle:[NSString stringWithUTF8String:Title]];
+		[Window setTitle:[[NSString alloc] initWithBytes:Title.Data length:Title.Length encoding:NSUTF8StringEncoding]];
 		[NSApp activateIgnoringOtherApps:YES]; // Cause window to appear in foreground
 		[Window makeKeyAndOrderFront:nil];
 		[Window setCollectionBehavior:NSWindowCollectionBehaviorFullScreenPrimary]; // Enable full screen button
@@ -849,37 +847,22 @@ static b8 InitializeMacOSPlatformLayer(){
 
 		NSString* ApplicationSupportNSString = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES) lastObject];
 		struct string ApplicationSupportDir = C_STR([ApplicationSupportNSString UTF8String]);
-		struct string AppShortName = C_STR(APP_SHORT_NAME);
 
-		if(ApplicationSupportDir.Length + AppShortName.Length + 2 >= ARRAY_COUNT(UserDirectory) - 1)
+		if(ApplicationSupportDir.Length >= ARRAY_COUNT(UserDirectory) - 1)
 			return false;
 
 		CopyMemory(UserDirectory, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
 		UserDirectory[ApplicationSupportDir.Length] = '/';
-		CopyMemory(UserDirectory + ApplicationSupportDir.Length + 1, AppShortName.Data, AppShortName.Length);
-		UserDirectory[ApplicationSupportDir.Length + AppShortName.Length + 1] = '/';
 		CopyMemory(SaveDirectory, UserDirectory, ARRAY_COUNT(UserDirectory));
-
-		mem_size DirNameLength = CStringLength(SaveDirectory);
-		struct string SaveDirName = STR_LIT("Save/");
-
-		if(DirNameLength + SaveDirName.Length >= ARRAY_COUNT(SaveDirectory))
-			return false;
-
-		CopyMemory(SaveDirectory + DirNameLength, SaveDirName.Data, SaveDirName.Length);
 
 		NSString* TempDirNSString = NSTemporaryDirectory();
 		struct string TempDir = C_STR([TempDirNSString UTF8String]);
 
-		if(TempDir.Length + AppShortName.Length + 1 >= ARRAY_COUNT(UserDirectory) - 1)
+		if(TempDir.Length >= ARRAY_COUNT(UserDirectory) - 1)
 			return false;
 
 		CopyMemory(TempDirectory, TempDir.Data, TempDir.Length);
-		CopyMemory(TempDirectory + TempDir.Length, AppShortName.Data, AppShortName.Length);
-		TempDirectory[TempDir.Length + AppShortName.Length] = '/';
 
-		DEBUG_NSLOG(@"App short name: %s", APP_SHORT_NAME);
-		DEBUG_NSLOG(@"App display name: %s", APP_DISPLAY_NAME);
 		DEBUG_NSLOG(@"Base directory: %s", BaseDirectory);
 		DEBUG_NSLOG(@"User directory: %s", UserDirectory);
 		DEBUG_NSLOG(@"Save directory: %s", SaveDirectory);
@@ -971,8 +954,6 @@ static void SignalHandler(int Signal){
 }
 
 int main(int argc, char** argv){
-	UNUSED(argc);
-	UNUSED(argv);
 	signal(SIGINT, SignalHandler);
 	signal(SIGTERM, SignalHandler);
 
@@ -983,7 +964,7 @@ int main(int argc, char** argv){
 	}
 
 	struct app_platform_info     PlatformInfo = {&MacOSPlatform, (u32)argc, argv, 1, {STR_LIT("lelgfx")}};
-	struct app_startup_info      StartupInfo = {0};
+	struct app_startup_info      StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
 	struct application_interface AppInterface = {0};
 	struct application_data      App = {0};
 	struct module_info           AppModule = {.Name = STR_LIT("App.so")};
@@ -996,7 +977,7 @@ int main(int argc, char** argv){
 	if(StartupInfo.AppType == App_GUI){
 		struct renderer_data Renderer = {0};
 		struct module_info   RenderModule = {.Name = STR_LIT("render_lelgfx.so")};
-		NSWindow* MainWindow = MacOSCreateMainWindow("Test App", 800, 600, false, false, &App, &Renderer);
+		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.AppDisplayName, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Renderer);
 
 		ReloadRenderModule(&RenderModule, &Renderer.Impl);
 
@@ -1008,8 +989,10 @@ int main(int argc, char** argv){
 
 		while(!ExitRequested){
 #ifndef STATIC_BUILD
-			ReloadAppModule(&AppModule, &AppInterface);
-			ReloadRenderModule(&RenderModule, &Renderer.Impl);
+			if(AllowHotReload){
+				ReloadAppModule(&AppModule, &AppInterface);
+				ReloadRenderModule(&RenderModule, &Renderer.Impl);
+			}
 #endif
 
 			@autoreleasepool{
@@ -1053,5 +1036,6 @@ int main(int argc, char** argv){
 #ifdef STATIC_BUILD
 #include "../build.c"
 #else
+#include "../string.c"
 #include "../platform.c"
 #endif
