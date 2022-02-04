@@ -1107,7 +1107,7 @@ static b8 ReloadModule(struct module_info* Module){
 		SrcPath.Length += Module->Name.Length;
 
 		if(Win32FindFile(PlatformDirectory_Base, SrcPath, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
-			char DstPathBuffer[MAX_PATH_LENGTH] = "TmpModules/";
+			char DstPathBuffer[MAX_PATH_LENGTH] = "Lel/TmpModules/";
 			struct string DstPath = C_STR(DstPathBuffer);
 
 			Win32CreateDirectory(PlatformDirectory_Temp, DstPath);
@@ -1310,7 +1310,7 @@ int main(int argc, char** argv){
 	}
 
 	// Clean temporary dlls
-	Win32FindMatchingFiles(PlatformDirectory_Temp, STR_LIT("TmpModules/"), STR_LIT("*.dll"), CleanDllsCallback, NULL);
+	Win32FindMatchingFiles(PlatformDirectory_Temp, STR_LIT("Lel/TmpModules/"), STR_LIT("*.dll"), CleanDllsCallback, NULL);
 	ExitProcess((UINT)App.ExitCode);
 }
 
