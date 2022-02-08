@@ -564,7 +564,7 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 		FileInfo.Prefix = PathWithoutFileName(MakeString(PrefixPath, Prefix.Length + Pattern.Length));
 
 		do{
-			if((FindData.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) != 0 || FindData.cFileName[0] == L'.')
+			if((FindData.cFileName[0] == '.' && FindData.cFileName[1] == '\0') || (FindData.cFileName[0] == '.' && FindData.cFileName[1] == '.' && FindData.cFileName[2] == '\0'))
 				continue;
 
 			if(!WideCharToMultiByte(CP_UTF8, 0, FindData.cFileName, -1, TempFileName, ARRAY_COUNT(TempFileName), NULL, NULL))
@@ -827,19 +827,9 @@ static b8 InitializeWin32PlatformLayer(void){
 		}
 	}
 
-	DWORD CwdLen = GetCurrentDirectoryW(ARRAY_COUNT(CurrDirectory), CurrDirectory);
-
-	if(CwdLen == 0 || CwdLen >= ARRAY_COUNT(CurrDirectory) - 1)
-		return false;
-
-	CurrDirectory[CwdLen] = L'\\';
-
-	// Initialize user directories that depend on the application name
-
 	HMODULE Shell32 = LoadLibraryW(L"Shell32.dll");
 
-	if(!Shell32)
-		return false;
+	ASSERT(Shell32);
 
 	typedef HRESULT(WINAPI*sh_get_known_folder_path)(const GUID*, DWORD, HANDLE, wchar_t**);
 	sh_get_known_folder_path SHGetKnownFolderPath = (sh_get_known_folder_path)GetProcAddress(Shell32, "SHGetKnownFolderPath");
@@ -884,12 +874,13 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	PathLength = WideStringLength(TempPath);
 
-	if(PathLength >= ARRAY_COUNT(UserDirectory) - 1)
+	if(PathLength >= ARRAY_COUNT(UserDirectory) - 2)
 		return false;
 
 	CopyMemory(UserDirectory, TempPath, PathLength * sizeof(wchar_t));
-	UserDirectory[PathLength] = L'\\';
-	++PathLength;
+
+	if(UserDirectory[PathLength] != L'\\')
+		UserDirectory[PathLength++] = L'\\';
 
 	if(TempPath != PathBuffer){
 		ASSERT(CoTaskMemFree);
@@ -909,12 +900,13 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	PathLength = WideStringLength(TempPath);
 
-	if(PathLength >= ARRAY_COUNT(SaveDirectory) - 1)
+	if(PathLength >= ARRAY_COUNT(SaveDirectory) - 2)
 		return false;
 
 	CopyMemory(SaveDirectory, TempPath, PathLength * sizeof(wchar_t));
-	SaveDirectory[PathLength] = L'\\';
-	++PathLength;
+
+	if(SaveDirectory[PathLength] != L'\\')
+		SaveDirectory[PathLength++] = L'\\';
 
 	if(TempPath != PathBuffer){
 		ASSERT(CoTaskMemFree);
@@ -925,6 +917,22 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	if(Ole32)
 		FreeLibrary(Ole32);
+
+	DWORD TempLen = GetTempPathW(ARRAY_COUNT(TempDirectory), TempDirectory);
+
+	if(TempLen >= ARRAY_COUNT(TempDirectory) - 2)
+		return false;
+
+	if(TempDirectory[TempLen] != L'\\')
+		TempDirectory[TempLen] = L'\\';
+
+	DWORD CwdLen = GetCurrentDirectoryW(ARRAY_COUNT(CurrDirectory), CurrDirectory);
+
+	if(CwdLen == 0 || CwdLen >= ARRAY_COUNT(CurrDirectory) - 1)
+		return false;
+
+	if(CurrDirectory[CwdLen] != L'\\')
+		CurrDirectory[CwdLen] = L'\\';
 
 	DEBUG_PRINTW(L"Data directory: ");
 	DEBUG_PRINTW(BaseDirectory);
@@ -1107,16 +1115,13 @@ static b8 ReloadModule(struct module_info* Module){
 		SrcPath.Length += Module->Name.Length;
 
 		if(Win32FindFile(PlatformDirectory_Base, SrcPath, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
-			char DstPathBuffer[MAX_PATH_LENGTH] = "Lel/TmpModules/";
-			struct string DstPath = C_STR(DstPathBuffer);
-
-			Win32CreateDirectory(PlatformDirectory_Temp, DstPath);
-
 			// NOTE: We don't actually call FreeLibrary(Module->Handle) because there might still be active pointers to strings or functions
 
 			char TempFileNameBuffer[32];
 			struct string TempFileName = ConcatenateStrings(TempFileNameBuffer, U64ToString(Win32Nanoseconds(), TempFileNameBuffer), STR_LIT(".dll"));
+			struct string DstPath = STR_LIT("Lel/TmpModules/");
 
+			Win32CreateDirectory(PlatformDirectory_Temp, DstPath);
 			if(Win32CopyFile(&FileInfo, PlatformDirectory_Temp, DstPath, TempFileName)){
 				wchar_t DllPathBuffer[MAX_PATH];
 

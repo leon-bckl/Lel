@@ -303,7 +303,7 @@ static PLATFORM_FIND_MATCHING_FILES(LinuxFindMatchingFiles){
 	FileInfo.Prefix = MakeString(TempPath + DirPathLen - PrefixLen, PrefixLen);
 
 	for(struct dirent* Entry = readdir(Dir); Entry; Entry = readdir(Dir)){
-		if(Entry->d_name[0] == '.')
+		if((Entry->d_name[0] == '.' && Entry->d_name[1] == '\0') || (Entry->d_name[0] == '.' && Entry->d_name[1] == '.' && Entry->d_name[2] == '\0'))
 			continue;
 
 		if(fnmatch(FileNamePattern, Entry->d_name, 0) != 0)

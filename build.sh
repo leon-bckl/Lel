@@ -62,7 +62,7 @@ fi
 
 # Setup compiler flags shared between all targets
 
-CLANG_FLAGS=(-g -Wall -Wextra -pedantic -fvisibility=hidden -fobjc-arc -Wno-unused-function)
+CLANG_FLAGS=(-g -Wall -Wextra -pedantic -fvisibility=hidden -fobjc-arc)
 
 if [ $BUILD_TYPE = release ]; then
 	CLANG_FLAGS+=(-O3 -DNDEBUG)
@@ -85,7 +85,7 @@ if [ $LINK_TYPE = dynamic ]; then
 	MODULE_FLAGS=(-bundle)
 else
 	MODULE_EXT=.o
-	MODULE_FLAGS=(-c -Wno-unused-command-line-argument)
+	MODULE_FLAGS=(-c)
 fi
 
 build_module(){

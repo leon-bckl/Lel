@@ -11,12 +11,6 @@ struct memory_arena;
  * Basic platform functionality
  */
 
-ENUM(platform_file_open_mode, u32){
-	PlatformFile_Read,
-	PlatformFile_WriteTruncate,
-	PlatformFile_WriteAppend
-};
-
 ENUM(platform_directory, u32){
 	PlatformDirectory_None, // No directory prefix, but instead a platform specific absolute path
 	PlatformDirectory_Curr, // Current working directory
@@ -33,11 +27,6 @@ struct platform_file_info{
 	struct string      Name;
 	u64                Size;
 	u64                LastModified; // We don't care about the meaning of the value here, just that it changes when the file is modified
-};
-
-struct platform_file{
-	void* Handle;
-	b32   IsValid; // Needed since NULL might be a valid value for the handle
 };
 
 #define PLATFORM_RESERVE_MEMORY(name) void* CALL name(mem_size Size)
@@ -66,6 +55,17 @@ typedef PLATFORM_FIND_MATCHING_FILES(platform_find_matching_files);
 
 #define PLATFORM_REAL_PATH(name) b8 CALL name(struct platform_file_info* FileInfo, char Buffer[MAX_PATH_LENGTH], mem_size* Size)
 typedef PLATFORM_REAL_PATH(platform_real_path);
+
+ENUM(platform_file_open_mode, u32){
+	PlatformFile_Read,
+	PlatformFile_WriteTruncate,
+	PlatformFile_WriteAppend
+};
+
+struct platform_file{
+	void* Handle;
+	b32   IsValid; // Needed since NULL might be a valid value for the handle
+};
 
 #define PLATFORM_OPEN_FILE(name) void CALL name(struct platform_file_info* Info, platform_file_open_mode Mode, struct platform_file* Out) // Must set size of file info when mode == Read
 typedef PLATFORM_OPEN_FILE(platform_open_file);

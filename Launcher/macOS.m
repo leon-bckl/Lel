@@ -21,11 +21,16 @@
 
 static struct platform_interface MacOSPlatform;
 
-static char                      BaseDirectory[MAX_PATH_LENGTH];
-static char                      UserDirectory[MAX_PATH_LENGTH];
-static char                      SaveDirectory[MAX_PATH_LENGTH];
-static char                      TempDirectory[MAX_PATH_LENGTH];
-static char                      CurrDirectory[MAX_PATH_LENGTH];
+static char                      BaseDirectoryBuffer[MAX_PATH_LENGTH];
+struct string                    BaseDirectory;
+static char                      UserDirectoryBuffer[MAX_PATH_LENGTH];
+struct string                    UserDirectory;
+static char                      SaveDirectoryBuffer[MAX_PATH_LENGTH];
+struct string                    SaveDirectory;
+static char                      TempDirectoryBuffer[MAX_PATH_LENGTH];
+struct string                    TempDirectory;
+static char                      CurrDirectoryBuffer[MAX_PATH_LENGTH];
+struct string                    CurrDirectory;
 
 static b32                       ExitRequested;
 static volatile sig_atomic_t     Interrupted;
@@ -49,19 +54,19 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 		BasePath = STR_LIT("");
 		break;
 	case PlatformDirectory_Base:
-		BasePath = C_STR(BaseDirectory);
+		BasePath = BaseDirectory;
 		break;
 	case PlatformDirectory_User:
-		BasePath = C_STR(UserDirectory);
+		BasePath = UserDirectory;
 		break;
 	case PlatformDirectory_Save:
-		BasePath = C_STR(SaveDirectory);
+		BasePath = SaveDirectory;
 		break;
 	case PlatformDirectory_Temp:
-		BasePath = C_STR(TempDirectory);
+		BasePath = TempDirectory;
 		break;
 	case PlatformDirectory_Curr:
-		BasePath = C_STR(CurrDirectory);
+		BasePath = CurrDirectory;
 	}
 
 	if(BufferSize <= BasePath.Length + Prefix.Length + FileName.Length + 2){
@@ -74,7 +79,7 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 
 	struct string Path = MakeString(Buffer, BasePath.Length + Prefix.Length);
 
-	if(Path.Data[Path.Length - 1] != '/'){
+	if(Path.Length > 0 && Path.Data[Path.Length - 1] != '/'){
 		Buffer[Path.Length] = '/';
 		++Path.Length;
 	}
@@ -202,7 +207,7 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 	FileInfo.Prefix = MakeString(TempPath + DirPathLen - PrefixLen, PrefixLen);
 
 	for(struct dirent* Entry = readdir(Dir); Entry; Entry = readdir(Dir)){
-		if(Entry->d_name[0] == '.')
+		if((Entry->d_name[0] == '.' && Entry->d_name[1] == '\0') || (Entry->d_name[0] == '.' && Entry->d_name[1] == '.' && Entry->d_name[2] == '\0'))
 			continue;
 
 		if(fnmatch(PatternBuffer, Entry->d_name, FNM_CASEFOLD) != 0)
@@ -333,7 +338,7 @@ static PLATFORM_COPY_FILE(MacOSCopyFile){
 	if(!AssemblePath(DestDir, DestPrefix, DestName, DstPath, ARRAY_COUNT(DstPath)))
 		return false;
 
-	return copyfile(SrcPath, DstPath, NULL, 0) >= COPYFILE_ALL;
+	return copyfile(SrcPath, DstPath, NULL, COPYFILE_ALL) == 0;
 }
 
 static PLATFORM_DELETE_FILE(MacOSDeleteFile){
@@ -762,7 +767,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 
 static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b8 Maximize, b8 AlwaysOnTop, struct application_data* App, struct renderer_data* Renderer){
 	@autoreleasepool{
-		DEBUG_NSLOG(@"Creating window - Title: '%*.s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
+		DEBUG_NSLOG(@"Creating window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
 		MacOSWindow* Window = [[MacOSWindow alloc] initWithApp:App width:Width height:Height];
 
@@ -832,42 +837,55 @@ static b8 InitializeMacOSPlatformLayer(){
 
 		struct string ResourcesDir = C_STR([[[[NSBundle mainBundle] resourceURL] path] UTF8String]);
 
-		if(ResourcesDir.Length >= ARRAY_COUNT(BaseDirectory) - 2)
+		if(ResourcesDir.Length >= ARRAY_COUNT(BaseDirectoryBuffer) - 2)
 			return false;
 
-		CopyMemory(BaseDirectory, ResourcesDir.Data, ResourcesDir.Length);
-		BaseDirectory[ResourcesDir.Length] = '/';
+		CopyMemory(BaseDirectoryBuffer, ResourcesDir.Data, ResourcesDir.Length);
+		BaseDirectory = C_STR(BaseDirectoryBuffer);
 
-		if(!getcwd(CurrDirectory, ARRAY_COUNT(CurrDirectory) - 1))
-			return false;
-
-		CurrDirectory[CStringLength(CurrDirectory)] = '/';
-
-		// Initialize user directories that depend on app name
+		if(BaseDirectory.Data[BaseDirectory.Length - 1] != '/')
+			BaseDirectoryBuffer[BaseDirectory.Length++] = '/';
 
 		NSString* ApplicationSupportNSString = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES) lastObject];
 		struct string ApplicationSupportDir = C_STR([ApplicationSupportNSString UTF8String]);
 
-		if(ApplicationSupportDir.Length >= ARRAY_COUNT(UserDirectory) - 1)
+		if(ApplicationSupportDir.Length >= ARRAY_COUNT(UserDirectoryBuffer) - 1)
 			return false;
 
-		CopyMemory(UserDirectory, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
-		UserDirectory[ApplicationSupportDir.Length] = '/';
-		CopyMemory(SaveDirectory, UserDirectory, ARRAY_COUNT(UserDirectory));
+		CopyMemory(UserDirectoryBuffer, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
+		UserDirectory = C_STR(UserDirectoryBuffer);
+
+		if(UserDirectory.Data[UserDirectory.Length - 1] != '/')
+			UserDirectoryBuffer[UserDirectory.Length++] = '/';
+
+		CopyMemory(SaveDirectoryBuffer, UserDirectoryBuffer, ARRAY_COUNT(UserDirectoryBuffer));
+		SaveDirectory = C_STR(SaveDirectoryBuffer);
 
 		NSString* TempDirNSString = NSTemporaryDirectory();
 		struct string TempDir = C_STR([TempDirNSString UTF8String]);
 
-		if(TempDir.Length >= ARRAY_COUNT(UserDirectory) - 1)
+		if(TempDir.Length >= ARRAY_COUNT(UserDirectoryBuffer) - 1)
 			return false;
 
-		CopyMemory(TempDirectory, TempDir.Data, TempDir.Length);
+		CopyMemory(TempDirectoryBuffer, TempDir.Data, TempDir.Length);
+		TempDirectory = C_STR(TempDirectoryBuffer);
 
-		DEBUG_NSLOG(@"Base directory: %s", BaseDirectory);
-		DEBUG_NSLOG(@"User directory: %s", UserDirectory);
-		DEBUG_NSLOG(@"Save directory: %s", SaveDirectory);
-		DEBUG_NSLOG(@"Temp directory: %s", TempDirectory);
-		DEBUG_NSLOG(@"Curr directory: %s", CurrDirectory);
+		if(TempDirectory.Data[TempDirectory.Length - 1] != '/')
+			TempDirectoryBuffer[TempDirectory.Length++] = '/';
+
+		if(!getcwd(CurrDirectoryBuffer, ARRAY_COUNT(CurrDirectoryBuffer) - 1))
+			return false;
+
+		CurrDirectory = C_STR(CurrDirectoryBuffer);
+
+		if(CurrDirectory.Data[CurrDirectory.Length - 1] != '/')
+			CurrDirectoryBuffer[CurrDirectory.Length++] = '/';
+
+		DEBUG_NSLOG(@"Base directory: %.*s", EXPAND_STRING(BaseDirectory));
+		DEBUG_NSLOG(@"User directory: %.*s", EXPAND_STRING(UserDirectory));
+		DEBUG_NSLOG(@"Save directory: %.*s", EXPAND_STRING(SaveDirectory));
+		DEBUG_NSLOG(@"Temp directory: %.*s", EXPAND_STRING(TempDirectory));
+		DEBUG_NSLOG(@"Curr directory: %.*s", EXPAND_STRING(CurrDirectory));
 	}
 
 	return true;
@@ -889,17 +907,30 @@ static b8 ReloadModule(struct module_info* Module){
 	CopyMemory(ModuleSearchPathBuffer + ModuleSearchPath.Length, Module->Name.Data, Module->Name.Length);
 	ModuleSearchPath.Length += Module->Name.Length;
 
-	if(MacOSFindFile(PlatformDirectory_Base, ModuleSearchPath, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
-		// NOTE: We don't actually call dlclose(Module->Handle) because there might still be active pointers to strings or functions
+	if(MacOSFindFile(PlatformDirectory_Base, ModuleSearchPath, &FileInfo)){
+		if(Module->LastModified != FileInfo.LastModified || !Module->Handle){
+			char TempFileNameBuffer[64];
+			struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), TempFileNameBuffer);
+			struct string TempFileName = ConcatenateStrings(TempFileNameBuffer, TempFileNameBase, STR_LIT(".so"));
+			struct string DestPath = STR_LIT("Lel/TmpModules/");
 
-		char ModulePath[MAX_PATH_LENGTH];
+			if(MacOSCreateDirectory(PlatformDirectory_Temp, DestPath) && MacOSCopyFile(&FileInfo, PlatformDirectory_Temp, DestPath, TempFileName)){
+				// NOTE: We don't actually call dlclose(Module->Handle) because there might still be active pointers to strings or functions
 
-		if(AssemblePath(FileInfo.Directory, FileInfo.Prefix, FileInfo.Name, ModulePath, ARRAY_COUNT(ModulePath))){
-			Module->Handle = dlopen(ModulePath, RTLD_LAZY);
-			DEBUG_NSLOG(@"Loaded module: %*.s (%p)", EXPAND_STRING(Module->Name), Module->Handle);
-			Module->LastModified = FileInfo.LastModified;
-			Result = Module->Handle != NULL;
+				char ModulePath[MAX_PATH_LENGTH];
+
+				if(AssemblePath(PlatformDirectory_Temp, DestPath, TempFileName, ModulePath, ARRAY_COUNT(ModulePath))){
+					Module->Handle = dlopen(ModulePath, RTLD_LAZY);
+					DEBUG_NSLOG(@"Loaded module %.*s (%p) - error: %s", EXPAND_STRING(Module->Name), Module->Handle, dlerror());
+					Module->LastModified = FileInfo.LastModified;
+					Result = Module->Handle != NULL;
+				}
+			}else{
+				DEBUG_NSLOG(@"Failed to copy module file to temporary location (%.*s -> %.*s)", EXPAND_STRING(FileInfo.Name), EXPAND_STRING(TempFileName));
+			}
 		}
+	}else{
+		DEBUG_NSLOG(@"Unable to find module '%.*s'", EXPAND_STRING(Module->Name));
 	}
 
 	return Result;
@@ -944,6 +975,13 @@ static void ReloadRenderModule(struct module_info* Module, struct render_interfa
 	UNUSED(Module);
 	InitializeRenderInterface(Interface);
 #endif
+}
+
+static PLATFORM_FILE_INFO_CALLBACK(CleanModulesCallback){
+	UNUSED(UserData);
+	MacOSDeleteFile(FileInfo);
+
+	return true;
 }
 
 // Entry point
@@ -1031,6 +1069,8 @@ int main(int argc, char** argv){
 		MacOSDestroyWindow(MainWindow);
 		MainWindow = nil;
 	}
+
+	MacOSFindMatchingFiles(PlatformDirectory_Temp, STR_LIT("Lel/TmpModules/"), STR_LIT("*.so"), CleanModulesCallback, NULL);
 }
 
 #ifdef STATIC_BUILD
