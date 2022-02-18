@@ -1127,12 +1127,11 @@ static b8 ReloadModule(struct module_info* Module){
 
 				if(AssemblePath(PlatformDirectory_Temp, DstPath, TempFileName, DllPathBuffer, ARRAY_COUNT(DllPathBuffer))){
 					Module->Handle = LoadLibraryW(DllPathBuffer);
-
-					if(Module->Handle){
-						Module->LastModified = FileInfo.LastModified;
-
-						Result = true;
-					}
+					Module->LastModified = FileInfo.LastModified;
+					Result = Module->Handle != NULL;
+					DEBUG_PRINTW(L"Loaded module: ");
+					DEBUG_PRINTW(DllPathBuffer);
+					DEBUG_PRINTW(L"\n");
 				}
 			}
 		}
