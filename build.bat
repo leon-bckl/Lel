@@ -7,11 +7,11 @@ set CODE_DIR=%~dp0
 rem Detect compiler
 
 call "%~dp0\misc\detect_compiler.bat"
-if not %ERRORLEVEL% == 0 exit /B
+if not %ERRORLEVEL% == 0 goto cleanup
 
 if not "%COMPILER%" == "cl" (
 	echo ERROR: Unknown compiler "%COMPILER%"
-	exit /B
+	goto cleanup
 )
 
 echo Compiler: %COMPILER%
@@ -19,6 +19,8 @@ echo Compiler: %COMPILER%
 rem Get custom settings from the environment
 
 if "%APP_NAME%" == "" set APP_NAME=Launcher
+if "%ICON_NAME%" == "" set ICON_NAME="Lel.ico"
+echo ASDASDASDASDSAD:%ICON_NAME%
 
 rem Setup build directory
 
@@ -32,14 +34,14 @@ if not exist %MODULE_DIR% mkdir %MODULE_DIR%
 
 if not %ERRORLEVEL% == 0 (
 	echo ERROR: Failed to create build directory
-	exit /B
+	goto cleanup
 )
 
 rem Set common compiler flags
 
 set CL_FLAGS=/nologo /W4 /TC
 set LINKER_FLAGS=/NOIMPLIB /INCREMENTAL:NO /SUBSYSTEM:CONSOLE
-set RC_FLAGS=/nologo
+set RC_FLAGS=/nologo /DICON_NAME=%ICON_NAME%
 
 rem Check for release or debug build
 
@@ -94,6 +96,8 @@ if "%NO_RENDERER%" == "" (
 
 	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_opengl.dll" "%CODE_DIR%\OpenGL\openglRenderer.c" /link /DLL %LINKER_FLAGS% kernel32.lib
 )
+
+:cleanup
 
 del /S /Q tmp.lock > NUL 2> NUL
 del /S /Q kernel32.lib > NUL 2> NUL

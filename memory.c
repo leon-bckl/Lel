@@ -263,7 +263,7 @@ struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* F
 
 void BeginTemporaryMemory(struct temporary_memory* TempMem, struct memory_arena* Arena){
 	TempMem->Arena = Arena;
-	TempMem->Block = Arena->CurrentBlock;
+	TempMem->Block = GetArenaCurrentBlock(Arena);
 	TempMem->Used = TempMem->Block->Used;
 }
 

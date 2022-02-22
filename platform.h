@@ -47,7 +47,7 @@ typedef PLATFORM_CREATE_DIRECTORY(platform_create_directory);
 #define PLATFORM_FIND_FILE(name) b8 CALL name(platform_directory Directory, struct string RelativePath, struct platform_file_info* Out)
 typedef PLATFORM_FIND_FILE(platform_find_file);
 
-#define PLATFORM_FILE_INFO_CALLBACK(name) b8 CALL name(const struct platform_file_info* FileInfo, void* UserData)
+#define PLATFORM_FILE_INFO_CALLBACK(name) b8 CALL name(struct platform_file_info* FileInfo, void* UserData)
 typedef PLATFORM_FILE_INFO_CALLBACK(platform_file_info_callback);
 
 #define PLATFORM_FIND_MATCHING_FILES(name) void CALL name(platform_directory Directory, struct string Prefix, struct string Pattern, platform_file_info_callback Callback, void* UserData)

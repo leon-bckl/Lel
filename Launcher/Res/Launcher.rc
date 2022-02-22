@@ -20,4 +20,8 @@ BEGIN
 	END
 END
 
+#ifdef ICON_NAME
+Lel ICON ICON_NAME
+#else
 Lel ICON "Lel.ico"
+#endif
