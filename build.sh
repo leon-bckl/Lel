@@ -2,22 +2,22 @@
 
 # Parse command line
 
-BUILD_TYPE=debug
-LINK_TYPE=dynamic
+export BUILD_TYPE=debug
+export LINK_TYPE=dynamic
 TESTAPP=NO
 LELGFX=YES
-export LEL_MODULES_ONLY=NO # Exported so that other scripts can access the variable
+export LEL_MODULES_ONLY=NO
 
 while [[ $# -gt 0 ]]; do
 	key="$1"
 
 	case $key in
 		--release)
-			BUILD_TYPE=release
+			export BUILD_TYPE=release
 			shift
 			;;
 		--static)
-			LINK_TYPE=static
+			export LINK_TYPE=static
 			shift
 			;;
 		--testapp)
@@ -47,9 +47,9 @@ fi
 
 # Setup build directory
 
-BUILD_DIR=$(pwd)/build
+export BUILD_DIR=$(pwd)/build
 cd $(dirname $0)
-CODE_DIR=$(pwd)
+export CODE_DIR=$(pwd)
 
 if ! [[ -d $BUILD_DIR ]]; then
 	mkdir $BUILD_DIR
