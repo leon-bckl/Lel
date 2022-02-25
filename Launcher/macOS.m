@@ -77,18 +77,9 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 	if(OutPrefixOffset)
 		*OutPrefixOffset = BasePath.Length;
 
-	CopyMemory(Buffer, BasePath.Data, BasePath.Length);
-	CopyMemory(Buffer + BasePath.Length, Prefix.Data, Prefix.Length);
+	struct string Path = ConcatenatePaths(Buffer, BasePath, Prefix);
 
-	struct string Path = MakeString(Buffer, BasePath.Length + Prefix.Length);
-
-	if((Path.Length == 0 || Path.Data[Path.Length - 1] != '/') && (FileName.Length == 0 || FileName.Data[FileName.Length - 1] != '/')){
-		Buffer[Path.Length] = '/';
-		++Path.Length;
-	}
-
-	CopyMemory(Buffer + Path.Length, FileName.Data, FileName.Length);
-	Path.Length += FileName.Length;
+	Path = ConcatenatePaths(Buffer, Path, FileName);
 	Buffer[Path.Length] = '\0';
 
 	return true;

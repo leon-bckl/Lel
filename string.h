@@ -180,6 +180,19 @@ INLINE struct string PathWithoutFileName(struct string Path){
 	return STR_LIT("");
 }
 
+struct string ConcatenatePaths(char* Buffer, struct string P1, struct string P2){
+	struct string Result;
+
+	if(P1.Length > 0 && !IsPathSeparator(P1.Data[P1.Length - 1]) && (P2.Length == 0 || !IsPathSeparator(P2.Data[0]))){
+		Result = ConcatenateStrings(Buffer, P1, STR_LIT("/"));
+		Result = ConcatenateStrings(Buffer, Result, P2);
+	}else{
+		Result = ConcatenateStrings(Buffer, P1, P2);
+	}
+
+	return Result;
+}
+
 /*
  * UTF-8
  */

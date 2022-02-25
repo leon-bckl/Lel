@@ -20,7 +20,6 @@ rem Get custom settings from the environment
 
 if "%APP_NAME%" == "" set APP_NAME=Launcher
 if "%ICON_NAME%" == "" set ICON_NAME="Lel.ico"
-echo ASDASDASDASDSAD:%ICON_NAME%
 
 rem Setup build directory
 

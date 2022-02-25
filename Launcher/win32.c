@@ -120,12 +120,12 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 
 	Len += (DWORD)WideStringLength(Buffer + Len);
 
-	if(Len > 0 && Buffer[Len - 1] != '/' && Buffer[Len - 1] != '\\' && FileName.Length > 0 && FileName.Data[0] != '/'){
+	if(Len > 0 && Buffer[Len - 1] != L'/' && Buffer[Len - 1] != L'\\' && FileName.Length > 0 && FileName.Data[0] != '/'){
 		if(Len >= BufferSize)
 			return false;
 
-		Buffer[Len] = '\\';
-		Buffer[Len + 1] = '\0';
+		Buffer[Len] = L'\\';
+		Buffer[Len + 1] = L'\0';
 		++Len;
 	}
 
@@ -425,7 +425,7 @@ static HWND CreateWindow(struct string Title, u32 Width, u32 Height, b32 Maximiz
 
 	TitleW[TitleLen] = L'\0';
 
-	HWND Window = CreateWindowExW(DEBUG ? WS_EX_TOPMOST : 0,
+	HWND Window = CreateWindowExW(0, // DEBUG ? WS_EX_TOPMOST : 0,
 	                              MAIN_WINDOWCLASS_NAME,
 	                              TitleW,
 	                              WS_OVERLAPPEDWINDOW,
@@ -552,8 +552,10 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, Pattern, TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
-	CopyMemory(PrefixPath, Prefix.Data, Prefix.Length);
-	CopyMemory(PrefixPath + Prefix.Length, Pattern.Data, Pattern.Length);
+	if(ARRAY_COUNT(PrefixPath) <= Prefix.Length + Pattern.Length + 2)
+		return;
+
+	PrefixPath[ConcatenatePaths(PrefixPath, Prefix, PathWithoutFileName(Pattern)).Length] = '\0';
 
 	WIN32_FIND_DATAW FindData;
 	HANDLE FindHandle = FindFirstFileW(TempPath, &FindData);
