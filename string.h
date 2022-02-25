@@ -96,6 +96,14 @@ INLINE struct string StringRight(struct string Str, mem_size Count){
 	return Str;
 }
 
+INLINE b8 StringsAreEqual(struct string S1, struct string S2){
+	return S1.Length == S2.Length && CompareStrings(S1, S2) == 0;
+}
+
+INLINE b8 StringsAreEqualCaseInsensitive(struct string S1, struct string S2){
+	return S1.Length == S2.Length && CompareStringsCaseInsensitive(S1, S2) == 0;
+}
+
 INLINE b8 StringStartsWith(struct string Str, struct string Start){
 	return Start.Length <= Str.Length && CompareStrings(StringLeft(Str, Start.Length), Start) == 0;
 }

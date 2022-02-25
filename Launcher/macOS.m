@@ -46,7 +46,7 @@ static b32                       AllowHotReload = true;
 	#define DEBUG_NSLOG(...)
 #endif
 
-static b8 AssemblePath(platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, mem_size BufferSize){
+static b8 AssemblePath(platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, mem_size BufferSize, mem_size* OutPrefixOffset){
 	struct string BasePath;
 
 	switch(Directory){
@@ -74,12 +74,15 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 		return false;
 	}
 
+	if(OutPrefixOffset)
+		*OutPrefixOffset = BasePath.Length;
+
 	CopyMemory(Buffer, BasePath.Data, BasePath.Length);
 	CopyMemory(Buffer + BasePath.Length, Prefix.Data, Prefix.Length);
 
 	struct string Path = MakeString(Buffer, BasePath.Length + Prefix.Length);
 
-	if(Path.Length > 0 && Path.Data[Path.Length - 1] != '/'){
+	if((Path.Length == 0 || Path.Data[Path.Length - 1] != '/') && (FileName.Length == 0 || FileName.Data[FileName.Length - 1] != '/')){
 		Buffer[Path.Length] = '/';
 		++Path.Length;
 	}
@@ -126,7 +129,7 @@ static PLATFORM_FREE_MEMORY(MacOSFreeMemory){
 static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory){
 	char Path[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_COUNT(Path)))
+	if(!AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_COUNT(Path), NULL))
 		return false;
 
 	for(char* c = *Path == '/' ? Path + 1 : Path; *c; ++c){
@@ -156,7 +159,7 @@ static PLATFORM_FIND_FILE(MacOSFindFile){
 	FileInfo.Prefix = RelativePath;
 	FileInfo.Name = STR_LIT("");
 
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, STR_LIT(""), RelativePath, Path, ARRAY_COUNT(Path)))
+	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, STR_LIT(""), RelativePath, Path, ARRAY_COUNT(Path), NULL))
 		return false;
 
 	struct stat sb;
@@ -183,7 +186,9 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 	FileInfo.Prefix = Prefix;
 	FileInfo.Name = Pattern;
 
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, PathWithoutFileName(Pattern), TempPath, ARRAY_COUNT(TempPath)))
+	mem_size PrefixOffset;
+
+	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, PathWithoutFileName(Pattern), TempPath, ARRAY_COUNT(TempPath), &PrefixOffset))
 		return;
 
 	mem_size DirPathLen = CStringLength(TempPath);
@@ -202,9 +207,7 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 	if(!Dir)
 		return;
 
-	mem_size PrefixLen = Prefix.Length + PathWithoutFileName(Pattern).Length;
-
-	FileInfo.Prefix = MakeString(TempPath + DirPathLen - PrefixLen, PrefixLen);
+	FileInfo.Prefix = MakeString(TempPath + PrefixOffset, DirPathLen - PrefixOffset - PathWithoutFileName(Pattern).Length);
 
 	for(struct dirent* Entry = readdir(Dir); Entry; Entry = readdir(Dir)){
 		if((Entry->d_name[0] == '.' && Entry->d_name[1] == '\0') || (Entry->d_name[0] == '.' && Entry->d_name[1] == '.' && Entry->d_name[2] == '\0'))
@@ -244,7 +247,7 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 static PLATFORM_REAL_PATH(MacOSRealPath){
 	char TempPath[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, TempPath, sizeof(TempPath)))
+	if(!AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, TempPath, sizeof(TempPath), NULL))
 		return false;
 
 	char* RealPath = realpath(TempPath, NULL);
@@ -275,7 +278,7 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile){
 	if(!PlatformPathIsAccessible(Info))
 		return;
 
-	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path))){
+	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path), NULL)){
 		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
 
 		if(Mode == PlatformFile_WriteTruncate)
@@ -332,10 +335,10 @@ static PLATFORM_COPY_FILE(MacOSCopyFile){
 	char SrcPath[MAX_PATH_LENGTH];
 	char DstPath[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, SrcPath, ARRAY_COUNT(SrcPath)))
+	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, SrcPath, ARRAY_COUNT(SrcPath), NULL))
 		return false;
 
-	if(!AssemblePath(DestDir, DestPrefix, DestName, DstPath, ARRAY_COUNT(DstPath)))
+	if(!AssemblePath(DestDir, DestPrefix, DestName, DstPath, ARRAY_COUNT(DstPath), NULL))
 		return false;
 
 	return copyfile(SrcPath, DstPath, NULL, COPYFILE_ALL) == 0;
@@ -344,7 +347,7 @@ static PLATFORM_COPY_FILE(MacOSCopyFile){
 static PLATFORM_DELETE_FILE(MacOSDeleteFile){
 	char Path[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path)))
+	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path), NULL))
 		return false;
 
 	return remove(Path) == 0;
@@ -919,7 +922,8 @@ static b8 ReloadModule(struct module_info* Module){
 
 				char ModulePath[MAX_PATH_LENGTH];
 
-				if(AssemblePath(PlatformDirectory_Temp, DestPath, TempFileName, ModulePath, ARRAY_COUNT(ModulePath))){
+				//if(AssemblePath(PlatformDirectory_Temp, DestPath, TempFileName, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
+				if(AssemblePath(PlatformDirectory_Base, FileInfo.Prefix, FileInfo.Name, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
 					Module->Handle = dlopen(ModulePath, RTLD_LAZY);
 					DEBUG_NSLOG(@"Loaded module %.*s (%p) - error: %s", EXPAND_STRING(Module->Name), Module->Handle, dlerror());
 					Module->LastModified = FileInfo.LastModified;

@@ -4,7 +4,7 @@
 #include "memory.h"
 #include "string.h"
 
-b8 gPlatformIsAbsolutePath(struct string Path){
+b8 PlatformIsAbsolutePath(struct string Path){
 #if PLATFORM_WINDOWS
 	return Path.Length >= 2 && IsAlpha(Path.Data[0]) && Path.Data[1] == ':';
 #elif PLATFORM_APPLE || PLATFORM_LINUX
