@@ -905,7 +905,7 @@ static b8 ReloadModule(struct module_info* Module){
 	if(MacOSFindFile(PlatformDirectory_Base, ModuleSearchPath, &FileInfo)){
 		if(Module->LastModified != FileInfo.LastModified || !Module->Handle){
 			char TempFileNameBufferData[64];
-			struct string_buffer TempFileNameBuffer = MakeStringBuffer(TempFileNameBufferData, sizeof(TempFileNameBufferData));
+			struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
 			struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), &TempFileNameBuffer);
 			struct string TempFileName = ConcatenateStrings(TempFileNameBase, STR_LIT(".so"), &TempFileNameBuffer);
 			struct string DestPath = STR_LIT("Lel/TmpModules/");

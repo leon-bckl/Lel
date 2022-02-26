@@ -478,7 +478,7 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 			InputDesc[i].InstanceDataStepRate = 0;
 
 			char NumberBufferData[22];
-			struct string_buffer NumberBuffer = MakeStringBuffer(NumberBufferData, sizeof(NumberBufferData));
+			struct string_buffer NumberBuffer = STR_BUFFER(NumberBufferData);
 
 			ShaderText.Length += PushString(&Arena, TypeName).Length;
 			ShaderText.Length += PushString(&Arena, STR_LIT(" var")).Length;

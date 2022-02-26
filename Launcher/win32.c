@@ -552,7 +552,7 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, Pattern, TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
-	struct string_buffer PrefixPathBuffer = MakeStringBuffer(PrefixPathBufferData, sizeof(PrefixPathBufferData));
+	struct string_buffer PrefixPathBuffer = STR_BUFFER(PrefixPathBufferData);
 
 	if(PrefixPathBuffer.Size <= Prefix.Length + Pattern.Length + 2)
 		return;
@@ -1122,7 +1122,7 @@ static b8 ReloadModule(struct module_info* Module){
 			// NOTE: We don't actually call FreeLibrary(Module->Handle) because there might still be active pointers to strings or functions
 
 			char TempFileNameBufferData[32];
-			struct string_buffer TempFileNameBuffer = MakeStringBuffer(TempFileNameBufferData, sizeof(TempFileNameBuffer));
+			struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
 			struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), &TempFileNameBuffer), STR_LIT(".dll"), &TempFileNameBuffer);
 			struct string DstPath = STR_LIT("Lel/TmpModules/");
 
