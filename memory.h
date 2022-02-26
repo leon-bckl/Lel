@@ -39,7 +39,7 @@ void*         PushBytes(struct memory_arena* Arena, mem_size Size);
 void*         PushBytesAligned(struct memory_arena* Arena, mem_size Size, u32 Alignment);
 struct string PushString(struct memory_arena* Arena, struct string Str);
 #ifndef NO_CRT
-struct string PushStringf(struct memory_arena* Arena, const char* Fmt, ...);
+struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* Fmt, ...);
 #endif
 
 #define PUSH_TYPE(arena, type)         (type*)PushBytesAligned((arena), sizeof(type), ALIGNOF(type))

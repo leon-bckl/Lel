@@ -1315,8 +1315,9 @@ int main(int argc, char** argv){
 
 		Renderer.Impl.Shutdown(&Renderer);
 		DestroyWindow(MainWindow);
-		AppInterface.Shutdown(&App);
 	}
+
+	AppInterface.Shutdown(&App);
 
 	// Clean temporary dlls
 	Win32FindMatchingFiles(PlatformDirectory_Temp, STR_LIT("Lel/TmpModules/"), STR_LIT("*.dll"), CleanDllsCallback, NULL);

@@ -830,7 +830,7 @@ static b8 InitializeMacOSPlatformLayer(){
 	@autoreleasepool{
 		// Initialize data and current working directory
 
-		struct string ResourcesDir = C_STR([[[[NSBundle mainBundle] resourceURL] path] UTF8String]);
+		struct string ResourcesDir = C_STR([[[NSBundle mainBundle] resourcePath] UTF8String]);
 
 		if(ResourcesDir.Length >= ARRAY_COUNT(BaseDirectoryBuffer) - 2)
 			return false;
@@ -1006,7 +1006,11 @@ int main(int argc, char** argv){
 
 	ReloadAppModule(&AppModule, &AppInterface);
 
-	if(!AppInterface.Startup(&App, &PlatformInfo, &StartupInfo))
+	b8 AppStartedUp = AppInterface.Startup(&App, &PlatformInfo, &StartupInfo);
+
+	ErrorMessageBox = StartupInfo.AppType == App_GUI;
+
+	if(!AppStartedUp)
 		MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
@@ -1062,11 +1066,11 @@ int main(int argc, char** argv){
 		}
 
 		Renderer.Impl.Shutdown(&Renderer);
-		AppInterface.Shutdown(&App);
 		MacOSDestroyWindow(MainWindow);
 		MainWindow = nil;
 	}
 
+	AppInterface.Shutdown(&App);
 	MacOSFindMatchingFiles(PlatformDirectory_Temp, STR_LIT("Lel/TmpModules/"), STR_LIT("*.so"), CleanModulesCallback, NULL);
 }
 
