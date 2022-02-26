@@ -5,6 +5,20 @@
 
 BEGIN_API
 
+struct string_buffer{
+	char*    Data;
+	mem_size RemainingSize;
+};
+
+INLINE struct string_buffer MakeStringBuffer(char* Data, mem_size Size){
+	struct string_buffer Result;
+
+	Result.Data = Data;
+	Result.RemainingSize = Size;
+
+	return Result;
+}
+
 INLINE b8 IsWhitespace(char c){ return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 INLINE b8 IsDigit(char c){ return c >= '0' && c <= '9'; }
 INLINE b8 IsAlpha(char c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
@@ -75,7 +89,7 @@ INLINE struct string TrimString(struct string Str){
 	return Str;
 }
 
-struct string ConcatenateStrings(char* Buffer, struct string S1, struct string S2);
+struct string ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer);
 i32 CompareStrings(struct string S1, struct string S2);
 i32 CompareStringsCaseInsensitive(struct string S1, struct string S2);
 u32 HashString(struct string Str);
@@ -180,14 +194,14 @@ INLINE struct string PathWithoutFileName(struct string Path){
 	return STR_LIT("");
 }
 
-struct string ConcatenatePaths(char* Buffer, struct string P1, struct string P2){
+struct string ConcatenatePaths(struct string P1, struct string P2, struct string_buffer* Buffer){
 	struct string Result;
 
 	if(P1.Length > 0 && !IsPathSeparator(P1.Data[P1.Length - 1]) && (P2.Length == 0 || !IsPathSeparator(P2.Data[0]))){
-		Result = ConcatenateStrings(Buffer, P1, STR_LIT("/"));
-		Result = ConcatenateStrings(Buffer, Result, P2);
+		Result = ConcatenateStrings(P1, STR_LIT("/"), Buffer);
+		Result = ConcatenateStrings(Result, P2, Buffer);
 	}else{
-		Result = ConcatenateStrings(Buffer, P1, P2);
+		Result = ConcatenateStrings(P1, P2, Buffer);
 	}
 
 	return Result;

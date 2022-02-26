@@ -542,7 +542,7 @@ static PLATFORM_FIND_FILE(Win32FindFile){
 
 static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	wchar_t TempPath[MAX_PATH_LENGTH];
-	char    PrefixPath[MAX_PATH_LENGTH / 2];
+	char    PrefixPathBufferData[MAX_PATH_LENGTH / 2];
 	struct  platform_file_info FileInfo;
 
 	FileInfo.Directory = Directory;
@@ -552,10 +552,12 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, Pattern, TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
-	if(ARRAY_COUNT(PrefixPath) <= Prefix.Length + Pattern.Length + 2)
+	struct string_buffer PrefixPathBuffer = MakeStringBuffer(PrefixPathBufferData, sizeof(PrefixPathBufferData));
+
+	if(PrefixPathBuffer.RemainingSize <= Prefix.Length + Pattern.Length + 2)
 		return;
 
-	PrefixPath[ConcatenatePaths(PrefixPath, Prefix, PathWithoutFileName(Pattern)).Length] = '\0';
+	PrefixPathBufferData[ConcatenatePaths(Prefix, PathWithoutFileName(Pattern), &PrefixPathBuffer).Length] = '\0';
 
 	WIN32_FIND_DATAW FindData;
 	HANDLE FindHandle = FindFirstFileW(TempPath, &FindData);
@@ -563,7 +565,7 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	if(FindHandle != INVALID_HANDLE_VALUE){
 		char TempFileName[128];
 
-		FileInfo.Prefix = PathWithoutFileName(MakeString(PrefixPath, Prefix.Length + Pattern.Length));
+		FileInfo.Prefix = PathWithoutFileName(MakeString(PrefixPathBufferData, Prefix.Length + Pattern.Length));
 
 		do{
 			if((FindData.cFileName[0] == '.' && FindData.cFileName[1] == '\0') || (FindData.cFileName[0] == '.' && FindData.cFileName[1] == '.' && FindData.cFileName[2] == '\0'))
@@ -1119,8 +1121,9 @@ static b8 ReloadModule(struct module_info* Module){
 		if(Win32FindFile(PlatformDirectory_Base, SrcPath, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
 			// NOTE: We don't actually call FreeLibrary(Module->Handle) because there might still be active pointers to strings or functions
 
-			char TempFileNameBuffer[32];
-			struct string TempFileName = ConcatenateStrings(TempFileNameBuffer, U64ToString(Win32Nanoseconds(), TempFileNameBuffer), STR_LIT(".dll"));
+			char TempFileNameBufferData[32];
+			struct string_buffer TempFileNameBuffer = MakeStringBuffer(TempFileNameBuffer, sizeof(TempFileNameBuffer));
+			struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), TempFileNameBuffer), STR_LIT(".dll"), &TempFileNameBuffer);
 			struct string DstPath = STR_LIT("Lel/TmpModules/");
 
 			Win32CreateDirectory(PlatformDirectory_Temp, DstPath);

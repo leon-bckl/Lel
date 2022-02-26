@@ -1,11 +1,25 @@
 #include "string.h"
 #include "memory.h"
 
-struct string ConcatenateStrings(char* Buffer, struct string S1, struct string S2){
-	MoveMemory(Buffer, S1.Data, S1.Length);
-	CopyMemory(Buffer + S1.Length, S2.Data, S2.Length);
+struct string ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer){
+	mem_size CopySize;
+	mem_size ResultSize;
 
-	return MakeString(Buffer, S1.Length + S2.Length);
+	if(S1.Data != Buffer->Data){
+		CopySize = MIN(S1.Length, Buffer->RemainingSize);
+		CopyMemory(Buffer->Data, S1.Data, CopySize);
+		Buffer->RemainingSize -= CopySize;
+		ResultSize = CopySize;
+	}else{
+		ResultSize = S1.Length;
+	}
+
+	CopySize = MIN(S2.Length, Buffer->RemainingSize);
+	CopyMemory(Buffer->Data + S1.Length, S2.Data, MIN(S2.Length, Buffer->RemainingSize));
+	Buffer->RemainingSize -= CopySize;
+	ResultSize += CopySize;
+
+	return MakeString(Buffer->Data, ResultSize);
 }
 
 i32 CompareStrings(struct string S1, struct string S2){

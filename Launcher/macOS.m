@@ -77,9 +77,10 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 	if(OutPrefixOffset)
 		*OutPrefixOffset = BasePath.Length;
 
-	struct string Path = ConcatenatePaths(Buffer, BasePath, Prefix);
+	struct string_buffer StringBuffer = MakeStringBuffer(Buffer, BufferSize);
+	struct string Path = ConcatenatePaths(BasePath, Prefix, &StringBuffer);
 
-	Path = ConcatenatePaths(Buffer, Path, FileName);
+	Path = ConcatenatePaths(Path, FileName, &StringBuffer);
 	Buffer[Path.Length] = '\0';
 
 	return true;
@@ -903,9 +904,10 @@ static b8 ReloadModule(struct module_info* Module){
 
 	if(MacOSFindFile(PlatformDirectory_Base, ModuleSearchPath, &FileInfo)){
 		if(Module->LastModified != FileInfo.LastModified || !Module->Handle){
-			char TempFileNameBuffer[64];
-			struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), TempFileNameBuffer);
-			struct string TempFileName = ConcatenateStrings(TempFileNameBuffer, TempFileNameBase, STR_LIT(".so"));
+			char TempFileNameBufferData[64];
+			struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), TempFileNameBufferData);
+			struct string_buffer TempFileNameBuffer = MakeStringBuffer(TempFileNameBufferData, sizeof(TempFileNameBufferData) - TempFileNameBase.Length);
+			struct string TempFileName = ConcatenateStrings(TempFileNameBase, STR_LIT(".so"), &TempFileNameBuffer);
 			struct string DestPath = STR_LIT("Lel/TmpModules/");
 
 			if(MacOSCreateDirectory(PlatformDirectory_Temp, DestPath) && MacOSCopyFile(&FileInfo, PlatformDirectory_Temp, DestPath, TempFileName)){
