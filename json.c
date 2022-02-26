@@ -153,13 +153,13 @@ static b8 LexerNextToken(struct json_lexer* Lexer, struct json_lexer_token* Toke
 
 			Token->Type = JsonToken_Identifier;
 		}else{
-			if(RemainingLength >= 4 && CompareStrings(MakeString(Lexer->Pos, 4), STR_LIT("true")) == 0){
+			if(RemainingLength >= 4 && StringsAreEqual(MakeString(Lexer->Pos, 4), STR_LIT("true"))){
 				Token->Type = JsonToken_True;
 				Lexer->Pos += 4;
-			}else if(RemainingLength >= 5 && CompareStrings(MakeString(Lexer->Pos, 5), STR_LIT("false")) == 0){
+			}else if(RemainingLength >= 5 && StringsAreEqual(MakeString(Lexer->Pos, 5), STR_LIT("false"))){
 				Token->Type = JsonToken_False;
 				Lexer->Pos += 5;
-			}else if(RemainingLength >= 4 && CompareStrings(MakeString(Lexer->Pos, 4), STR_LIT("null")) == 0){
+			}else if(RemainingLength >= 4 && StringsAreEqual(MakeString(Lexer->Pos, 4), STR_LIT("null"))){
 				Token->Type = JsonToken_Null;
 				Lexer->Pos += 4;
 			}
@@ -838,7 +838,7 @@ union json_value* FindJsonValue(union json_value* Parent, struct string Key){
 				union json_value* Temp = NULL;
 
 				for(i32 Index = FirstHashIndex(Hash, HashString(Token.Str)); Index != INVALID_INDEX; Index = NextHashIndex(Hash, Index)){
-					if(CompareStrings(Token.Str, Value->Object.Properties[Index]->Key) == 0){
+					if(StringsAreEqual(Token.Str, Value->Object.Properties[Index]->Key)){
 						Temp = &Value->Object.Properties[Index]->Value;
 						break;
 					}
@@ -876,7 +876,7 @@ union json_value* FindJsonValue(union json_value* Parent, struct string Key){
 				union json_value* Temp = NULL;
 
 				for(i32 Index = FirstHashIndex(Hash, HashString(KeyStr)); Index != INVALID_INDEX; Index = NextHashIndex(Hash, Index)){
-					if(CompareStrings(KeyStr, Value->Object.Properties[Index]->Key) == 0){
+					if(StringsAreEqual(KeyStr, Value->Object.Properties[Index]->Key)){
 						Temp = &Value->Object.Properties[Index]->Value;
 						break;
 					}
