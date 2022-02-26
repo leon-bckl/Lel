@@ -11,6 +11,12 @@ struct string_buffer{
 	mem_size Used;
 };
 
+#ifdef __cplusplus
+	#define STR_BUFFER(buf) {buf, sizeof(buf), 0}
+#else
+	#define STR_BUFFER(buf) (struct string_buffer){buf, sizeof(buf), 0}
+#endif
+
 INLINE struct string_buffer MakeStringBuffer(char* Data, mem_size Size){
 	struct string_buffer Result;
 

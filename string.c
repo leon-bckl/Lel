@@ -21,7 +21,7 @@ struct string ConcatenateStrings(struct string S1, struct string S2, struct stri
 	Buffer->Used += CopySize;
 	ResultSize += CopySize;
 
-	return MakeString(Buffer->Data, ResultSize);
+	return MakeString(Buffer->Data + Buffer->Used - ResultSize, ResultSize);
 }
 
 i32 CompareStrings(struct string S1, struct string S2){
@@ -197,35 +197,37 @@ struct string I64ToString(i64 Number, struct string_buffer* Buffer){
 	if(Buffer->Used >= Buffer->Size)
 		return STR_LIT("");
 
-	mem_size Size = 0;
-	i64 Remainder;
+	b8 Signed = Number < 0;
+
+	Buffer->Used += Signed;
+
 	mem_size BufferFirst = Buffer->Used;
+	u32 Size = 0;
+	i64 Remainder;
 
-	if(Number < 0 && Buffer->Size >= Buffer->Used + 2){
-		Remainder = -(Number % 10);
-		Buffer->Data[BufferFirst] = '-';
-		Buffer->Data[BufferFirst + 1] = '0' + (char)Remainder;
-		Size = 2;
-		Number = -(Number / 10);
-	}
+	if(Signed)
+		Number = -Number;
 
-	Buffer->Used += Size;
-
-	while(Number > 0 && Buffer->Size > Buffer->Used){
+	while(Number > 0 && Buffer->Size > BufferFirst + Size){
 		Remainder = Number % 10;
 		Number /= 10;
-		Buffer->Data[Buffer->Used + Size] = '0' + (char)Remainder;
-		++Buffer->Used;
+		Buffer->Data[BufferFirst + Size] = '0' + (char)Remainder;
 		++Size;
 	}
 
 	Buffer->Used += Size;
 
-	for(mem_size i = Buffer->Data[BufferFirst] == '-' ? 1 : 0, j = Size - 1; i < Size / 2; ++i, --j){
+	for(u32 i = 0, j = Size - 1; i < Size / 2; ++i, --j){
 		char Temp = Buffer->Data[BufferFirst + i];
 
 		Buffer->Data[BufferFirst + i] = Buffer->Data[BufferFirst + j];
 		Buffer->Data[BufferFirst + j] = Temp;
+	}
+
+	if(Signed){
+		--BufferFirst;
+		++Size;
+		Buffer->Data[BufferFirst] = '-';
 	}
 
 	return MakeString(Buffer->Data + BufferFirst, Size);
@@ -238,7 +240,7 @@ struct string U64ToString(u64 Number, struct string_buffer* Buffer){
 	if(Buffer->Used >= Buffer->Size)
 		return STR_LIT("");
 
-	mem_size Size = 0;
+	u32 Size = 0;
 	u64 Remainder;
 	mem_size BufferFirst = Buffer->Used;
 
@@ -251,12 +253,12 @@ struct string U64ToString(u64 Number, struct string_buffer* Buffer){
 
 	Buffer->Used += Size;
 
-	for(mem_size i = 0, j = Size - 1; i < Size / 2; ++i, --j){
-		char Temp = Buffer->Data[i];
+	for(u32 i = 0, j = Size - 1; i < Size / 2; ++i, --j){
+		char Temp = Buffer->Data[BufferFirst + i];
 
-		Buffer->Data[i] = Buffer->Data[j];
-		Buffer->Data[j] = Temp;
+		Buffer->Data[BufferFirst + i] = Buffer->Data[BufferFirst + j];
+		Buffer->Data[BufferFirst + j] = Temp;
 	}
 
-	return MakeString(Buffer->Data, Size);
+	return MakeString(Buffer->Data + BufferFirst, Size);
 }
