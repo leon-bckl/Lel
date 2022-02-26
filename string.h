@@ -7,14 +7,16 @@ BEGIN_API
 
 struct string_buffer{
 	char*    Data;
-	mem_size RemainingSize;
+	mem_size Size;
+	mem_size Used;
 };
 
 INLINE struct string_buffer MakeStringBuffer(char* Data, mem_size Size){
 	struct string_buffer Result;
 
 	Result.Data = Data;
-	Result.RemainingSize = Size;
+	Result.Size = Size;
+	Result.Used = 0;
 
 	return Result;
 }
@@ -258,8 +260,8 @@ INLINE u32 CodePointFromUtf8(const char* Char){
 
 i64           StringToI64(struct string Str, b8* Error);
 u64           StringToU64(struct string Str, b8* Error);
-struct string I64ToString(i64 Number, char Buffer[22]);
-struct string U64ToString(u64 Number, char Buffer[22]);
+struct string I64ToString(i64 Number, struct string_buffer* Buffer);
+struct string U64ToString(u64 Number, struct string_buffer* Buffer);
 
 END_API
 

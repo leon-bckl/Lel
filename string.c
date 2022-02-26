@@ -5,18 +5,20 @@ struct string ConcatenateStrings(struct string S1, struct string S2, struct stri
 	mem_size CopySize;
 	mem_size ResultSize;
 
-	if(S1.Data != Buffer->Data){
-		CopySize = MIN(S1.Length, Buffer->RemainingSize);
-		CopyMemory(Buffer->Data, S1.Data, CopySize);
-		Buffer->RemainingSize -= CopySize;
+	if(S1.Data != Buffer->Data || Buffer->Used != S1.Length){
+		CopySize = Buffer->Size - Buffer->Used;
+		CopySize = MIN(S1.Length, CopySize);
+		CopyMemory(Buffer->Data + Buffer->Used, S1.Data, CopySize);
+		Buffer->Used += CopySize;
 		ResultSize = CopySize;
 	}else{
 		ResultSize = S1.Length;
 	}
 
-	CopySize = MIN(S2.Length, Buffer->RemainingSize);
-	CopyMemory(Buffer->Data + S1.Length, S2.Data, MIN(S2.Length, Buffer->RemainingSize));
-	Buffer->RemainingSize -= CopySize;
+	CopySize = Buffer->Size - Buffer->Used;
+	CopySize = MIN(S2.Length, CopySize);
+	CopyMemory(Buffer->Data + Buffer->Used, S2.Data, CopySize);
+	Buffer->Used += CopySize;
 	ResultSize += CopySize;
 
 	return MakeString(Buffer->Data, ResultSize);
@@ -188,58 +190,73 @@ u64 StringToU64(struct string Str, b8* Error){
 	return StringToU64Impl(Str, false, Error);
 }
 
-struct string I64ToString(i64 Number, char Buffer[22]){
+struct string I64ToString(i64 Number, struct string_buffer* Buffer){
 	if(Number == 0)
 		return MakeString("0", 1);
 
+	if(Buffer->Used >= Buffer->Size)
+		return STR_LIT("");
+
 	mem_size Size = 0;
 	i64 Remainder;
+	mem_size BufferFirst = Buffer->Used;
 
-	if(Number < 0){
+	if(Number < 0 && Buffer->Size >= Buffer->Used + 2){
 		Remainder = -(Number % 10);
-		Buffer[0] = '-';
-		Buffer[1] = '0' + (char)Remainder;
+		Buffer->Data[BufferFirst] = '-';
+		Buffer->Data[BufferFirst + 1] = '0' + (char)Remainder;
 		Size = 2;
 		Number = -(Number / 10);
 	}
 
-	while(Number > 0){
+	Buffer->Used += Size;
+
+	while(Number > 0 && Buffer->Size > Buffer->Used){
 		Remainder = Number % 10;
 		Number /= 10;
-		Buffer[Size] = '0' + (char)Remainder;
+		Buffer->Data[Buffer->Used + Size] = '0' + (char)Remainder;
+		++Buffer->Used;
 		++Size;
 	}
 
-	for(mem_size i = Buffer[0] == '-' ? 1 : 0, j = Size - 1; i < Size / 2; ++i, --j){
-		char Temp = Buffer[i];
+	Buffer->Used += Size;
 
-		Buffer[i] = Buffer[j];
-		Buffer[j] = Temp;
+	for(mem_size i = Buffer->Data[BufferFirst] == '-' ? 1 : 0, j = Size - 1; i < Size / 2; ++i, --j){
+		char Temp = Buffer->Data[BufferFirst + i];
+
+		Buffer->Data[BufferFirst + i] = Buffer->Data[BufferFirst + j];
+		Buffer->Data[BufferFirst + j] = Temp;
 	}
 
-	return MakeString(Buffer, Size);
+	return MakeString(Buffer->Data + BufferFirst, Size);
 }
 
-struct string U64ToString(u64 Number, char Buffer[22]){
+struct string U64ToString(u64 Number, struct string_buffer* Buffer){
 	if(Number == 0)
 		return MakeString("0", 1);
 
+	if(Buffer->Used >= Buffer->Size)
+		return STR_LIT("");
+
 	mem_size Size = 0;
 	u64 Remainder;
+	mem_size BufferFirst = Buffer->Used;
 
-	while(Number > 0){
+	while(Number > 0 && BufferFirst + Size < Buffer->Size){
 		Remainder = Number % 10;
 		Number /= 10;
-		Buffer[Size] = '0' + (char)Remainder;
+		Buffer->Data[BufferFirst + Size] = '0' + (char)Remainder;
 		++Size;
 	}
 
-	for(mem_size i = 0, j = Size - 1; i < Size / 2; ++i, --j){
-		char Temp = Buffer[i];
+	Buffer->Used += Size;
 
-		Buffer[i] = Buffer[j];
-		Buffer[j] = Temp;
+	for(mem_size i = 0, j = Size - 1; i < Size / 2; ++i, --j){
+		char Temp = Buffer->Data[i];
+
+		Buffer->Data[i] = Buffer->Data[j];
+		Buffer->Data[j] = Temp;
 	}
 
-	return MakeString(Buffer, Size);
+	return MakeString(Buffer->Data, Size);
 }
