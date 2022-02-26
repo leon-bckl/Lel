@@ -202,7 +202,7 @@ INLINE struct string PathWithoutFileName(struct string Path){
 	return STR_LIT("");
 }
 
-struct string ConcatenatePaths(struct string P1, struct string P2, struct string_buffer* Buffer){
+INLINE struct string ConcatenatePaths(struct string P1, struct string P2, struct string_buffer* Buffer){
 	struct string Result;
 
 	if(P1.Length > 0 && !IsPathSeparator(P1.Data[P1.Length - 1]) && (P2.Length == 0 || !IsPathSeparator(P2.Data[0]))){

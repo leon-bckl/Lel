@@ -104,7 +104,13 @@ build_module(){
 }
 
 if [ $LELGFX = YES ]; then
-	build_module render_lelgfx "$CODE_DIR/LelGfx/macOS.m" -framework Cocoa
+	LELGFX_FLAGS=()
+
+	if [ $LINK_TYPE = dynamic ]; then
+		CLANG_FLAGS+=(-framework Cocoa)
+	fi
+
+	build_module render_lelgfx "$CODE_DIR/LelGfx/macOS.m" $LELGFX_FLAGS
 fi
 
 export LEL_MODULE_DIR=$MODULE_DIR

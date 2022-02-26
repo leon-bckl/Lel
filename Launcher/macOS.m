@@ -36,7 +36,6 @@ static b32                       ExitRequested;
 static volatile sig_atomic_t     Interrupted;
 
 static b32                       ErrorMessageBox = true;
-static b32                       AllowHotReload = true;
 
 // Helpers
 
@@ -1028,10 +1027,8 @@ int main(int argc, char** argv){
 
 		while(!ExitRequested){
 #ifndef STATIC_BUILD
-			if(AllowHotReload){
-				ReloadAppModule(&AppModule, &AppInterface);
-				ReloadRenderModule(&RenderModule, &Renderer.Impl);
-			}
+			ReloadAppModule(&AppModule, &AppInterface);
+			ReloadRenderModule(&RenderModule, &Renderer.Impl);
 #endif
 
 			@autoreleasepool{
