@@ -1002,7 +1002,7 @@ int main(int argc, char** argv){
 	struct app_startup_info      StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
 	struct application_interface AppInterface = {0};
 	struct application_data      App = {0};
-	struct module_info           AppModule = {.Name = STR_LIT("App.so")};
+	struct module_info           AppModule = {.Name = STR_LIT("app.so")};
 
 	ReloadAppModule(&AppModule, &AppInterface);
 

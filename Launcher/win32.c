@@ -1253,7 +1253,7 @@ int main(int argc, char** argv){
 	struct application_data App = {0};
 	struct app_platform_info PlatformInfo = {&Win32Platform, (u32)argc, argv, 3, {STR_LIT("d3d11"), STR_LIT("opengl"), STR_LIT("lelgfx")}};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
-	struct module_info AppModule = {.Name = STR_LIT("App.dll")};
+	struct module_info AppModule = {.Name = STR_LIT("app.dll")};
 	struct application_interface AppInterface;
 
 	ReloadAppModule(&AppModule, &AppInterface);
