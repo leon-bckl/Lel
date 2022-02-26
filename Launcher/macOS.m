@@ -1012,7 +1012,7 @@ int main(int argc, char** argv){
 	if(StartupInfo.AppType == App_GUI){
 		struct renderer_data Renderer = {0};
 		struct module_info   RenderModule = {.Name = STR_LIT("render_lelgfx.so")};
-		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.AppDisplayName, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Renderer);
+		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Renderer);
 
 		ReloadRenderModule(&RenderModule, &Renderer.Impl);
 

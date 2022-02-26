@@ -25,9 +25,8 @@ ENUM(application_type, u32){
 
 struct app_startup_info{
 	application_type    AppType;
-	struct string       AppShortName;
-	struct string       AppDisplayName;
 	// The following values are optional and might be ignored by the platform layer
+	struct string       WindowTitle;
 	u32                 WindowWidth;
 	u32                 WindowHeight;
 	b32                 MaximizeWindow;
@@ -48,7 +47,7 @@ typedef APPLICATION_FOCUS_CHANGE(application_focus_change);
 
 struct application_interface{
 	application_startup*      Startup;
-	application_update*       Update;
+	application_update*       Update; // Only called for GUI apps, console apps should do everything in Startup
 	application_shutdown*     Shutdown;
 	application_focus_change* FocusChange;
 };

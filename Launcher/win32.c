@@ -1270,7 +1270,7 @@ int main(int argc, char** argv){
 		struct renderer_data Renderer = {0};
 		struct module_info RenderModule = {.Name = STR_LIT("render_opengl.dll")};
 		struct window_user_data WindowData = {.App = &App, .Renderer = &Renderer};
-		HWND MainWindow = CreateWindow(StartupInfo.AppDisplayName, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
+		HWND MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
 
 		ReloadRenderModule(&RenderModule, &Renderer.Impl);
 
