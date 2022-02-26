@@ -30,65 +30,19 @@ struct memory_arena{
 	arena_type                       Type;         // Type determines how the arena manages it's memory
 };
 
-INLINE struct memory_block* GetArenaCurrentBlock(struct memory_arena* Arena){
-	return Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
-}
-
 void          InitializeStaticArena(struct memory_arena* Arena, void* Mem, mem_size Size);
 void          InitializeDynamicArena(struct memory_arena* Arena, mem_size InitialBlockSize, const struct platform_interface* Platform);
 void          InitializeDynamicCommitArena(struct memory_arena* Arena, mem_size TotalSize, const struct platform_interface* Platform);
 b8            ExpandArena(struct memory_arena* Arena, mem_size Size, u32 Alignment);
 void          FreeArena(struct memory_arena* Arena);
+void*         PushBytes(struct memory_arena* Arena, mem_size Size);
+void*         PushBytesAligned(struct memory_arena* Arena, mem_size Size, u32 Alignment);
 struct string PushString(struct memory_arena* Arena, struct string Str);
 #ifndef NO_CRT
 struct string PushStringf(struct memory_arena* Arena, const char* Fmt, ...);
 #endif
 
-INLINE void* PushBytes(struct memory_arena* Arena, mem_size Size){
-	struct memory_block* Block = GetArenaCurrentBlock(Arena);
-
-	if(Block->Committed - Block->Used < Size){
-		if(!ExpandArena(Arena, Size, 1))
-			return NULL;
-
-		Block = GetArenaCurrentBlock(Arena);
-	}
-
-	void* Result = (u8*)Block->Memory + Block->Used;
-
-	Block->Used += Size;
-
-	return Result;
-}
-
-INLINE void* PushBytesAligned(struct memory_arena* Arena, mem_size Size, u32 Alignment){
-	ASSERT(IS_POW2(Alignment));
-
-	struct memory_block* Block = GetArenaCurrentBlock(Arena);
-	b8* Ptr = (u8*)Block->Memory + Block->Used;
-	mem_size AlignmentOffset = ALIGN_POW2((uint_ptr)Ptr, (uint_ptr)Alignment) - (uint_ptr)Ptr;
-
-	Size += AlignmentOffset;
-
-	if(Block->Committed - Block->Used < Size){
-		if(!ExpandArena(Arena, Size, Alignment))
-			return NULL;
-
-		Block = GetArenaCurrentBlock(Arena);
-		Ptr = (u8*)Block->Memory + Block->Used;
-		AlignmentOffset = ALIGN_POW2((uint_ptr)Ptr, (uint_ptr)Alignment) - (uint_ptr)Ptr;
-	}
-
-	void* Result = (u8*)Block->Memory + Block->Used + AlignmentOffset;
-
-	Block->Used += Size;
-
-	ASSERT(((uint_ptr)Result & ((uint_ptr)Alignment - 1)) == 0);
-
-	return Result;
-}
-
-#define PUSH_TYPE(arena, type) (type*)PushBytesAligned((arena), sizeof(type), ALIGNOF(type))
+#define PUSH_TYPE(arena, type)         (type*)PushBytesAligned((arena), sizeof(type), ALIGNOF(type))
 #define PUSH_ARRAY(arena, type, count) (type*)PushBytesAligned((arena), (count) * sizeof(type), ALIGNOF(type))
 
 // Temporary memory
@@ -105,7 +59,7 @@ void KeepTemporaryMemory(struct temporary_memory* TempMem);
 
 // Heap Allocator
 
-ENUM(heap_flags, u32){
+enum{
 	Heap_NoShrink      = 0x1, // Realloc will not shrink allocations
 	Heap_DynamicExpand = 0x2, // A new block is allocated if the current one is exhausted
 	Heap_ForceZeroed   = 0x4  // Newly allocated memory is guaranteed to be zeroed

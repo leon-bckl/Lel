@@ -125,6 +125,10 @@ static struct memory_block* AllocateBlock(mem_size Size, b8 Commit, struct memor
 	return Block;
 }
 
+static inline struct memory_block* GetArenaCurrentBlock(struct memory_arena* Arena){
+	return Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
+}
+
 /*
  * Memory interface
  */
@@ -205,6 +209,50 @@ void FreeArena(struct memory_arena* Arena){
 	}
 
 	ZeroMemory(Arena, sizeof(struct memory_arena));
+}
+
+void* PushBytes(struct memory_arena* Arena, mem_size Size){
+	struct memory_block* Block = GetArenaCurrentBlock(Arena);
+
+	if(Block->Committed - Block->Used < Size){
+		if(!ExpandArena(Arena, Size, 1))
+			return NULL;
+
+		Block = GetArenaCurrentBlock(Arena);
+	}
+
+	void* Result = (u8*)Block->Memory + Block->Used;
+
+	Block->Used += Size;
+
+	return Result;
+}
+
+void* PushBytesAligned(struct memory_arena* Arena, mem_size Size, u32 Alignment){
+	ASSERT(IS_POW2(Alignment));
+
+	struct memory_block* Block = GetArenaCurrentBlock(Arena);
+	b8* Ptr = (u8*)Block->Memory + Block->Used;
+	mem_size AlignmentOffset = ALIGN_POW2((uint_ptr)Ptr, (uint_ptr)Alignment) - (uint_ptr)Ptr;
+
+	Size += AlignmentOffset;
+
+	if(Block->Committed - Block->Used < Size){
+		if(!ExpandArena(Arena, Size, Alignment))
+			return NULL;
+
+		Block = GetArenaCurrentBlock(Arena);
+		Ptr = (u8*)Block->Memory + Block->Used;
+		AlignmentOffset = ALIGN_POW2((uint_ptr)Ptr, (uint_ptr)Alignment) - (uint_ptr)Ptr;
+	}
+
+	void* Result = (u8*)Block->Memory + Block->Used + AlignmentOffset;
+
+	Block->Used += Size;
+
+	ASSERT(((uint_ptr)Result & ((uint_ptr)Alignment - 1)) == 0);
+
+	return Result;
 }
 
 struct string PushString(struct memory_arena* Arena, struct string Str){
