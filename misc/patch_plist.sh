@@ -4,6 +4,8 @@
 
 PLIST_FILE=""
 APP_NAME=""
+DISPLAY_NAME=""
+EXECUTABLE=""
 APP_ICON="Lel"
 VERSION=""
 VERSION_SUFFIX=""
@@ -18,7 +20,17 @@ while [[ $# -gt 0 ]]; do
 			shift
 			shift
 			;;
-		-i|--app-icon)
+		-d|--display-name)
+			DISPLAY_NAME="$2"
+			shift
+			shift
+			;;
+		-e|--executable)
+			EXECUTABLE="$2"
+			shift
+			shift
+			;;
+		-i|--icon)
 			APP_ICON="$2"
 			shift
 			shift
@@ -50,4 +62,4 @@ if [ $PLIST_FILE = "" ]; then
 	exit 1
 fi
 
-sed -i "" -e s/'${BUILD_MACHINE_OS_BUILD}'/$(sw_vers -buildVersion)/g -e s/'${VERSION}'/$VERSION/g -e s/'${VERSION_SUFFIX}'/$VERSION_SUFFIX/g -e s/'${BUILD}'/$BUILD_NUMBER/g -e s/'${APP_NAME}'/$APP_NAME/g -e s/'${APP_ICON}'/$APP_ICON/g $PLIST_FILE
+sed -i "" -e s/'${BUILD_MACHINE_OS_BUILD}'/$(sw_vers -buildVersion)/g -e s/'${VERSION}'/$VERSION/g -e s/'${VERSION_SUFFIX}'/$VERSION_SUFFIX/g -e s/'${BUILD}'/$BUILD_NUMBER/g -e s/'${APP_NAME}'/$APP_NAME/g -e s/'${DISPLAY_NAME}'/$DISPLAY_NAME/g -e s/'${EXECUTABLE}'/$EXECUTABLE/g -e s/'${APP_ICON}'/$APP_ICON/g $PLIST_FILE

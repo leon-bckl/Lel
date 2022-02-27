@@ -149,8 +149,11 @@ if [ $TESTAPP = YES ]; then
 		fi
 
 		cp $CODE_DIR/Launcher/Res/Info.plist $TESTAPP_TEMP
-		$CODE_DIR/misc/patch_plist.sh -a LelTest $TESTAPP_TEMP/Info.plist -v "0.1.0"
-		$CODE_DIR/misc/create_app_bundle.sh LelTest -p $TESTAPP_TEMP/Info.plist -b $TESTAPP -b $TESTAPP.dSYM $TESTAPP_BUNDLE
+		$CODE_DIR/misc/patch_plist.sh -a LelTest -d "Lel Test App" -e LelTest -i Lel -v "0.1.0" $TESTAPP_TEMP/Info.plist
+
+		if ! $CODE_DIR/misc/create_app_bundle.sh -p $TESTAPP_TEMP/Info.plist -e $TESTAPP -e $TESTAPP.dSYM $TESTAPP_BUNDLE LelTest.app; then
+			>&2 echo Unable to create app bundle
+		fi
 
 		rm -rf $TESTAPP_TEMP
 	fi

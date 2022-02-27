@@ -1,6 +1,6 @@
 #!/bin/zsh
 
-APP_NAME=""
+BUNDLE_NAME=""
 IOS_BUNDLE=NO
 PLIST=""
 BIN=()
@@ -11,6 +11,11 @@ while [[ $# -gt 0 ]]; do
 	key="$1"
 
 	case $key in
+		-n|--name)
+			BUNDLE_NAME="$2"
+			shift
+			shift
+			;;
 		--ios)
 			IOS_BUNDLE=YES
 			shift
@@ -20,7 +25,7 @@ while [[ $# -gt 0 ]]; do
 			shift
 			shift
 			;;
-		-b|--bin)
+		-e|--executable)
 			BIN+="$2"
 			shift
 			shift
@@ -36,28 +41,26 @@ while [[ $# -gt 0 ]]; do
 			shift
 			;;
 		*)
-			APP_NAME="$1"
+			BUNDLE_NAME="$1"
 			shift
 			;;
 	esac
 done
 
-if [ $APP_NAME = "" ]; then
-	>&2 echo App name not specified
+if [[ $BUNDLE_NAME = "" ]]; then
+	>&2 echo Bundle name not specified
 	exit 1
 fi
 
-APP=$APP_NAME.app
-
-echo Creating $APP
+echo Creating $BUNDLE_NAME
 
 if [ $IOS_BUNDLE = NO ]; then
-	APP_CONTENTS=$APP/Contents
+	APP_CONTENTS=$BUNDLE_NAME/Contents
 	APP_BIN=$APP_CONTENTS/MacOS
 	APP_FMWKS=$APP_CONTENTS/Frameworks
 	APP_RES=$APP_CONTENTS/Resources
 else
-	APP_CONTENTS=$APP
+	APP_CONTENTS=$BUNDLE_NAME
 	APP_BIN=$APP_CONTENTS
 	APP_FMWKS=$APP_CONTENTS/Frameworks
 	APP_RES=$APP_CONTENTS
