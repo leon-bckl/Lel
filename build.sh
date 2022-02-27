@@ -135,7 +135,7 @@ if [ $TESTAPP = YES ]; then
 
 		if [ $LINK_TYPE = dynamic ]; then
 			TESTAPP_FLAGS+=(-rpath @executable_path/../Frameworks -ldl)
-			TESTAPP_BUNDLE+=(-r $MODULE_DIR)
+			TESTAPP_BUNDLE+=(-p $MODULE_DIR)
 		else
 			TESTAPP_FLAGS+=($MODULE_DIR/app.o $MODULE_DIR/render_lelgfx.o)
 		fi
@@ -151,7 +151,7 @@ if [ $TESTAPP = YES ]; then
 		cp $CODE_DIR/Launcher/Res/Info.plist $TESTAPP_TEMP
 		$CODE_DIR/misc/patch_plist.sh -a LelTest -d "Lel Test App" -e LelTest -i Lel -v "0.1.0" $TESTAPP_TEMP/Info.plist
 
-		if ! $CODE_DIR/misc/create_app_bundle.sh -p $TESTAPP_TEMP/Info.plist -e $TESTAPP -e $TESTAPP.dSYM $TESTAPP_BUNDLE LelTest.app; then
+		if ! $CODE_DIR/misc/create_app_bundle.sh -i $TESTAPP_TEMP/Info.plist -e $TESTAPP -e $TESTAPP.dSYM $TESTAPP_BUNDLE LelTest.app; then
 			>&2 echo Unable to create app bundle
 		fi
 

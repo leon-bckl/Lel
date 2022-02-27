@@ -893,43 +893,45 @@ struct module_info{
 
 #ifndef STATIC_BUILD
 static b8 ReloadModule(struct module_info* Module){
-	b8 Result = false;
-	struct platform_file_info FileInfo;
-	char ModuleSearchPathBuffer[MAX_PATH_LENGTH] = "Modules/";
-	struct string ModuleSearchPath = C_STR(ModuleSearchPathBuffer);
+	@autoreleasepool{
+		b8 Result = false;
+		char ModulePathBufferData[MAX_PATH_LENGTH];
+		struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
+		struct platform_file_info FileInfo;
+		struct string ModulePath = ConcatenatePaths(C_STR([[[NSBundle mainBundle] builtInPlugInsPath] UTF8String]), STR_LIT("Modules"), &ModulePathBuffer);
 
-	CopyMemory(ModuleSearchPathBuffer + ModuleSearchPath.Length, Module->Name.Data, Module->Name.Length);
-	ModuleSearchPath.Length += Module->Name.Length;
+		ModulePath = ConcatenatePaths(ModulePath, Module->Name, &ModulePathBuffer);
 
-	if(MacOSFindFile(PlatformDirectory_Base, ModuleSearchPath, &FileInfo)){
-		if(Module->LastModified != FileInfo.LastModified || !Module->Handle){
-			char TempFileNameBufferData[64];
-			struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
-			struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), &TempFileNameBuffer);
-			struct string TempFileName = ConcatenateStrings(TempFileNameBase, STR_LIT(".so"), &TempFileNameBuffer);
-			struct string DestPath = STR_LIT("Lel/TmpModules/");
+		if(MacOSFindFile(PlatformDirectory_None, ModulePath, &FileInfo)){
+			if(Module->LastModified != FileInfo.LastModified || !Module->Handle){
+				char TempFileNameBufferData[64];
+				struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
+				struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), &TempFileNameBuffer);
+				struct string TempFileName = ConcatenateStrings(TempFileNameBase, STR_LIT(".so"), &TempFileNameBuffer);
+				struct string DestPath = STR_LIT("Lel/TmpModules/");
 
-			if(MacOSCreateDirectory(PlatformDirectory_Temp, DestPath) && MacOSCopyFile(&FileInfo, PlatformDirectory_Temp, DestPath, TempFileName)){
-				// NOTE: We don't actually call dlclose(Module->Handle) because there might still be active pointers to strings or functions
+				if(MacOSCreateDirectory(PlatformDirectory_Temp, DestPath) && MacOSCopyFile(&FileInfo, PlatformDirectory_Temp, DestPath, TempFileName)){
+					// NOTE: We don't actually call dlclose(Module->Handle) because there might still be active pointers to strings or functions
 
-				char ModulePath[MAX_PATH_LENGTH];
+					char ModulePath[MAX_PATH_LENGTH];
 
-				//if(AssemblePath(PlatformDirectory_Temp, DestPath, TempFileName, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
-				if(AssemblePath(PlatformDirectory_Base, FileInfo.Prefix, FileInfo.Name, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
-					Module->Handle = dlopen(ModulePath, RTLD_LAZY);
-					DEBUG_NSLOG(@"Loaded module %.*s (%p) - error: %s", EXPAND_STRING(Module->Name), Module->Handle, dlerror());
-					Module->LastModified = FileInfo.LastModified;
-					Result = Module->Handle != NULL;
+					//if(AssemblePath(PlatformDirectory_Temp, DestPath, TempFileName, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
+					if(AssemblePath(PlatformDirectory_None, FileInfo.Prefix, FileInfo.Name, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
+						Module->Handle = dlopen(ModulePath, RTLD_LAZY);
+						DEBUG_NSLOG(@"Loaded module %.*s (%p) - error: %s", EXPAND_STRING(Module->Name), Module->Handle, dlerror());
+						Module->LastModified = FileInfo.LastModified;
+						Result = Module->Handle != NULL;
+					}
+				}else{
+					DEBUG_NSLOG(@"Failed to copy module file to temporary location (%.*s -> %.*s)", EXPAND_STRING(FileInfo.Name), EXPAND_STRING(TempFileName));
 				}
-			}else{
-				DEBUG_NSLOG(@"Failed to copy module file to temporary location (%.*s -> %.*s)", EXPAND_STRING(FileInfo.Name), EXPAND_STRING(TempFileName));
 			}
+		}else{
+			DEBUG_NSLOG(@"Unable to find module '%.*s' at %.*s", EXPAND_STRING(FileNameWithoutExtension(Module->Name)), EXPAND_STRING(ModulePath));
 		}
-	}else{
-		DEBUG_NSLOG(@"Unable to find module '%.*s'", EXPAND_STRING(Module->Name));
-	}
 
-	return Result;
+		return Result;
+	}
 }
 #endif
 

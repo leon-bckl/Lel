@@ -6,6 +6,7 @@ PLIST=""
 BIN=()
 RES=()
 FMWKS=()
+PLUGINS=()
 
 while [[ $# -gt 0 ]]; do
 	key="$1"
@@ -20,7 +21,7 @@ while [[ $# -gt 0 ]]; do
 			IOS_BUNDLE=YES
 			shift
 			;;
-		-p|--plist)
+		-i|--info-plist)
 			PLIST="$2"
 			shift
 			shift
@@ -37,6 +38,11 @@ while [[ $# -gt 0 ]]; do
 			;;
 		-f|--framework)
 			FMWKS+="$2"
+			shift
+			shift
+			;;
+		-p|--plugin)
+			PLUGINS+="$2"
 			shift
 			shift
 			;;
@@ -58,11 +64,13 @@ if [ $IOS_BUNDLE = NO ]; then
 	APP_CONTENTS=$BUNDLE_NAME/Contents
 	APP_BIN=$APP_CONTENTS/MacOS
 	APP_FMWKS=$APP_CONTENTS/Frameworks
+	APP_PLUGINS=$APP_CONTENTS/PlugIns
 	APP_RES=$APP_CONTENTS/Resources
 else
 	APP_CONTENTS=$BUNDLE_NAME
 	APP_BIN=$APP_CONTENTS
 	APP_FMWKS=$APP_CONTENTS/Frameworks
+	APP_PLUGINS=$APP_CONTENTS/PlugIns
 	APP_RES=$APP_CONTENTS
 fi
 
@@ -85,6 +93,11 @@ done
 for i in $FMWKS; do
 	mkdir -p $APP_FMWKS
 	cp -R $i $APP_FMWKS 2>/dev/null
+done
+
+for i in $PLUGINS; do
+	mkdir -p $APP_PLUGINS
+	cp -R $i $APP_PLUGINS 2>/dev/null
 done
 
 exit 0
