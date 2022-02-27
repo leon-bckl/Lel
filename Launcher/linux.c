@@ -712,7 +712,7 @@ static b8 LoadModule(struct module_info* Module, const char** SymbolNames, void*
 	return true;
 }
 
-static void ReloadApp(struct module_info* AppModule, struct application_data* App){
+static void ReloadApp(struct module_info* AppModule, struct application* App){
 	const char* InitFuncName = "InitializeApplicationInterface";
 	initialize_application_interface* InitFunc = NULL;
 
@@ -747,7 +747,7 @@ int main(int argc, char** argv){
 	if(PlatformArgs.DebugOutput)
 		printf("Lel version %s\n", LinkedVersionString());
 
-	struct application_data App = {0};
+	struct application App = {0};
 	struct module_info AppModule = {0};
 	struct app_startup_info StartupInfo = {0};
 

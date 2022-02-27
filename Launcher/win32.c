@@ -38,11 +38,11 @@ USER32_FUNCS
 #endif
 
 struct window_user_data{
-	struct application_data* App;
-	struct renderer_data*    Renderer;
-	fullscreen_mode          FullscreenMode;
-	b32                      WasMaximized;
-	RECT                     Rect;
+	struct application* App;
+	struct renderer*    Renderer;
+	fullscreen_mode     FullscreenMode;
+	b32                 WasMaximized;
+	RECT                Rect;
 };
 
 static b8 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD BufferSize){
@@ -147,7 +147,7 @@ static struct window_user_data* GetWindowUserData(HWND Window){
 
 static WINDOW_PROC(WindowProc){
 	struct window_user_data* WindowData = GetWindowUserData(hWnd);
-	struct application_data* App = WindowData ? WindowData->App : NULL;
+	struct application* App = WindowData ? WindowData->App : NULL;
 
 	switch(Msg){
 	case WM_INPUT:
@@ -1250,7 +1250,7 @@ int main(int argc, char** argv){
 	if(!InitializeWin32PlatformLayer())
 		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize win32 platform layer"));
 
-	struct application_data App = {0};
+	struct application App = {0};
 	struct app_platform_info PlatformInfo = {&Win32Platform, (u32)argc, argv, 3, {STR_LIT("d3d11"), STR_LIT("opengl"), STR_LIT("lelgfx")}};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
 	struct module_info AppModule = {.Name = STR_LIT("app.dll")};
@@ -1267,7 +1267,7 @@ int main(int argc, char** argv){
 #endif
 		LoadUser32Functions();
 
-		struct renderer_data Renderer = {0};
+		struct renderer Renderer = {0};
 		struct module_info RenderModule = {.Name = STR_LIT("render_opengl.dll")};
 		struct window_user_data WindowData = {.App = &App, .Renderer = &Renderer};
 		HWND MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);

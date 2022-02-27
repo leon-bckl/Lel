@@ -92,21 +92,21 @@ struct vertex_buffer_desc{
  */
 
 struct platform_interface;
-struct renderer_data;
+struct renderer;
 
-#define RENDERER_STARTUP(name) b8 CALL name(struct renderer_data* Renderer, void* PlatformWindow, const struct platform_interface* Platform)
+#define RENDERER_STARTUP(name) b8 CALL name(struct renderer* Renderer, void* PlatformWindow, const struct platform_interface* Platform)
 typedef RENDERER_STARTUP(renderer_startup);
 
-#define RENDERER_SHUTDOWN(name) void CALL name(struct renderer_data* Renderer)
+#define RENDERER_SHUTDOWN(name) void CALL name(struct renderer* Renderer)
 typedef RENDERER_SHUTDOWN(renderer_shutdown);
 
-#define RENDERER_BEGIN_FRAME(name) b8 CALL name(struct renderer_data* Renderer)
+#define RENDERER_BEGIN_FRAME(name) b8 CALL name(struct renderer* Renderer)
 typedef RENDERER_BEGIN_FRAME(renderer_begin_frame);
 
-#define RENDERER_END_FRAME(name) void CALL name(struct renderer_data* Renderer)
+#define RENDERER_END_FRAME(name) void CALL name(struct renderer* Renderer)
 typedef RENDERER_END_FRAME(renderer_end_frame);
 
-#define RENDERER_PRESENT(name) void CALL name(struct renderer_data* Renderer)
+#define RENDERER_PRESENT(name) void CALL name(struct renderer* Renderer)
 typedef RENDERER_PRESENT(renderer_present);
 
 ENUM(fullscreen_mode, u32){
@@ -115,25 +115,25 @@ ENUM(fullscreen_mode, u32){
 	Fullscreen_Exclusive
 };
 
-#define RENDERER_GET_FULLSCREEN_MODE(name) fullscreen_mode CALL name(struct renderer_data* Renderer)
+#define RENDERER_GET_FULLSCREEN_MODE(name) fullscreen_mode CALL name(struct renderer* Renderer)
 typedef RENDERER_GET_FULLSCREEN_MODE(renderer_get_fullscreen_mode);
 
-#define RENDERER_SET_FULLSCREEN_MODE(name) void CALL name(struct renderer_data* Renderer, fullscreen_mode Mode)
+#define RENDERER_SET_FULLSCREEN_MODE(name) void CALL name(struct renderer* Renderer, fullscreen_mode Mode)
 typedef RENDERER_SET_FULLSCREEN_MODE(renderer_set_fullscreen_mode);
 
-#define RENDERER_RESOLUTION(name) void CALL name(struct renderer_data* Renderer, u32* Width, u32* Height)
+#define RENDERER_RESOLUTION(name) void CALL name(struct renderer* Renderer, u32* Width, u32* Height)
 typedef RENDERER_RESOLUTION(renderer_resolution);
 
-#define RENDERER_FLUSH_RESOURCES(name) void CALL name(struct renderer_data* Renderer)
+#define RENDERER_FLUSH_RESOURCES(name) void CALL name(struct renderer* Renderer)
 typedef RENDERER_FLUSH_RESOURCES(renderer_flush_resources);
 
-#define RENDERER_CLEAR(name) void CALL name(struct renderer_data* Renderer, b8 ClearColor, struct rgba_color Color, b8 ClearDepth, float Depth, b8 ClearStencil, u8 Stencil)
+#define RENDERER_CLEAR(name) void CALL name(struct renderer* Renderer, b8 ClearColor, struct rgba_color Color, b8 ClearDepth, float Depth, b8 ClearStencil, u8 Stencil)
 typedef RENDERER_CLEAR(renderer_clear);
 
-#define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct renderer_data* Renderer, struct index_buffer* IndexBuffer)
+#define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct renderer* Renderer, struct index_buffer* IndexBuffer)
 typedef RENDERER_SET_INDEX_BUFFER(renderer_set_index_buffer);
 
-#define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct renderer_data* Renderer, struct vertex_buffer_desc* Desc, struct vertex_buffer** VertexBuffers)
+#define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct renderer* Renderer, struct vertex_buffer_desc* Desc, struct vertex_buffer** VertexBuffers)
 typedef RENDERER_SET_VERTEX_BUFFERS(renderer_set_vertex_buffers);
 
 ENUM(render_primitive, u32){
@@ -144,10 +144,10 @@ ENUM(render_primitive, u32){
 	Render_TriangleStrip
 };
 
-#define RENDERER_DRAW(name) void CALL name(struct renderer_data* Renderer, render_primitive Primitive, u32 VertexCount)
+#define RENDERER_DRAW(name) void CALL name(struct renderer* Renderer, render_primitive Primitive, u32 VertexCount)
 typedef RENDERER_DRAW(renderer_draw);
 
-#define RENDERER_DRAW_INDEXED(name) void CALL name(struct renderer_data* Renderer, render_primitive Primitive, u32 IndexCount)
+#define RENDERER_DRAW_INDEXED(name) void CALL name(struct renderer* Renderer, render_primitive Primitive, u32 IndexCount)
 typedef RENDERER_DRAW_INDEXED(renderer_draw_indexed);
 
 struct render_interface{
@@ -170,10 +170,27 @@ struct render_interface{
 #define INITIALIZE_RENDER_INTERFACE(name) void CDECL name(struct render_interface* Interface)
 typedef INITIALIZE_RENDER_INTERFACE(initialize_render_interface);
 
-struct renderer_data{
+struct renderer{
 	void*                   Data;
 	struct render_interface Impl;
 };
+
+#define RendererPresent(renderer) \
+	(renderer)->Impl.Present(renderer)
+#define RendererSetFullscreenMode(renderer, mode) \
+	(renderer)->Impl.SetFullscreenMode((renderer), (mode))
+#define RendererFlushResources(renderer) \
+	(renderer)->Impl.FlushResources(renderer)
+#define RendererClear(renderer, clearColor, color, clearDepth, depth, clearStencil, stencil) \
+	(renderer)->Impl.Clear((renderer), (clearColor), (color), (clearDepth), (depth), (clearStencil), (stencil))
+#define RendererSetIndexBuffer(renderer, buffer) \
+	(renderer)->Impl.SetIndexBuffer((renderer), (buffer))
+#define RendererSetVertexBuffers(renderer, desc, buffers) \
+	(renderer)->Impl.SetVertexBuffers((renderer), (desc), (buffers))
+#define RendererDraw(renderer, primitive, vertexCount) \
+	(renderer)->Impl.Draw((renderer), (primitive), (vertexCount))
+#define RendererDrawIndexed(renderer, primitive, indexCount) \
+	(renderer)->Impl.DrawIndexed((renderer), (primitive), (indexCount))
 
 END_API
 

@@ -98,7 +98,7 @@ static APPLICATION_UPDATE(TestAppUpdate){
 
 	if(Renderer){
 		if(!TestApp->PrevInput.Keys[Key_F11] && App->Input->Keys[Key_F11]){
-			Renderer->Impl.SetFullscreenMode(Renderer, TestApp->IsFullscreen ? Fullscreen_None : Fullscreen_Borderless);
+			RendererSetFullscreenMode(Renderer, TestApp->IsFullscreen ? Fullscreen_None : Fullscreen_Borderless);
 			TestApp->IsFullscreen = !TestApp->IsFullscreen;
 		}
 
@@ -109,17 +109,17 @@ static APPLICATION_UPDATE(TestAppUpdate){
 		ClearColor.B = 64;
 		ClearColor.A = 255;
 
-		Renderer->Impl.Clear(Renderer, true, ClearColor, true, 1.0f, false, 0);
+		RendererClear(Renderer, true, ClearColor, true, 1.0f, false, 0);
 		struct vertex_buffer* VertexBuffers[] = {
 			&TestApp->TestVertexBuffer,
 		};
-		Renderer->Impl.SetVertexBuffers(Renderer, &TestApp->TestVertexBufferDesc, VertexBuffers);
-		Renderer->Impl.SetIndexBuffer(Renderer, &TestApp->TestIndexBuffer);
-		//Renderer->Impl.DrawIndexed(Renderer, Render_Triangles, 3);
-		Renderer->Impl.Draw(Renderer, Render_Triangles, 3);
+		RendererSetVertexBuffers(Renderer, &TestApp->TestVertexBufferDesc, VertexBuffers);
+		RendererSetIndexBuffer(Renderer, &TestApp->TestIndexBuffer);
+		//RendererDrawIndexed(Renderer, Render_Triangles, 3);
+		RendererDraw(Renderer, Render_Triangles, 3);
 
 		if(!TestApp->PrevInput.Keys[Key_Tab] && App->Input->Keys[Key_Tab])
-			Renderer->Impl.FlushResources(Renderer);
+			RendererFlushResources(Renderer);
 
 		if(!TestApp->PrevInput.Keys[Key_Space] && App->Input->Keys[Key_Space]){
 			TestVertexData[0].Color.G += 25;

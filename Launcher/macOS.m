@@ -401,12 +401,12 @@ static PLATFORM_SLEEP(MacOSSleep){
 // Custom view
 
 @interface RenderView : NSView{
-	@public struct renderer_data* Renderer;
+	@public struct renderer* Renderer;
 }
 @end
 
 @implementation RenderView : NSView
-- (id)initWithWindow:(NSWindow*)Window andRenderer:(struct renderer_data*)InRenderer {
+- (id)initWithWindow:(NSWindow*)Window andRenderer:(struct renderer*)InRenderer {
 	NSRect WindowContentRect = [[Window contentView] frame];
 
 	self = [super initWithFrame:WindowContentRect];
@@ -434,14 +434,14 @@ static PLATFORM_SLEEP(MacOSSleep){
 // Windowing
 
 @interface MacOSWindow : NSWindow<NSWindowDelegate>{
-	@public struct application_data* Application;
-	@public struct renderer_data*    Renderer;
+	@public struct application* Application;
+	@public struct renderer*    Renderer;
 }
 @end
 
 @implementation MacOSWindow : NSWindow
 
-- (id)initWithApp:(struct application_data*)App width:(u32)Width height:(u32)Height {
+- (id)initWithApp:(struct application*)App width:(u32)Width height:(u32)Height {
 	if(Width == 0 || Height == 0){
 		Width = 800;
 		Height = 600;
@@ -759,7 +759,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 	}
 }
 
-static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b8 Maximize, b8 AlwaysOnTop, struct application_data* App, struct renderer_data* Renderer){
+static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b8 Maximize, b8 AlwaysOnTop, struct application* App, struct renderer* Renderer){
 	@autoreleasepool{
 		DEBUG_NSLOG(@"Creating window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
@@ -1000,7 +1000,7 @@ int main(int argc, char** argv){
 	struct app_platform_info     PlatformInfo = {&MacOSPlatform, (u32)argc, argv, 1, {STR_LIT("lelgfx")}};
 	struct app_startup_info      StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
 	struct application_interface AppInterface = {0};
-	struct application_data      App = {0};
+	struct application           App = {0};
 	struct module_info           AppModule = {.Name = STR_LIT("app.so")};
 
 	ReloadAppModule(&AppModule, &AppInterface);
@@ -1013,7 +1013,7 @@ int main(int argc, char** argv){
 		MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
-		struct renderer_data Renderer = {0};
+		struct renderer Renderer = {0};
 		struct module_info   RenderModule = {.Name = STR_LIT("render_lelgfx.so")};
 		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Renderer);
 

@@ -159,7 +159,7 @@ struct d3d11{
 #define ASSERT_HR(hr) UNUSED(hr)
 #endif
 
-static void HandleD3D11DeviceLost(struct renderer_data* Renderer);
+static void HandleD3D11DeviceLost(struct renderer* Renderer);
 
 /*
  * Index buffer implementation
@@ -1225,7 +1225,7 @@ EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
 	Interface->DrawIndexed       = D3D11DrawIndexed;
 }
 
-static void HandleD3D11DeviceLost(struct renderer_data* Renderer){
+static void HandleD3D11DeviceLost(struct renderer* Renderer){
 	struct d3d11*                    D3D11 = Renderer->Data;
 	const struct platform_interface* Platform = D3D11->Platform;
 	HWND                             Window = D3D11->Window;

@@ -6,8 +6,8 @@
 BEGIN_API
 
 struct platform_interface;
-struct application_data;
-struct renderer_data;
+struct application;
+struct renderer;
 struct input_state;
 
 struct app_platform_info{
@@ -33,16 +33,16 @@ struct app_startup_info{
 	u32                 RendererIndex; // Index into app_platform_info::renderers
 };
 
-#define APPLICATION_STARTUP(name) b8 CALL name(struct application_data* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo)
+#define APPLICATION_STARTUP(name) b8 CALL name(struct application* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo)
 typedef APPLICATION_STARTUP(application_startup);
 
-#define APPLICATION_UPDATE(name) void CALL name(struct application_data* App, struct renderer_data* Renderer)
+#define APPLICATION_UPDATE(name) void CALL name(struct application* App, struct renderer* Renderer)
 typedef APPLICATION_UPDATE(application_update);
 
-#define APPLICATION_SHUTDOWN(name) void CALL name(struct application_data* App)
+#define APPLICATION_SHUTDOWN(name) void CALL name(struct application* App)
 typedef APPLICATION_SHUTDOWN(application_shutdown);
 
-#define APPLICATION_FOCUS_CHANGE(name) void CALL name(struct application_data* App, b8 Focus)
+#define APPLICATION_FOCUS_CHANGE(name) void CALL name(struct application* App, b8 Focus)
 typedef APPLICATION_FOCUS_CHANGE(application_focus_change);
 
 struct application_interface{
@@ -61,7 +61,7 @@ ENUM(application_state, u32){
 	AppState_ExitForced
 };
 
-struct application_data{
+struct application{
 	void*               Data;
 	struct input_state* Input; // The input state the app wants the platform layer to use. Can be NULL
 	application_state   State;

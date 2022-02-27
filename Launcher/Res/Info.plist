@@ -7,9 +7,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>${APP_NAME}</string>
+	<string>${DISPLAY_NAME}</string>
 	<key>CFBundleExecutable</key>
-	<string>${APP_NAME}</string>
+	<string>${EXECUTABLE}</string>
 	<key>CFBundleIconFile</key>
 	<string>${APP_ICON}</string>
 	<key>CFBundleIdentifier</key>
