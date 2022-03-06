@@ -195,7 +195,7 @@ struct string I64ToString(i64 Number, struct string_buffer* Buffer){
 		return MakeString("0", 1);
 
 	if(Buffer->Used >= Buffer->Size)
-		return STR_LIT("");
+		return STR("");
 
 	b8 Signed = Number < 0;
 
@@ -238,7 +238,7 @@ struct string U64ToString(u64 Number, struct string_buffer* Buffer){
 		return MakeString("0", 1);
 
 	if(Buffer->Used >= Buffer->Size)
-		return STR_LIT("");
+		return STR("");
 
 	u32 Size = 0;
 	u64 Remainder;

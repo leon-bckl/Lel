@@ -263,9 +263,9 @@ struct string{
 #define EXPAND_STRING(str) (int)(str).Length, (str).Data
 
 #ifdef __cplusplus
-	#define STR_LIT(str) {str, sizeof(str) - 1}
+	#define STR(str) {str, sizeof(str) - 1}
 #else
-	#define STR_LIT(str) (struct string){str, sizeof(str) - 1}
+	#define STR(str) (struct string){str, sizeof(str) - 1}
 #endif
 
 struct vec2{
@@ -325,8 +325,8 @@ typedef void(CDECL*void_func)(void);
 #define MEGABYTES(x) (KILOBYTES(x) * 1024ULL)
 #define GIGABYTES(x) (MEGABYTES(x) * 1024ULL)
 
-#define STR(x) #x
-#define STRINGIFY(x) STR(x)
+#define STRINGIFY_HELPER(x) #x
+#define STRINGIFY(x) STRINGIFY_HELPER(x)
 
 #define UNUSED(x) (void)(x)
 #define ARRAY_COUNT(a) (sizeof(a) / sizeof(a[0]))

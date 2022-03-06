@@ -392,7 +392,7 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 
 		InitializeStaticArena(&Arena, TempBuffer, sizeof(TempBuffer));
 
-		struct string ShaderText = PushString(&Arena, STR_LIT("struct VS_INPUT{"));
+		struct string ShaderText = PushString(&Arena, STR("struct VS_INPUT{"));
 		D3D11_INPUT_ELEMENT_DESC InputDesc[MAX_VERTEX_COMPONENTS];
 
 		for(u32 i = 0; i < VertexBufferDesc->ComponentCount; ++i){
@@ -403,67 +403,67 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 
 			switch(VertexBufferDesc->Components[i].Type){
 			case VertexComponent_Position:
-				SemanticName = STR_LIT("POSITION");
+				SemanticName = STR("POSITION");
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = STR_LIT("float3");
+				TypeName = STR("float3");
 				break;
 			case VertexComponent_Normal:
-				SemanticName = STR_LIT("NORMAL");
+				SemanticName = STR("NORMAL");
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = STR_LIT("float3");
+				TypeName = STR("float3");
 				break;
 			case VertexComponent_Color:
-				SemanticName = STR_LIT("COLOR");
+				SemanticName = STR("COLOR");
 				Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-				TypeName = STR_LIT("float4");
+				TypeName = STR("float4");
 				break;
 			case VertexComponent_TexCoord2D_0:
-				SemanticName = STR_LIT("TEXCOORD2D");
+				SemanticName = STR("TEXCOORD2D");
 				SemanticIndex = 0;
 				Format = DXGI_FORMAT_R32G32_FLOAT;
-				TypeName = STR_LIT("float2");
+				TypeName = STR("float2");
 				break;
 			case VertexComponent_TexCoord2D_1:
-				SemanticName = STR_LIT("TEXCOORD2D");
+				SemanticName = STR("TEXCOORD2D");
 				SemanticIndex = 1;
 				Format = DXGI_FORMAT_R32G32_FLOAT;
-				TypeName = STR_LIT("float2");
+				TypeName = STR("float2");
 				break;
 			case VertexComponent_TexCoord2D_2:
-				SemanticName = STR_LIT("TEXCOORD2D");
+				SemanticName = STR("TEXCOORD2D");
 				SemanticIndex = 2;
 				Format = DXGI_FORMAT_R32G32_FLOAT;
-				TypeName = STR_LIT("float2");
+				TypeName = STR("float2");
 				break;
 			case VertexComponent_TexCoord2D_3:
-				SemanticName = STR_LIT("TEXCOORD2D");
+				SemanticName = STR("TEXCOORD2D");
 				SemanticIndex = 3;
 				Format = DXGI_FORMAT_R32G32_FLOAT;
-				TypeName = STR_LIT("float2");
+				TypeName = STR("float2");
 				break;
 			case VertexComponent_TexCoord3D_0:
-				SemanticName = STR_LIT("TEXCOORD3D");
+				SemanticName = STR("TEXCOORD3D");
 				SemanticIndex = 0;
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = STR_LIT("float3");
+				TypeName = STR("float3");
 				break;
 			case VertexComponent_TexCoord3D_1:
-				SemanticName = STR_LIT("TEXCOORD3D");
+				SemanticName = STR("TEXCOORD3D");
 				SemanticIndex = 1;
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = STR_LIT("float3");
+				TypeName = STR("float3");
 				break;
 			case VertexComponent_TexCoord3D_2:
-				SemanticName = STR_LIT("TEXCOORD3D");
+				SemanticName = STR("TEXCOORD3D");
 				SemanticIndex = 2;
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = STR_LIT("float3");
+				TypeName = STR("float3");
 				break;
 			case VertexComponent_TexCoord3D_3:
-				SemanticName = STR_LIT("TEXCOORD3D");
+				SemanticName = STR("TEXCOORD3D");
 				SemanticIndex = 3;
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
-				TypeName = STR_LIT("float3");
+				TypeName = STR("float3");
 				break;
 			default:
 				ASSERT(!"Invalid vertex component function");
@@ -481,16 +481,16 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 			struct string_buffer NumberBuffer = STR_BUFFER(NumberBufferData);
 
 			ShaderText.Length += PushString(&Arena, TypeName).Length;
-			ShaderText.Length += PushString(&Arena, STR_LIT(" var")).Length;
+			ShaderText.Length += PushString(&Arena, STR(" var")).Length;
 			ShaderText.Length += PushString(&Arena, U64ToString(i, &NumberBuffer)).Length;
-			ShaderText.Length += PushString(&Arena, STR_LIT(":")).Length;
+			ShaderText.Length += PushString(&Arena, STR(":")).Length;
 			ShaderText.Length += PushString(&Arena, SemanticName).Length;
 			NumberBuffer.Used = 0;
 			ShaderText.Length += PushString(&Arena, U64ToString(SemanticIndex, &NumberBuffer)).Length;
-			ShaderText.Length += PushString(&Arena, STR_LIT(";")).Length;
+			ShaderText.Length += PushString(&Arena, STR(";")).Length;
 		}
 
-		ShaderText.Length += PushString(&Arena, STR_LIT("};void vs_main(VS_INPUT input){}")).Length;
+		ShaderText.Length += PushString(&Arena, STR("};void vs_main(VS_INPUT input){}")).Length;
 
 		ID3DBlob* Error;
 		ID3DBlob* VBlob;
@@ -603,14 +603,14 @@ static RENDERER_STARTUP(D3D11Startup){
 	HMODULE User32 = GetModuleHandleW(L"user32.dll"); // User32 must always be loaded at this point
 
 	if(!User32){
-		D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("user32.dll not loaded"));
+		D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, STR("user32.dll not loaded"));
 		goto error_cleanup;
 	}
 
 #define WIN32_FUNC(name, ret, args) \
 	D3D11->name = (ret(WINAPI*)args)GetProcAddress(User32, STRINGIFY(name)); \
 	if(!D3D11->name){ \
-		D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to load required procedures from user32.dll")); \
+		D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, STR("Unable to load required procedures from user32.dll")); \
 		goto error_cleanup; \
 	}
 	USER32_FUNCS
@@ -628,7 +628,7 @@ static RENDERER_STARTUP(D3D11Startup){
 	D3D11->D3D11Dll = LoadLibraryW(L"d3d11.dll");
 
 	if(!D3D11->D3D11Dll){
-		D3D11->Platform->UserMessage(PlatformUserMessage_Error, STR_LIT("Unable to load d3d11.dll"));
+		D3D11->Platform->UserMessage(PlatformUserMessage_Error, STR("Unable to load d3d11.dll"));
 		goto error_cleanup;
 	}
 
@@ -650,7 +650,7 @@ static RENDERER_STARTUP(D3D11Startup){
 	create_device_and_swap_chain D3D11CreateDeviceAndSwapChain = (create_device_and_swap_chain)GetProcAddress(D3D11->D3D11Dll, "D3D11CreateDeviceAndSwapChain");
 
 	if(!D3D11CreateDeviceAndSwapChain){
-		D3D11->Platform->UserMessage(PlatformUserMessage_Error, STR_LIT("Procedure D3DCreateDeviceAndSwapChain not found in d3d11.dll"));
+		D3D11->Platform->UserMessage(PlatformUserMessage_Error, STR("Procedure D3DCreateDeviceAndSwapChain not found in d3d11.dll"));
 		goto error_cleanup;
 	}
 
@@ -704,7 +704,7 @@ static RENDERER_STARTUP(D3D11Startup){
 	                                   &D3D11->Context);
 
 	if(FAILED(Hr)){
-		Platform->UserMessage(PlatformUserMessage_Error, STR_LIT("Failed to create D3D11 Device and swap chain"));
+		Platform->UserMessage(PlatformUserMessage_Error, STR("Failed to create D3D11 Device and swap chain"));
 		goto error_cleanup;
 	}
 
@@ -787,7 +787,7 @@ static RENDERER_STARTUP(D3D11Startup){
 		D3D11->D3DCompilerDll = LoadD3DCompilerDll(L"D3DCompiler_43.dll");
 
 	if(!D3D11->D3DCompilerDll){
-		D3D11->Platform->UserMessage(PlatformUserMessage_Error, STR_LIT("Unable to load supported d3dcompiler.dll"));
+		D3D11->Platform->UserMessage(PlatformUserMessage_Error, STR("Unable to load supported d3dcompiler.dll"));
 		goto error_cleanup;
 	}
 
@@ -968,7 +968,7 @@ static RENDERER_BEGIN_FRAME(D3D11BeginFrame){
 		}
 
 		if(FAILED(Hr))
-			D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("D3D11: Failed to resize swap chain"));
+			D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, STR("D3D11: Failed to resize swap chain"));
 
 		// Create render target view
 
@@ -1234,7 +1234,7 @@ static void HandleD3D11DeviceLost(struct renderer* Renderer){
 	InitializeRenderInterface(&Renderer->Impl);
 
 	if(!D3D11Startup(Renderer, Window, Platform))
-		Platform->UserMessage(PlatformUserMessage_FatalError, STR_LIT("D3D11: Device lost"));
+		Platform->UserMessage(PlatformUserMessage_FatalError, STR("D3D11: Device lost"));
 }
 
 #ifndef STATIC_BUILD

@@ -225,7 +225,7 @@ static PLATFORM_FREE_MEMORY(LinuxFreeMemory){
 static PLATFORM_CREATE_DIRECTORY(LinuxCreateDirectory){
 	char Path[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_COUNT(Path)))
+	if(!AssemblePath(Parent, RelativePath, STR(""), Path, ARRAY_COUNT(Path)))
 		return false;
 
 	for(char* c = *Path == '/' ? Path + 1 : Path; *c; ++c){
@@ -253,9 +253,9 @@ static PLATFORM_FIND_FILE(LinuxFindFile){
 
 	FileInfo.Directory = Directory;
 	FileInfo.Prefix = RelativePath;
-	FileInfo.Name = STR_LIT("");
+	FileInfo.Name = STR("");
 
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, STR_LIT(""), RelativePath, Path, ARRAY_COUNT(Path)))
+	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, STR(""), RelativePath, Path, ARRAY_COUNT(Path)))
 		return false;
 
 	struct stat sb;
@@ -627,7 +627,7 @@ static b8 InitializeLinuxPlatformLayer(int* argc, char*** argv){
 	if(!getcwd(CurrDirectory, ARRAY_COUNT(CurrDirectory)))
 		return false;
 
-	if(!ConcatenateStrings(CurrDirectory, ARRAY_COUNT(CurrDirectory), STR_LIT("/")))
+	if(!ConcatenateStrings(CurrDirectory, ARRAY_COUNT(CurrDirectory), STR("/")))
 		return false;
 
 	// Parse platform layer command line arguments and config file to get app name and display name
@@ -792,7 +792,7 @@ int main(int argc, char** argv){
 
 	struct platform_file_info TempDir;
 
-	if(LinuxFindFile(PlatformDirectory_Temp, STR_LIT(""), &TempDir)){
+	if(LinuxFindFile(PlatformDirectory_Temp, STR(""), &TempDir)){
 		if(PlatformArgs.DebugOutput)
 			puts("Deleting temporary directory");
 

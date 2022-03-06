@@ -66,7 +66,7 @@ INLINE struct string StringFromCString(const char* CStr){
 
 INLINE struct string Substring(struct string Str, mem_size First, mem_size Count){
 	if(First >= Str.Length)
-		return STR_LIT("");
+		return STR("");
 
 	Str.Length = Str.Length - First;
 	Str.Length = MIN(Str.Length, Count);
@@ -162,7 +162,7 @@ INLINE struct string FileExtensionFromPath(struct string Path){
 			break;
 	}
 
-	return STR_LIT("");
+	return STR("");
 }
 
 INLINE struct string FileNameFromPath(struct string Path){
@@ -199,14 +199,14 @@ INLINE struct string PathWithoutFileName(struct string Path){
 		}
 	}
 
-	return STR_LIT("");
+	return STR("");
 }
 
 INLINE struct string ConcatenatePaths(struct string P1, struct string P2, struct string_buffer* Buffer){
 	struct string Result;
 
 	if(P1.Length > 0 && !IsPathSeparator(P1.Data[P1.Length - 1]) && (P2.Length == 0 || !IsPathSeparator(P2.Data[0]))){
-		Result = ConcatenateStrings(P1, STR_LIT("/"), Buffer);
+		Result = ConcatenateStrings(P1, STR("/"), Buffer);
 		Result = ConcatenateStrings(Result, P2, Buffer);
 	}else{
 		Result = ConcatenateStrings(P1, P2, Buffer);

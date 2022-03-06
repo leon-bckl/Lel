@@ -41,7 +41,7 @@ static APPLICATION_STARTUP(TestAppStartup){
 	UNUSED(App);
 
 	StartupInfo->AppType = PLATFORM_LINUX ? App_Console : App_GUI;
-	StartupInfo->WindowTitle = STR_LIT("Lel Test App");
+	StartupInfo->WindowTitle = STR("Lel Test App");
 	App->State = AppState_Running;
 	App->WaitEvents = true;
 	App->Data = (void*)Platform->Interface;

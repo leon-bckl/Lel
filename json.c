@@ -153,13 +153,13 @@ static b8 LexerNextToken(struct json_lexer* Lexer, struct json_lexer_token* Toke
 
 			Token->Type = JsonToken_Identifier;
 		}else{
-			if(RemainingLength >= 4 && StringsAreEqual(MakeString(Lexer->Pos, 4), STR_LIT("true"))){
+			if(RemainingLength >= 4 && StringsAreEqual(MakeString(Lexer->Pos, 4), STR("true"))){
 				Token->Type = JsonToken_True;
 				Lexer->Pos += 4;
-			}else if(RemainingLength >= 5 && StringsAreEqual(MakeString(Lexer->Pos, 5), STR_LIT("false"))){
+			}else if(RemainingLength >= 5 && StringsAreEqual(MakeString(Lexer->Pos, 5), STR("false"))){
 				Token->Type = JsonToken_False;
 				Lexer->Pos += 5;
-			}else if(RemainingLength >= 4 && StringsAreEqual(MakeString(Lexer->Pos, 4), STR_LIT("null"))){
+			}else if(RemainingLength >= 4 && StringsAreEqual(MakeString(Lexer->Pos, 4), STR("null"))){
 				Token->Type = JsonToken_Null;
 				Lexer->Pos += 4;
 			}
@@ -296,7 +296,7 @@ static void JsonSetError(struct json_parser* Parser, u32 Line, u32 Column, json_
 
 	switch(Code){
 	case JsonError_None:
-		Parser->Error.Str = STR_LIT("No error");
+		Parser->Error.Str = STR("No error");
 		break;
 	case JsonError_Token:
 		{
@@ -305,62 +305,62 @@ static void JsonSetError(struct json_parser* Parser, u32 Line, u32 Column, json_
 
 			switch(Parser->Lexer.Error){
 			case JsonLexer_NoError:
-				ErrorStr = STR_LIT("No error");
+				ErrorStr = STR("No error");
 				break;
 			case JsonLexer_UnmatchedMultilineComment:
-				ErrorStr = STR_LIT("Unmatched '/*'");
+				ErrorStr = STR("Unmatched '/*'");
 				break;
 			case JsonLexer_AdditionalDecimal:
-				ErrorStr = STR_LIT("Additional '.' in float literal");
+				ErrorStr = STR("Additional '.' in float literal");
 				break;
 			case JsonLexer_DecimalExponent:
-				ErrorStr = STR_LIT("Exponent cannot contain '.'");
+				ErrorStr = STR("Exponent cannot contain '.'");
 				break;
 			case JsonLexer_NoDigitAfterDecimal:
-				ErrorStr = STR_LIT("Decimal point must be followed by at least one digit");
+				ErrorStr = STR("Decimal point must be followed by at least one digit");
 				break;
 			case JsonLexer_InvalidFloat:
-				ErrorStr = STR_LIT("Invalid characters in float literal");
+				ErrorStr = STR("Invalid characters in float literal");
 				break;
 			case JsonLexer_MissingExponent:
-				ErrorStr = STR_LIT("Exponent must consist of at least one digit");
+				ErrorStr = STR("Exponent must consist of at least one digit");
 				break;
 			case JsonLexer_InvalidNumber:
-				ErrorStr = STR_LIT("Invalid characters following number literal");
+				ErrorStr = STR("Invalid characters following number literal");
 				break;
 			case JsonLexer_UnmatchedDoubleQuote:
-				ErrorStr = STR_LIT("Unmatched '\"'");
+				ErrorStr = STR("Unmatched '\"'");
 				break;
 			case JsonLexer_InvalidToken:
-				ErrorStr = STR_LIT("Invalid token");
+				ErrorStr = STR("Invalid token");
 				break;
 			default:
-				ErrorStr = STR_LIT("Invalid error code");
+				ErrorStr = STR("Invalid error code");
 			}
 
 			Parser->Error.Str = ErrorStr;
 			break;
 		}
 	case JsonError_InvalidKey:
-		Parser->Error.Str = STR_LIT("Key must be a string");
+		Parser->Error.Str = STR("Key must be a string");
 		break;
 	case JsonError_InvalidValue:
-		Parser->Error.Str = STR_LIT("Expected value");
+		Parser->Error.Str = STR("Expected value");
 		break;
 	case JsonError_UnmatchedArray:
-		Parser->Error.Str = STR_LIT("Unmatched '['");
+		Parser->Error.Str = STR("Unmatched '['");
 		break;
 	case JsonError_UnmatchedObject:
-		Parser->Error.Str = STR_LIT("Unmatched '{'");
+		Parser->Error.Str = STR("Unmatched '{'");
 		break;
 	case JsonError_MissingComma:
-		Parser->Error.Str = STR_LIT("Expected ','");
+		Parser->Error.Str = STR("Expected ','");
 		break;
 	case JsonError_MissingColon:
-		Parser->Error.Str = STR_LIT("Expected ':'");
+		Parser->Error.Str = STR("Expected ':'");
 		break;
 	case JsonError_OutOfMemory:
-		Parser->Error.Str = STR_LIT("Out of memory");
+		Parser->Error.Str = STR("Out of memory");
 		break;
 	default:
 		ASSERT(!"Invalid json error");
@@ -672,14 +672,14 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 
 #define DO_NEWLINE \
 	if(Indent.Length > 0) \
-		UsedSize += PushString(Arena, STR_LIT("\n")).Length
+		UsedSize += PushString(Arena, STR("\n")).Length
 
 	switch(Value->Type){
 	case Json_Null:
-		UsedSize += PushString(Arena, STR_LIT("null")).Length;
+		UsedSize += PushString(Arena, STR("null")).Length;
 		break;
 	case Json_Bool:
-		UsedSize += PushString(Arena, Value->Bool.Value ? STR_LIT("true") : STR_LIT("false")).Length;
+		UsedSize += PushString(Arena, Value->Bool.Value ? STR("true") : STR("false")).Length;
 		break;
 	case Json_Number:
 		{
@@ -720,7 +720,7 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 		UsedSize += PushStringf(Arena, "\"%.*s\"", EXPAND_STRING(Value->String.Value)).Length;
 		break;
 	case Json_Array:
-		UsedSize += PushString(Arena, STR_LIT("[")).Length;
+		UsedSize += PushString(Arena, STR("[")).Length;
 
 		for(u32 i = 0; i < Value->Array.Count; ++i){
 			DO_NEWLINE;
@@ -734,7 +734,7 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			UsedSize += Size;
 
 			if(i != Value->Array.Count - 1){
-				UsedSize += PushString(Arena, STR_LIT(",")).Length;
+				UsedSize += PushString(Arena, STR(",")).Length;
 			}else{
 				DO_NEWLINE;
 				DO_INDENT(NumIndents);
@@ -742,10 +742,10 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			}
 		}
 
-		UsedSize += PushString(Arena, STR_LIT("]")).Length;
+		UsedSize += PushString(Arena, STR("]")).Length;
 		break;
 	case Json_Object:
-		UsedSize += PushString(Arena, STR_LIT("{")).Length;
+		UsedSize += PushString(Arena, STR("{")).Length;
 
 		for(u32 i = 0; i < Value->Object.PropertyCount; ++i){
 			DO_NEWLINE;
@@ -760,7 +760,7 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			UsedSize += Size;
 
 			if(i != Value->Object.PropertyCount - 1){
-				UsedSize += PushString(Arena, STR_LIT(",")).Length;
+				UsedSize += PushString(Arena, STR(",")).Length;
 			}else{
 				DO_NEWLINE;
 				DO_INDENT(NumIndents);
@@ -768,7 +768,7 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			}
 		}
 
-		UsedSize += PushString(Arena, STR_LIT("}")).Length;
+		UsedSize += PushString(Arena, STR("}")).Length;
 	}
 
 #undef DO_NEWLINE
@@ -921,7 +921,7 @@ struct string JsonToString(struct memory_arena* Arena, const union json_value* J
 
 	BeginTemporaryMemory(&TempMem, Arena);
 
-	Result = PushString(Arena, STR_LIT(""));
+	Result = PushString(Arena, STR(""));
 	Result.Length = PushJsonValueString(Arena, Json, Indent, 0);
 
 	if(Result.Length > 0)

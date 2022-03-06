@@ -50,7 +50,7 @@ static b8 AssemblePath(platform_directory Directory, struct string Prefix, struc
 
 	switch(Directory){
 	case PlatformDirectory_None:
-		BasePath = STR_LIT("");
+		BasePath = STR("");
 		break;
 	case PlatformDirectory_Base:
 		BasePath = BaseDirectory;
@@ -120,7 +120,7 @@ static PLATFORM_FREE_MEMORY(MacOSFreeMemory){
 static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory){
 	char Path[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_COUNT(Path), NULL))
+	if(!AssemblePath(Parent, RelativePath, STR(""), Path, ARRAY_COUNT(Path), NULL))
 		return false;
 
 	for(char* c = *Path == '/' ? Path + 1 : Path; *c; ++c){
@@ -148,9 +148,9 @@ static PLATFORM_FIND_FILE(MacOSFindFile){
 
 	FileInfo.Directory = Directory;
 	FileInfo.Prefix = RelativePath;
-	FileInfo.Name = STR_LIT("");
+	FileInfo.Name = STR("");
 
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, STR_LIT(""), RelativePath, Path, ARRAY_COUNT(Path), NULL))
+	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, STR(""), RelativePath, Path, ARRAY_COUNT(Path), NULL))
 		return false;
 
 	struct stat sb;
@@ -898,7 +898,7 @@ static b8 ReloadModule(struct module_info* Module){
 		char ModulePathBufferData[MAX_PATH_LENGTH];
 		struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
 		struct platform_file_info FileInfo;
-		struct string ModulePath = ConcatenatePaths(C_STR([[[NSBundle mainBundle] builtInPlugInsPath] UTF8String]), STR_LIT("Modules"), &ModulePathBuffer);
+		struct string ModulePath = ConcatenatePaths(C_STR([[[NSBundle mainBundle] builtInPlugInsPath] UTF8String]), STR("Modules"), &ModulePathBuffer);
 
 		ModulePath = ConcatenatePaths(ModulePath, Module->Name, &ModulePathBuffer);
 
@@ -907,8 +907,8 @@ static b8 ReloadModule(struct module_info* Module){
 				char TempFileNameBufferData[64];
 				struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
 				struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), &TempFileNameBuffer);
-				struct string TempFileName = ConcatenateStrings(TempFileNameBase, STR_LIT(".so"), &TempFileNameBuffer);
-				struct string DestPath = STR_LIT("Lel/TmpModules/");
+				struct string TempFileName = ConcatenateStrings(TempFileNameBase, STR(".so"), &TempFileNameBuffer);
+				struct string DestPath = STR("Lel/TmpModules/");
 
 				if(MacOSCreateDirectory(PlatformDirectory_Temp, DestPath) && MacOSCopyFile(&FileInfo, PlatformDirectory_Temp, DestPath, TempFileName)){
 					// NOTE: We don't actually call dlclose(Module->Handle) because there might still be active pointers to strings or functions
@@ -945,7 +945,7 @@ static void ReloadAppModule(struct module_info* Module, struct application_inter
 		initialize_application_interface* InitInterface = (initialize_application_interface*)dlsym(Module->Handle, "InitializeApplicationInterface");
 
 		if(!InitInterface)
-			MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("InitializeApplicationInterface not found in app module"));
+			MacOSUserMessage(PlatformUserMessage_FatalError, STR("InitializeApplicationInterface not found in app module"));
 
 		InitInterface(Interface);
 	}
@@ -965,7 +965,7 @@ static void ReloadRenderModule(struct module_info* Module, struct render_interfa
 		initialize_render_interface* InitInterface = (initialize_render_interface*)dlsym(Module->Handle, "InitializeRenderInterface");
 
 		if(!InitInterface)
-			MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("InitializeRenderInterface not found in app module"));
+			MacOSUserMessage(PlatformUserMessage_FatalError, STR("InitializeRenderInterface not found in app module"));
 
 		InitInterface(Interface);
 	}
@@ -994,16 +994,16 @@ int main(int argc, char** argv){
 	signal(SIGTERM, SignalHandler);
 
 	if(!InitializeMacOSPlatformLayer()){
-		MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize application"));
+		MacOSUserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize application"));
 
 		return 1;
 	}
 
-	struct app_platform_info     PlatformInfo = {&MacOSPlatform, (u32)argc, argv, 1, {STR_LIT("lelgfx")}};
+	struct app_platform_info     PlatformInfo = {&MacOSPlatform, (u32)argc, argv, 1, {STR("lelgfx")}};
 	struct app_startup_info      StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
 	struct application_interface AppInterface = {0};
 	struct application           App = {0};
-	struct module_info           AppModule = {.Name = STR_LIT("app.so")};
+	struct module_info           AppModule = {.Name = STR("app.so")};
 
 	ReloadAppModule(&AppModule, &AppInterface);
 
@@ -1012,17 +1012,17 @@ int main(int argc, char** argv){
 	ErrorMessageBox = StartupInfo.AppType == App_GUI;
 
 	if(!AppStartedUp)
-		MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize app"));
+		MacOSUserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
 		struct renderer Renderer = {0};
-		struct module_info   RenderModule = {.Name = STR_LIT("render_lelgfx.so")};
+		struct module_info   RenderModule = {.Name = STR("render_lelgfx.so")};
 		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Renderer);
 
 		ReloadRenderModule(&RenderModule, &Renderer.Impl);
 
 		if(!Renderer.Impl.Startup(&Renderer, (__bridge void*)MainWindow, &MacOSPlatform)){
-			MacOSUserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize renderer"));
+			MacOSUserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize renderer"));
 
 			return 1;
 		}
@@ -1070,7 +1070,7 @@ int main(int argc, char** argv){
 	}
 
 	AppInterface.Shutdown(&App);
-	MacOSFindMatchingFiles(PlatformDirectory_Temp, STR_LIT("Lel/TmpModules/"), STR_LIT("*.so"), CleanModulesCallback, NULL);
+	MacOSFindMatchingFiles(PlatformDirectory_Temp, STR("Lel/TmpModules/"), STR("*.so"), CleanModulesCallback, NULL);
 }
 
 #ifdef STATIC_BUILD

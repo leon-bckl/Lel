@@ -491,7 +491,7 @@ static PLATFORM_FREE_MEMORY(Win32FreeMemory){
 static PLATFORM_CREATE_DIRECTORY(Win32CreateDirectory){
 	wchar_t Path[MAX_PATH_LENGTH];
 
-	if(AssemblePath(Parent, RelativePath, STR_LIT(""), Path, ARRAY_COUNT(Path))){
+	if(AssemblePath(Parent, RelativePath, STR(""), Path, ARRAY_COUNT(Path))){
 		for(wchar_t* p = Path; *p; ++p){
 			while(*p && *p != L'/' && *p != L'\\')
 				++p;
@@ -520,7 +520,7 @@ static PLATFORM_FIND_FILE(Win32FindFile){
 
 	FileInfo.Directory = Directory;
 	FileInfo.Prefix = RelativePath;
-	FileInfo.Name = STR_LIT("");
+	FileInfo.Name = STR("");
 
 	if(PlatformPathIsAccessible(&FileInfo) && AssemblePath(FileInfo.Directory, FileInfo.Prefix, FileInfo.Name, Path, ARRAY_COUNT(Path))){
 		WIN32_FILE_ATTRIBUTE_DATA Attributes;
@@ -957,12 +957,12 @@ static void LoadUser32Functions(void){
 #define WIN32_FUNC(name, ret, args) \
 	name = (ret(WINAPI*)args)GetProcAddress(User32, STRINGIFY(name)); \
 	if(!name) \
-		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Required function not found in user32.dll"));
+		Win32UserMessage(PlatformUserMessage_FatalError, STR("Required function not found in user32.dll"));
 
 	HMODULE User32 = LoadLibraryW(L"user32.dll");
 
 	if(!User32)
-		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to load user32.dll"));
+		Win32UserMessage(PlatformUserMessage_FatalError, STR("Failed to load user32.dll"));
 
 	USER32_FUNCS
 #undef WIN32_FUNC
@@ -1111,7 +1111,7 @@ static b8 ReloadModule(struct module_info* Module){
 	b8 Result = false;
 	struct platform_file_info FileInfo;
 
-	if(!Win32FindFile(PlatformDirectory_Base, STR_LIT("tmp.lock"), &FileInfo)){
+	if(!Win32FindFile(PlatformDirectory_Base, STR("tmp.lock"), &FileInfo)){
 		char SrcPathBuffer[MAX_PATH_LENGTH] = "Modules/";
 		struct string SrcPath = C_STR(SrcPathBuffer);
 
@@ -1123,8 +1123,8 @@ static b8 ReloadModule(struct module_info* Module){
 
 			char TempFileNameBufferData[32];
 			struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
-			struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), &TempFileNameBuffer), STR_LIT(".dll"), &TempFileNameBuffer);
-			struct string DstPath = STR_LIT("Lel/TmpModules/");
+			struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
+			struct string DstPath = STR("Lel/TmpModules/");
 
 			Win32CreateDirectory(PlatformDirectory_Temp, DstPath);
 			if(Win32CopyFile(&FileInfo, PlatformDirectory_Temp, DstPath, TempFileName)){
@@ -1150,13 +1150,13 @@ static void ReloadAppModule(struct module_info* AppModule, struct application_in
 		initialize_application_interface* InitInterface = (initialize_application_interface*)GetProcAddress(AppModule->Handle, "InitializeApplicationInterface");
 
 		if(!InitInterface)
-			Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("InitializeApplicationInterface entry point not found in app module"));
+			Win32UserMessage(PlatformUserMessage_FatalError, STR("InitializeApplicationInterface entry point not found in app module"));
 
 		InitInterface(Interface);
 	}
 
 	if(!AppModule->Handle)
-		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to load app module"));
+		Win32UserMessage(PlatformUserMessage_FatalError, STR("Unable to load app module"));
 }
 
 static void ReloadRenderModule(struct module_info* RenderModule, struct render_interface* Interface){
@@ -1164,13 +1164,13 @@ static void ReloadRenderModule(struct module_info* RenderModule, struct render_i
 		initialize_render_interface* InitInterface = (initialize_render_interface*)GetProcAddress(RenderModule->Handle, "InitializeRenderInterface");
 
 		if(!InitInterface)
-			Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("InitializeRenderInterface entry point not found in render module"));
+			Win32UserMessage(PlatformUserMessage_FatalError, STR("InitializeRenderInterface entry point not found in render module"));
 
 		InitInterface(Interface);
 	}
 
 	if(!RenderModule->Handle)
-		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Unable to load render module"));
+		Win32UserMessage(PlatformUserMessage_FatalError, STR("Unable to load render module"));
 }
 
 static BOOL WINAPI SignalHandler(DWORD Signal){
@@ -1248,18 +1248,18 @@ int main(int argc, char** argv){
 	SetConsoleCtrlHandler(SignalHandler, true);
 
 	if(!InitializeWin32PlatformLayer())
-		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize win32 platform layer"));
+		Win32UserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize win32 platform layer"));
 
 	struct application App = {0};
-	struct app_platform_info PlatformInfo = {&Win32Platform, (u32)argc, argv, 3, {STR_LIT("d3d11"), STR_LIT("opengl"), STR_LIT("lelgfx")}};
+	struct app_platform_info PlatformInfo = {&Win32Platform, (u32)argc, argv, 3, {STR("d3d11"), STR("opengl"), STR("lelgfx")}};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
-	struct module_info AppModule = {.Name = STR_LIT("app.dll")};
+	struct module_info AppModule = {.Name = STR("app.dll")};
 	struct application_interface AppInterface;
 
 	ReloadAppModule(&AppModule, &AppInterface);
 
 	if(!AppInterface.Startup(&App, &PlatformInfo, &StartupInfo))
-		Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize app"));
+		Win32UserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
 #if !DEBUG
@@ -1268,14 +1268,14 @@ int main(int argc, char** argv){
 		LoadUser32Functions();
 
 		struct renderer Renderer = {0};
-		struct module_info RenderModule = {.Name = STR_LIT("render_opengl.dll")};
+		struct module_info RenderModule = {.Name = STR("render_opengl.dll")};
 		struct window_user_data WindowData = {.App = &App, .Renderer = &Renderer};
 		HWND MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
 
 		ReloadRenderModule(&RenderModule, &Renderer.Impl);
 
 		if(!Renderer.Impl.Startup(&Renderer, MainWindow, &Win32Platform))
-			Win32UserMessage(PlatformUserMessage_FatalError, STR_LIT("Failed to initialize renderer"));
+			Win32UserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize renderer"));
 
 		while(!ExitRequested){
 			ReloadAppModule(&AppModule, &AppInterface);
@@ -1320,7 +1320,7 @@ int main(int argc, char** argv){
 	AppInterface.Shutdown(&App);
 
 	// Clean temporary dlls
-	Win32FindMatchingFiles(PlatformDirectory_Temp, STR_LIT("Lel/TmpModules/"), STR_LIT("*.dll"), CleanDllsCallback, NULL);
+	Win32FindMatchingFiles(PlatformDirectory_Temp, STR("Lel/TmpModules/"), STR("*.dll"), CleanDllsCallback, NULL);
 	ExitProcess((UINT)App.ExitCode);
 }
 
