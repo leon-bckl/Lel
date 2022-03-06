@@ -1180,6 +1180,25 @@ static BOOL WINAPI SignalHandler(DWORD Signal){
 	return true;
 }
 
+static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
+	UNUSED(UserData);
+
+	if(!Win32DeleteFile(FileInfo)){
+		wchar_t Path[MAX_PATH_LENGTH];
+
+		if(AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, Path, ARRAY_COUNT(Path))){
+			HMODULE Handle = GetModuleHandleW(Path);
+
+			if(Handle){
+				FreeLibrary(Handle);
+				Win32DeleteFile(FileInfo);
+			}
+		}
+	}
+
+	return true;
+}
+
 // Entry point
 
 #ifdef NO_CRT
@@ -1210,25 +1229,6 @@ static void MakeArgv(int* argc, char*** argv){
 
 		FreeLibrary(Shell32);
 	}
-}
-
-static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
-	UNUSED(UserData);
-
-	if(!Win32DeleteFile(FileInfo)){
-		wchar_t Path[MAX_PATH_LENGTH];
-
-		if(AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, Path, ARRAY_COUNT(Path))){
-			HMODULE Handle = GetModuleHandleW(Path);
-
-			if(Handle){
-				FreeLibrary(Handle);
-				Win32DeleteFile(FileInfo);
-			}
-		}
-	}
-
-	return true;
 }
 
 #if COMPILER_MSVC

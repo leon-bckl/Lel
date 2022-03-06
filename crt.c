@@ -11,9 +11,9 @@
 	#pragma function(memset)
 #endif
 	void* CDECL memset(void* Dest, int Fill, mem_size Size){
-		const byte Val = (byte)Fill;
+		const u8 Val = (u8)Fill;
 
-		for(byte* D = Dest; Size; --Size, ++D)
+		for(u8* D = Dest; Size; --Size, ++D)
 			*D = Val;
 
 		return Dest;
@@ -23,8 +23,8 @@
 	#pragma function(memcpy)
 #endif
 	void* CDECL memcpy(void* Dest, const void* Src, mem_size Size){
-		const byte* SrcByte = Src;
-		byte* DestByte = Dest;
+		const u8* SrcByte = Src;
+		u8* DestByte = Dest;
 
 		while(Size){
 			*DestByte = *SrcByte;
@@ -43,12 +43,12 @@
 		if(Dest == Src || Size == 0)
 			return Dest;
 
-		if((byte*)Dest >= (byte*)Src + Size || Dest > Src){
+		if((u8*)Dest >= (u8*)Src + Size || Dest > Src){
 			memcpy(Dest, Src, Size);
 		}else{
 			while(Size){
 				--Size;
-				((byte*)Dest)[Size] = ((byte*)Src)[Size];
+				((u8*)Dest)[Size] = ((u8*)Src)[Size];
 			}
 		}
 

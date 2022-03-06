@@ -133,7 +133,7 @@ static void FreeCachedIndexBuffer(struct opengl* OpenGL, struct opengl_index_buf
 	// Invalidate handle by incrementing the revision
 	IncrementHandleRevision(&Handle);
 	// Zero everything except handle
-	memset(IndexBuffer, 0, sizeof(struct opengl_index_buffer));
+	ZeroMemory(IndexBuffer, sizeof(struct opengl_index_buffer));
 	IndexBuffer->Handle = Handle;
 }
 
@@ -213,7 +213,7 @@ static void FreeCachedVertexBuffer(struct opengl* OpenGL, struct opengl_vertex_b
 	// Invalidate handle by incrementing the revision
 	IncrementHandleRevision(&Handle);
 	// Zero everything except handle
-	memset(VertexBuffer, 0, sizeof(struct opengl_vertex_buffer));
+	ZeroMemory(VertexBuffer, sizeof(struct opengl_vertex_buffer));
 	VertexBuffer->Handle = Handle;
 }
 

@@ -62,10 +62,12 @@
 	#undef ARCH_X86
 	#define ARCH_X86 1
 	#define POINTER_SIZE 4
+	#define MAX_ALIGN 8
 #elif defined(_M_X64) || defined(__amd64__)
 	#undef ARCH_X86_64
 	#define ARCH_X86_64 1
 	#define POINTER_SIZE 8
+	#define MAX_ALIGN 16
 #else
 	#error Unsupported target architecture or missing preprocessor define
 #endif
@@ -189,7 +191,6 @@ typedef u64 uint_ptr;
 	#error Invalid pointer size
 #endif
 
-typedef u8       byte;
 typedef uint_ptr mem_size;
 
 STATIC_ASSERT(sizeof(i8) == 1, Int8Size);
@@ -340,7 +341,6 @@ typedef void(CDECL*void_func)(void);
 
 #define IS_POW2(x) ((x) && !((x) & ((x) - 1)))
 
-#define MAX_ALIGN 16
 #define ALIGN_POW2(value, alignment) (((value) + (alignment) - 1) & ~((alignment) - 1))
 #define MAX_PATH_LENGTH 512
 #define INVALID_INDEX (-1)

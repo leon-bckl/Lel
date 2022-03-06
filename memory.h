@@ -83,8 +83,8 @@ void* AllocateMaxHeapMemory(struct memory_heap* Heap, mem_size* Size);
 
 #ifndef CopyMemory
 INLINE void CopyMemory(void* Dest, const void* Src, mem_size Size){
-	const byte* SrcByte = Src;
-	byte* DestByte = Dest;
+	const u8* SrcByte = Src;
+	u8* DestByte = Dest;
 
 	while(Size){
 		*DestByte = *SrcByte;
@@ -100,12 +100,12 @@ INLINE void MoveMemory(void* Dest, const void* Src, mem_size Size){
 	if(Dest == Src || Size == 0)
 		return;
 
-	if((byte*)Dest >= (byte*)Src + Size || Dest > Src){
+	if((u8*)Dest >= (u8*)Src + Size || Dest > Src){
 		CopyMemory(Dest, Src, Size);
 	}else{
 		while(Size){
 			--Size;
-			((byte*)Dest)[Size] = ((byte*)Src)[Size];
+			((u8*)Dest)[Size] = ((u8*)Src)[Size];
 		}
 	}
 }
@@ -113,7 +113,7 @@ INLINE void MoveMemory(void* Dest, const void* Src, mem_size Size){
 
 #ifndef ZeroMemory
 INLINE void ZeroMemory(void* Dest, mem_size Size){
-	byte* DestByte = Dest;
+	u8* DestByte = Dest;
 
 	while(Size){
 		*DestByte = 0;
@@ -124,8 +124,8 @@ INLINE void ZeroMemory(void* Dest, mem_size Size){
 #endif
 
 #ifndef FillMemory
-INLINE void FillMemory(void* Dest, mem_size Size, byte Fill){
-	byte* DestByte = Dest;
+INLINE void FillMemory(void* Dest, mem_size Size, u8 Fill){
+	u8* DestByte = Dest;
 
 	while(Size){
 		*DestByte = Fill;
