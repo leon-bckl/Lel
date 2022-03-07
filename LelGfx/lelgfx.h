@@ -17,7 +17,7 @@
 	#include "../win32.h"
 	typedef HWND lelgfx_platform_window;
 #else
-	#error Unsupported platform
+	#error "Unsupported platform"
 #endif
 
 FORCE_INLINE u32 ColorToU32(struct rgba_color Color){

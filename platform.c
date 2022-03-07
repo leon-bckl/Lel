@@ -10,7 +10,7 @@ b8 PlatformIsAbsolutePath(struct string Path){
 #elif PLATFORM_APPLE || PLATFORM_LINUX
 	return Path.Length >= 1 && Path.Data[0] == '/';
 #else
-	#error PlatformIsAbsolutePath needs to be implemented
+	#error "PlatformIsAbsolutePath needs to be implemented"
 	return false;
 #endif
 }

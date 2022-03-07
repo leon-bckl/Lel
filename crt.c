@@ -2,7 +2,7 @@
 
 #if PLATFORM_WINDOWS
 	#if COMPILER_MSVC && ARCH_X86
-		#error 32 bit build needs CRT
+		#error "32 bit build needs CRT"
 	#endif
 
 #if COMPILER_MSVC

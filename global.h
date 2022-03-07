@@ -22,7 +22,7 @@
 		#undef PLATFORM_IOS
 		#define PLATFORM_IOS 1*/
 	#else
-		#error Unsupported Apple platform
+		#error "Unsupported Apple platform"
 	#endif
 #elif defined(_WIN32)
 	#undef PLATFORM_WINDOWS
@@ -31,7 +31,7 @@
 	#undef PLATFORM_LINUX
 	#define PLATFORM_LINUX 1
 #else
-	#error Unsupported platform or missing defines
+	#error "Unsupported platform or missing defines"
 #endif
 
 // Compiler detection
@@ -50,7 +50,7 @@
 	#undef COMPILER_GCC
 	#define COMPILER_GCC 1
 #else
-	#error Unsupported compiler
+	#error "Unsupported compiler"
 #endif
 
 // Architecture detection
@@ -69,7 +69,7 @@
 	#define POINTER_SIZE 8
 	#define MAX_ALIGN 16
 #else
-	#error Unsupported target architecture or missing preprocessor define
+	#error "Unsupported target architecture or missing preprocessor define"
 #endif
 
 // Compiler and architecture specific defines
@@ -188,7 +188,7 @@ typedef u32 uint_ptr;
 typedef i64 int_ptr;
 typedef u64 uint_ptr;
 #else
-	#error Invalid pointer size
+	#error "Invalid pointer size"
 #endif
 
 typedef uint_ptr mem_size;
@@ -264,9 +264,9 @@ struct string{
 #define EXPAND_STRING(str) (int)(str).Length, (str).Data
 
 #ifdef __cplusplus
-	#define STR(str) {str, sizeof(str) - 1}
+	#define STR(str) {str, sizeof(str) / sizeof((str)[0]) - 1}
 #else
-	#define STR(str) (struct string){str, sizeof(str) - 1}
+	#define STR(str) (struct string){str, sizeof(str) / sizeof((str)[0]) - 1}
 #endif
 
 struct vec2{
