@@ -170,11 +170,14 @@ static b8 LexerNextToken(struct json_lexer* Lexer, struct json_lexer_token* Toke
 				goto error;
 			}
 		}
-	}else if(IsDigit(*Lexer->Pos)){
+	}else if(IsDigit(*Lexer->Pos) || (*Lexer->Pos == '-' && IsDigit(Lexer->Pos[1]))){
 		Token->Type = JsonToken_Number;
 
 		b8 HasDecimalPoint = false;
 		b8 IsScientific = false;
+
+		if(*Lexer->Pos == '-')
+			++Lexer->Pos;
 
 		while(Lexer->Pos < Lexer->End && !IsWhitespace(*Lexer->Pos)){
 			if(!IsDigit(*Lexer->Pos)){
@@ -855,7 +858,7 @@ union json_value* FindJsonValue(union json_value* Parent, struct string Key){
 			LexerNextToken(&Lexer, &Token);
 
 			if(Token.Type == JsonToken_Number){
-				unsigned long Index = strtoul(Token.Str.Data, NULL, 0);
+				u64 Index = StringToU64(Token.Str, NULL);
 
 				if(Value->Type == Json_Array && Index < Value->Array.Count)
 					Value = &Value->Array.Items[Index]->Value;
