@@ -103,54 +103,54 @@ typedef HRESULT(WINAPI*d3d_compile)(const void*,
                                     ID3DBlob**,
                                     ID3DBlob**);
 struct d3d11{
-	const struct platform_interface* Platform;
-	HWND                             Window;
-	int                              Width;
-	int                              Height;
-	int                              WindowXPos;
-	int                              WindowYPos;
-	int                              WindowWidth;
-	int                              WindowHeight;
-	fullscreen_mode                  FullscreenMode;
-	b32                              WindowIsMaximized;
-	IDXGISwapChain*                  SwapChain;
-	ID3D11Device*                    Device;
-	ID3D11DeviceContext*             Context;
-	ID3D11RenderTargetView*          RenderTargetView;
-	ID3D11DepthStencilView*          DepthStencilView;
-	ID3D11VertexShader*              VShader;
-	ID3D11PixelShader*               PShader;
-	ID3D11BlendState*                BlendState;
-	ID3D11RasterizerState*           RasterizerState;
-	ID3D11DepthStencilState*         DepthStencilState;
+	struct platform_interface* Platform;
+	HWND                       Window;
+	int                        Width;
+	int                        Height;
+	int                        WindowXPos;
+	int                        WindowYPos;
+	int                        WindowWidth;
+	int                        WindowHeight;
+	fullscreen_mode            FullscreenMode;
+	b32                        WindowIsMaximized;
+	IDXGISwapChain*            SwapChain;
+	ID3D11Device*              Device;
+	ID3D11DeviceContext*       Context;
+	ID3D11RenderTargetView*    RenderTargetView;
+	ID3D11DepthStencilView*    DepthStencilView;
+	ID3D11VertexShader*        VShader;
+	ID3D11PixelShader*         PShader;
+	ID3D11BlendState*          BlendState;
+	ID3D11RasterizerState*     RasterizerState;
+	ID3D11DepthStencilState*   DepthStencilState;
 
-	struct d3d11_index_buffer        IndexBuffers[MAX_CACHED_INDEX_BUFFERS];
-	u32                              FreeIndexBuffers[MAX_CACHED_INDEX_BUFFERS];
-	u32                              FirstFreeIndexBuffer;
-	u32                              NextFreeIndexBuffer;
+	struct d3d11_index_buffer  IndexBuffers[MAX_CACHED_INDEX_BUFFERS];
+	u32                        FreeIndexBuffers[MAX_CACHED_INDEX_BUFFERS];
+	u32                        FirstFreeIndexBuffer;
+	u32                        NextFreeIndexBuffer;
 
-	struct d3d11_vertex_buffer       VertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
-	u32                              FreeVertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
-	u32                              FirstFreeVertexBuffer;
-	u32                              NextFreeVertexBuffer;
+	struct d3d11_vertex_buffer VertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
+	u32                        FreeVertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
+	u32                        FirstFreeVertexBuffer;
+	u32                        NextFreeVertexBuffer;
 
-	struct d3d11_input_layout        InputLayouts[MAX_CACHED_INPUT_LAYOUTS];
-	u32                              FreeInputLayouts[MAX_CACHED_INPUT_LAYOUTS];
-	u32                              FirstFreeInputLayout;
-	u32                              NextFreeInputLayout;
+	struct d3d11_input_layout  InputLayouts[MAX_CACHED_INPUT_LAYOUTS];
+	u32                        FreeInputLayouts[MAX_CACHED_INPUT_LAYOUTS];
+	u32                        FirstFreeInputLayout;
+	u32                        NextFreeInputLayout;
 
-	HMODULE                          D3D11Dll;
-	HMODULE                          D3DCompilerDll;
-	d3d_compile                      D3DCompile;
+	HMODULE                    D3D11Dll;
+	HMODULE                    D3DCompilerDll;
+	d3d_compile                D3DCompile;
 
 #define WIN32_FUNC(name, ret, args) ret(WINAPI*name)args;
 	USER32_FUNCS
 #undef WIN32_FUNCS
 
-	GUID                             IID_IDXGIFactory;
-	GUID                             IID_ID3D11InfoQueue;
-	GUID                             IID_ID3D11Debug;
-	GUID                             IID_ID3D11Texture2D;
+	GUID                       IID_IDXGIFactory;
+	GUID                       IID_ID3D11InfoQueue;
+	GUID                       IID_ID3D11Debug;
+	GUID                       IID_ID3D11Texture2D;
 };
 
 #if DEBUG
@@ -1226,9 +1226,9 @@ EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
 }
 
 static void HandleD3D11DeviceLost(struct renderer* Renderer){
-	struct d3d11*                    D3D11 = Renderer->Data;
-	const struct platform_interface* Platform = D3D11->Platform;
-	HWND                             Window = D3D11->Window;
+	struct d3d11*              D3D11 = Renderer->Data;
+	struct platform_interface* Platform = D3D11->Platform;
+	HWND                       Window = D3D11->Window;
 
 	D3D11Shutdown(Renderer);
 	InitializeRenderInterface(&Renderer->Impl);

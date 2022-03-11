@@ -94,7 +94,7 @@ struct vertex_buffer_desc{
 struct platform_interface;
 struct renderer;
 
-#define RENDERER_STARTUP(name) b8 CALL name(struct renderer* Renderer, void* PlatformWindow, const struct platform_interface* Platform)
+#define RENDERER_STARTUP(name) b8 CALL name(struct renderer* Renderer, void* PlatformWindow, struct platform_interface* Platform)
 typedef RENDERER_STARTUP(renderer_startup);
 
 #define RENDERER_SHUTDOWN(name) void CALL name(struct renderer* Renderer)

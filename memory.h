@@ -24,15 +24,15 @@ ENUM(arena_type, u32){
 };
 
 struct memory_arena{
-	const struct platform_interface* Platform;
-	struct memory_block              Block;        // Initial block. Not stored within allocated memory
-	struct memory_block*             CurrentBlock; // Current allocated block. NULL if no blocks were allocated past the initial one
-	arena_type                       Type;         // Type determines how the arena manages it's memory
+	struct platform_interface* Platform;
+	struct memory_block        Block;        // Initial block. Not stored within allocated memory
+	struct memory_block*       CurrentBlock; // Current allocated block. NULL if no blocks were allocated past the initial one
+	arena_type                 Type;         // Type determines how the arena manages it's memory
 };
 
 void          InitializeStaticArena(struct memory_arena* Arena, void* Mem, mem_size Size);
-void          InitializeDynamicArena(struct memory_arena* Arena, mem_size InitialBlockSize, const struct platform_interface* Platform);
-void          InitializeDynamicCommitArena(struct memory_arena* Arena, mem_size TotalSize, const struct platform_interface* Platform);
+void          InitializeDynamicArena(struct memory_arena* Arena, mem_size InitialBlockSize, struct platform_interface* Platform);
+void          InitializeDynamicCommitArena(struct memory_arena* Arena, mem_size TotalSize, struct platform_interface* Platform);
 b8            ExpandArena(struct memory_arena* Arena, mem_size Size, u32 Alignment);
 void          FreeArena(struct memory_arena* Arena);
 void*         PushBytes(struct memory_arena* Arena, mem_size Size);

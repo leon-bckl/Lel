@@ -11,11 +11,11 @@ struct renderer;
 struct input_state;
 
 struct app_platform_info{
-	const struct platform_interface* Interface;
-	u32                              ArgCount;
-	char**                           Args;
-	u32                              RendererCount;
-	struct string                    Renderers[8];
+	struct platform_interface* Interface;
+	u32                        ArgCount;
+	char**                     Args;
+	u32                        RendererCount;
+	struct string              Renderers[8];
 };
 
 ENUM(application_type, u32){

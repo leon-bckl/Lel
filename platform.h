@@ -85,10 +85,10 @@ typedef PLATFORM_FILE_POS(platform_file_pos);
 #define PLATFORM_SET_FILE_POS(name) b8 CALL name(struct platform_file* File, u64 Pos)
 typedef PLATFORM_SET_FILE_POS(platform_set_file_pos);
 
-#define PLATFORM_COPY_FILE(name) b8 CALL name(const struct platform_file_info* Info, platform_directory DestDir, struct string DestPrefix, struct string DestName)
+#define PLATFORM_COPY_FILE(name) b8 CALL name(struct platform_file_info* Info, platform_directory DestDir, struct string DestPrefix, struct string DestName)
 typedef PLATFORM_COPY_FILE(platform_copy_file);
 
-#define PLATFORM_DELETE_FILE(name) b8 CALL name(const struct platform_file_info* Info)
+#define PLATFORM_DELETE_FILE(name) b8 CALL name(struct platform_file_info* Info)
 typedef PLATFORM_DELETE_FILE(platform_delete_file);
 
 #define PLATFORM_NANOSECONDS(name) u64 CALL name(void)
@@ -131,7 +131,7 @@ struct platform_interface{
 };
 
 b8   PlatformIsAbsolutePath(struct string Path);
-b8   PlatformPathIsAccessible(const struct platform_file_info* FileInfo);
+b8   PlatformPathIsAccessible(struct platform_file_info* FileInfo);
 void PlatformInitFileInfo(struct platform_file_info* FileInfo, platform_directory Directory, struct string RelativePath);
 
 END_API

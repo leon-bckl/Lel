@@ -61,32 +61,32 @@ struct lelgfx_vertex_buffer{
 #define MAX_CACHED_VERTEX_BUFFERS 128
 
 struct lel_gfx{
-	const struct platform_interface* Platform;
-	lelgfx_platform_window           PlatformWindow;
-	int                              Width;
-	int                              Height;
-	u32*                             ColorBuffer;
-	struct memory_arena              ResourceMem;
-	struct memory_heap               ResourceHeap;
+	struct platform_interface*   Platform;
+	lelgfx_platform_window       PlatformWindow;
+	int                          Width;
+	int                          Height;
+	u32*                         ColorBuffer;
+	struct memory_arena          ResourceMem;
+	struct memory_heap           ResourceHeap;
 
-	struct lelgfx_input_layout*      CurrentInputLayout;
-	struct lelgfx_index_buffer*      CurrentIndexBuffer;
-	struct lelgfx_vertex_buffer*     CurrentVertexBuffers[MAX_VERTEX_BUFFERS];
+	struct lelgfx_input_layout*  CurrentInputLayout;
+	struct lelgfx_index_buffer*  CurrentIndexBuffer;
+	struct lelgfx_vertex_buffer* CurrentVertexBuffers[MAX_VERTEX_BUFFERS];
 
-	struct lelgfx_input_layout       InputLayouts[MAX_CACHED_INPUT_LAYOUTS];
-	u32                              FreeInputLayouts[MAX_CACHED_INPUT_LAYOUTS];
-	u32                              FirstFreeInputLayout;
-	u32                              NextFreeInputLayout;
+	struct lelgfx_input_layout   InputLayouts[MAX_CACHED_INPUT_LAYOUTS];
+	u32                          FreeInputLayouts[MAX_CACHED_INPUT_LAYOUTS];
+	u32                          FirstFreeInputLayout;
+	u32                          NextFreeInputLayout;
 
-	struct lelgfx_index_buffer       IndexBuffers[MAX_CACHED_INDEX_BUFFERS];
-	u32                              FreeIndexBuffers[MAX_CACHED_INDEX_BUFFERS];
-	u32                              FirstFreeIndexBuffer;
-	u32                              NextFreeIndexBuffer;
+	struct lelgfx_index_buffer   IndexBuffers[MAX_CACHED_INDEX_BUFFERS];
+	u32                          FreeIndexBuffers[MAX_CACHED_INDEX_BUFFERS];
+	u32                          FirstFreeIndexBuffer;
+	u32                          NextFreeIndexBuffer;
 
-	struct lelgfx_vertex_buffer      VertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
-	u32                              FreeVertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
-	u32                              FirstFreeVertexBuffer;
-	u32                              NextFreeVertexBuffer;
+	struct lelgfx_vertex_buffer  VertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
+	u32                          FreeVertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
+	u32                          FirstFreeVertexBuffer;
+	u32                          NextFreeVertexBuffer;
 };
 
 #define LELGFX_PLATFORM_INITIALIZE b8 LelGfxPlatformInitialize(struct lel_gfx* LelGfx, void* PlatformWindow)

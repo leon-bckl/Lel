@@ -28,13 +28,13 @@ static INDEX_BUFFER_GET_DATA(GetTestIndexData){
 }
 
 struct test_app{
-	const struct platform_interface* Platform;
-	struct input_state               Input;
-	struct input_state               PrevInput;
-	b32                              IsFullscreen;
-	struct vertex_buffer             TestVertexBuffer;
-	struct vertex_buffer_desc        TestVertexBufferDesc;
-	struct index_buffer              TestIndexBuffer;
+	struct platform_interface* Platform;
+	struct input_state         Input;
+	struct input_state         PrevInput;
+	b32                        IsFullscreen;
+	struct vertex_buffer       TestVertexBuffer;
+	struct vertex_buffer_desc  TestVertexBufferDesc;
+	struct index_buffer        TestIndexBuffer;
 };
 
 static APPLICATION_STARTUP(TestAppStartup){
@@ -134,7 +134,7 @@ static APPLICATION_UPDATE(TestAppUpdate){
 }
 
 static APPLICATION_SHUTDOWN(TestAppShutdown){
-	const struct platform_interface* Platform = ((struct test_app*)App->Data)->Platform;
+	struct platform_interface* Platform = ((struct test_app*)App->Data)->Platform;
 
 	Platform->FreeMemory(App->Data, sizeof(struct test_app));
 	App->Data = NULL;

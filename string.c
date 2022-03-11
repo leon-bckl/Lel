@@ -1,6 +1,30 @@
 #include "string.h"
 #include "memory.h"
 
+struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
+	char* Data = Buffer->Data + Buffer->Used;
+	mem_size Length = MIN(Str.Length, Buffer->Size - Buffer->Used);
+
+	for(mem_size i = 0; i < Length; ++i)
+		Data[i] = ToUpper(Str.Data[i]);
+
+	Buffer->Used += Length;
+
+	return MakeString(Data, Length);
+}
+
+struct string StringToLower(struct string Str, struct string_buffer* Buffer){
+	char* Data = Buffer->Data + Buffer->Used;
+	mem_size Length = MIN(Str.Length, Buffer->Size - Buffer->Used);
+
+	for(mem_size i = 0; i < Length; ++i)
+		Data[i] = ToLower(Str.Data[i]);
+
+	Buffer->Used += Length;
+
+	return MakeString(Data, Length);
+}
+
 struct string ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer){
 	mem_size CopySize;
 	mem_size ResultSize;
@@ -192,7 +216,7 @@ u64 StringToU64(struct string Str, b8* Error){
 
 struct string I64ToString(i64 Number, struct string_buffer* Buffer){
 	if(Number == 0)
-		return MakeString("0", 1);
+		return STR("0");
 
 	if(Buffer->Used >= Buffer->Size)
 		return STR("");
@@ -235,7 +259,7 @@ struct string I64ToString(i64 Number, struct string_buffer* Buffer){
 
 struct string U64ToString(u64 Number, struct string_buffer* Buffer){
 	if(Number == 0)
-		return MakeString("0", 1);
+		return STR("0");
 
 	if(Buffer->Used >= Buffer->Size)
 		return STR("");

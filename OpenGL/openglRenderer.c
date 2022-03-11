@@ -67,27 +67,27 @@ struct opengl_vertex_array{
 #define MAX_CACHED_VERTEX_ARRAYS 32
 
 struct opengl{
-	const struct platform_interface* Platform;
-	HWND                             Window;
-	HDC                              DeviceContext;
-	HGLRC                            OpenGLContext;
+	struct platform_interface*  Platform;
+	HWND                        Window;
+	HDC                         DeviceContext;
+	HGLRC                       OpenGLContext;
 
-	struct opengl_index_buffer       IndexBuffers[MAX_CACHED_INDEX_BUFFERS];
-	u32                              FreeIndexBuffers[MAX_CACHED_INDEX_BUFFERS];
-	u32                              FirstFreeIndexBuffer;
-	u32                              NextFreeIndexBuffer;
-	struct opengl_index_buffer*      CurrentIndexBuffer;
+	struct opengl_index_buffer  IndexBuffers[MAX_CACHED_INDEX_BUFFERS];
+	u32                         FreeIndexBuffers[MAX_CACHED_INDEX_BUFFERS];
+	u32                         FirstFreeIndexBuffer;
+	u32                         NextFreeIndexBuffer;
+	struct opengl_index_buffer* CurrentIndexBuffer;
 
-	struct opengl_vertex_buffer      VertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
-	u32                              FreeVertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
-	u32                              FirstFreeVertexBuffer;
-	u32                              NextFreeVertexBuffer;
+	struct opengl_vertex_buffer VertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
+	u32                         FreeVertexBuffers[MAX_CACHED_VERTEX_BUFFERS];
+	u32                         FirstFreeVertexBuffer;
+	u32                         NextFreeVertexBuffer;
 
-	struct opengl_vertex_array       VertexArrays[MAX_CACHED_VERTEX_ARRAYS];
-	u32                              FreeVertexArrays[MAX_CACHED_VERTEX_ARRAYS];
-	u32                              FirstFreeVertexArray;
-	u32                              NextFreeVertexArray;
-	struct opengl_vertex_array*      CurrentVertexArray;
+	struct opengl_vertex_array  VertexArrays[MAX_CACHED_VERTEX_ARRAYS];
+	u32                         FreeVertexArrays[MAX_CACHED_VERTEX_ARRAYS];
+	u32                         FirstFreeVertexArray;
+	u32                         NextFreeVertexArray;
+	struct opengl_vertex_array* CurrentVertexArray;
 
 	// user32
 

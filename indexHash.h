@@ -68,7 +68,7 @@ INLINE void RemoveHashIndex(struct index_hash* Hash, i32 Index){
 }
 
 INLINE i32 FirstHashIndex(const struct index_hash* Hash, u32 HashValue){
-	return Hash->HashIndices[HashValue & (Hash->HashSize - 1)];
+	return Hash->HashSize > 0 ? Hash->HashIndices[HashValue & (Hash->HashSize - 1)] : INVALID_INDEX;
 }
 
 INLINE i32 NextHashIndex(const struct index_hash* Hash, i32 Index){

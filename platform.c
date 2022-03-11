@@ -56,7 +56,7 @@ static int CheckRelativePath(struct string Path){
 	return MinLevel < 0 ? MinLevel : Level;
 }
 
-b8 PlatformPathIsAccessible(const struct platform_file_info* FileInfo){
+b8 PlatformPathIsAccessible(struct platform_file_info* FileInfo){
 	// This is a platform-specific absolute path or the current working directory that can point anywhere and thus is always valid.
 	if(FileInfo->Directory == PlatformDirectory_None || FileInfo->Directory == PlatformDirectory_Curr)
 		return true;

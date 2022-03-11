@@ -93,7 +93,7 @@ static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Head
 }
 
 // Allocates a new memory block of the given size. If Block is NULL the block itself is also allocated
-static struct memory_block* AllocateBlock(mem_size Size, b8 Commit, struct memory_block* Block, const struct platform_interface* Platform){
+static struct memory_block* AllocateBlock(mem_size Size, b8 Commit, struct memory_block* Block, struct platform_interface* Platform){
 	ASSERT(IS_POW2(Platform->AllocationGranularity));
 
 	mem_size BlockSize = ALIGN_POW2(Size, Platform->AllocationGranularity);
@@ -148,14 +148,14 @@ void InitializeStaticArena(struct memory_arena* Arena, void* Mem, mem_size Size)
 	Arena->Type = Arena_Static;
 }
 
-void InitializeDynamicArena(struct memory_arena* Arena, mem_size InitialBlockSize, const struct platform_interface* Platform){
+void InitializeDynamicArena(struct memory_arena* Arena, mem_size InitialBlockSize, struct platform_interface* Platform){
 	Arena->Platform = Platform;
 	Arena->CurrentBlock = NULL;
 	Arena->Type = Arena_Dynamic;
 	AllocateBlock(InitialBlockSize, true, &Arena->Block, Platform);
 }
 
-void InitializeDynamicCommitArena(struct memory_arena* Arena, mem_size TotalSize, const struct platform_interface* Platform){
+void InitializeDynamicCommitArena(struct memory_arena* Arena, mem_size TotalSize, struct platform_interface* Platform){
 	Arena->Platform = Platform;
 	Arena->CurrentBlock = NULL;
 	Arena->Type = Arena_DynamicCommit;
@@ -432,11 +432,11 @@ void* ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, mem_size NewSize
 		}else{ // Allocate new block and copy bytes over
 			void* Tmp = AllocateHeapMemory(Heap, NewSize);
 
-			if(Tmp){ // TODO: how should this be handled properly?
+			if(Tmp)
 				CopyMemory(Tmp, Ptr, Header->Size);
-				FreeHeapMemory(Heap, Ptr);
-				Ptr = Tmp;
-			}
+
+			FreeHeapMemory(Heap, Ptr);
+			Ptr = Tmp;
 		}
 	}else if((Heap->Flags & Heap_NoShrink) == 0){ // Shrink existing allocation
 		SplitHeader(Heap, Header, NewSize);
