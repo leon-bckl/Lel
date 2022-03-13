@@ -29,7 +29,7 @@ struct string ConcatenateStrings(struct string S1, struct string S2, struct stri
 	mem_size CopySize;
 	mem_size ResultSize;
 
-	if(S1.Data != Buffer->Data || Buffer->Used != S1.Length){
+	if(S1.Data != Buffer->Data + Buffer->Used - S1.Length){
 		CopySize = Buffer->Size - Buffer->Used;
 		CopySize = MIN(S1.Length, CopySize);
 		CopyMemory(Buffer->Data + Buffer->Used, S1.Data, CopySize);
