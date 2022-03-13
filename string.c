@@ -1,6 +1,16 @@
 #include "string.h"
 #include "memory.h"
 
+struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
+	mem_size PushSize = Buffer->Size - Buffer->Used;
+
+	PushSize = MIN(Str.Length, PushSize);
+	CopyMemory(Buffer->Data + Buffer->Used, Str.Data, PushSize);
+	Buffer->Used += PushSize;
+
+	return MakeString(Buffer->Data + Buffer->Used - PushSize, PushSize);
+}
+
 struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
 	char* Data = Buffer->Data + Buffer->Used;
 	mem_size Length = MIN(Str.Length, Buffer->Size - Buffer->Used);

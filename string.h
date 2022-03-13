@@ -98,6 +98,7 @@ INLINE struct string TrimString(struct string Str){
 	return Str;
 }
 
+struct string StringBufferPush(struct string_buffer* Buffer, struct string Str);
 struct string StringToUpper(struct string Str, struct string_buffer* Buffer);
 struct string StringToLower(struct string Str, struct string_buffer* Buffer);
 struct string ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer);
