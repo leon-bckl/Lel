@@ -566,15 +566,15 @@ static b8 ParseJsonObject(struct json_parser* Parser, union json_value* Out, str
 
 		Out->Object.PropertyCount = PropertyCount;
 
-		u32 PropertyHashSize = NearestPowerOfTwo(PropertyCount);
-		u32 NumIndices = MAX(PropertyHashSize, PropertyCount);
+		u32 PropertyHashCount = NearestPowerOfTwo(PropertyCount);
+		u32 IndexCount = MAX(PropertyHashCount, PropertyCount);
 		i32* Indices;
-		JSON_PUSH_ARRAY(Parser, Arena, i32, PropertyHashSize + NumIndices, Indices);
+		JSON_PUSH_ARRAY(Parser, Arena, i32, PropertyHashCount + IndexCount, Indices);
 
 		if(!Indices)
 			return false;
 
-		InitializeIndexHash(&Out->Object.PropertyHash, Indices, PropertyHashSize, Indices + PropertyHashSize, NumIndices);
+		InitializeIndexHash(&Out->Object.PropertyHash, Indices, PropertyHashCount, Indices + PropertyHashCount, IndexCount);
 
 		i32 Index = 0;
 

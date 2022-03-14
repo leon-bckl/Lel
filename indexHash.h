@@ -6,34 +6,34 @@
 struct index_hash{
 	i32* HashIndices;
 	i32* Indices;
-	u32  HashSize;
-	u32  NumIndices;
+	u32  HashCount;
+	u32  IndexCount;
 };
 
-INLINE void InitializeIndexHash(struct index_hash* Hash, i32* HashIndices, u32 HashSize, i32* Indices, u32 NumIndices){
-	ASSERT(IS_POW2(HashSize));
+INLINE void InitializeIndexHash(struct index_hash* Hash, i32* HashIndices, u32 HashCount, i32* Indices, u32 IndexCount){
+	ASSERT(IS_POW2(HashCount));
 
 	Hash->HashIndices = HashIndices;
 	Hash->Indices = Indices;
-	Hash->HashSize = HashSize;
-	Hash->NumIndices = NumIndices;
+	Hash->HashCount = HashCount;
+	Hash->IndexCount = IndexCount;
 
-	for(u32 i = 0; i < Hash->HashSize; ++i)
+	for(u32 i = 0; i < Hash->HashCount; ++i)
 		Hash->HashIndices[i] = INVALID_INDEX;
 }
 
 INLINE void InsertHashIndex(struct index_hash* Hash, u32 HashValue, i32 Index){
-	ASSERT(Hash->NumIndices > (u32)Index);
+	ASSERT(Hash->IndexCount > (u32)Index);
 
-	u32 HashIndex = HashValue & (Hash->HashSize - 1);
+	u32 HashIndex = HashValue & (Hash->HashCount - 1);
 	Hash->Indices[Index] = Hash->HashIndices[HashIndex];
 	Hash->HashIndices[HashIndex] = Index;
 }
 
 INLINE void AppendHashIndex(struct index_hash* Hash, u32 HashValue, i32 Index){
-	ASSERT(Hash->NumIndices > (u32)Index);
+	ASSERT(Hash->IndexCount > (u32)Index);
 
-	u32 HashIndex = HashValue & (Hash->HashSize - 1);
+	u32 HashIndex = HashValue & (Hash->HashCount - 1);
 	i32* Tmp = &Hash->HashIndices[HashIndex];
 
 	if(*Tmp == INVALID_INDEX){
@@ -53,7 +53,7 @@ INLINE void RemoveHashIndex(struct index_hash* Hash, i32 Index){
 
 	// Search for Index in the hash array
 
-	for(u32 i = 0; i < Hash->HashSize; ++i){
+	for(u32 i = 0; i < Hash->HashCount; ++i){
 		if(Hash->HashIndices[i] == Index){
 			Tmp = &Hash->HashIndices[i];
 
@@ -64,7 +64,7 @@ INLINE void RemoveHashIndex(struct index_hash* Hash, i32 Index){
 	// If not found, search for Index in the Indices array
 
 	if(!Tmp){
-		for(u32 i = 0; i < Hash->NumIndices; ++i){
+		for(u32 i = 0; i < Hash->IndexCount; ++i){
 			if(Hash->Indices[i] == Index){
 				Tmp = &Hash->Indices[i];
 
@@ -86,7 +86,7 @@ INLINE void RemoveHashIndex(struct index_hash* Hash, i32 Index){
 }
 
 INLINE i32 FirstHashIndex(const struct index_hash* Hash, u32 HashValue){
-	return Hash->HashSize > 0 ? Hash->HashIndices[HashValue & (Hash->HashSize - 1)] : INVALID_INDEX;
+	return Hash->HashCount > 0 ? Hash->HashIndices[HashValue & (Hash->HashCount - 1)] : INVALID_INDEX;
 }
 
 INLINE i32 NextHashIndex(const struct index_hash* Hash, i32 Index){
