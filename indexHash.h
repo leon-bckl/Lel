@@ -22,12 +22,30 @@ INLINE void InitializeIndexHash(struct index_hash* Hash, i32* HashIndices, u32 H
 		Hash->HashIndices[i] = INVALID_INDEX;
 }
 
-INLINE void AddHashIndex(struct index_hash* Hash, u32 HashValue, i32 Index){
+INLINE void InsertHashIndex(struct index_hash* Hash, u32 HashValue, i32 Index){
 	ASSERT(Hash->NumIndices > (u32)Index);
 
 	u32 HashIndex = HashValue & (Hash->HashSize - 1);
 	Hash->Indices[Index] = Hash->HashIndices[HashIndex];
 	Hash->HashIndices[HashIndex] = Index;
+}
+
+INLINE void AppendHashIndex(struct index_hash* Hash, u32 HashValue, i32 Index){
+	ASSERT(Hash->NumIndices > (u32)Index);
+
+	u32 HashIndex = HashValue & (Hash->HashSize - 1);
+	i32* Tmp = &Hash->HashIndices[HashIndex];
+
+	if(*Tmp == INVALID_INDEX){
+		Hash->HashIndices[HashIndex] = Index;
+		Hash->Indices[Index] = INVALID_INDEX;
+	}else{
+		while(Hash->Indices[*Tmp] != INVALID_INDEX)
+			Tmp = &Hash->Indices[*Tmp];
+
+		Hash->Indices[*Tmp] = Index;
+		Hash->Indices[Index] = INVALID_INDEX;
+	}
 }
 
 INLINE void RemoveHashIndex(struct index_hash* Hash, i32 Index){

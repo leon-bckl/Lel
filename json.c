@@ -579,7 +579,7 @@ static b8 ParseJsonObject(struct json_parser* Parser, union json_value* Out, str
 		i32 Index = 0;
 
 		for(struct json_property* It = FirstProperty; It; It = It->Next){
-			AddHashIndex(&Out->Object.PropertyHash, HashString(It->Key), Index);
+			InsertHashIndex(&Out->Object.PropertyHash, HashString(It->Key), Index);
 			Out->Object.Properties[Index] = It;
 			++Index;
 		}
