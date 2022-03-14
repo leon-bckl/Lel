@@ -237,28 +237,22 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 
 static PLATFORM_REAL_PATH(MacOSRealPath){
 	char TempPath[MAX_PATH_LENGTH];
+	struct string Result = {0};
 
-	if(!AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, TempPath, sizeof(TempPath), NULL))
-		return false;
+	if(AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, TempPath, sizeof(TempPath), NULL)){
+		char* RealPath = realpath(TempPath, NULL);
 
-	char* RealPath = realpath(TempPath, NULL);
+		if(RealPath){
+			mem_size Len = CStringLength(RealPath);
 
-	if(!RealPath)
-		return false;
+			if(Len <= Buffer->Size - Buffer->Used)
+				Result = StringBufferPush(Buffer, C_STR(RealPath));
 
-	mem_size Len = CStringLength(RealPath);
-
-	if(Len > MAX_PATH_LENGTH){
-		free(RealPath);
-
-		return false;
+			free(RealPath);
+		}
 	}
 
-	*Size = Len;
-	CopyMemory(Buffer, RealPath, Len);
-	free(RealPath);
-
-	return true;
+	return Result;
 }
 
 static PLATFORM_OPEN_FILE(MacOSOpenFile){

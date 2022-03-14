@@ -590,23 +590,21 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 
 static PLATFORM_REAL_PATH(Win32RealPath){
 	wchar_t TempPath[MAX_PATH_LENGTH];
+	struct string Result = {0};
 
-	if(!AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, TempPath, ARRAY_COUNT(TempPath)))
-		return false;
+	if(AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, TempPath, ARRAY_COUNT(TempPath))){
+		wchar_t RealPath[MAX_PATH_LENGTH];
 
-	wchar_t RealPath[MAX_PATH_LENGTH];
+		if(GetFullPathNameW(TempPath, ARRAY_COUNT(RealPath), RealPath, NULL)){
+			char* Data = Buffer->Data + Buffer->Used;
+			int Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, -1, Data, (int)MIN(Buffer->Size - Buffer->Used, I32_MAX), NULL, NULL);
 
-	if(!GetFullPathNameW(TempPath, ARRAY_COUNT(RealPath), RealPath, NULL))
-		return false;
+			if(Len > 0)
+				Result = MakeString(Data, Len);
+		}
+	}
 
-	int Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, -1, Buffer, MAX_PATH_LENGTH, NULL, NULL);
-
-	if(Len == 0)
-		return false;
-
-	*Size = Len;
-
-	return true;
+	return Result;
 }
 
 static PLATFORM_OPEN_FILE(Win32OpenFile){

@@ -6,18 +6,19 @@
 BEGIN_API
 
 struct memory_arena;
+struct string_buffer;
 
 /*
  * Basic platform functionality
  */
 
 ENUM(platform_directory, u32){
-	PlatformDirectory_None, // No directory prefix, but instead a platform specific absolute path
 	PlatformDirectory_Curr, // Current working directory
 	PlatformDirectory_Base, // Usually the directory of the main executable
 	PlatformDirectory_User, // e.g. AppData/Local on Windows or Library/Application Support on macOS
 	PlatformDirectory_Save, // %USERPROFILE%/Saved Games on Windows. For other platforms probably a subdirectory of User
-	PlatformDirectory_Temp  // A location where to put temporary files
+	PlatformDirectory_Temp, // A location where to put temporary files
+	PlatformDirectory_None  // No directory prefix, but instead a platform specific absolute path
 };
 
 struct platform_file_info{
@@ -53,7 +54,7 @@ typedef PLATFORM_FILE_INFO_CALLBACK(platform_file_info_callback);
 #define PLATFORM_FIND_MATCHING_FILES(name) void CALL name(platform_directory Directory, struct string Prefix, struct string Pattern, platform_file_info_callback Callback, void* UserData)
 typedef PLATFORM_FIND_MATCHING_FILES(platform_find_matching_files);
 
-#define PLATFORM_REAL_PATH(name) b8 CALL name(struct platform_file_info* FileInfo, char Buffer[MAX_PATH_LENGTH], mem_size* Size)
+#define PLATFORM_REAL_PATH(name) struct string CALL name(struct platform_file_info* FileInfo, struct string_buffer* Buffer)
 typedef PLATFORM_REAL_PATH(platform_real_path);
 
 ENUM(platform_file_open_mode, u32){
