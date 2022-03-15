@@ -207,8 +207,6 @@ void FreeArena(struct memory_arena* Arena){
 
 		Arena->Platform->FreeMemory(Arena->Block.Memory, Arena->Block.Size);
 	}
-
-	ZeroMemory(Arena, sizeof(struct memory_arena));
 }
 
 void* PushBytes(struct memory_arena* Arena, mem_size Size){
