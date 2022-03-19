@@ -135,6 +135,22 @@ INLINE void FillMemory(void* Dest, mem_size Size, u8 Fill){
 }
 #endif
 
+INLINE struct string HeapAllocateString(struct memory_heap* Heap, struct string Str){
+	struct string Result = {0};
+
+	if(Str.Length > 0){
+		char* Data = AllocateHeapMemory(Heap, Str.Length);
+
+		if(Data){
+			CopyMemory(Data, Str.Data, Str.Length);
+			Result.Data = Data;
+			Result.Length = Str.Length;
+		}
+	}
+
+	return Result;
+}
+
 END_API
 
 #endif // LEL_MEMORY_INCLUDED
