@@ -158,7 +158,7 @@ static struct opengl_index_buffer* GetCachedIndexBuffer(struct opengl* OpenGL, s
 		}
 
 		// Only free old buffer and allocate new one if the old one is not big enough
-		if(!OpenGLIndexBuffer->EBO || IndexBuffer->Size > (mem_size)OpenGLIndexBuffer->Size){
+		if(!OpenGLIndexBuffer->EBO || IndexBuffer->Size > (usize)OpenGLIndexBuffer->Size){
 			if(OpenGLIndexBuffer->EBO){
 				OpenGL->glDeleteBuffers(1, &OpenGLIndexBuffer->EBO);
 				OpenGLIndexBuffer->EBO = GL_NONE;
@@ -238,7 +238,7 @@ static struct opengl_vertex_buffer* GetCachedVertexBuffer(struct opengl* OpenGL,
 		}
 
 		// Only free old buffer and allocate new one if the old one is not big enough
-		if(!OpenGLVertexBuffer->VBO || VertexBuffer->Size > (mem_size)OpenGLVertexBuffer->Size){
+		if(!OpenGLVertexBuffer->VBO || VertexBuffer->Size > (usize)OpenGLVertexBuffer->Size){
 			if(OpenGLVertexBuffer->VBO){
 				OpenGL->glDeleteBuffers(1, &OpenGLVertexBuffer->VBO);
 				OpenGLVertexBuffer->VBO = GL_NONE;
@@ -705,7 +705,7 @@ static RENDERER_DRAW_INDEXED(OpenGLDrawIndexed){
 	struct opengl* OpenGL = Renderer->Data;
 
 	OpenGL->glVertexArrayElementBuffer(OpenGL->CurrentVertexArray->VAO, OpenGL->CurrentIndexBuffer->EBO);
-	OpenGL->glDrawElements(GetOpenGLPrimitive(Primitive), IndexCount, OpenGL->CurrentIndexBuffer->Type, (const void*)(uint_ptr)0);
+	OpenGL->glDrawElements(GetOpenGLPrimitive(Primitive), IndexCount, OpenGL->CurrentIndexBuffer->Type, (const void*)(uptr)0);
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){

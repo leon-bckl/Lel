@@ -73,8 +73,8 @@ static b8 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD Buffer
 	return false;
 }
 
-static mem_size WideStringLength(const wchar_t* Str){
-	mem_size Result = 0;
+static usize WideStringLength(const wchar_t* Str){
+	usize Result = 0;
 
 	while(*(Str++))
 		++Result;
@@ -690,7 +690,7 @@ static PLATFORM_FILE_POS(Win32FilePos){
 
     SetFilePointerEx((HANDLE)File->Handle, (LARGE_INTEGER){0}, &Pos, FILE_CURRENT);
 
-    return (mem_size)Pos.QuadPart;
+    return (usize)Pos.QuadPart;
 }
 
 static PLATFORM_SET_FILE_POS(Win32SetFilePos){
@@ -860,7 +860,7 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	wchar_t PathBuffer[MAX_PATH];
 	wchar_t* TempPath;
-	mem_size PathLength;
+	usize PathLength;
 
 	if(SHGetKnownFolderPath){
 		const GUID FOLDERID_LocalAppData = {0xF1B32785, 0x6FBA, 0x4FCF, {0x9D, 0x55, 0x7B, 0x8E, 0x7F, 0x15, 0x70, 0x91}};

@@ -37,8 +37,8 @@ typedef double GLclampd;
 typedef void GLvoid;
 typedef char GLchar;
 
-typedef int_ptr GLintptr;
-typedef int_ptr GLsizeiptr;
+typedef iptr GLintptr;
+typedef iptr GLsizeiptr;
 
 #define GL_NONE                                      0
 #define GL_ZERO                                      0

@@ -298,7 +298,7 @@ static PLATFORM_FIND_MATCHING_FILES(LinuxFindMatchingFiles){
 	if(!Dir)
 		return;
 
-	mem_size PrefixLen = Prefix.Length + PathWithoutFileName(Pattern).Size;
+	usize PrefixLen = Prefix.Length + PathWithoutFileName(Pattern).Size;
 
 	FileInfo.Prefix = MakeString(TempPath + DirPathLen - PrefixLen, PrefixLen);
 
@@ -375,7 +375,7 @@ static PLATFORM_OPEN_FILE(LinuxOpenFile){
 
 		if(FileHandle >= 0){
 			Out->IsValid = true;
-			Out->Handle = (void*)(int_ptr)FileHandle;
+			Out->Handle = (void*)(iptr)FileHandle;
 
 			if(Mode == PlatformFile_WriteAppend){
 				lseek(FileHandle, 0, SEEK_END);
@@ -403,19 +403,19 @@ static PLATFORM_CLOSE_FILE(LinuxCloseFile){
 }
 
 static PLATFORM_READ_FILE(LinuxReadFile){
-	return read((int)(int_ptr)File->Handle, Buffer, Size) == (ssize_t)Size;
+	return read((int)(iptr)File->Handle, Buffer, Size) == (ssize_t)Size;
 }
 
 static PLATFORM_WRITE_FILE(LinuxWriteFile){
-	return write((int)(int_ptr)File->Handle, Data, Size) == (ssize_t)Size;
+	return write((int)(iptr)File->Handle, Data, Size) == (ssize_t)Size;
 }
 
 static PLATFORM_FILE_POS(LinuxFilePos){
-	return lseek((int)(int_ptr)File->Handle, 0, SEEK_CUR);
+	return lseek((int)(iptr)File->Handle, 0, SEEK_CUR);
 }
 
 static PLATFORM_SET_FILE_POS(LinuxSetFilePos){
-	return lseek((int)(int_ptr)File->Handle, Pos, SEEK_SET) >= 0;
+	return lseek((int)(iptr)File->Handle, Pos, SEEK_SET) >= 0;
 }
 
 static PLATFORM_COPY_FILE(LinuxCopyFile){

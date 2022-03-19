@@ -36,7 +36,7 @@ struct index_buffer{
 	u32                    Revision;
 	void*                  Data;
 	index_buffer_type      Type;
-	mem_size               Size;
+	usize                  Size;
 	index_buffer_get_data* GetData;
 };
 
@@ -69,7 +69,7 @@ struct vertex_buffer{
 	render_storage_hint     Storage;
 	u32                     Revision;
 	u32                     Stride;
-	mem_size                Size;
+	usize                   Size;
 	void*                   Data;
 	vertex_buffer_get_data* GetData;
 };

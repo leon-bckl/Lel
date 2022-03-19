@@ -10,7 +10,7 @@
 
 	#pragma function(memset)
 #endif
-	void* CDECL memset(void* Dest, int Fill, mem_size Size){
+	void* CDECL memset(void* Dest, int Fill, usize Size){
 		const u8 Val = (u8)Fill;
 
 		for(u8* D = Dest; Size; --Size, ++D)
@@ -22,7 +22,7 @@
 #if COMPILER_MSVC
 	#pragma function(memcpy)
 #endif
-	void* CDECL memcpy(void* Dest, const void* Src, mem_size Size){
+	void* CDECL memcpy(void* Dest, const void* Src, usize Size){
 		const u8* SrcByte = Src;
 		u8* DestByte = Dest;
 
@@ -39,7 +39,7 @@
 #if COMPILER_MSVC
 	#pragma function(memmove)
 #endif
-	void* CDECL memmove(void* Dest, const void* Src, mem_size Size){
+	void* CDECL memmove(void* Dest, const void* Src, usize Size){
 		if(Dest == Src || Size == 0)
 			return Dest;
 

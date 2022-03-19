@@ -38,21 +38,21 @@ typedef unsigned long long ULONGLONG;
 #endif
 
 #ifdef _WIN64
-typedef LONGLONG           INT_PTR;
-typedef ULONGLONG          UINT_PTR;
+typedef LONGLONG           iptr;
+typedef ULONGLONG          uptr;
 #else
-typedef int                INT_PTR;
-typedef unsigned int       UINT_PTR;
+typedef int                iptr;
+typedef unsigned int       uptr;
 #endif
 
-typedef INT_PTR            LONG_PTR;
-typedef UINT_PTR           ULONG_PTR;
-typedef UINT_PTR           DWORD_PTR;
-typedef UINT_PTR           SIZE_T;
+typedef iptr               LONG_PTR;
+typedef uptr               ULONG_PTR;
+typedef uptr               DWORD_PTR;
+typedef usize              SIZE_T;
 
-typedef UINT_PTR           WPARAM;
-typedef INT_PTR            LPARAM;
-typedef INT_PTR            LRESULT;
+typedef uptr               WPARAM;
+typedef iptr               LPARAM;
+typedef iptr               LRESULT;
 typedef long               HRESULT;
 
 #ifndef __cplusplus
@@ -113,7 +113,7 @@ typedef struct{
 #define LOWORD(l) ((WORD)(((DWORD_PTR)(l)) & 0xffff))
 #define HIWORD(l) ((WORD)((((DWORD_PTR)(l)) >> 16) & 0xffff))
 #define MAKEINTRESOURCEW(i) ((LPWSTR)((ULONG_PTR)((WORD)(i))))
-#define INVALID_HANDLE_VALUE ((HANDLE)(INT_PTR)-1)
+#define INVALID_HANDLE_VALUE ((HANDLE)(iptr)-1)
 #define IS_HIGH_SURROGATE(c) (((c) & 0xFC00) == 0xD800)
 #define IS_LOW_SURROGATE(c) (((c) & 0xFC00) == 0xDC00)
 #define IS_SURROGATE_PAIR(hc,lc) (IS_HIGH_SURROGATE(hc) && IS_LOW_SURROGATE(lc))

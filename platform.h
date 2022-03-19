@@ -30,16 +30,16 @@ struct platform_file_info{
 	u64                LastModified; // We don't care about the meaning of the value here, just that it changes when the file is modified
 };
 
-#define PLATFORM_RESERVE_MEMORY(name) void* CALL name(mem_size Size)
+#define PLATFORM_RESERVE_MEMORY(name) void* CALL name(usize Size)
 typedef PLATFORM_RESERVE_MEMORY(platform_reserve_memory);
 
-#define PLATFORM_COMMIT_MEMORY(name) void CALL name(void* Ptr, mem_size Size)
+#define PLATFORM_COMMIT_MEMORY(name) void CALL name(void* Ptr, usize Size)
 typedef PLATFORM_COMMIT_MEMORY(platform_commit_memory);
 
-#define PLATFORM_DECOMMIT_MEMORY(name) void CALL name(void* Ptr, mem_size Size)
+#define PLATFORM_DECOMMIT_MEMORY(name) void CALL name(void* Ptr, usize Size)
 typedef PLATFORM_DECOMMIT_MEMORY(platform_decommit_memory);
 
-#define PLATFORM_FREE_MEMORY(name) void CALL name(void* Ptr, mem_size Size)
+#define PLATFORM_FREE_MEMORY(name) void CALL name(void* Ptr, usize Size)
 typedef PLATFORM_FREE_MEMORY(platform_free_memory);
 
 #define PLATFORM_CREATE_DIRECTORY(name) b8 CALL name(platform_directory Parent, struct string RelativePath)
@@ -109,7 +109,7 @@ typedef PLATFORM_USER_MESSAGE(platform_user_message);
 typedef PLATFORM_SLEEP(platform_sleep);
 
 struct platform_interface{
-	mem_size                      AllocationGranularity;
+	usize                         AllocationGranularity;
 	platform_reserve_memory*      ReserveMemory;
 	platform_commit_memory*       CommitMemory;
 	platform_decommit_memory*     DecommitMemory;

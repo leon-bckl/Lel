@@ -182,16 +182,17 @@ typedef unsigned long long u64;
 #endif
 
 #if POINTER_SIZE == 4
-typedef i32 int_ptr;
-typedef u32 uint_ptr;
+typedef i32 iptr;
+typedef u32 uptr;
 #elif POINTER_SIZE == 8
-typedef i64 int_ptr;
-typedef u64 uint_ptr;
+typedef i64 iptr;
+typedef u64 uptr;
 #else
 	#error "Invalid pointer size"
 #endif
 
-typedef uint_ptr mem_size;
+typedef iptr isize;
+typedef uptr usize;
 
 STATIC_ASSERT(sizeof(i8) == 1, Int8Size);
 STATIC_ASSERT(sizeof(u8) == 1, UInt8Size);
@@ -202,8 +203,8 @@ STATIC_ASSERT(sizeof(u32) == 4, UInt32Size);
 STATIC_ASSERT(sizeof(i64) == 8, Int64Size);
 STATIC_ASSERT(sizeof(u64) == 8, UInt64Size);
 STATIC_ASSERT(sizeof(void*) == POINTER_SIZE, PointerSize);
-STATIC_ASSERT(sizeof(int_ptr) == sizeof(void*), IntPtrSize);
-STATIC_ASSERT(sizeof(uint_ptr) == sizeof(void*), UIntPtrSize);
+STATIC_ASSERT(sizeof(iptr) == sizeof(void*), IntPtrSize);
+STATIC_ASSERT(sizeof(uptr) == sizeof(void*), UIntPtrSize);
 STATIC_ASSERT(sizeof(float) == 4, FloatSize);
 STATIC_ASSERT(sizeof(double) == 8, DoubleSize);
 
@@ -258,7 +259,7 @@ typedef u32 b32;
 
 struct string{
 	const char* Data;
-	mem_size    Length;
+	usize       Length;
 };
 
 #define EXPAND_STRING(str) (int)(str).Length, (str).Data
@@ -335,7 +336,7 @@ typedef void(CDECL*void_func)(void);
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 
-#define OFFSETOF(s, m) ((mem_size)&((s*)NULL)->m)
+#define OFFSETOF(s, m) ((usize)&((s*)NULL)->m)
 #define ALIGNOF(type) OFFSETOF(struct{ char c; type d; }, d)
 #define MEMBER_SIZE(s, m) sizeof(((s*)NULL)->m)
 
@@ -359,11 +360,11 @@ typedef void(CDECL*void_func)(void);
 
 // Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared
 #if COMPILER_MSVC && defined(NO_CRT)
-void* CDECL memset(void* Dest, int Fill, mem_size Size);
+void* CDECL memset(void* Dest, int Fill, usize Size);
 #pragma intrinsic(memset)
-void* CDECL memcpy(void* Dest, const void* Src, mem_size Size);
+void* CDECL memcpy(void* Dest, const void* Src, usize Size);
 #pragma intrinsic(memcpy)
-void* CDECL memmove(void* Dest, const void* Src, mem_size Size);
+void* CDECL memmove(void* Dest, const void* Src, usize Size);
 #pragma intrinsic(memmove)
 
 #define CopyMemory(dest, src, size) memcpy(dest, src, size)

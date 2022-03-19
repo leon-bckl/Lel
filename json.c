@@ -145,7 +145,7 @@ static b8 LexerNextToken(struct json_lexer* Lexer, struct json_lexer_token* Toke
 	}
 
 	if(IsAlpha(*Lexer->Pos)){
-		mem_size RemainingLength = (mem_size)(Lexer->End - Lexer->Pos);
+		usize RemainingLength = (usize)(Lexer->End - Lexer->Pos);
 
 		if(Lexer->ParseIdentifiers){
 			while(Lexer->Pos < Lexer->End && (IsAlphanumeric(*Lexer->Pos) || *Lexer->Pos == '_'))
@@ -260,7 +260,7 @@ static b8 LexerNextToken(struct json_lexer* Lexer, struct json_lexer_token* Toke
 		++Lexer->Pos;
 	}
 
-	Token->Str.Length = (mem_size)(int_ptr)(Lexer->Pos - PrevPos);
+	Token->Str.Length = (usize)(iptr)(Lexer->Pos - PrevPos);
 
 	ASSERT(Token->Str.Length > 0);
 	ASSERT(Token->Type != JsonToken_Invalid);
@@ -276,7 +276,7 @@ error:
 	if(Lexer->Error != JsonLexer_UnmatchedMultilineComment && Lexer->Error != JsonLexer_UnmatchedDoubleQuote)
 		JsonLexerUpdateLineAndColumn(Lexer, PrevPos);
 
-	Token->Str.Length = (mem_size)(int_ptr)(Lexer->Pos - PrevPos);
+	Token->Str.Length = (usize)(iptr)(Lexer->Pos - PrevPos);
 	Token->Type = JsonToken_Invalid;
 
 	return false;
@@ -371,7 +371,7 @@ static void JsonSetError(struct json_parser* Parser, u32 Line, u32 Column, json_
 }
 
 
-static void* JsonPushBytes(struct json_parser* Parser, struct memory_arena* Arena, mem_size Size, u32 Alignment){
+static void* JsonPushBytes(struct json_parser* Parser, struct memory_arena* Arena, usize Size, u32 Alignment){
 	void* Mem = PushBytesAligned(Arena, Size, Alignment);
 
 	if(!Mem)
@@ -665,8 +665,8 @@ static b8 ParseJsonValue(struct json_parser* Parser, union json_value* Out, stru
 	return false;
 }
 
-static mem_size PushJsonValueString(struct memory_arena* Arena, const union json_value* Value, struct string Indent, u32 NumIndents){
-	mem_size UsedSize = 0;
+static usize PushJsonValueString(struct memory_arena* Arena, const union json_value* Value, struct string Indent, u32 NumIndents){
+	usize UsedSize = 0;
 
 #define DO_INDENT(num) \
 	for(u32 IndentIndex = 0; IndentIndex < (num); ++IndentIndex) \
@@ -692,10 +692,10 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			InitializeStaticArena(&TempArena, TempBuffer, sizeof(TempBuffer));
 
 			struct string Number = PushStringf(&TempArena, "%Lf", Value->Number.Value);
-			mem_size NumberSize = Number.Length;
+			usize NumberSize = Number.Length;
 
 			// Strip trailing zeroes behind decimal point
-			for(mem_size i = Number.Length; i > 0; --i){
+			for(usize i = Number.Length; i > 0; --i){
 				if(Number.Data[i - 1] == '.'){
 					--Number.Length;
 					break;
@@ -729,7 +729,7 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			DO_NEWLINE;
 			DO_INDENT(NumIndents + 1);
 
-			mem_size Size = PushJsonValueString(Arena, &Value->Array.Items[i]->Value, Indent, NumIndents + 1);
+			usize Size = PushJsonValueString(Arena, &Value->Array.Items[i]->Value, Indent, NumIndents + 1);
 
 			if(Size == 0)
 				return 0;
@@ -755,7 +755,7 @@ static mem_size PushJsonValueString(struct memory_arena* Arena, const union json
 			DO_INDENT(NumIndents + 1);
 			UsedSize += PushStringf(Arena, "\"%.*s\":%s", EXPAND_STRING(Value->Object.Properties[i]->Key), Indent.Length > 0 ? " " : "").Length;
 
-			mem_size Size = PushJsonValueString(Arena, &Value->Object.Properties[i]->Value, Indent, NumIndents + 1);
+			usize Size = PushJsonValueString(Arena, &Value->Object.Properties[i]->Value, Indent, NumIndents + 1);
 
 			if(Size == 0)
 				return 0;

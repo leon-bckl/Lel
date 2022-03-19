@@ -2,7 +2,7 @@
 #include "memory.h"
 
 struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
-	mem_size PushSize = Buffer->Size - Buffer->Used;
+	usize PushSize = Buffer->Size - Buffer->Used;
 
 	PushSize = MIN(Str.Length, PushSize);
 	CopyMemory(Buffer->Data + Buffer->Used, Str.Data, PushSize);
@@ -13,9 +13,9 @@ struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
 
 struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
 	char* Data = Buffer->Data + Buffer->Used;
-	mem_size Length = MIN(Str.Length, Buffer->Size - Buffer->Used);
+	usize Length = MIN(Str.Length, Buffer->Size - Buffer->Used);
 
-	for(mem_size i = 0; i < Length; ++i)
+	for(usize i = 0; i < Length; ++i)
 		Data[i] = ToUpper(Str.Data[i]);
 
 	Buffer->Used += Length;
@@ -25,9 +25,9 @@ struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
 
 struct string StringToLower(struct string Str, struct string_buffer* Buffer){
 	char* Data = Buffer->Data + Buffer->Used;
-	mem_size Length = MIN(Str.Length, Buffer->Size - Buffer->Used);
+	usize Length = MIN(Str.Length, Buffer->Size - Buffer->Used);
 
-	for(mem_size i = 0; i < Length; ++i)
+	for(usize i = 0; i < Length; ++i)
 		Data[i] = ToLower(Str.Data[i]);
 
 	Buffer->Used += Length;
@@ -36,8 +36,8 @@ struct string StringToLower(struct string Str, struct string_buffer* Buffer){
 }
 
 struct string ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer){
-	mem_size CopySize;
-	mem_size ResultSize;
+	usize CopySize;
+	usize ResultSize;
 
 	if(S1.Data != Buffer->Data + Buffer->Used - S1.Length){
 		CopySize = Buffer->Size - Buffer->Used;
@@ -61,7 +61,7 @@ struct string ConcatenateStrings(struct string S1, struct string S2, struct stri
 i32 CompareStrings(struct string S1, struct string S2){
 	i32 Result = 0;
 
-	for(mem_size i = 0; i < MIN(S1.Length, S2.Length); ++i){
+	for(usize i = 0; i < MIN(S1.Length, S2.Length); ++i){
 		if(S1.Data[i] != S2.Data[i]){
 			Result = S1.Data[i] - S2.Data[i];
 
@@ -82,7 +82,7 @@ i32 CompareStrings(struct string S1, struct string S2){
 i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
 	i32 Result = 0;
 
-	for(mem_size i = 0; i < MIN(S1.Length, S2.Length); ++i){
+	for(usize i = 0; i < MIN(S1.Length, S2.Length); ++i){
 		char Lower1 = ToLower(S1.Data[i]);
 		char Lower2 = ToLower(S2.Data[i]);
 
@@ -109,7 +109,7 @@ i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
 u32 HashString(struct string Str){
 	u32 Hash = 5381;
 
-	for(mem_size i = 0; i < Str.Length; ++i)
+	for(usize i = 0; i < Str.Length; ++i)
 		Hash = ((Hash << 5) + Hash) + Str.Data[i];
 
 	return Hash;
@@ -118,7 +118,7 @@ u32 HashString(struct string Str){
 u32 HashStringCaseInsensitive(struct string Str){
 	u32 Hash = 5381;
 
-	for(mem_size i = 0; i < Str.Length; ++i)
+	for(usize i = 0; i < Str.Length; ++i)
 		Hash = ((Hash << 5) + Hash) + ToLower(Str.Data[i]);
 
 	return Hash;
@@ -235,7 +235,7 @@ struct string I64ToString(i64 Number, struct string_buffer* Buffer){
 
 	Buffer->Used += Signed;
 
-	mem_size BufferFirst = Buffer->Used;
+	usize BufferFirst = Buffer->Used;
 	u32 Size = 0;
 	i64 Remainder;
 
@@ -276,7 +276,7 @@ struct string U64ToString(u64 Number, struct string_buffer* Buffer){
 
 	u32 Size = 0;
 	u64 Remainder;
-	mem_size BufferFirst = Buffer->Used;
+	usize BufferFirst = Buffer->Used;
 
 	while(Number > 0 && BufferFirst + Size < Buffer->Size){
 		Remainder = Number % 10;

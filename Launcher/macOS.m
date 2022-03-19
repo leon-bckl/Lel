@@ -45,7 +45,7 @@ static b32                       ErrorMessageBox = true;
 	#define DEBUG_NSLOG(...)
 #endif
 
-static b8 AssemblePath(platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, mem_size BufferSize, mem_size* OutPrefixOffset){
+static b8 AssemblePath(platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, usize BufferSize, usize* OutPrefixOffset){
 	struct string BasePath;
 
 	switch(Directory){
@@ -177,12 +177,12 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 	FileInfo.Prefix = Prefix;
 	FileInfo.Name = Pattern;
 
-	mem_size PrefixOffset;
+	usize PrefixOffset;
 
 	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, PathWithoutFileName(Pattern), TempPath, ARRAY_COUNT(TempPath), &PrefixOffset))
 		return;
 
-	mem_size DirPathLen = CStringLength(TempPath);
+	usize DirPathLen = CStringLength(TempPath);
 
 	struct string FileNamePattern = FileNameFromPath(Pattern);
 	char          PatternBuffer[128];
@@ -243,7 +243,7 @@ static PLATFORM_REAL_PATH(MacOSRealPath){
 		char* RealPath = realpath(TempPath, NULL);
 
 		if(RealPath){
-			mem_size Len = CStringLength(RealPath);
+			usize Len = CStringLength(RealPath);
 
 			if(Len <= Buffer->Size - Buffer->Used)
 				Result = StringBufferPush(Buffer, C_STR(RealPath));
@@ -273,7 +273,7 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile){
 
 		if(FileHandle >= 0){
 			Out->IsValid = true;
-			Out->Handle = (void*)(int_ptr)FileHandle;
+			Out->Handle = (void*)(iptr)FileHandle;
 
 			if(Mode == PlatformFile_WriteAppend){
 				lseek(FileHandle, 0, SEEK_END);
@@ -301,19 +301,19 @@ static PLATFORM_CLOSE_FILE(MacOSCloseFile){
 }
 
 static PLATFORM_READ_FILE(MacOSReadFile){
-	return read((int)(int_ptr)File->Handle, Buffer, Size) == (ssize_t)Size;
+	return read((int)(iptr)File->Handle, Buffer, Size) == (ssize_t)Size;
 }
 
 static PLATFORM_WRITE_FILE(MacOSWriteFile){
-	return write((int)(int_ptr)File->Handle, Data, Size) == (ssize_t)Size;
+	return write((int)(iptr)File->Handle, Data, Size) == (ssize_t)Size;
 }
 
 static PLATFORM_FILE_POS(MacOSFilePos){
-	return lseek((int)(int_ptr)File->Handle, 0, SEEK_CUR);
+	return lseek((int)(iptr)File->Handle, 0, SEEK_CUR);
 }
 
 static PLATFORM_SET_FILE_POS(MacOSSetFilePos){
-	return lseek((int)(int_ptr)File->Handle, Pos, SEEK_SET) >= 0;
+	return lseek((int)(iptr)File->Handle, Pos, SEEK_SET) >= 0;
 }
 
 static PLATFORM_COPY_FILE(MacOSCopyFile){

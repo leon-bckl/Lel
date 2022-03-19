@@ -12,9 +12,9 @@ struct platform_interface;
 struct memory_block{
 	struct memory_block* Prev;
 	void*                Memory;
-	mem_size             Size;      // Total size of the memory block
-	mem_size             Committed; // Size of actually usable memory
-	mem_size             Used;      // Amount of memory that is currently used
+	usize                Size;      // Total size of the memory block
+	usize                Committed; // Size of actually usable memory
+	usize                Used;      // Amount of memory that is currently used
 };
 
 ENUM(arena_type, u32){
@@ -30,13 +30,13 @@ struct memory_arena{
 	arena_type                 Type;         // Type determines how the arena manages it's memory
 };
 
-void          InitializeStaticArena(struct memory_arena* Arena, void* Mem, mem_size Size);
-void          InitializeDynamicArena(struct memory_arena* Arena, mem_size InitialBlockSize, struct platform_interface* Platform);
-void          InitializeDynamicCommitArena(struct memory_arena* Arena, mem_size TotalSize, struct platform_interface* Platform);
-b8            ExpandArena(struct memory_arena* Arena, mem_size Size, u32 Alignment);
+void          InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size);
+void          InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, struct platform_interface* Platform);
+void          InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform);
+b8            ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment);
 void          FreeArena(struct memory_arena* Arena);
-void*         PushBytes(struct memory_arena* Arena, mem_size Size);
-void*         PushBytesAligned(struct memory_arena* Arena, mem_size Size, u32 Alignment);
+void*         PushBytes(struct memory_arena* Arena, usize Size);
+void*         PushBytesAligned(struct memory_arena* Arena, usize Size, u32 Alignment);
 struct string PushString(struct memory_arena* Arena, struct string Str);
 #ifndef NO_CRT
 struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* Fmt, ...);
@@ -50,7 +50,7 @@ struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* F
 struct temporary_memory{
 	struct memory_arena* Arena;
 	struct memory_block* Block;
-	mem_size             Used;
+	usize                Used;
 };
 
 void BeginTemporaryMemory(struct temporary_memory* TempMem, struct memory_arena* Arena);
@@ -72,17 +72,17 @@ struct memory_heap{
 	u32                       Flags;
 };
 
-void  InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, mem_size InitialSize, u32 Flags);
-void  InitializeStaticHeap(struct memory_heap* Heap, void* Memory, mem_size Size, u32 Flags);
-void* AllocateHeapMemory(struct memory_heap* Heap, mem_size Size);
-void* ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, mem_size NewSize);
+void  InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags);
+void  InitializeStaticHeap(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags);
+void* AllocateHeapMemory(struct memory_heap* Heap, usize Size);
+void* ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize);
 void  FreeHeapMemory(struct memory_heap*, void* Ptr);
-void* AllocateMaxHeapMemory(struct memory_heap* Heap, mem_size* Size);
+void* AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size);
 
 // Helper functions
 
 #ifndef CopyMemory
-INLINE void CopyMemory(void* Dest, const void* Src, mem_size Size){
+INLINE void CopyMemory(void* Dest, const void* Src, usize Size){
 	const u8* SrcByte = Src;
 	u8* DestByte = Dest;
 
@@ -96,7 +96,7 @@ INLINE void CopyMemory(void* Dest, const void* Src, mem_size Size){
 #endif
 
 #ifndef MoveMemory
-INLINE void MoveMemory(void* Dest, const void* Src, mem_size Size){
+INLINE void MoveMemory(void* Dest, const void* Src, usize Size){
 	if(Dest == Src || Size == 0)
 		return;
 
@@ -112,7 +112,7 @@ INLINE void MoveMemory(void* Dest, const void* Src, mem_size Size){
 #endif
 
 #ifndef ZeroMemory
-INLINE void ZeroMemory(void* Dest, mem_size Size){
+INLINE void ZeroMemory(void* Dest, usize Size){
 	u8* DestByte = Dest;
 
 	while(Size){
@@ -124,7 +124,7 @@ INLINE void ZeroMemory(void* Dest, mem_size Size){
 #endif
 
 #ifndef FillMemory
-INLINE void FillMemory(void* Dest, mem_size Size, u8 Fill){
+INLINE void FillMemory(void* Dest, usize Size, u8 Fill){
 	u8* DestByte = Dest;
 
 	while(Size){

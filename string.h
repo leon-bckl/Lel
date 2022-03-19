@@ -7,8 +7,8 @@ BEGIN_API
 
 struct string_buffer{
 	char*    Data;
-	mem_size Size;
-	mem_size Used;
+	usize Size;
+	usize Used;
 };
 
 #ifdef __cplusplus
@@ -17,7 +17,7 @@ struct string_buffer{
 	#define STR_BUFFER(buf) (struct string_buffer){buf, sizeof(buf), 0}
 #endif
 
-INLINE struct string_buffer MakeStringBuffer(char* Data, mem_size Size){
+INLINE struct string_buffer MakeStringBuffer(char* Data, usize Size){
 	struct string_buffer Result;
 
 	Result.Data = Data;
@@ -35,7 +35,7 @@ INLINE b8 IsAlphaLatin1(char c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c
 INLINE char ToUpper(char c){ return (c >= 'a' && c <= 'z') || ((u8)c >= 0xE0 && (u8)c <= 0xFE && (u8)c != 0xF7) ? (char)(u8)c - 32 : c; }
 INLINE char ToLower(char c){ return (c >= 'A' && c <= 'Z') || ((u8)c >= 0xC0 && (u8)c <= 0xDE && (u8)c != 0xD7) ? (char)(u8)c + 32 : c; }
 
-INLINE struct string MakeString(const char* Data, mem_size Size){
+INLINE struct string MakeString(const char* Data, usize Size){
 	struct string Result;
 
 	Result.Data = Data;
@@ -44,13 +44,13 @@ INLINE struct string MakeString(const char* Data, mem_size Size){
 	return Result;
 }
 
-INLINE mem_size CStringLength(const char* Str){
+INLINE usize CStringLength(const char* Str){
 	const char* P = Str;
 
 	while(*P)
 		++P;
 
-	return (mem_size)(P - Str);
+	return (usize)(P - Str);
 }
 
 INLINE struct string StringFromCString(const char* CStr){
@@ -64,7 +64,7 @@ INLINE struct string StringFromCString(const char* CStr){
 
 #define C_STR(str) StringFromCString(str)
 
-INLINE struct string Substring(struct string Str, mem_size First, mem_size Count){
+INLINE struct string Substring(struct string Str, usize First, usize Count){
 	if(First >= Str.Length)
 		return STR("");
 
@@ -107,14 +107,14 @@ i32 CompareStringsCaseInsensitive(struct string S1, struct string S2);
 u32 HashString(struct string Str);
 u32 HashStringCaseInsensitive(struct string Str);
 
-INLINE struct string StringLeft(struct string Str, mem_size Count){
+INLINE struct string StringLeft(struct string Str, usize Count){
 	Str.Length = MIN(Str.Length, Count);
 
 	return Str;
 }
 
-INLINE struct string StringRight(struct string Str, mem_size Count){
-	mem_size Length = MIN(Str.Length, Count);
+INLINE struct string StringRight(struct string Str, usize Count){
+	usize Length = MIN(Str.Length, Count);
 
 	Str.Data += Str.Length - Count;
 	Str.Length = Length;
@@ -159,7 +159,7 @@ INLINE b8 IsPathSeparator(char C){
 }
 
 INLINE struct string FileExtensionFromPath(struct string Path){
-	for(mem_size i = Path.Length; i > 0; --i){
+	for(usize i = Path.Length; i > 0; --i){
 		if(Path.Data[i - 1] == '.')
 			return MakeString(Path.Data + i, Path.Length - i);
 		else if(IsPathSeparator(Path.Data[i - 1]))
@@ -170,7 +170,7 @@ INLINE struct string FileExtensionFromPath(struct string Path){
 }
 
 INLINE struct string FileNameFromPath(struct string Path){
-	for(mem_size i = Path.Length; i > 0; --i){
+	for(usize i = Path.Length; i > 0; --i){
 		if(IsPathSeparator(Path.Data[i - 1])){
 			Path.Data += i;
 			Path.Length -= i;
@@ -182,7 +182,7 @@ INLINE struct string FileNameFromPath(struct string Path){
 }
 
 INLINE struct string FileNameWithoutExtension(struct string Path){
-	for(mem_size i = Path.Length; i > 0; --i){
+	for(usize i = Path.Length; i > 0; --i){
 		if(Path.Data[i - 1] == '.'){
 			Path.Length = i - 1;
 			break;
@@ -195,7 +195,7 @@ INLINE struct string FileNameWithoutExtension(struct string Path){
 }
 
 INLINE struct string PathWithoutFileName(struct string Path){
-	for(mem_size i = Path.Length; i > 0; --i){
+	for(usize i = Path.Length; i > 0; --i){
 		if(IsPathSeparator(Path.Data[i - 1])){
 			Path.Length = i;
 
@@ -237,7 +237,7 @@ INLINE u32 Utf8CharSize(char c){
 INLINE u32 Utf8StringLength(struct string Str){
 	u32 Len = 0;
 
-	for(mem_size i = 0; i < Str.Length; ++i)
+	for(usize i = 0; i < Str.Length; ++i)
 		Len  += Utf8CharSize(Str.Data[i]);
 
 	return Len;

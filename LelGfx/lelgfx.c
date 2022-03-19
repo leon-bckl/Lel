@@ -354,7 +354,7 @@ static RENDERER_BEGIN_FRAME(LelGfxBeginFrame){
 	}
 
 	if(Render && !LelGfx->ColorBuffer && LelGfx->Width > 0 && LelGfx->Height > 0){
-		mem_size BufferSize = LelGfx->Width * LelGfx->Height * sizeof(u32);
+		usize BufferSize = LelGfx->Width * LelGfx->Height * sizeof(u32);
 
 		LelGfx->ColorBuffer = LelGfx->Platform->ReserveMemory(BufferSize);
 
