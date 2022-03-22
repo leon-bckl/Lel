@@ -363,7 +363,7 @@ static PLATFORM_OPEN_FILE(LinuxOpenFile){
 	Out->IsValid = false;
 
 	if(!PlatformPathIsAccessible(Info))
-		return;
+		return false;
 
 	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path))){
 		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
@@ -392,6 +392,8 @@ static PLATFORM_OPEN_FILE(LinuxOpenFile){
 			}
 		}
 	}
+
+	return !!Out->IsValid;
 }
 
 static PLATFORM_CLOSE_FILE(LinuxCloseFile){

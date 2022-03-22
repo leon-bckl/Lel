@@ -68,7 +68,7 @@ struct platform_file{
 	b32   IsValid; // Needed since NULL might be a valid value for the handle
 };
 
-#define PLATFORM_OPEN_FILE(name) void CALL name(struct platform_file_info* Info, platform_file_open_mode Mode, struct platform_file* Out) // Must set size of file info when mode == Read
+#define PLATFORM_OPEN_FILE(name) b8 CALL name(struct platform_file_info* Info, platform_file_open_mode Mode, struct platform_file* Out) // Must set size of file info when mode == Read
 typedef PLATFORM_OPEN_FILE(platform_open_file);
 
 #define PLATFORM_CLOSE_FILE(name) void CALL name(struct platform_file* File)

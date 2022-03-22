@@ -613,7 +613,7 @@ static PLATFORM_OPEN_FILE(Win32OpenFile){
 	Out->IsValid = false;
 
 	if(!PlatformPathIsAccessible(Info))
-		return;
+		return false;
 
 	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path))){
 		DWORD Access;
@@ -645,6 +645,8 @@ static PLATFORM_OPEN_FILE(Win32OpenFile){
 			Out->Handle = FileHandle;
 		}
 	}
+
+	return !!Out->IsValid;
 }
 
 static PLATFORM_CLOSE_FILE(Win32CloseFile){

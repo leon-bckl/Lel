@@ -261,7 +261,7 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile){
 	Out->IsValid = false;
 
 	if(!PlatformPathIsAccessible(Info))
-		return;
+		return false;
 
 	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path), NULL)){
 		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
@@ -290,6 +290,8 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile){
 			}
 		}
 	}
+
+	return !!Out->IsValid;
 }
 
 static PLATFORM_CLOSE_FILE(MacOSCloseFile){
