@@ -31,9 +31,8 @@ INLINE b8 IsWhitespace(char c){ return c == ' ' || c == '\t' || c == '\n' || c =
 INLINE b8 IsDigit(char c){ return c >= '0' && c <= '9'; }
 INLINE b8 IsAlpha(char c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 INLINE b8 IsAlphanumeric(char c){ return IsAlpha(c) || IsDigit(c); }
-INLINE b8 IsAlphaLatin1(char c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || ((u8)c >= 0xE0 && (u8)c <= 0xFE && (u8)c != 0xF7) || ((u8)c >= 0xC0 && (u8)c <= 0xDE && (u8)c != 0xD7); }
-INLINE char ToUpper(char c){ return (c >= 'a' && c <= 'z') || ((u8)c >= 0xE0 && (u8)c <= 0xFE && (u8)c != 0xF7) ? (char)(u8)c - 32 : c; }
-INLINE char ToLower(char c){ return (c >= 'A' && c <= 'Z') || ((u8)c >= 0xC0 && (u8)c <= 0xDE && (u8)c != 0xD7) ? (char)(u8)c + 32 : c; }
+INLINE char ToUpper(char c){ return c >= 'a' && c <= 'z' ? c - 32 : c; }
+INLINE char ToLower(char c){ return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 
 INLINE struct string MakeString(const char* Data, usize Size){
 	struct string Result;
