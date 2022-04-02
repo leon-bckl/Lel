@@ -152,7 +152,9 @@ EXPORT INITIALIZE_APPLICATION_INTERFACE(InitializeApplicationInterface){
 	Interface->FocusChange = TestAppFocusChange;
 }
 
-#if !defined(STATIC_BUILD) && defined(NO_CRT)
+#if !defined(STATIC_BUILD)
+#ifdef NO_CRT
 #include "../crt.c"
+#endif
 #endif
 

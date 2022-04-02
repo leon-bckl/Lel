@@ -1,6 +1,18 @@
 #include "string.h"
 #include "memory.h"
 
+static u32 CodePointToUpper(u32 C){
+	return (C >= 'a' && C <= 'z') || (C >= 0xE0 && C <= 0xFE && C != 0xF7) ? C - 32 : C;
+}
+
+static u32 CodePointToLower(u32 C){
+	return (C >= 'A' && C <= 'Z') || (C >= 0xC0 && C <= 0xDE && C != 0xD7) ? C + 32 : C;
+}
+
+/*
+ * String interface
+ */
+
 struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
 	usize PushSize = Buffer->Size - Buffer->Used;
 
@@ -13,24 +25,42 @@ struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
 
 struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
 	char* Data = Buffer->Data + Buffer->Used;
-	usize Length = MIN(Str.Length, Buffer->Size - Buffer->Used);
+	usize Length = 0;
 
-	for(usize i = 0; i < Length; ++i)
-		Data[i] = ToUpper(Str.Data[i]);
+	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
+		struct utf8_char Char = CodePointToUtf8(CodePointToUpper(Utf8ToCodePoint(Str.Data + i)));
+		u32 CharSize = Utf8CharSize(Char.Components[0]);
 
-	Buffer->Used += Length;
+		if(Buffer->Used + CharSize >= Buffer->Size)
+			break;
+
+		for(u32 c = 0; c < CharSize; ++c)
+			Buffer->Data[Length + c] = Char.Components[c];
+
+		Length += CharSize;
+		Buffer->Used += CharSize;
+	}
 
 	return MakeString(Data, Length);
 }
 
 struct string StringToLower(struct string Str, struct string_buffer* Buffer){
 	char* Data = Buffer->Data + Buffer->Used;
-	usize Length = MIN(Str.Length, Buffer->Size - Buffer->Used);
+	usize Length = 0;
 
-	for(usize i = 0; i < Length; ++i)
-		Data[i] = ToLower(Str.Data[i]);
+	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
+		struct utf8_char Char = CodePointToUtf8(CodePointToLower(Utf8ToCodePoint(Str.Data + i)));
+		u32 CharSize = Utf8CharSize(Char.Components[0]);
 
-	Buffer->Used += Length;
+		if(Buffer->Used + CharSize >= Buffer->Size)
+			break;
+
+		for(u32 c = 0; c < CharSize; ++c)
+			Buffer->Data[Length + c] = Char.Components[c];
+
+		Length += CharSize;
+		Buffer->Used += CharSize;
+	}
 
 	return MakeString(Data, Length);
 }
@@ -64,7 +94,6 @@ i32 CompareStrings(struct string S1, struct string S2){
 	for(usize i = 0; i < MIN(S1.Length, S2.Length); ++i){
 		if(S1.Data[i] != S2.Data[i]){
 			Result = S1.Data[i] - S2.Data[i];
-
 			break;
 		}
 	}
@@ -81,16 +110,20 @@ i32 CompareStrings(struct string S1, struct string S2){
 
 i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
 	i32 Result = 0;
+	u32 S1Index = 0;
+	u32 S2Index = 0;
 
-	for(usize i = 0; i < MIN(S1.Length, S2.Length); ++i){
-		char Lower1 = ToLower(S1.Data[i]);
-		char Lower2 = ToLower(S2.Data[i]);
+	for(usize MaxLength = MIN(S1Index, S2Index); MaxLength > 0; --MaxLength){
+		u32 Lower1 = CodePointToLower(Utf8ToCodePoint(S1.Data + S1Index));
+		u32 Lower2 = CodePointToLower(Utf8ToCodePoint(S2.Data + S2Index));
 
-		if(Lower1 !=  Lower2){
-			Result = Lower1 - Lower2;
-
+		if(Lower1 != Lower2){
+			Result = (i32)Lower1 - (i32)Lower2;
 			break;
 		}
+
+		S1Index += Utf8CharSize(S1.Data[S1Index]);
+		S2Index += Utf8CharSize(S2.Data[S2Index]);
 	}
 
 	if(Result == 0){
@@ -118,8 +151,8 @@ u32 HashString(struct string Str){
 u32 HashStringCaseInsensitive(struct string Str){
 	u32 Hash = 5381;
 
-	for(usize i = 0; i < Str.Length; ++i)
-		Hash = ((Hash << 5) + Hash) + ToLower(Str.Data[i]);
+	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
+		Hash = ((Hash << 5) + Hash) + CodePointToLower(Utf8ToCodePoint(Str.Data + i));
 
 	return Hash;
 }

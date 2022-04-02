@@ -233,16 +233,7 @@ INLINE u32 Utf8CharSize(char c){
 	return 1;
 }
 
-INLINE u32 Utf8StringLength(struct string Str){
-	u32 Len = 0;
-
-	for(usize i = 0; i < Str.Length; ++i)
-		Len  += Utf8CharSize(Str.Data[i]);
-
-	return Len;
-}
-
-INLINE u32 CodePointFromUtf8(const char* Char){
+INLINE u32 Utf8ToCodePoint(const char* Char){
 	u32 Size = Utf8CharSize(*Char);
 	u32 Result = 0;
 
@@ -261,6 +252,43 @@ INLINE u32 CodePointFromUtf8(const char* Char){
 	}
 
 	return Result;
+}
+
+struct utf8_char{
+	char Components[4];
+};
+
+INLINE struct utf8_char CodePointToUtf8(u32 CodePoint){
+	struct utf8_char Result;
+
+	if(CodePoint < 0x80){
+		Result.Components[0] = (char)CodePoint;
+	}else if(CodePoint < 0x800){
+		Result.Components[0] = (char)(0xC0 | ((CodePoint >> 6) & 0x1F));
+		Result.Components[1] = (char)(0x80 | (CodePoint & 0x3F));
+	}else if(CodePoint < 0x10000){
+		Result.Components[0] = (char)(0xE0 | ((CodePoint >> 12) & 0xF));
+		Result.Components[1] = (char)(0x80 | ((CodePoint >> 6) & 0x3F));
+		Result.Components[2] = (char)(0x80 | (CodePoint & 0x3F));
+	}else if(CodePoint < 0x200000){
+		Result.Components[0] = (char)(0xF0 | ((CodePoint >> 18) & 0x7));
+		Result.Components[1] = (char)(0x80 | ((CodePoint >> 12) & 0x3F));
+		Result.Components[2] = (char)(0x80 | ((CodePoint >> 6) & 0x3F));
+		Result.Components[3] = (char)(0x80 | (CodePoint & 0x3F));
+	}else{
+		Result.Components[0] = '?';
+	}
+
+	return Result;
+}
+
+INLINE u32 Utf8StringLength(struct string Str){
+	u32 Len = 0;
+
+	for(usize i = 0; i < Str.Length; ++i)
+		Len  += Utf8CharSize(Str.Data[i]);
+
+	return Len;
 }
 
 /*
