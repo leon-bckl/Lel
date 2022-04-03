@@ -43,6 +43,7 @@ struct window_user_data{
 	fullscreen_mode     FullscreenMode;
 	b32                 WasMaximized;
 	RECT                Rect;
+	wchar_t             LowSurrogate;
 };
 
 static b8 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD BufferSize){
@@ -286,31 +287,31 @@ static WINDOW_PROC(WindowProc){
 		if(App && App->Input){
 			App->Input->MouseX = MAX(GET_X_LPARAM(lParam), 0);
 			App->Input->MouseY = MAX(GET_Y_LPARAM(lParam), 0);
-
 		}
 
 		return 0;
 	case WM_CHAR:
 		{
-			static wchar_t LowSurrogate = 0;
-
-			wchar_t InputChar = LOWORD(wParam);
 			wchar_t WideChar[2];
 			int     WideCharCount = 0;
 
-			if(IS_LOW_SURROGATE(InputChar)){
-				LowSurrogate = InputChar;
-				InputChar = 0;
-			}else if(IS_HIGH_SURROGATE(InputChar)){
-				if(IS_SURROGATE_PAIR(LowSurrogate, InputChar)){
-					WideChar[0] = LowSurrogate;
-					WideChar[1] = InputChar;
-					WideCharCount = 2;
+			if(WindowData){
+				wchar_t InputChar = LOWORD(wParam);
+
+				if(IS_LOW_SURROGATE(InputChar)){
+					WindowData->LowSurrogate = InputChar;
+					InputChar = 0;
+				}else if(IS_HIGH_SURROGATE(InputChar)){
+					if(IS_SURROGATE_PAIR(WindowData->LowSurrogate, InputChar)){
+						WideChar[0] = WindowData->LowSurrogate;
+						WideChar[1] = InputChar;
+						WideCharCount = 2;
+					}
+				}else{
+					WideChar[0] = InputChar;
+					WideCharCount = 1;
+					WindowData->LowSurrogate = 0;
 				}
-			}else{
-				WideChar[0] = InputChar;
-				WideCharCount = 1;
-				LowSurrogate = 0;
 			}
 
 			if(App && App->Input && WideCharCount > 0){
