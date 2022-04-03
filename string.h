@@ -31,8 +31,6 @@ INLINE b8 IsWhitespace(char c){ return c == ' ' || c == '\t' || c == '\n' || c =
 INLINE b8 IsDigit(char c){ return c >= '0' && c <= '9'; }
 INLINE b8 IsAlpha(char c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 INLINE b8 IsAlphanumeric(char c){ return IsAlpha(c) || IsDigit(c); }
-INLINE char ToUpper(char c){ return c >= 'a' && c <= 'z' ? c - 32 : c; }
-INLINE char ToLower(char c){ return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 
 INLINE struct string MakeString(const char* Data, usize Size){
 	struct string Result;
