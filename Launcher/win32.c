@@ -600,7 +600,7 @@ static PLATFORM_REAL_PATH(Win32RealPath){
 			int Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, -1, (char*)Data, (int)MIN(Buffer->Size - Buffer->Used, I32_MAX), NULL, NULL);
 
 			if(Len > 0)
-				Result = MakeString(Data, Len);
+				Result = MakeString(Data, Len - 1);
 		}
 	}
 
