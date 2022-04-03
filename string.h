@@ -233,7 +233,7 @@ INLINE u32 Utf8CharSize(u8 c){
 
 INLINE u32 Utf8ToCodePoint(const u8* Char){
 	u32 Size = Utf8CharSize(*Char);
-	u32 Result = 0;
+	u32 Result;
 
 	switch(Size){
 	case 1:
@@ -247,6 +247,9 @@ INLINE u32 Utf8ToCodePoint(const u8* Char){
 		break;
 	case 4:
 		Result = (Char[0] & 0x7) << 18 | (Char[1] & 0x3F) << 12 | (Char[2] & 0x3F) << 6 | (Char[3] & 0x3F);
+		break;
+	default:
+		Result = '?';
 	}
 
 	return Result;
@@ -284,7 +287,7 @@ INLINE u32 Utf8StringLength(struct string Str){
 	u32 Len = 0;
 
 	for(usize i = 0; i < Str.Length; ++i)
-		Len  += Utf8CharSize(Str.Data[i]);
+		Len += Utf8CharSize(Str.Data[i]);
 
 	return Len;
 }

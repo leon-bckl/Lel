@@ -1303,11 +1303,11 @@ int main(int argc, char** argv){
 			else if(ExitRequested)
 				App.State = AppState_ExitRequested;
 
-			AppInterface.Update(&App, &Renderer);
+			AppInterface.UpdateAndRender(&App, &Renderer);
 
 			ExitRequested = ExitForced || App.State != AppState_Running;
 
-			Renderer.Impl.Present(&Renderer);
+			RendererPresent(&Renderer);
 			Renderer.Impl.EndFrame(&Renderer);
 
 			if(App.Input)

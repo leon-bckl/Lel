@@ -90,7 +90,7 @@ static APPLICATION_STARTUP(TestAppStartup){
 	return false;
 }
 
-static APPLICATION_UPDATE(TestAppUpdate){
+static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 	struct test_app* TestApp = App->Data;
 
 	if(App->Input && App->Input->Keys[Key_Escape])
@@ -146,10 +146,10 @@ static APPLICATION_FOCUS_CHANGE(TestAppFocusChange){
 }
 
 EXPORT INITIALIZE_APPLICATION_INTERFACE(InitializeApplicationInterface){
-	Interface->Startup     = TestAppStartup;
-	Interface->Update      = TestAppUpdate;
-	Interface->Shutdown    = TestAppShutdown;
-	Interface->FocusChange = TestAppFocusChange;
+	Interface->Startup         = TestAppStartup;
+	Interface->UpdateAndRender = TestAppUpdateAndRender;
+	Interface->Shutdown        = TestAppShutdown;
+	Interface->FocusChange     = TestAppFocusChange;
 }
 
 #if !defined(STATIC_BUILD)

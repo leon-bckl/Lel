@@ -1048,7 +1048,7 @@ int main(int argc, char** argv){
 			if(ExitRequested)
 				App.State = AppState_ExitRequested;
 
-			AppInterface.Update(&App, &Renderer);
+			AppInterface.UpdateAndRender(&App, &Renderer);
 
 			ExitRequested = App.State != AppState_Running;
 			Interrupted = false;
