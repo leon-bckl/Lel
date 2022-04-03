@@ -46,6 +46,7 @@ rem Check for release or debug build
 
 if /I "%1" == "release" (
 	set CL_FLAGS=%CL_FLAGS% /O2iy /DNDEBUG
+	set LINKER_FLAGS=%LINKER_FLAGS% /DEBUG:FULL
 ) else (
 	set CL_FLAGS=%CL_FLAGS% /Zi /Od /DDEBUG=1
 )
@@ -56,10 +57,9 @@ if "%VSCMD_ARG_TGT_ARCH%" == "x64" (
 
 	rem Create import library for kernel32
 
-	lib "/DEF:%CODE_DIR%\kernel32.def" "/OUT:%BUILD_DIR%\kernel32.lib" /MACHINE:x64
+	if not exist "kernel32.lib" lib "/DEF:%CODE_DIR%\kernel32.def" "/OUT:%BUILD_DIR%\kernel32.lib" /MACHINE:x64
 ) else (
 	set CL_FLAGS=%CL_FLAGS% /MT
-	set LINKER_FLAGS=%LINKER_FLAGS% kernel32.lib
 )
 
 rem Create lock file
@@ -99,7 +99,6 @@ if "%NO_RENDERER%" == "" (
 :cleanup
 
 del /S /Q tmp.lock > NUL 2> NUL
-del /S /Q kernel32.lib > NUL 2> NUL
 del /S /Q *.obj > NUL 2> NUL
 del /S /Q *.ilk > NUL 2> NUL
 del /S /Q *.exp > NUL 2> NUL

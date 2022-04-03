@@ -1,8 +1,11 @@
 #include "memory.h"
 
 #include "platform.h"
+
+#ifndef NO_CRT
 #include <stdarg.h>
 #include <stdio.h>
+#endif
 
 #define CACHE_LINE_SIZE 64
 #define MIN_ALLOCATION_SIZE 128
