@@ -139,7 +139,7 @@ INLINE struct string HeapAllocateString(struct memory_heap* Heap, struct string 
 	struct string Result = {0};
 
 	if(Str.Length > 0){
-		char* Data = AllocateHeapMemory(Heap, Str.Length);
+		u8* Data = AllocateHeapMemory(Heap, Str.Length);
 
 		if(Data){
 			CopyMemory(Data, Str.Data, Str.Length);

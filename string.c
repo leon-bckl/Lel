@@ -24,7 +24,7 @@ struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
 }
 
 struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
-	char* Data = Buffer->Data + Buffer->Used;
+	u8* Data = Buffer->Data + Buffer->Used;
 	usize Length = 0;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
@@ -45,7 +45,7 @@ struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
 }
 
 struct string StringToLower(struct string Str, struct string_buffer* Buffer){
-	char* Data = Buffer->Data + Buffer->Used;
+	u8* Data = Buffer->Data + Buffer->Used;
 	usize Length = 0;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
@@ -156,11 +156,12 @@ u32 HashStringCaseInsensitive(struct string Str){
 
 	return Hash;
 }
-INLINE b8 IsHexDigit(char C){
+
+INLINE b8 IsHexDigit(u8 C){
 	return IsDigit(C) || (C >= 'A' && C <= 'Z') || (C >= 'a' && C <= 'z');
 }
 
-u64 StringToU64Impl(struct string Str, int IsSigned, b8* Error){
+u64 StringToU64Impl(struct string Str, b8 IsSigned, b8* Error){
 	TrimStringLeft(Str);
 
 	if(Str.Length == 0)

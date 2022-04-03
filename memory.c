@@ -254,7 +254,7 @@ void* PushBytesAligned(struct memory_arena* Arena, usize Size, u32 Alignment){
 }
 
 struct string PushString(struct memory_arena* Arena, struct string Str){
-	char* Buffer = PushBytes(Arena, Str.Length);
+	u8* Buffer = PushBytes(Arena, Str.Length);
 	struct string Result;
 
 	if(Buffer){
@@ -274,11 +274,11 @@ struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* F
 	va_list Ap;
 	struct memory_block* Block = GetArenaCurrentBlock(Arena);
 	usize MaxLen = Block->Committed - Block->Used;
-	char* Buffer = (char*)Block->Memory + Block->Used;
+	u8* Buffer = (u8*)Block->Memory + Block->Used;
 	int Len;
 
 	va_start(Ap, Fmt);
-	Len = vsnprintf(Buffer, MaxLen, Fmt, Ap);
+	Len = vsnprintf((char*)Buffer, MaxLen, Fmt, Ap);
 	va_end(Ap);
 
 	ASSERT(Len >= 0);
@@ -289,7 +289,7 @@ struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* F
 		MaxLen = Block->Committed - Block->Used;
 
 		va_start(Ap, Fmt);
-		Len = vsnprintf(Buffer, MaxLen, Fmt, Ap);
+		Len = vsnprintf((char*)Buffer, MaxLen, Fmt, Ap);
 		va_end(Ap);
 
 		ASSERT(Len >= 0);

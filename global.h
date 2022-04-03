@@ -258,16 +258,16 @@ typedef u32 b32;
 // Common Types
 
 struct string{
-	const char* Data;
-	usize       Length;
+	const u8* Data;
+	usize     Length;
 };
 
 #define EXPAND_STRING(str) (int)(str).Length, (str).Data
 
 #ifdef __cplusplus
-	#define STR(str) {str, sizeof(str) / sizeof((str)[0]) - 1}
+	#define STR(str) {reinterpret_cast<const u8*>(str), sizeof(str) / sizeof((str)[0]) - 1}
 #else
-	#define STR(str) (struct string){str, sizeof(str) / sizeof((str)[0]) - 1}
+	#define STR(str) (struct string){(const u8*)str, sizeof(str) / sizeof((str)[0]) - 1}
 #endif
 
 struct vec2{

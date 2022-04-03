@@ -6,7 +6,7 @@
 BEGIN_API
 
 struct string_buffer{
-	char*    Data;
+	u8*   Data;
 	usize Size;
 	usize Used;
 };
@@ -17,7 +17,7 @@ struct string_buffer{
 	#define STR_BUFFER(buf) (struct string_buffer){buf, sizeof(buf), 0}
 #endif
 
-INLINE struct string_buffer MakeStringBuffer(char* Data, usize Size){
+INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
 	struct string_buffer Result;
 
 	Result.Data = Data;
@@ -27,12 +27,12 @@ INLINE struct string_buffer MakeStringBuffer(char* Data, usize Size){
 	return Result;
 }
 
-INLINE b8 IsWhitespace(char c){ return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
-INLINE b8 IsDigit(char c){ return c >= '0' && c <= '9'; }
-INLINE b8 IsAlpha(char c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
-INLINE b8 IsAlphanumeric(char c){ return IsAlpha(c) || IsDigit(c); }
+INLINE b8 IsWhitespace(u8 c){ return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
+INLINE b8 IsDigit(u8 c){ return c >= '0' && c <= '9'; }
+INLINE b8 IsAlpha(u8 c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+INLINE b8 IsAlphanumeric(u8 c){ return IsAlpha(c) || IsDigit(c); }
 
-INLINE struct string MakeString(const char* Data, usize Size){
+INLINE struct string MakeString(const u8* Data, usize Size){
 	struct string Result;
 
 	Result.Data = Data;
@@ -53,7 +53,7 @@ INLINE usize CStringLength(const char* Str){
 INLINE struct string StringFromCString(const char* CStr){
 	struct string Result;
 
-	Result.Data = CStr;
+	Result.Data = (const u8*)CStr;
 	Result.Length = CStringLength(CStr);
 
 	return Result;
@@ -147,7 +147,7 @@ INLINE b8 StringEndsWithCaseInsensitive(struct string Str, struct string End){
  * File path operations
  */
 
-INLINE b8 IsPathSeparator(char C){
+INLINE b8 IsPathSeparator(u8 C){
 #if PLATFORM_WINDOWS
 	return C == '/' || C == '\\';
 #else
@@ -220,7 +220,7 @@ INLINE struct string ConcatenatePaths(struct string P1, struct string P2, struct
  * UTF-8
  */
 
-INLINE u32 Utf8CharSize(char c){
+INLINE u32 Utf8CharSize(u8 c){
 	if((c & 0xF8) == 0xF0)
 		return 4;
 	else if((c & 0xF0) == 0xE0)
@@ -231,7 +231,7 @@ INLINE u32 Utf8CharSize(char c){
 	return 1;
 }
 
-INLINE u32 Utf8ToCodePoint(const char* Char){
+INLINE u32 Utf8ToCodePoint(const u8* Char){
 	u32 Size = Utf8CharSize(*Char);
 	u32 Result = 0;
 
@@ -253,26 +253,26 @@ INLINE u32 Utf8ToCodePoint(const char* Char){
 }
 
 struct utf8_char{
-	char Components[4];
+	u8 Components[4];
 };
 
 INLINE struct utf8_char CodePointToUtf8(u32 CodePoint){
 	struct utf8_char Result;
 
 	if(CodePoint < 0x80){
-		Result.Components[0] = (char)CodePoint;
+		Result.Components[0] = (u8)CodePoint;
 	}else if(CodePoint < 0x800){
-		Result.Components[0] = (char)(0xC0 | ((CodePoint >> 6) & 0x1F));
-		Result.Components[1] = (char)(0x80 | (CodePoint & 0x3F));
+		Result.Components[0] = (u8)(0xC0 | ((CodePoint >> 6) & 0x1F));
+		Result.Components[1] = (u8)(0x80 | (CodePoint & 0x3F));
 	}else if(CodePoint < 0x10000){
-		Result.Components[0] = (char)(0xE0 | ((CodePoint >> 12) & 0xF));
-		Result.Components[1] = (char)(0x80 | ((CodePoint >> 6) & 0x3F));
-		Result.Components[2] = (char)(0x80 | (CodePoint & 0x3F));
+		Result.Components[0] = (u8)(0xE0 | ((CodePoint >> 12) & 0xF));
+		Result.Components[1] = (u8)(0x80 | ((CodePoint >> 6) & 0x3F));
+		Result.Components[2] = (u8)(0x80 | (CodePoint & 0x3F));
 	}else if(CodePoint < 0x200000){
-		Result.Components[0] = (char)(0xF0 | ((CodePoint >> 18) & 0x7));
-		Result.Components[1] = (char)(0x80 | ((CodePoint >> 12) & 0x3F));
-		Result.Components[2] = (char)(0x80 | ((CodePoint >> 6) & 0x3F));
-		Result.Components[3] = (char)(0x80 | (CodePoint & 0x3F));
+		Result.Components[0] = (u8)(0xF0 | ((CodePoint >> 18) & 0x7));
+		Result.Components[1] = (u8)(0x80 | ((CodePoint >> 12) & 0x3F));
+		Result.Components[2] = (u8)(0x80 | ((CodePoint >> 6) & 0x3F));
+		Result.Components[3] = (u8)(0x80 | (CodePoint & 0x3F));
 	}else{
 		Result.Components[0] = '?';
 	}

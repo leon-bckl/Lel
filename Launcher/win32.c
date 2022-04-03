@@ -55,7 +55,7 @@ static b8 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD Buffer
 		return false;
 	}
 
-	int PathLen = MultiByteToWideChar(CP_UTF8, 0, Path.Data, (int)Path.Length, Buffer, BufferSize);
+	int PathLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Path.Data, (int)Path.Length, Buffer, BufferSize);
 
 	if(PathLen){
 		Buffer[PathLen] = L'\0';
@@ -421,7 +421,7 @@ static HWND CreateWindow(struct string Title, u32 Width, u32 Height, b32 Maximiz
 	}
 
 	wchar_t TitleW[256];
-	int TitleLen = MultiByteToWideChar(CP_UTF8, 0, Title.Data, (int)MIN(Title.Length, ARRAY_COUNT(TitleW) - 1), TitleW, ARRAY_COUNT(TitleW));
+	int TitleLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Title.Data, (int)MIN(Title.Length, ARRAY_COUNT(TitleW) - 1), TitleW, ARRAY_COUNT(TitleW));
 
 	TitleW[TitleLen] = L'\0';
 
@@ -542,7 +542,7 @@ static PLATFORM_FIND_FILE(Win32FindFile){
 
 static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	wchar_t TempPath[MAX_PATH_LENGTH];
-	char    PrefixPathBufferData[MAX_PATH_LENGTH / 2];
+	u8      PrefixPathBufferData[MAX_PATH_LENGTH / 2];
 	struct  platform_file_info FileInfo;
 
 	FileInfo.Directory = Directory;
@@ -596,8 +596,8 @@ static PLATFORM_REAL_PATH(Win32RealPath){
 		wchar_t RealPath[MAX_PATH_LENGTH];
 
 		if(GetFullPathNameW(TempPath, ARRAY_COUNT(RealPath), RealPath, NULL)){
-			char* Data = Buffer->Data + Buffer->Used;
-			int Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, -1, Data, (int)MIN(Buffer->Size - Buffer->Used, I32_MAX), NULL, NULL);
+			u8* Data = Buffer->Data + Buffer->Used;
+			int Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, -1, (char*)Data, (int)MIN(Buffer->Size - Buffer->Used, I32_MAX), NULL, NULL);
 
 			if(Len > 0)
 				Result = MakeString(Data, Len);
@@ -738,7 +738,7 @@ static PLATFORM_NANOSECONDS(Win32Nanoseconds){
 
 static PLATFORM_USER_MESSAGE(Win32UserMessage){
 	wchar_t MsgW[1024];
-	int MsgLen = MultiByteToWideChar(CP_UTF8, 0, Msg.Data, (int)Msg.Length, MsgW, ARRAY_COUNT(MsgW) - 1);
+	int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Msg.Data, (int)Msg.Length, MsgW, ARRAY_COUNT(MsgW) - 1);
 
 	const wchar_t* MsgTypeStr[] = {
 		L"Info",
@@ -1121,7 +1121,7 @@ static b8 ReloadModule(struct module_info* Module){
 		if(Win32FindFile(PlatformDirectory_Base, SrcPath, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
 			// NOTE: We don't actually call FreeLibrary(Module->Handle) because there might still be active pointers to strings or functions
 
-			char TempFileNameBufferData[32];
+			u8 TempFileNameBufferData[32];
 			struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
 			struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
 			struct string DstPath = STR("Lel/TmpModules/");
