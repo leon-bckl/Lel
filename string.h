@@ -37,7 +37,7 @@ struct string StringBufferPush(struct string_buffer* Buffer, struct string Str);
  * Misc
  */
 
-INLINE b8 IsWhitespace(u8 c){ return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
+INLINE b8 IsWhitespace(u8 c){ return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'; }
 INLINE b8 IsDigit(u8 c){ return c >= '0' && c <= '9'; }
 INLINE b8 IsAlpha(u8 c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 INLINE b8 IsAlphanumeric(u8 c){ return IsAlpha(c) || IsDigit(c); }
