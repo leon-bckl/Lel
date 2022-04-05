@@ -36,19 +36,20 @@ struct app_startup_info{
 #define APPLICATION_STARTUP(name) b8 CALL name(struct application* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo)
 typedef APPLICATION_STARTUP(application_startup);
 
-#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application* App, struct renderer* Renderer)
-typedef APPLICATION_UPDATE_AND_RENDER(application_update_and_render);
-
 #define APPLICATION_SHUTDOWN(name) void CALL name(struct application* App)
 typedef APPLICATION_SHUTDOWN(application_shutdown);
+
+#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application* App, struct renderer* Renderer)
+typedef APPLICATION_UPDATE_AND_RENDER(application_update_and_render);
 
 #define APPLICATION_FOCUS_CHANGE(name) void CALL name(struct application* App, b8 Focus)
 typedef APPLICATION_FOCUS_CHANGE(application_focus_change);
 
 struct application_interface{
 	application_startup*           Startup;
-	application_update_and_render* UpdateAndRender; // Only called for GUI apps, console apps should do everything in Startup
 	application_shutdown*          Shutdown;
+	// The following functions are only called for GUI apps, console apps should do everything in Startup
+	application_update_and_render* UpdateAndRender;
 	application_focus_change*      FocusChange;
 };
 

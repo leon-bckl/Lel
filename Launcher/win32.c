@@ -38,12 +38,13 @@ USER32_FUNCS
 #endif
 
 struct window_user_data{
-	struct application* App;
-	struct renderer*    Renderer;
-	fullscreen_mode     FullscreenMode;
-	b32                 WasMaximized;
-	RECT                Rect;
-	wchar_t             LowSurrogate;
+	struct application*           App;
+	struct application_interface* AppInterface;
+	struct renderer*              Renderer;
+	fullscreen_mode               FullscreenMode;
+	b32                           WasMaximized;
+	RECT                          Rect;
+	wchar_t                       LowSurrogate;
 };
 
 static b8 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD BufferSize){
@@ -145,6 +146,8 @@ static void SetWindowUserData(HWND Window, struct window_user_data* UserData){
 static struct window_user_data* GetWindowUserData(HWND Window){
 	return (struct window_user_data*)GetWindowLongPtrW(Window, GWLP_USERDATA);
 }
+
+static void UpdateAndRenderApplication(struct application* App, struct application_interface* AppInterface, struct renderer* Renderer, b8 ExitForced);
 
 static WINDOW_PROC(WindowProc){
 	struct window_user_data* WindowData = GetWindowUserData(hWnd);
@@ -331,57 +334,47 @@ static WINDOW_PROC(WindowProc){
 		}
 
 		return 0;
-#if 0
 	case WM_PAINT:
-		{
-			struct window_user_data* WindowData = GetWindowUserData(hWnd);
+		if(WindowData)
+			UpdateAndRenderApplication(WindowData->App, WindowData->AppInterface, WindowData->Renderer, false);
 
-			if(WindowData)
-				UpdateAndRenderApplication(hWnd, WindowData->App, WindowData->Renderer);
-
-			break;
-		}
+		break;
 	case WM_ACTIVATEAPP:
-		{
-			struct window_user_data* WindowData = GetWindowUserData(hWnd);
+		if(WindowData){
+			if(wParam){ // Gained focus
+				WindowData->AppInterface->FocusChange(WindowData->App, true);
 
-			if(WindowData){
-				if(wParam){ // Gained focus
-					WindowData->App->Impl.FocusChange(WindowData->App, true);
+				fullscreen_mode Mode = RendererGetFullscreenMode(WindowData->Renderer);
 
-					fullscreen_mode Mode = WindowData->Renderer->Impl.FullscreenMode(WindowData->Renderer);
-
-					if(Mode != WindowData->FullscreenMode){
-						if(WindowData->WasMaximized){ // Only restore window if it was manually maximized when focus was lost
-							SetWindowPos(hWnd, NULL, WindowData->Rect.left, WindowData->Rect.top, 0, 0, SWP_NOSIZE); // Restore position
-							ShowWindow(hWnd, SW_RESTORE);
-						}
-
-						WindowData->Renderer->Impl.SetFullscreenMode(WindowData->Renderer, WindowData->FullscreenMode);
+				if(Mode != WindowData->FullscreenMode){
+					if(WindowData->WasMaximized){ // Only restore window if it was manually maximized when focus was lost
+						SetWindowPos(hWnd, NULL, WindowData->Rect.left, WindowData->Rect.top, 0, 0, SWP_NOSIZE); // Restore position
+						ShowWindow(hWnd, SW_RESTORE);
 					}
-				}else{ // Lost focus
-					WindowData->App->Impl.FocusChange(WindowData->App, false);
 
-					WindowData->FullscreenMode = WindowData->Renderer->Impl.FullscreenMode(WindowData->Renderer);
+					RendererSetFullscreenMode(WindowData->Renderer, WindowData->FullscreenMode);
+				}
+			}else{ // Lost focus
+				WindowData->AppInterface->FocusChange(WindowData->App, false);
 
-					if(WindowData->FullscreenMode == Fullscreen_Exclusive)
-						WindowData->Renderer->Impl.SetFullscreenMode(WindowData->Renderer, Fullscreen_None);
+				WindowData->FullscreenMode = RendererGetFullscreenMode(WindowData->Renderer);
 
-					// Lost focus while in exclusive fullscreen so maximize the window
-					if(!IsZoomed(hWnd) && WindowData->FullscreenMode == Fullscreen_Exclusive){
-						GetWindowRect(hWnd, &WindowData->Rect);
-						SetWindowPos(hWnd, NULL, 0, 0, 0, 0, SWP_NOSIZE); // Move window to screen corner to reduce visual flicker
-						ShowWindow(hWnd, SW_SHOWMAXIMIZED);
-						WindowData->WasMaximized = true;
-					}else{
-						WindowData->WasMaximized = false;
-					}
+				if(WindowData->FullscreenMode == Fullscreen_Exclusive)
+					RendererSetFullscreenMode(WindowData->Renderer, Fullscreen_None);
+
+				// Lost focus while in exclusive fullscreen so maximize the window
+				if(!IsZoomed(hWnd) && WindowData->FullscreenMode == Fullscreen_Exclusive){
+					GetWindowRect(hWnd, &WindowData->Rect);
+					SetWindowPos(hWnd, NULL, 0, 0, 0, 0, SWP_NOSIZE); // Move window to screen corner to reduce visual flicker
+					ShowWindow(hWnd, SW_SHOWMAXIMIZED);
+					WindowData->WasMaximized = true;
+				}else{
+					WindowData->WasMaximized = false;
 				}
 			}
-
-			return 0;
 		}
-#endif
+
+		return 0;
 	case WM_CLOSE:
 	case WM_DESTROY:
 		PostQuitMessage(0);
@@ -1232,6 +1225,28 @@ static void MakeArgv(int* argc, char*** argv){
 	}
 }
 
+static void UpdateAndRenderApplication(struct application* App, struct application_interface* AppInterface, struct renderer* Renderer, b8 ExitForced){
+	Renderer->Impl.BeginFrame(Renderer);
+
+	if(ExitRequested)
+		App->State = AppState_ExitRequested;
+
+	if(ExitForced)
+		App->State = AppState_ExitForced;
+	else if(ExitRequested)
+		App->State = AppState_ExitRequested;
+
+	AppInterface->UpdateAndRender(App, Renderer);
+
+	ExitRequested = ExitForced || App->State != AppState_Running;
+
+	RendererPresent(Renderer);
+	Renderer->Impl.EndFrame(Renderer);
+
+	if(App->Input)
+		App->Input->CharCount = 0;
+}
+
 #if COMPILER_MSVC
 int STDCALL mainCRTStartup(){
 #elif COMPILER_GCC
@@ -1270,7 +1285,7 @@ int main(int argc, char** argv){
 
 		struct renderer Renderer = {0};
 		struct module_info RenderModule = {.Name = STR("render_opengl.dll")};
-		struct window_user_data WindowData = {.App = &App, .Renderer = &Renderer};
+		struct window_user_data WindowData = {.App = &App, .AppInterface = &AppInterface, .Renderer = &Renderer};
 		HWND MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
 
 		ReloadRenderModule(&RenderModule, &Renderer.Impl);
@@ -1293,25 +1308,7 @@ int main(int argc, char** argv){
 					ExitForced = true;
 			}
 
-			Renderer.Impl.BeginFrame(&Renderer);
-
-			if(ExitRequested)
-				App.State = AppState_ExitRequested;
-
-			if(ExitForced)
-				App.State = AppState_ExitForced;
-			else if(ExitRequested)
-				App.State = AppState_ExitRequested;
-
-			AppInterface.UpdateAndRender(&App, &Renderer);
-
-			ExitRequested = ExitForced || App.State != AppState_Running;
-
-			RendererPresent(&Renderer);
-			Renderer.Impl.EndFrame(&Renderer);
-
-			if(App.Input)
-				App.Input->CharCount = 0;
+			UpdateAndRenderApplication(&App, &AppInterface, &Renderer, ExitForced);
 		}
 
 		Renderer.Impl.Shutdown(&Renderer);

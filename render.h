@@ -177,6 +177,8 @@ struct renderer{
 
 #define RendererPresent(renderer) \
 	(renderer)->Impl.Present(renderer)
+#define RendererGetFullscreenMode(renderer) \
+	(renderer)->Impl.FullscreenMode(renderer)
 #define RendererSetFullscreenMode(renderer, mode) \
 	(renderer)->Impl.SetFullscreenMode((renderer), (mode))
 #define RendererFlushResources(renderer) \
