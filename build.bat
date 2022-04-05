@@ -36,6 +36,9 @@ if not %ERRORLEVEL% == 0 (
 	goto cleanup
 )
 
+del /S /Q %BUILD_DIR%\*.pdb > NUL 2> NUL
+del /S /Q %MODULE_DIR%\*.pdb > NUL 2> NUL
+
 rem Set common compiler flags
 
 set CL_FLAGS=/nologo /W4 /TC
@@ -46,9 +49,9 @@ rem Check for release or debug build
 
 if /I "%1" == "release" (
 	set CL_FLAGS=%CL_FLAGS% /O2iy /DNDEBUG
-	set LINKER_FLAGS=%LINKER_FLAGS% /DEBUG:FULL
 ) else (
 	set CL_FLAGS=%CL_FLAGS% /Zi /Od /DDEBUG=1
+	set LINKER_FLAGS=%LINKER_FLAGS% /DEBUG:FULL
 )
 
 if "%VSCMD_ARG_TGT_ARCH%" == "x64" (
@@ -79,21 +82,21 @@ rem ==================================================================Modules===
 if "%NO_TEST_APP%" == "" (
 	echo Building app.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\app.dll"  "%CODE_DIR%\TestApp\testApp.c" /link /DLL %LINKER_FLAGS%
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\app.dll"  "%CODE_DIR%\TestApp\testApp.c" /link /DLL %LINKER_FLAGS% /PDB:%MODULE_DIR%\app_%RANDOM%.pdb
 )
 
 if "%NO_RENDERER%" == "" (
 	echo Building LelGfx.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_lelgfx.dll" "%CODE_DIR%\LelGfx\win32.c" /link /DLL %LINKER_FLAGS%
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_lelgfx.dll" "%CODE_DIR%\LelGfx\win32.c" /link /DLL %LINKER_FLAGS% /PDB:%MODULE_DIR%\render_lelgfx_%RANDOM%.pdb
 
 	echo Building render_d3d11.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_d3d11.dll" "%CODE_DIR%\D3D11\d3d11Renderer.c" /link /DLL %LINKER_FLAGS% kernel32.lib
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_d3d11.dll" "%CODE_DIR%\D3D11\d3d11Renderer.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:%MODULE_DIR%\render_d3d11_%RANDOM%.pdb
 
 	echo Building render_opengl.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_opengl.dll" "%CODE_DIR%\OpenGL\openglRenderer.c" /link /DLL %LINKER_FLAGS% kernel32.lib
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_opengl.dll" "%CODE_DIR%\OpenGL\openglRenderer.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:%MODULE_DIR%\render_opengl_%RANDOM%.pdb
 )
 
 :cleanup
