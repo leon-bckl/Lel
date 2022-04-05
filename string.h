@@ -5,6 +5,10 @@
 
 BEGIN_API
 
+/*
+ * String buffer
+ */
+
 struct string_buffer{
 	u8*   Data;
 	usize Size;
@@ -27,10 +31,20 @@ INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
 	return Result;
 }
 
+struct string StringBufferPush(struct string_buffer* Buffer, struct string Str);
+
+/*
+ * Misc
+ */
+
 INLINE b8 IsWhitespace(u8 c){ return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 INLINE b8 IsDigit(u8 c){ return c >= '0' && c <= '9'; }
 INLINE b8 IsAlpha(u8 c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 INLINE b8 IsAlphanumeric(u8 c){ return IsAlpha(c) || IsDigit(c); }
+
+/*
+ * String
+ */
 
 INLINE struct string MakeString(const u8* Data, usize Size){
 	struct string Result;
@@ -95,7 +109,6 @@ INLINE struct string TrimString(struct string Str){
 	return Str;
 }
 
-struct string StringBufferPush(struct string_buffer* Buffer, struct string Str);
 struct string StringToUpper(struct string Str, struct string_buffer* Buffer);
 struct string StringToLower(struct string Str, struct string_buffer* Buffer);
 struct string ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer);
@@ -217,6 +230,15 @@ INLINE struct string ConcatenatePaths(struct string P1, struct string P2, struct
 }
 
 /*
+ * Conversion
+ */
+
+i64           StringToI64(struct string Str, b8* Error);
+u64           StringToU64(struct string Str, b8* Error);
+struct string I64ToString(i64 Number, struct string_buffer* Buffer);
+struct string U64ToString(u64 Number, struct string_buffer* Buffer);
+
+/*
  * UTF-8
  */
 
@@ -291,15 +313,6 @@ INLINE u32 Utf8StringLength(struct string Str){
 
 	return Len;
 }
-
-/*
- * String to int
- */
-
-i64           StringToI64(struct string Str, b8* Error);
-u64           StringToU64(struct string Str, b8* Error);
-struct string I64ToString(i64 Number, struct string_buffer* Buffer);
-struct string U64ToString(u64 Number, struct string_buffer* Buffer);
 
 END_API
 

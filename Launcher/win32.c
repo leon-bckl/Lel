@@ -598,10 +598,10 @@ static PLATFORM_REAL_PATH(Win32RealPath){
 
 		if(GetFullPathNameW(TempPath, ARRAY_COUNT(RealPath), RealPath, NULL)){
 			u8* Data = Buffer->Data + Buffer->Used;
-			int Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, -1, (char*)Data, (int)MIN(Buffer->Size - Buffer->Used, I32_MAX), NULL, NULL);
+			int Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, (int)WideStringLength(RealPath), (char*)Data, (int)MIN(Buffer->Size - Buffer->Used, I32_MAX), NULL, NULL);
 
 			if(Len > 0)
-				Result = MakeString(Data, Len - 1);
+				Result = MakeString(Data, Len);
 		}
 	}
 
