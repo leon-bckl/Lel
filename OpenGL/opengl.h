@@ -182,9 +182,12 @@ typedef iptr GLsizeiptr;
 #define GL_RENDERBUFFER                              0x8D41
 #define GL_RGB565                                    0x8D62
 #define GL_GEOMETRY_SHADER                           0x8DD9
+#define GL_TESS_EVALUATION_SHADER                    0x8E87
+#define GL_TESS_CONTROL_SHADER                       0x8E88
 #define GL_DEBUG_SEVERITY_HIGH                       0x9146
 #define GL_DEBUG_SEVERITY_MEDIUM                     0x9147
 #define GL_DEBUG_SEVERITY_LOW                        0x9148
+#define GL_COMPUTE_SHADER                            0x91B9
 #define GL_DEBUG_OUTPUT                              0x92E0
 #define GL_NEGATIVE_ONE_TO_ONE                       0x935E
 #define GL_ZERO_TO_ONE                               0x935F
@@ -208,6 +211,14 @@ typedef iptr GLsizeiptr;
 #define GL_MAP_FLUSH_EXPLICIT_BIT                    0x0010
 #define GL_MAP_UNSYNCHRONIZED_BIT                    0x0020
 #define GL_DYNAMIC_STORAGE_BIT                       0x0100
+
+#define GL_VERTEX_SHADER_BIT                         0x00000001
+#define GL_FRAGMENT_SHADER_BIT                       0x00000002
+#define GL_GEOMETRY_SHADER_BIT                       0x00000004
+#define GL_TESS_CONTROL_SHADER_BIT                   0x00000008
+#define GL_TESS_EVALUATION_SHADER_BIT                0x00000010
+#define GL_COMPUTE_SHADER_BIT                        0x00000020
+#define GL_ALL_SHADER_BITS                           0xFFFFFFFF
 
 #define OPENGL_MESSAGE_CALLBACK(name) \
 	void OPENGL_CALL name(GLenum Source, GLenum Type, GLuint Id, GLenum Severity, GLsizei Length, const GLchar* Message, const void* UserParam)
@@ -320,6 +331,7 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 	GL_FUNC(GetShaderiv, void, (GLuint Shader, GLenum Name, GLint* Param)) \
 	GL_FUNC(GetShaderInfoLog, void, (GLuint Shader, GLsizei BufferSize, GLsizei* Length, GLchar* InfoLog)) \
 	GL_FUNC(CreateProgram, GLuint, (void)) \
+	GL_FUNC(CreateShaderProgramv, GLuint, (GLenum Type, GLsizei Count, const char** Strings)) \
 	GL_FUNC(DeleteProgram, void, (GLuint Program)) \
 	GL_FUNC(ProgramUniform4fv, void, (GLuint Program, GLint Location, GLsizei Count, const GLfloat* Value)) \
 	GL_FUNC(UseProgram, void, (GLuint Program)) \
@@ -328,6 +340,10 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 	GL_FUNC(LinkProgram, void, (GLuint Program)) \
 	GL_FUNC(GetProgramiv, void, (GLuint Program, GLenum Name, GLint* Param)) \
 	GL_FUNC(GetProgramInfoLog, void, (GLuint Program, GLsizei BufferSize, GLsizei* Length, GLchar* InfoLog)) \
+	GL_FUNC(GenProgramPipelines, void, (GLsizei N, GLuint* Pipelines)) \
+	GL_FUNC(DeleteProgramPipelines, void, (GLsizei N, GLuint* Pipelines)) \
+	GL_FUNC(BindProgramPipeline, void, (GLuint Pipeline)) \
+	GL_FUNC(UseProgramStages, void, (GLuint Pipeline, GLbitfield Stages, GLuint Program)) \
 	GL_FUNC(DrawArraysInstanced, void, (GLenum Mode, GLint First, GLsizei Count, GLsizei PrimCount)) \
 	GL_FUNC(DrawElementsInstanced, void, (GLenum Mode, GLsizei Count, GLenum Type, const void* Indices, GLsizei PrimCount)) \
 	GL_FUNC(DrawRangeElements, void, (GLenum Mode, GLuint Start, GLuint End, GLsizei Count, GLenum Type, const void* Indices)) \
