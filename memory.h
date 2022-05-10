@@ -60,9 +60,9 @@ void KeepTemporaryMemory(struct temporary_memory* TempMem);
 // Heap Allocator
 
 enum{
-	Heap_NoShrink      = 0x1, // Realloc will not shrink allocations
-	Heap_DynamicExpand = 0x2, // A new block is allocated if the current one is exhausted
-	Heap_ForceZeroed   = 0x4  // Newly allocated memory is guaranteed to be zeroed
+	Heap_NoShrink      = BIT(0), // Realloc will not shrink allocations
+	Heap_DynamicExpand = BIT(1), // A new block is allocated if the current one is exhausted
+	Heap_ForceZeroed   = BIT(2)  // Newly allocated memory is guaranteed to be zeroed
 };
 
 struct memory_heap{

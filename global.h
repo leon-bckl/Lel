@@ -323,6 +323,8 @@ typedef void(CDECL*void_func)(void);
 	#endif
 #endif
 
+#define BIT(x) (1 << x)
+
 #define KILOBYTES(x) ((x) * 1024ULL)
 #define MEGABYTES(x) (KILOBYTES(x) * 1024ULL)
 #define GIGABYTES(x) (MEGABYTES(x) * 1024ULL)
