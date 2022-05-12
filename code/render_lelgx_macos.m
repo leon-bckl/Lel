@@ -1,4 +1,4 @@
-#include "lelgfx.h"
+#include "render_lelgfx.h"
 
 LELGFX_PLATFORM_INITIALIZE{
 	ASSERT(PlatformWindow);
@@ -57,4 +57,4 @@ LELGFX_PLATFORM_PRESENT{
 	CGImageRelease(Image);
 }
 
-#include "lelgfx.c"
+#include "render_lelgfx.c"

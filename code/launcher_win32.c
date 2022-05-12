@@ -1,10 +1,10 @@
-#include "../input.h"
-#include "../win32.h"
-#include "../render.h"
-#include "../memory.h"
-#include "../string.h"
-#include "../platform.h"
-#include "../application.h"
+#include "input.h"
+#include "win32.h"
+#include "render.h"
+#include "memory.h"
+#include "string.h"
+#include "platform.h"
+#include "application.h"
 
 // Globals
 
@@ -1196,7 +1196,7 @@ static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
 // Entry point
 
 #ifdef NO_CRT
-#include "../crt.c"
+#include "crt.c"
 
 static void MakeArgv(int* argc, char*** argv){
 	HMODULE Shell32 = LoadLibraryW(L"Shell32.dll");
@@ -1323,10 +1323,10 @@ int main(int argc, char** argv){
 }
 
 #ifdef STATIC_BUILD
-#include "../build.c"
+#include "build.c"
 #else
-#include "../platform.c"
-#include "../string.c"
+#include "platform.c"
+#include "string.c"
 #endif
 
 // Force use of dedicated gpu

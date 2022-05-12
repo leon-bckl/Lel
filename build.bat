@@ -2,7 +2,8 @@
 
 PUSHD %CD%
 
-set CODE_DIR=%~dp0
+set LEL_DIR=%~dp0
+set CODE_DIR=%LEL_DIR%\code
 
 rem Detect compiler
 
@@ -60,7 +61,7 @@ if "%VSCMD_ARG_TGT_ARCH%" == "x64" (
 
 	rem Create import library for kernel32
 
-	if not exist "kernel32.lib" lib "/DEF:%CODE_DIR%\kernel32.def" "/OUT:%BUILD_DIR%\kernel32.lib" /MACHINE:x64
+	if not exist "kernel32.lib" lib "/DEF:%LEL_DIR%\misc\kernel32.def" "/OUT:%BUILD_DIR%\kernel32.lib" /MACHINE:x64
 ) else (
 	set CL_FLAGS=%CL_FLAGS% /MT
 )
@@ -73,30 +74,30 @@ rem ==================================================================Launcher==
 
 echo Building %APP_NAME%.exe
 
-rc %RC_FLAGS% /fo "%BUILD_DIR%\Launcher.res.obj" "%CODE_DIR%\Launcher\Res\Launcher.rc"
+rc %RC_FLAGS% /fo "%BUILD_DIR%\Launcher.res.obj" "%LEL_DIR%\misc\launcher_res\launcher.rc"
 
-cl %CL_FLAGS% /Fe:%APP_NAME%.exe "%CODE_DIR%\Launcher\win32.c" /link %LINKER_FLAGS% Launcher.res.obj kernel32.lib
+cl %CL_FLAGS% /Fe:%APP_NAME%.exe "%CODE_DIR%\launcher_win32.c" /link %LINKER_FLAGS% Launcher.res.obj kernel32.lib
 
 rem ==================================================================Modules==================================================================
 
 if "%NO_TEST_APP%" == "" (
 	echo Building app.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\app.dll"  "%CODE_DIR%\TestApp\testApp.c" /link /DLL %LINKER_FLAGS% /PDB:%MODULE_DIR%\app_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\app.dll"  "%CODE_DIR%\app_test.c" /link /DLL %LINKER_FLAGS% /PDB:%MODULE_DIR%\app_%RANDOM%.pdb
 )
 
 if "%NO_RENDERER%" == "" (
 	echo Building LelGfx.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_lelgfx.dll" "%CODE_DIR%\LelGfx\win32.c" /link /DLL %LINKER_FLAGS% /PDB:%MODULE_DIR%\render_lelgfx_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_lelgfx.dll" "%CODE_DIR%\render_lelgfx_win32.c" /link /DLL %LINKER_FLAGS% /PDB:%MODULE_DIR%\render_lelgfx_%RANDOM%.pdb
 
 	echo Building render_d3d11.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_d3d11.dll" "%CODE_DIR%\D3D11\d3d11Renderer.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:%MODULE_DIR%\render_d3d11_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_d3d11.dll" "%CODE_DIR%\render_d3d11.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:%MODULE_DIR%\render_d3d11_%RANDOM%.pdb
 
 	echo Building render_opengl.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_opengl.dll" "%CODE_DIR%\OpenGL\openglRenderer.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:%MODULE_DIR%\render_opengl_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_opengl.dll" "%CODE_DIR%\render_opengl.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:%MODULE_DIR%\render_opengl_%RANDOM%.pdb
 )
 
 :cleanup

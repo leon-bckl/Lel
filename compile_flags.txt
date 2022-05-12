@@ -1,8 +1,0 @@
--Icode
--DSTATIC_BUILD=1
--DDEBUG=1
--fobjc-arc
--Wall
--Wextra
--Wpedandic
--Wno-unused-function

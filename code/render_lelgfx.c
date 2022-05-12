@@ -1,4 +1,4 @@
-#include "lelgfx.h"
+#include "render_lelgfx.h"
 
 #define RESOURCE_MEMORY MEGABYTES(256) // TODO: Make this configurable
 
@@ -493,8 +493,8 @@ EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
 }
 
 #ifndef STATIC_BUILD
-#include "../memory.c"
+#include "memory.c"
 #ifdef NO_CRT
-#include "../crt.c"
+#include "crt.c"
 #endif
 #endif

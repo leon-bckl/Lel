@@ -1,8 +1,8 @@
-#include "../application.h"
-#include "../platform.h"
-#include "../memory.h"
-#include "../render.h"
-#include "../input.h"
+#include "application.h"
+#include "platform.h"
+#include "memory.h"
+#include "render.h"
+#include "input.h"
 
 static VERTEX_BUFFER_GET_DATA(GetTestVertexData){
 	CopyMemory(Dest, Buffer->Data, Buffer->Size);
@@ -154,7 +154,7 @@ EXPORT INITIALIZE_APPLICATION_INTERFACE(InitializeApplicationInterface){
 
 #if !defined(STATIC_BUILD)
 #ifdef NO_CRT
-#include "../crt.c"
+#include "crt.c"
 #endif
 #endif
 

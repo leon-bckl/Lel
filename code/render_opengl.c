@@ -1,7 +1,7 @@
-#include "../platform.h"
-#include "../memory.h"
-#include "../render.h"
-#include "opengl.h"
+#include "platform.h"
+#include "memory.h"
+#include "render.h"
+#include "render_opengl.h"
 
 struct ALIGN_TYPE(8) opengl_handle{
 	u32 Id;
@@ -727,6 +727,6 @@ EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
 
 #ifndef STATIC_BUILD
 #ifdef NO_CRT
-#include "../crt.c"
+#include "crt.c"
 #endif
 #endif

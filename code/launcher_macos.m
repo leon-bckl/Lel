@@ -1,9 +1,9 @@
-#import "../input.h"
-#import "../memory.h"
-#import "../render.h"
-#import "../string.h"
-#import "../platform.h"
-#import "../application.h"
+#import "input.h"
+#import "memory.h"
+#import "render.h"
+#import "string.h"
+#import "platform.h"
+#import "application.h"
 
 #import <time.h>
 #import <dlfcn.h>
@@ -1070,8 +1070,8 @@ int main(int argc, char** argv){
 }
 
 #ifdef STATIC_BUILD
-#include "../build.c"
+#include "build.c"
 #else
-#include "../string.c"
-#include "../platform.c"
+#include "string.c"
+#include "platform.c"
 #endif
