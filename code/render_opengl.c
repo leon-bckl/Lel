@@ -1,6 +1,6 @@
-#include "platform.h"
-#include "memory.h"
-#include "render.h"
+#include "lel/platform.h"
+#include "lel/memory.h"
+#include "lel/render.h"
 #include "render_opengl.h"
 
 struct ALIGN_TYPE(8) opengl_handle{
@@ -727,6 +727,6 @@ EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
 
 #ifndef STATIC_BUILD
 #ifdef NO_CRT
-#include "crt.c"
+#include "lel/crt.c"
 #endif
 #endif

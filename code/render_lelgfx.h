@@ -1,9 +1,9 @@
 #ifndef LEL_GFX_INCLUDED
 #define LEL_GFX_INCLUDED
 
-#include "platform.h"
-#include "memory.h"
-#include "render.h"
+#include "lel/platform.h"
+#include "lel/memory.h"
+#include "lel/render.h"
 
 #if PLATFORM_MACOS
 	#ifdef __OBJC__
@@ -14,7 +14,7 @@
 
 	typedef NSWindow* lelgfx_platform_window;
 #elif PLATFORM_WINDOWS
-	#include "win32.h"
+	#include "lel/win32.h"
 	typedef HWND lelgfx_platform_window;
 #else
 	#error "Unsupported platform"

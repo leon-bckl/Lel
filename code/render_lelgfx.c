@@ -493,8 +493,8 @@ EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
 }
 
 #ifndef STATIC_BUILD
-#include "memory.c"
+#include "lel/memory.c"
 #ifdef NO_CRT
-#include "crt.c"
+#include "lel/crt.c"
 #endif
 #endif

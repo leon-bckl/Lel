@@ -1,7 +1,7 @@
-#include "platform.h"
-#include "memory.h"
-#include "render.h"
-#include "string.h"
+#include "lel/platform.h"
+#include "lel/memory.h"
+#include "lel/render.h"
+#include "lel/string.h"
 
 BEGIN_IGNORE_WARNINGS
 #define COBJMACROS
@@ -1238,11 +1238,11 @@ static void HandleD3D11DeviceLost(struct renderer* Renderer){
 }
 
 #ifndef STATIC_BUILD
-#include "memory.c"
-#include "string.c"
+#include "lel/memory.c"
+#include "lel/string.c"
 #ifdef NO_CRT
 #define USER_DLLMAIN
-#include "crt.c"
+#include "lel/crt.c"
 #endif
 
 #endif
