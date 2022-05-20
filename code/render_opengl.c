@@ -1,7 +1,7 @@
 #include "lel/platform.h"
 #include "lel/memory.h"
 #include "lel/render.h"
-#include "render_opengl.h"
+#include "lel/opengl.h"
 
 struct ALIGN_TYPE(8) opengl_handle{
 	u32 Id;
