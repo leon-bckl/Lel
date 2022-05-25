@@ -57,6 +57,7 @@
 
 #define ARCH_X86    0
 #define ARCH_X86_64 0
+#define ARCH_ARM64 0
 
 #if defined(_M_IX86) || defined(__i386__)
 	#undef ARCH_X86
@@ -66,6 +67,11 @@
 #elif defined(_M_X64) || defined(__amd64__)
 	#undef ARCH_X86_64
 	#define ARCH_X86_64 1
+	#define POINTER_SIZE 8
+	#define MAX_ALIGN 16
+#elif defined(__aarch64__)
+	#undef ARCH_ARM64
+	#define ARCH_ARM64 1
 	#define POINTER_SIZE 8
 	#define MAX_ALIGN 16
 #else

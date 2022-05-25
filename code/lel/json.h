@@ -3,7 +3,7 @@
 
 #include "global.h"
 
-#include "indexHash.h"
+#include "indexhash.h"
 
 BEGIN_API
 

@@ -198,7 +198,7 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 	if(!Dir)
 		return;
 
-	FileInfo.Prefix = MakeString(TempPath + PrefixOffset, DirPathLen - PrefixOffset - PathWithoutFileName(Pattern).Length);
+	FileInfo.Prefix = MakeString((u8*)TempPath + PrefixOffset, DirPathLen - PrefixOffset - PathWithoutFileName(Pattern).Length);
 
 	for(struct dirent* Entry = readdir(Dir); Entry; Entry = readdir(Dir)){
 		if((Entry->d_name[0] == '.' && Entry->d_name[1] == '\0') || (Entry->d_name[0] == '.' && Entry->d_name[1] == '.' && Entry->d_name[2] == '\0'))
@@ -621,7 +621,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 				if(Input->CharCount + CharSize >= ARRAY_COUNT(Input->Chars))
 					break;
 
-				u32 CodePoint = CodePointFromUtf8(Chars);
+				u32 CodePoint = Utf8ToCodePoint((u8*)Chars);
 
 				if(CodePoint < 0xF700 || CodePoint > 0xF8FF){ // Ignore code points reserved for function keys
 					for(u32 i = 0; i < CharSize; ++i)
@@ -891,7 +891,7 @@ struct module_info{
 static b8 ReloadModule(struct module_info* Module){
 	@autoreleasepool{
 		b8 Result = false;
-		char ModulePathBufferData[MAX_PATH_LENGTH];
+		u8 ModulePathBufferData[MAX_PATH_LENGTH];
 		struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
 		struct platform_file_info FileInfo;
 		struct string ModulePath = ConcatenatePaths(C_STR([[[NSBundle mainBundle] builtInPlugInsPath] UTF8String]), STR("Modules"), &ModulePathBuffer);
@@ -900,7 +900,7 @@ static b8 ReloadModule(struct module_info* Module){
 
 		if(MacOSFindFile(PlatformDirectory_None, ModulePath, &FileInfo)){
 			if(Module->LastModified != FileInfo.LastModified || !Module->Handle){
-				char TempFileNameBufferData[64];
+				u8 TempFileNameBufferData[64];
 				struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
 				struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), &TempFileNameBuffer);
 				struct string TempFileName = ConcatenateStrings(TempFileNameBase, STR(".so"), &TempFileNameBuffer);
