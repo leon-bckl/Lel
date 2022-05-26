@@ -22,12 +22,12 @@ ENUM(platform_directory, u32){
 };
 
 struct platform_file_info{
-	platform_directory Directory;
-	b32                IsDirectory;
-	struct string      Prefix;
-	struct string      Name;
-	u64                Size;
-	u64                LastModified; // We don't care about the meaning of the value here, just that it changes when the file is modified
+	enum_platform_directory Directory;
+	b32                     IsDirectory;
+	struct string           Prefix;
+	struct string           Name;
+	u64                     Size;
+	u64                     LastModified; // We don't care about the meaning of the value here, just that it changes when the file is modified
 };
 
 #define PLATFORM_RESERVE_MEMORY(name) void* CALL name(usize Size)
@@ -42,16 +42,16 @@ typedef PLATFORM_DECOMMIT_MEMORY(platform_decommit_memory);
 #define PLATFORM_FREE_MEMORY(name) void CALL name(void* Ptr, usize Size)
 typedef PLATFORM_FREE_MEMORY(platform_free_memory);
 
-#define PLATFORM_CREATE_DIRECTORY(name) b8 CALL name(platform_directory Parent, struct string RelativePath)
+#define PLATFORM_CREATE_DIRECTORY(name) b8 CALL name(enum_platform_directory Parent, struct string RelativePath)
 typedef PLATFORM_CREATE_DIRECTORY(platform_create_directory);
 
-#define PLATFORM_FIND_FILE(name) b8 CALL name(platform_directory Directory, struct string RelativePath, struct platform_file_info* Out)
+#define PLATFORM_FIND_FILE(name) b8 CALL name(enum_platform_directory Directory, struct string RelativePath, struct platform_file_info* Out)
 typedef PLATFORM_FIND_FILE(platform_find_file);
 
 #define PLATFORM_FILE_INFO_CALLBACK(name) b8 CALL name(struct platform_file_info* FileInfo, void* UserData)
 typedef PLATFORM_FILE_INFO_CALLBACK(platform_file_info_callback);
 
-#define PLATFORM_FIND_MATCHING_FILES(name) void CALL name(platform_directory Directory, struct string Prefix, struct string Pattern, platform_file_info_callback Callback, void* UserData)
+#define PLATFORM_FIND_MATCHING_FILES(name) void CALL name(enum_platform_directory Directory, struct string Prefix, struct string Pattern, platform_file_info_callback Callback, void* UserData)
 typedef PLATFORM_FIND_MATCHING_FILES(platform_find_matching_files);
 
 #define PLATFORM_REAL_PATH(name) struct string CALL name(struct platform_file_info* FileInfo, struct string_buffer* Buffer)
@@ -68,7 +68,7 @@ struct platform_file{
 	b32   IsValid; // Needed since NULL might be a valid value for the handle
 };
 
-#define PLATFORM_OPEN_FILE(name) b8 CALL name(struct platform_file_info* Info, platform_file_open_mode Mode, struct platform_file* Out) // Must set size of file info when mode == Read
+#define PLATFORM_OPEN_FILE(name) b8 CALL name(struct platform_file_info* Info, enum_platform_file_open_mode Mode, struct platform_file* Out) // Must set size of file info when mode == Read
 typedef PLATFORM_OPEN_FILE(platform_open_file);
 
 #define PLATFORM_CLOSE_FILE(name) void CALL name(struct platform_file* File)
@@ -86,7 +86,7 @@ typedef PLATFORM_FILE_POS(platform_file_pos);
 #define PLATFORM_SET_FILE_POS(name) b8 CALL name(struct platform_file* File, u64 Pos)
 typedef PLATFORM_SET_FILE_POS(platform_set_file_pos);
 
-#define PLATFORM_COPY_FILE(name) b8 CALL name(struct platform_file_info* Info, platform_directory DestDir, struct string DestPrefix, struct string DestName)
+#define PLATFORM_COPY_FILE(name) b8 CALL name(struct platform_file_info* Info, enum_platform_directory DestDir, struct string DestPrefix, struct string DestName)
 typedef PLATFORM_COPY_FILE(platform_copy_file);
 
 #define PLATFORM_DELETE_FILE(name) b8 CALL name(struct platform_file_info* Info)
@@ -102,7 +102,7 @@ ENUM(platform_user_message_type, u32){
 	PlatformUserMessage_FatalError // Platform layer should terminate the application if it receives a message of this type
 };
 
-#define PLATFORM_USER_MESSAGE(name) void CALL name(platform_user_message_type Type, struct string Msg)
+#define PLATFORM_USER_MESSAGE(name) void CALL name(enum_platform_user_message_type Type, struct string Msg)
 typedef PLATFORM_USER_MESSAGE(platform_user_message);
 
 #define PLATFORM_SLEEP(name) void CALL name(u32 Milliseconds)
@@ -133,7 +133,7 @@ struct platform_interface{
 
 b8   PlatformIsAbsolutePath(struct string Path);
 b8   PlatformPathIsAccessible(struct platform_file_info* FileInfo);
-void PlatformInitFileInfo(struct platform_file_info* FileInfo, platform_directory Directory, struct string RelativePath);
+void PlatformInitFileInfo(struct platform_file_info* FileInfo, enum_platform_directory Directory, struct string RelativePath);
 
 END_API
 

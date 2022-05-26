@@ -41,11 +41,11 @@ struct lelgfx_input_layout{
 };
 
 struct lelgfx_index_buffer{
-	struct lelgfx_handle Handle;
-	u32                  Revision;
-	u32                  IndexCount;
-	index_buffer_type    IndexType;
-	void*                Indices;
+	struct lelgfx_handle   Handle;
+	u32                    Revision;
+	u32                    IndexCount;
+	enum_index_buffer_type IndexType;
+	void*                  Indices;
 };
 
 struct lelgfx_vertex_buffer{

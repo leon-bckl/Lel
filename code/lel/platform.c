@@ -72,7 +72,7 @@ b8 PlatformPathIsAccessible(struct platform_file_info* FileInfo){
 	return PrefixLevel + NameLevel >= 0;
 }
 
-void PlatformInitFileInfo(struct platform_file_info* FileInfo, platform_directory Directory, struct string RelativePath){
+void PlatformInitFileInfo(struct platform_file_info* FileInfo, enum_platform_directory Directory, struct string RelativePath){
 	FileInfo->Directory = Directory;
 	FileInfo->Prefix = PathWithoutFileName(RelativePath);
 	FileInfo->Name = FileNameFromPath(RelativePath);

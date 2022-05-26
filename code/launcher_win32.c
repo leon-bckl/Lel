@@ -17,7 +17,7 @@ static wchar_t                   TempDirectory[MAX_PATH];
 static wchar_t                   CurrDirectory[MAX_PATH];
 
 static HKL                       USKeyboardLayout;
-static keyboard_key              KeysByKeyCode[256]; // Mapping between windows key codes and keyboard_key
+static enum_keyboard_key         KeysByKeyCode[256]; // Mapping between windows key codes and enum_keyboard_key
 
 static u64                       TimerFrequency;
 
@@ -84,7 +84,7 @@ static usize WideStringLength(const wchar_t* Str){
 	return Result;
 }
 
-static b8 AssemblePath(platform_directory Directory, struct string Prefix, struct string FileName, wchar_t* Buffer, DWORD BufferSize){
+static b8 AssemblePath(enum_platform_directory Directory, struct string Prefix, struct string FileName, wchar_t* Buffer, DWORD BufferSize){
 	const wchar_t* BasePath = NULL;
 
 	switch(Directory){

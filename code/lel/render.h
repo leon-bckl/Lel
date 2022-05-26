@@ -31,13 +31,13 @@ struct index_buffer;
 typedef INDEX_BUFFER_GET_DATA(index_buffer_get_data);
 
 struct index_buffer{
-	render_handle          Handle;
-	render_storage_hint    Storage;
-	u32                    Revision;
-	void*                  Data;
-	index_buffer_type      Type;
-	usize                  Size;
-	index_buffer_get_data* GetData;
+	render_handle            Handle;
+	enum_render_storage_hint Storage;
+	u32                      Revision;
+	void*                    Data;
+	enum_index_buffer_type   Type;
+	usize                    Size;
+	index_buffer_get_data*   GetData;
 };
 
 // Vertex buffer
@@ -65,19 +65,19 @@ struct vertex_buffer;
 typedef VERTEX_BUFFER_GET_DATA(vertex_buffer_get_data);
 
 struct vertex_buffer{
-	render_handle           Handle;
-	render_storage_hint     Storage;
-	u32                     Revision;
-	u32                     Stride;
-	usize                   Size;
-	void*                   Data;
-	vertex_buffer_get_data* GetData;
+	render_handle            Handle;
+	enum_render_storage_hint Storage;
+	u32                      Revision;
+	u32                      Stride;
+	usize                    Size;
+	void*                    Data;
+	vertex_buffer_get_data*  GetData;
 };
 
 struct vertex_component{
-	vertex_component_type Type;
-	u32                   Offset;
-	u32                   BufferIndex;
+	enum_vertex_component_type Type;
+	u32                        Offset;
+	u32                        BufferIndex;
 };
 
 struct vertex_buffer_desc{
@@ -115,10 +115,10 @@ ENUM(fullscreen_mode, u32){
 	Fullscreen_Exclusive
 };
 
-#define RENDERER_GET_FULLSCREEN_MODE(name) fullscreen_mode CALL name(struct renderer* Renderer)
+#define RENDERER_GET_FULLSCREEN_MODE(name) enum_fullscreen_mode CALL name(struct renderer* Renderer)
 typedef RENDERER_GET_FULLSCREEN_MODE(renderer_get_fullscreen_mode);
 
-#define RENDERER_SET_FULLSCREEN_MODE(name) void CALL name(struct renderer* Renderer, fullscreen_mode Mode)
+#define RENDERER_SET_FULLSCREEN_MODE(name) void CALL name(struct renderer* Renderer, enum_fullscreen_mode Mode)
 typedef RENDERER_SET_FULLSCREEN_MODE(renderer_set_fullscreen_mode);
 
 #define RENDERER_RESOLUTION(name) void CALL name(struct renderer* Renderer, u32* Width, u32* Height)
@@ -144,10 +144,10 @@ ENUM(render_primitive, u32){
 	Render_TriangleStrip
 };
 
-#define RENDERER_DRAW(name) void CALL name(struct renderer* Renderer, render_primitive Primitive, u32 VertexCount)
+#define RENDERER_DRAW(name) void CALL name(struct renderer* Renderer, enum_render_primitive Primitive, u32 VertexCount)
 typedef RENDERER_DRAW(renderer_draw);
 
-#define RENDERER_DRAW_INDEXED(name) void CALL name(struct renderer* Renderer, render_primitive Primitive, u32 IndexCount)
+#define RENDERER_DRAW_INDEXED(name) void CALL name(struct renderer* Renderer, enum_render_primitive Primitive, u32 IndexCount)
 typedef RENDERER_DRAW_INDEXED(renderer_draw_indexed);
 
 struct render_interface{

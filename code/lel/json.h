@@ -22,35 +22,35 @@ struct json_array_item;
 struct json_property;
 
 union json_value{
-	json_value_type Type;
+	enum_json_value_type Type;
 
 	struct{
-		json_value_type          _Type;
+		enum_json_value_type     _Type;
 	} Null;
 
 	struct{
-		json_value_type          _Type;
+		enum_json_value_type     _Type;
 		b32                      Value;
 	} Bool;
 
 	struct{
-		json_value_type          _Type;
+		enum_json_value_type     _Type;
 		double                   Value;
 	} Number;
 
 	struct{
-		json_value_type          _Type;
+		enum_json_value_type     _Type;
 		struct string            Value;
 	} String;
 
 	struct{
-		json_value_type          _Type;
+		enum_json_value_type     _Type;
 		u32                      Count;
 		struct json_array_item** Items;
 	} Array;
 
 	struct{
-		json_value_type          _Type;
+		enum_json_value_type     _Type;
 		u32                      PropertyCount;
 		struct json_property**   Properties;
 		struct index_hash        PropertyHash;
@@ -81,10 +81,10 @@ ENUM(json_error_code, u32){
 };
 
 struct json_error{
-	json_error_code Code;
-	u32             Line;
-	u32             Column;
-	struct string   Str;
+	enum_json_error_code Code;
+	u32                  Line;
+	u32                  Column;
+	struct string        Str;
 };
 
 union json_value* ParseJson(struct memory_arena* Arena, struct string Text, struct json_error* Error);

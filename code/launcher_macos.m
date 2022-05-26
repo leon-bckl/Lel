@@ -45,7 +45,7 @@ static b32                       ErrorMessageBox = true;
 	#define DEBUG_NSLOG(...)
 #endif
 
-static b8 AssemblePath(platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, usize BufferSize, usize* OutPrefixOffset){
+static b8 AssemblePath(enum_platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, usize BufferSize, usize* OutPrefixOffset){
 	struct string BasePath;
 
 	switch(Directory){
@@ -491,7 +491,7 @@ static PLATFORM_SLEEP(MacOSSleep){
  * Input processing
  */
 
-static const keyboard_key KeyCodeMap[] = { // Mapping between carbon key codes and keyboard_key
+static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key codes and enum_keyboard_key
 	[kVK_Escape] = Key_Escape,
 	[kVK_Delete] = Key_Backspace,
 	[kVK_Tab] = Key_Tab,
@@ -640,7 +640,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 		break;
 	case NSEventTypeFlagsChanged:
 		{
-			keyboard_key Key = KeyCodeMap[[Event keyCode]];
+			enum_keyboard_key Key = KeyCodeMap[[Event keyCode]];
 			NSEventModifierFlags ModFlags = [Event modifierFlags];
 
 			// The flags used to check the left/right modifier key state can be found in IOKit/hidsystem/IOLLEvent.h

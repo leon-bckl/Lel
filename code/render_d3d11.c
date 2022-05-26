@@ -111,7 +111,7 @@ struct d3d11{
 	int                        WindowYPos;
 	int                        WindowWidth;
 	int                        WindowHeight;
-	fullscreen_mode            FullscreenMode;
+	enum_fullscreen_mode       FullscreenMode;
 	b32                        WindowIsMaximized;
 	IDXGISwapChain*            SwapChain;
 	ID3D11Device*              Device;
@@ -1048,8 +1048,8 @@ static RENDERER_GET_FULLSCREEN_MODE(D3D11GetFullscreenMode){
 }
 
 static RENDERER_SET_FULLSCREEN_MODE(D3D11SetFullscreenMode){
-	struct d3d11*   D3D11 = Renderer->Data;
-	fullscreen_mode CurrentMode = D3D11->FullscreenMode;
+	struct d3d11* D3D11 = Renderer->Data;
+	enum_fullscreen_mode CurrentMode = D3D11->FullscreenMode;
 
 	if(Mode == CurrentMode)
 		return;

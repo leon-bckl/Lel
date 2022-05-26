@@ -79,7 +79,7 @@ static b8 ConcatenateStrings(char* Dst, size_t BufferSize, struct string Src){
 	return true;
 }
 
-static b8 AssemblePath(platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, size_t BufferSize){
+static b8 AssemblePath(enum_platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, size_t BufferSize){
 	const char* BasePath = NULL;
 
 	switch(Directory){

@@ -24,13 +24,13 @@ ENUM(application_type, u32){
 };
 
 struct app_startup_info{
-	application_type    AppType;
+	enum_application_type AppType;
 	// The following values are optional and might be ignored by the platform layer
-	struct string       WindowTitle;
-	u32                 WindowWidth;
-	u32                 WindowHeight;
-	b32                 MaximizeWindow;
-	u32                 RendererIndex; // Index into app_platform_info::renderers
+	struct string         WindowTitle;
+	u32                   WindowWidth;
+	u32                   WindowHeight;
+	b32                   MaximizeWindow;
+	u32                   RendererIndex; // Index into app_platform_info::renderers
 };
 
 #define APPLICATION_STARTUP(name) b8 CALL name(struct application* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo)
@@ -63,11 +63,11 @@ ENUM(application_state, u32){
 };
 
 struct application{
-	void*               Data;
-	struct input_state* Input; // The input state the app wants the platform layer to use. Can be NULL
-	application_state   State;
-	b32                 WaitEvents;
-	i32                 ExitCode;
+	void*                  Data;
+	struct input_state*    Input; // The input state the app wants the platform layer to use. Can be NULL
+	enum_application_state State;
+	b32                    WaitEvents;
+	i32                    ExitCode;
 };
 
 END_API

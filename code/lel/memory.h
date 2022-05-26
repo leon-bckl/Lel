@@ -27,7 +27,7 @@ struct memory_arena{
 	struct platform_interface* Platform;
 	struct memory_block        Block;        // Initial block. Not stored within allocated memory
 	struct memory_block*       CurrentBlock; // Current allocated block. NULL if no blocks were allocated past the initial one
-	arena_type                 Type;         // Type determines how the arena manages it's memory
+	enum_arena_type            Type;         // Type determines how the arena manages it's memory
 };
 
 void          InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size);
