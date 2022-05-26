@@ -24,7 +24,7 @@ struct string_buffer{
 INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
 	struct string_buffer Result;
 
-	Result.Data = Data;
+	Result.Data = (u8*)Data;
 	Result.Size = Size;
 	Result.Used = 0;
 
