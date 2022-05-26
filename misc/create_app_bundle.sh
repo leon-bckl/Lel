@@ -60,6 +60,8 @@ fi
 
 echo Creating $BUNDLE_NAME
 
+rm -rf $BUNDLE_NAME # Delete existing bundle to avoid issues with code signature. Fuck you Apple!!!
+
 if [ $IOS_BUNDLE = NO ]; then
 	APP_CONTENTS=$BUNDLE_NAME/Contents
 	APP_BIN=$APP_CONTENTS/MacOS

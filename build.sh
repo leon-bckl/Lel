@@ -48,9 +48,6 @@ fi
 # Setup build directory
 
 export BUILD_DIR=$(pwd)/build
-
-rm -rf $BUILD_DIR # Delete old build directory to avoid having to codesign the app. Fuck you Apple...
-
 cd $(dirname $0)
 export LEL_DIR=$(pwd)
 export CODE_DIR=$(pwd)/code
