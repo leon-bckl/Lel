@@ -209,7 +209,7 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 
 		TempPath[DirPathLen] = '\0';
 
-		struct string EntryName = C_STR(Entry->d_name);
+		struct string EntryName = StringFromCString(Entry->d_name);
 
 		if(DirPathLen + EntryName.Length >= ARRAY_COUNT(TempPath))
 			continue;
@@ -223,7 +223,7 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 			continue;
 
 		FileInfo.Directory = Directory;
-		FileInfo.Name = C_STR(Entry->d_name);
+		FileInfo.Name = EntryName;
 		FileInfo.IsDirectory = S_ISDIR(sb.st_mode);
 		FileInfo.Size = sb.st_size;
 		FileInfo.LastModified = sb.st_mtime;
@@ -246,7 +246,7 @@ static PLATFORM_REAL_PATH(MacOSRealPath){
 			usize Len = CStringLength(RealPath);
 
 			if(Len <= Buffer->Size - Buffer->Used)
-				Result = StringBufferPush(Buffer, C_STR(RealPath));
+				Result = StringBufferPush(Buffer, StringFromCString(RealPath));
 
 			free(RealPath);
 		}
@@ -825,40 +825,40 @@ static b8 InitializeMacOSPlatformLayer(){
 	@autoreleasepool{
 		// Initialize data and current working directory
 
-		struct string ResourcesDir = C_STR([[[NSBundle mainBundle] resourcePath] UTF8String]);
+		struct string ResourcesDir = StringFromCString([[[NSBundle mainBundle] resourcePath] UTF8String]);
 
 		if(ResourcesDir.Length >= ARRAY_COUNT(BaseDirectoryBuffer) - 2)
 			return false;
 
 		CopyMemory(BaseDirectoryBuffer, ResourcesDir.Data, ResourcesDir.Length);
-		BaseDirectory = C_STR(BaseDirectoryBuffer);
+		BaseDirectory = StringFromCString(BaseDirectoryBuffer);
 
 		if(BaseDirectory.Data[BaseDirectory.Length - 1] != '/')
 			BaseDirectoryBuffer[BaseDirectory.Length++] = '/';
 
 		NSString* ApplicationSupportNSString = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES) lastObject];
-		struct string ApplicationSupportDir = C_STR([ApplicationSupportNSString UTF8String]);
+		struct string ApplicationSupportDir = StringFromCString([ApplicationSupportNSString UTF8String]);
 
 		if(ApplicationSupportDir.Length >= ARRAY_COUNT(UserDirectoryBuffer) - 1)
 			return false;
 
 		CopyMemory(UserDirectoryBuffer, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
-		UserDirectory = C_STR(UserDirectoryBuffer);
+		UserDirectory = StringFromCString(UserDirectoryBuffer);
 
 		if(UserDirectory.Data[UserDirectory.Length - 1] != '/')
 			UserDirectoryBuffer[UserDirectory.Length++] = '/';
 
 		CopyMemory(SaveDirectoryBuffer, UserDirectoryBuffer, ARRAY_COUNT(UserDirectoryBuffer));
-		SaveDirectory = C_STR(SaveDirectoryBuffer);
+		SaveDirectory = StringFromCString(SaveDirectoryBuffer);
 
 		NSString* TempDirNSString = NSTemporaryDirectory();
-		struct string TempDir = C_STR([TempDirNSString UTF8String]);
+		struct string TempDir = StringFromCString([TempDirNSString UTF8String]);
 
 		if(TempDir.Length >= ARRAY_COUNT(UserDirectoryBuffer) - 1)
 			return false;
 
 		CopyMemory(TempDirectoryBuffer, TempDir.Data, TempDir.Length);
-		TempDirectory = C_STR(TempDirectoryBuffer);
+		TempDirectory = StringFromCString(TempDirectoryBuffer);
 
 		if(TempDirectory.Data[TempDirectory.Length - 1] != '/')
 			TempDirectoryBuffer[TempDirectory.Length++] = '/';
@@ -866,7 +866,7 @@ static b8 InitializeMacOSPlatformLayer(){
 		if(!getcwd(CurrDirectoryBuffer, ARRAY_COUNT(CurrDirectoryBuffer) - 1))
 			return false;
 
-		CurrDirectory = C_STR(CurrDirectoryBuffer);
+		CurrDirectory = StringFromCString(CurrDirectoryBuffer);
 
 		if(CurrDirectory.Data[CurrDirectory.Length - 1] != '/')
 			CurrDirectoryBuffer[CurrDirectory.Length++] = '/';
@@ -894,7 +894,7 @@ static b8 ReloadModule(struct module_info* Module){
 		u8 ModulePathBufferData[MAX_PATH_LENGTH];
 		struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
 		struct platform_file_info FileInfo;
-		struct string ModulePath = ConcatenatePaths(C_STR([[[NSBundle mainBundle] builtInPlugInsPath] UTF8String]), STR("Modules"), &ModulePathBuffer);
+		struct string ModulePath = ConcatenatePaths(StringFromCString([[[NSBundle mainBundle] builtInPlugInsPath] UTF8String]), STR("Modules"), &ModulePathBuffer);
 
 		ModulePath = ConcatenatePaths(ModulePath, Module->Name, &ModulePathBuffer);
 

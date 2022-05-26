@@ -320,7 +320,7 @@ static PLATFORM_FIND_MATCHING_FILES(LinuxFindMatchingFiles){
 			continue;
 
 		FileInfo.Directory = Directory;
-		FileInfo.Name = C_STR(Entry->d_name);
+		FileInfo.Name = StringFromCString(Entry->d_name);
 		FileInfo.IsDirectory = S_ISDIR(sb.st_mode);
 		FileInfo.Length = sb.st_size;
 		FileInfo.LastModified = sb.st_mtime;
@@ -624,7 +624,7 @@ static b8 InitializeLinuxPlatformLayer(int* argc, char*** argv){
 	if(readlink("/proc/self/exe", DataDirectory, MAX_PATH_LENGTH) < 0)
 		return false;
 
-	DataDirectory[PathWithoutFileName(C_STR(DataDirectory)).Length] = '\0'; // Remove executable name from data directory
+	DataDirectory[PathWithoutFileName(StringFromCString(DataDirectory)).Length] = '\0'; // Remove executable name from data directory
 
 	if(!getcwd(CurrDirectory, ARRAY_COUNT(CurrDirectory)))
 		return false;

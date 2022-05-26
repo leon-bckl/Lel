@@ -569,7 +569,7 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 				continue;
 
 			FileInfo.Directory = Directory;
-			FileInfo.Name = C_STR(TempFileName);
+			FileInfo.Name = StringFromCString(TempFileName);
 			FileInfo.IsDirectory = (FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 			FileInfo.Size = ((u64)FindData.nFileSizeHigh << 32) | FindData.nFileSizeLow;
 			FileInfo.LastModified = ((u64)FindData.ftLastWriteTime.dwHighDateTime << 32) | FindData.ftLastWriteTime.dwLowDateTime;
@@ -1107,7 +1107,7 @@ static b8 ReloadModule(struct module_info* Module){
 
 	if(!Win32FindFile(PlatformDirectory_Base, STR("tmp.lock"), &FileInfo)){
 		char SrcPathBuffer[MAX_PATH_LENGTH] = "Modules/";
-		struct string SrcPath = C_STR(SrcPathBuffer);
+		struct string SrcPath = StringFromCString(SrcPathBuffer);
 
 		CopyMemory(SrcPathBuffer + SrcPath.Length, Module->Name.Data, Module->Name.Length);
 		SrcPath.Length += Module->Name.Length;

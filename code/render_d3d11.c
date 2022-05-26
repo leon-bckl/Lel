@@ -498,7 +498,7 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 		HRESULT Hr = D3D11->D3DCompile(ShaderText.Data, ShaderText.Length, NULL, NULL, NULL, "vs_main", VERTEX_SHADER_VERSION, 0, 0, &VBlob, &Error);
 
 		if(FAILED(Hr))
-			D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, C_STR(ID3D10Blob_GetBufferPointer(Error)));
+			D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, StringFromCString(ID3D10Blob_GetBufferPointer(Error)));
 
 		if(Error)
 			ID3D10Blob_Release(Error);
@@ -829,7 +829,7 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	if(FAILED(Hr)){
 		ID3D10Blob_Release(VBlob);
-		D3D11->Platform->UserMessage(PlatformUserMessage_Error, C_STR(ID3D10Blob_GetBufferPointer(Error)));
+		D3D11->Platform->UserMessage(PlatformUserMessage_Error, StringFromCString(ID3D10Blob_GetBufferPointer(Error)));
 		goto error_cleanup;
 	}
 
@@ -839,7 +839,7 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	if(FAILED(Hr)){
 		ID3D10Blob_Release(PBlob);
-		D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, C_STR(ID3D10Blob_GetBufferPointer(Error)));
+		D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, StringFromCString(ID3D10Blob_GetBufferPointer(Error)));
 		goto error_cleanup;
 	}
 

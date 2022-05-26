@@ -73,8 +73,6 @@ INLINE struct string StringFromCString(const char* CStr){
 	return Result;
 }
 
-#define C_STR(str) StringFromCString(str)
-
 INLINE struct string Substring(struct string Str, usize First, usize Count){
 	if(First >= Str.Length)
 		return STR("");
