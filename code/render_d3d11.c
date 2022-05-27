@@ -855,7 +855,7 @@ static RENDERER_STARTUP(D3D11Startup){
 	return true;
 
 error_cleanup:
-	Renderer->Impl.Shutdown(Renderer);
+	Renderer->Shutdown(Renderer);
 
 	return false;
 }
@@ -863,7 +863,7 @@ error_cleanup:
 static RENDERER_SHUTDOWN(D3D11Shutdown){
 	struct d3d11* D3D11 = Renderer->Data;
 
-	Renderer->Impl.FlushResources(Renderer);
+	Renderer->FlushResources(Renderer);
 
 #if 1
 	if(D3D11->VShader)
@@ -889,7 +889,7 @@ static RENDERER_SHUTDOWN(D3D11Shutdown){
 		ID3D11DepthStencilView_Release(D3D11->DepthStencilView);
 
 	if(D3D11->SwapChain){
-		Renderer->Impl.SetFullscreenMode(Renderer, Fullscreen_None);
+		Renderer->SetFullscreenMode(Renderer, Fullscreen_None);
 		IDXGISwapChain_Release(D3D11->SwapChain);
 	}
 
@@ -1209,21 +1209,21 @@ static RENDERER_DRAW_INDEXED(D3D11DrawIndexed){
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
-	Interface->Name              = STR("Direct3D 11");
-	Interface->Startup           = D3D11Startup;
-	Interface->Shutdown          = D3D11Shutdown;
-	Interface->BeginFrame        = D3D11BeginFrame;
-	Interface->EndFrame          = D3D11EndFrame;
-	Interface->Present           = D3D11Present;
-	Interface->FullscreenMode    = D3D11GetFullscreenMode;
-	Interface->SetFullscreenMode = D3D11SetFullscreenMode;
-	Interface->Resolution        = D3D11Resolution;
-	Interface->FlushResources    = D3D11FlushResources;
-	Interface->Clear             = D3D11Clear;
-	Interface->SetIndexBuffer    = D3D11SetIndexBuffer;
-	Interface->SetVertexBuffers  = D3D11SetVertexBuffers;
-	Interface->Draw              = D3D11Draw;
-	Interface->DrawIndexed       = D3D11DrawIndexed;
+	Renderer->Name              = STR("Direct3D 11");
+	Renderer->Startup           = D3D11Startup;
+	Renderer->Shutdown          = D3D11Shutdown;
+	Renderer->BeginFrame        = D3D11BeginFrame;
+	Renderer->EndFrame          = D3D11EndFrame;
+	Renderer->Present           = D3D11Present;
+	Renderer->FullscreenMode    = D3D11GetFullscreenMode;
+	Renderer->SetFullscreenMode = D3D11SetFullscreenMode;
+	Renderer->Resolution        = D3D11Resolution;
+	Renderer->FlushResources    = D3D11FlushResources;
+	Renderer->Clear             = D3D11Clear;
+	Renderer->SetIndexBuffer    = D3D11SetIndexBuffer;
+	Renderer->SetVertexBuffers  = D3D11SetVertexBuffers;
+	Renderer->Draw              = D3D11Draw;
+	Renderer->DrawIndexed       = D3D11DrawIndexed;
 }
 
 static void HandleD3D11DeviceLost(struct renderer* Renderer){
@@ -1232,7 +1232,7 @@ static void HandleD3D11DeviceLost(struct renderer* Renderer){
 	HWND                       Window = D3D11->Window;
 
 	D3D11Shutdown(Renderer);
-	InitializeRenderInterface(&Renderer->Impl);
+	InitializeRenderInterface(Renderer);
 
 	if(!D3D11Startup(Renderer, Window, Platform))
 		Platform->UserMessage(PlatformUserMessage_FatalError, STR("D3D11: Device lost"));

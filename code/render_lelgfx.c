@@ -476,21 +476,21 @@ static RENDERER_DRAW_INDEXED(LelGfxDrawIndexed){
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
-	Interface->Name              = STR("LelGFX software renderer");
-	Interface->Startup           = LelGfxStartup;
-	Interface->Shutdown          = LelGfxShutdown;
-	Interface->BeginFrame        = LelGfxBeginFrame;
-	Interface->EndFrame          = LelGfxEndFrame;
-	Interface->Present           = LelGfxPresent;
-	Interface->FullscreenMode    = LelGfxGetFullscreenMode;
-	Interface->SetFullscreenMode = LelGfxSetFullscreenMode;
-	Interface->Resolution        = LelGfxResolution;
-	Interface->FlushResources    = LelGfxFlushResources;
-	Interface->Clear             = LelGfxClear;
-	Interface->SetIndexBuffer    = LelGfxSetIndexBuffer;
-	Interface->SetVertexBuffers  = LelGfxSetVertexBuffers;
-	Interface->Draw              = LelGfxDraw;
-	Interface->DrawIndexed       = LelGfxDrawIndexed;
+	Renderer->Name              = STR("LelGFX software renderer");
+	Renderer->Startup           = LelGfxStartup;
+	Renderer->Shutdown          = LelGfxShutdown;
+	Renderer->BeginFrame        = LelGfxBeginFrame;
+	Renderer->EndFrame          = LelGfxEndFrame;
+	Renderer->Present           = LelGfxPresent;
+	Renderer->FullscreenMode    = LelGfxGetFullscreenMode;
+	Renderer->SetFullscreenMode = LelGfxSetFullscreenMode;
+	Renderer->Resolution        = LelGfxResolution;
+	Renderer->FlushResources    = LelGfxFlushResources;
+	Renderer->Clear             = LelGfxClear;
+	Renderer->SetIndexBuffer    = LelGfxSetIndexBuffer;
+	Renderer->SetVertexBuffers  = LelGfxSetVertexBuffers;
+	Renderer->Draw              = LelGfxDraw;
+	Renderer->DrawIndexed       = LelGfxDrawIndexed;
 }
 
 #ifndef STATIC_BUILD

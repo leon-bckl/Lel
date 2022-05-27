@@ -570,7 +570,7 @@ static RENDERER_STARTUP(OpenGLStartup){
 	return true;
 
 error_cleanup:
-	Renderer->Impl.Shutdown(Renderer);
+	Renderer->Shutdown(Renderer);
 
 	return false;
 }
@@ -578,7 +578,7 @@ error_cleanup:
 static RENDERER_SHUTDOWN(OpenGLShutdown){
 	struct opengl* OpenGL = Renderer->Data;
 
-	Renderer->Impl.FlushResources(Renderer);
+	Renderer->FlushResources(Renderer);
 
 	if(OpenGL->Gdi32Dll)
 		FreeLibrary(OpenGL->Gdi32Dll);
@@ -709,21 +709,21 @@ static RENDERER_DRAW_INDEXED(OpenGLDrawIndexed){
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
-	Interface->Name              = STR("OpenGL 4.5");
-	Interface->Startup           = OpenGLStartup;
-	Interface->Shutdown          = OpenGLShutdown;
-	Interface->BeginFrame        = OpenGLBeginFrame;
-	Interface->EndFrame          = OpenGLEndFrame;
-	Interface->Present           = OpenGLPresent;
-	Interface->FullscreenMode    = OpenGLGetFullscreenMode;
-	Interface->SetFullscreenMode = OpenGLSetFullscreenMode;
-	Interface->Resolution        = OpenGLResolution;
-	Interface->FlushResources    = OpenGLFlushResources;
-	Interface->Clear             = OpenGLClear;
-	Interface->SetIndexBuffer    = OpenGLSetIndexBuffer;
-	Interface->SetVertexBuffers  = OpenGLSetVertexBuffers;
-	Interface->Draw              = OpenGLDraw;
-	Interface->DrawIndexed       = OpenGLDrawIndexed;
+	Renderer->Name              = STR("OpenGL 4.5");
+	Renderer->Startup           = OpenGLStartup;
+	Renderer->Shutdown          = OpenGLShutdown;
+	Renderer->BeginFrame        = OpenGLBeginFrame;
+	Renderer->EndFrame          = OpenGLEndFrame;
+	Renderer->Present           = OpenGLPresent;
+	Renderer->FullscreenMode    = OpenGLGetFullscreenMode;
+	Renderer->SetFullscreenMode = OpenGLSetFullscreenMode;
+	Renderer->Resolution        = OpenGLResolution;
+	Renderer->FlushResources    = OpenGLFlushResources;
+	Renderer->Clear             = OpenGLClear;
+	Renderer->SetIndexBuffer    = OpenGLSetIndexBuffer;
+	Renderer->SetVertexBuffers  = OpenGLSetVertexBuffers;
+	Renderer->Draw              = OpenGLDraw;
+	Renderer->DrawIndexed       = OpenGLDrawIndexed;
 }
 
 #ifndef STATIC_BUILD

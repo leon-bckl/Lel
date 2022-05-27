@@ -420,10 +420,10 @@ static PLATFORM_SLEEP(MacOSSleep){
 	u32 Width;
 	u32 Height;
 
-	Renderer->Impl.Resolution(Renderer, &Width, &Height);
+	Renderer->Resolution(Renderer, &Width, &Height);
 
 	if(Width > 0 && Height > 0)
-		Renderer->Impl.Present(Renderer);
+		Renderer->Present(Renderer);
 }
 @end
 
@@ -952,10 +952,10 @@ static void ReloadAppModule(struct module_info* Module, struct application_inter
 }
 
 #ifdef STATIC_BUILD
-void InitializeRenderInterface(struct render_interface* Interface);
+void InitializeRenderInterface(struct renderer* Renderer);
 #endif
 
-static void ReloadRenderModule(struct module_info* Module, struct render_interface* Interface){
+static void ReloadRenderModule(struct module_info* Module, struct renderer* Renderer){
 #ifndef STATIC_BUILD
 	if(ReloadModule(Module)){
 		initialize_render_interface* InitInterface = (initialize_render_interface*)dlsym(Module->Handle, "InitializeRenderInterface");
@@ -963,7 +963,7 @@ static void ReloadRenderModule(struct module_info* Module, struct render_interfa
 		if(!InitInterface)
 			MacOSUserMessage(PlatformUserMessage_FatalError, STR("InitializeRenderInterface not found in app module"));
 
-		InitInterface(Interface);
+		InitInterface(Renderer);
 	}
 #else
 	UNUSED(Module);
@@ -1015,9 +1015,9 @@ int main(int argc, char** argv){
 		struct module_info   RenderModule = {.Name = STR("render_lelgfx.so")};
 		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Renderer);
 
-		ReloadRenderModule(&RenderModule, &Renderer.Impl);
+		ReloadRenderModule(&RenderModule, &Renderer);
 
-		if(!Renderer.Impl.Startup(&Renderer, (__bridge void*)MainWindow, &MacOSPlatform)){
+		if(!Renderer.Startup(&Renderer, (__bridge void*)MainWindow, &MacOSPlatform)){
 			MacOSUserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize renderer"));
 
 			return 1;
@@ -1026,7 +1026,7 @@ int main(int argc, char** argv){
 		while(!ExitRequested){
 #ifndef STATIC_BUILD
 			ReloadAppModule(&AppModule, &AppInterface);
-			ReloadRenderModule(&RenderModule, &Renderer.Impl);
+			ReloadRenderModule(&RenderModule, &Renderer);
 #endif
 
 			@autoreleasepool{
@@ -1040,7 +1040,7 @@ int main(int argc, char** argv){
 				}
 			}
 
-			Renderer.Impl.BeginFrame(&Renderer);
+			Renderer.BeginFrame(&Renderer);
 
 			if(Interrupted)
 				ExitRequested = true;
@@ -1056,11 +1056,11 @@ int main(int argc, char** argv){
 			if(App.Input)
 				App.Input->CharCount = 0;
 
-			Renderer.Impl.Present(&Renderer);
-			Renderer.Impl.EndFrame(&Renderer);
+			Renderer.Present(&Renderer);
+			Renderer.EndFrame(&Renderer);
 		}
 
-		Renderer.Impl.Shutdown(&Renderer);
+		Renderer.Shutdown(&Renderer);
 		MacOSDestroyWindow(MainWindow);
 		MainWindow = nil;
 	}

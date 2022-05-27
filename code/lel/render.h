@@ -150,7 +150,11 @@ typedef RENDERER_DRAW(renderer_draw);
 #define RENDERER_DRAW_INDEXED(name) void CALL name(struct renderer* Renderer, enum_render_primitive Primitive, u32 IndexCount)
 typedef RENDERER_DRAW_INDEXED(renderer_draw_indexed);
 
-struct render_interface{
+#define INITIALIZE_RENDER_INTERFACE(name) void CDECL name(struct renderer* Renderer)
+typedef INITIALIZE_RENDER_INTERFACE(initialize_render_interface);
+
+struct renderer{
+	void*                         Data;
 	struct string                 Name;
 	renderer_startup*             Startup;
 	renderer_shutdown*            Shutdown;
@@ -168,32 +172,24 @@ struct render_interface{
 	renderer_draw_indexed*        DrawIndexed;
 };
 
-#define INITIALIZE_RENDER_INTERFACE(name) void CDECL name(struct render_interface* Interface)
-typedef INITIALIZE_RENDER_INTERFACE(initialize_render_interface);
-
-struct renderer{
-	void*                   Data;
-	struct render_interface Impl;
-};
-
 #define RendererPresent(renderer) \
-	(renderer)->Impl.Present(renderer)
+	(renderer)->Present(renderer)
 #define RendererGetFullscreenMode(renderer) \
-	(renderer)->Impl.FullscreenMode(renderer)
+	(renderer)->FullscreenMode(renderer)
 #define RendererSetFullscreenMode(renderer, mode) \
-	(renderer)->Impl.SetFullscreenMode((renderer), (mode))
+	(renderer)->SetFullscreenMode((renderer), (mode))
 #define RendererFlushResources(renderer) \
-	(renderer)->Impl.FlushResources(renderer)
+	(renderer)->FlushResources(renderer)
 #define RendererClear(renderer, clearColor, color, clearDepth, depth, clearStencil, stencil) \
-	(renderer)->Impl.Clear((renderer), (clearColor), (color), (clearDepth), (depth), (clearStencil), (stencil))
+	(renderer)->Clear((renderer), (clearColor), (color), (clearDepth), (depth), (clearStencil), (stencil))
 #define RendererSetIndexBuffer(renderer, buffer) \
-	(renderer)->Impl.SetIndexBuffer((renderer), (buffer))
+	(renderer)->SetIndexBuffer((renderer), (buffer))
 #define RendererSetVertexBuffers(renderer, desc, buffers) \
-	(renderer)->Impl.SetVertexBuffers((renderer), (desc), (buffers))
+	(renderer)->SetVertexBuffers((renderer), (desc), (buffers))
 #define RendererDraw(renderer, primitive, vertexCount) \
-	(renderer)->Impl.Draw((renderer), (primitive), (vertexCount))
+	(renderer)->Draw((renderer), (primitive), (vertexCount))
 #define RendererDrawIndexed(renderer, primitive, indexCount) \
-	(renderer)->Impl.DrawIndexed((renderer), (primitive), (indexCount))
+	(renderer)->DrawIndexed((renderer), (primitive), (indexCount))
 
 END_API
 
