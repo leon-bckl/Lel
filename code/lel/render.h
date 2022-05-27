@@ -151,6 +151,7 @@ typedef RENDERER_DRAW(renderer_draw);
 typedef RENDERER_DRAW_INDEXED(renderer_draw_indexed);
 
 struct render_interface{
+	struct string                 Name;
 	renderer_startup*             Startup;
 	renderer_shutdown*            Shutdown;
 	renderer_begin_frame*         BeginFrame;

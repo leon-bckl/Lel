@@ -5,7 +5,7 @@
 
 BEGIN_IGNORE_WARNINGS
 #define COBJMACROS
-#include <d3d11.h>
+#include <d3d11.h> // TODO: Create minimal self-contained header
 #include <d3dcompiler.h>
 END_IGNORE_WARNINGS
 
@@ -1209,6 +1209,7 @@ static RENDERER_DRAW_INDEXED(D3D11DrawIndexed){
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
+	Interface->Name              = STR("Direct3D 11");
 	Interface->Startup           = D3D11Startup;
 	Interface->Shutdown          = D3D11Shutdown;
 	Interface->BeginFrame        = D3D11BeginFrame;
