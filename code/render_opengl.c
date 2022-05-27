@@ -677,7 +677,7 @@ static RENDERER_SET_VERTEX_BUFFERS(OpenGLSetVertexBuffers){
 	}
 }
 
-INLINE GLenum GetOpenGLPrimitive(render_primitive Primitive){
+INLINE GLenum GetOpenGLPrimitive(enum_render_primitive Primitive){
 	switch(Primitive){
 	case Render_Points:
 		return GL_POINTS;

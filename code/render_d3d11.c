@@ -1176,7 +1176,7 @@ static RENDERER_SET_VERTEX_BUFFERS(D3D11SetVertexBuffers){
 	ID3D11DeviceContext_IASetInputLayout(D3D11->Context, GetCachedInputLayout(D3D11, Desc)->Layout);
 }
 
-INLINE D3D11_PRIMITIVE_TOPOLOGY GetD3D11Primitive(render_primitive Primitive){
+INLINE D3D11_PRIMITIVE_TOPOLOGY GetD3D11Primitive(enum_render_primitive Primitive){
 	switch(Primitive){
 	case Render_Points:
 		return D3D11_PRIMITIVE_TOPOLOGY_POINTLIST;

@@ -41,7 +41,7 @@ struct window_user_data{
 	struct application*           App;
 	struct application_interface* AppInterface;
 	struct renderer*              Renderer;
-	fullscreen_mode               FullscreenMode;
+	enum_fullscreen_mode          FullscreenMode;
 	b32                           WasMaximized;
 	RECT                          Rect;
 	wchar_t                       LowSurrogate;
@@ -344,7 +344,7 @@ static WINDOW_PROC(WindowProc){
 			if(wParam){ // Gained focus
 				WindowData->AppInterface->FocusChange(WindowData->App, true);
 
-				fullscreen_mode Mode = RendererGetFullscreenMode(WindowData->Renderer);
+				enum_fullscreen_mode Mode = RendererGetFullscreenMode(WindowData->Renderer);
 
 				if(Mode != WindowData->FullscreenMode){
 					if(WindowData->WasMaximized){ // Only restore window if it was manually maximized when focus was lost
