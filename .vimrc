@@ -1,3 +1,5 @@
+set wildignore+=**/build/**
+
 if has('win32')
 	map <silent> <F4> :wa \| :set makeprg=build.bat \| :make! \| :cwindow <CR><CR>
 	map <F5> :!build\\Launcher.exe <CR>

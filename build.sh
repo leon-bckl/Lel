@@ -6,6 +6,7 @@ export BUILD_TYPE=debug
 export LINK_TYPE=dynamic
 TESTAPP=NO
 LELGFX=YES
+METAL=YES
 export LEL_MODULES_ONLY=NO
 
 while [[ $# -gt 0 ]]; do
@@ -26,6 +27,10 @@ while [[ $# -gt 0 ]]; do
 			;;
 		--no-lelgfx)
 			LELGFX=NO
+			shift
+			;;
+		--no-metal)
+			METAL=NO
 			shift
 			;;
 		--modules-only)
@@ -82,7 +87,7 @@ export LEL_CLANG_FLAGS=CLANG_FLAGS
 MODULE_DIR=$BUILD_DIR/Modules
 
 if [ $LINK_TYPE = dynamic ]; then
-	MODULE_EXT=.so
+	MODULE_EXT=.dylib
 	MODULE_FLAGS=(-bundle)
 else
 	MODULE_EXT=.o
@@ -105,13 +110,15 @@ build_module(){
 }
 
 if [ $LELGFX = YES ]; then
-	LELGFX_FLAGS=()
-
 	if [ $LINK_TYPE = dynamic ]; then
-		CLANG_FLAGS+=(-framework Cocoa)
+		LELGFX_FLAGS+=(-framework Cocoa)
 	fi
 
 	build_module render_lelgfx "$CODE_DIR/render_lelgfx_macos.m" $LELGFX_FLAGS
+fi
+
+if [ $METAL = YES ]; then
+	build_module render_metal "$CODE_DIR/render_metal.m"
 fi
 
 export LEL_MODULE_DIR=$MODULE_DIR

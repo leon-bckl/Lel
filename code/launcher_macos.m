@@ -903,7 +903,7 @@ static b8 ReloadModule(struct module_info* Module){
 				u8 TempFileNameBufferData[64];
 				struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
 				struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), &TempFileNameBuffer);
-				struct string TempFileName = ConcatenateStrings(TempFileNameBase, STR(".so"), &TempFileNameBuffer);
+				struct string TempFileName = ConcatenateStrings(TempFileNameBase, STR(".dylib"), &TempFileNameBuffer);
 				struct string DestPath = STR("Lel/TmpModules/");
 
 				if(MacOSCreateDirectory(PlatformDirectory_Temp, DestPath) && MacOSCopyFile(&FileInfo, PlatformDirectory_Temp, DestPath, TempFileName)){
@@ -999,7 +999,7 @@ int main(int argc, char** argv){
 	struct app_startup_info      StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
 	struct application_interface AppInterface = {0};
 	struct application           App = {0};
-	struct module_info           AppModule = {.Name = STR("app.so")};
+	struct module_info           AppModule = {.Name = STR("app.dylib")};
 
 	ReloadAppModule(&AppModule, &AppInterface);
 
@@ -1012,7 +1012,7 @@ int main(int argc, char** argv){
 
 	if(StartupInfo.AppType == App_GUI){
 		struct renderer Renderer = {0};
-		struct module_info   RenderModule = {.Name = STR("render_lelgfx.so")};
+		struct module_info   RenderModule = {.Name = STR("render_lelgfx.dylib")};
 		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Renderer);
 
 		ReloadRenderModule(&RenderModule, &Renderer);
@@ -1066,7 +1066,7 @@ int main(int argc, char** argv){
 	}
 
 	AppInterface.Shutdown(&App);
-	MacOSFindMatchingFiles(PlatformDirectory_Temp, STR("Lel/TmpModules/"), STR("*.so"), CleanModulesCallback, NULL);
+	MacOSFindMatchingFiles(PlatformDirectory_Temp, STR("Lel/TmpModules/"), STR("*.dylib"), CleanModulesCallback, NULL);
 }
 
 #ifdef STATIC_BUILD
