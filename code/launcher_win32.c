@@ -1153,14 +1153,14 @@ static void ReloadAppModule(struct module_info* AppModule, struct application_in
 		Win32UserMessage(PlatformUserMessage_FatalError, STR("Unable to load app module"));
 }
 
-static void ReloadRenderModule(struct module_info* RenderModule, struct render_interface* Interface){
+static void ReloadRenderModule(struct module_info* RenderModule, struct renderer* Renderer){
 	if(ReloadModule(RenderModule)){
 		initialize_render_interface* InitInterface = (initialize_render_interface*)GetProcAddress(RenderModule->Handle, "InitializeRenderInterface");
 
 		if(!InitInterface)
 			Win32UserMessage(PlatformUserMessage_FatalError, STR("InitializeRenderInterface entry point not found in render module"));
 
-		InitInterface(Interface);
+		InitInterface(Renderer);
 	}
 
 	if(!RenderModule->Handle)
@@ -1226,7 +1226,7 @@ static void MakeArgv(int* argc, char*** argv){
 }
 
 static void UpdateAndRenderApplication(struct application* App, struct application_interface* AppInterface, struct renderer* Renderer, b8 ExitForced){
-	Renderer->Impl.BeginFrame(Renderer);
+	Renderer->BeginFrame(Renderer);
 
 	if(ExitRequested)
 		App->State = AppState_ExitRequested;
@@ -1241,7 +1241,7 @@ static void UpdateAndRenderApplication(struct application* App, struct applicati
 	ExitRequested = ExitForced || App->State != AppState_Running;
 
 	RendererPresent(Renderer);
-	Renderer->Impl.EndFrame(Renderer);
+	Renderer->EndFrame(Renderer);
 
 	if(App->Input)
 		App->Input->CharCount = 0;
@@ -1288,14 +1288,14 @@ int main(int argc, char** argv){
 		struct window_user_data WindowData = {.App = &App, .AppInterface = &AppInterface, .Renderer = &Renderer};
 		HWND MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
 
-		ReloadRenderModule(&RenderModule, &Renderer.Impl);
+		ReloadRenderModule(&RenderModule, &Renderer);
 
-		if(!Renderer.Impl.Startup(&Renderer, MainWindow, &Win32Platform))
+		if(!Renderer.Startup(&Renderer, MainWindow, &Win32Platform))
 			Win32UserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize renderer"));
 
 		while(!ExitRequested){
 			ReloadAppModule(&AppModule, &AppInterface);
-			ReloadRenderModule(&RenderModule, &Renderer.Impl);
+			ReloadRenderModule(&RenderModule, &Renderer);
 
 			MSG Msg;
 			b8 ExitForced = false;
@@ -1311,7 +1311,7 @@ int main(int argc, char** argv){
 			UpdateAndRenderApplication(&App, &AppInterface, &Renderer, ExitForced);
 		}
 
-		Renderer.Impl.Shutdown(&Renderer);
+		Renderer.Shutdown(&Renderer);
 		DestroyWindow(MainWindow);
 	}
 
