@@ -146,11 +146,11 @@ static struct window_user_data* GetWindowUserData(HWND Window){
 	return (struct window_user_data*)GetWindowLongPtrW(Window, GWLP_USERDATA);
 }
 
-static void UpdateAndRenderApplication(struct application* App, struct render_interface* Renderer, b8 ExitForced);
+static void UpdateAndRenderApplication(struct application_interface* App, struct render_interface* Renderer, b8 ExitForced);
 
 static WINDOW_PROC(WindowProc){
 	struct window_user_data* WindowData = GetWindowUserData(hWnd);
-	struct application* App = WindowData ? WindowData->App : NULL;
+	struct application_interface* App = WindowData ? WindowData->App : NULL;
 
 	switch(Msg){
 	case WM_INPUT:
@@ -341,7 +341,7 @@ static WINDOW_PROC(WindowProc){
 	case WM_ACTIVATEAPP:
 		if(WindowData){
 			if(wParam){ // Gained focus
-				WindowData->AppInterface->FocusChange(WindowData->App, true);
+				App->FocusChange(WindowData->App, true);
 
 				enum_fullscreen_mode Mode = RendererGetFullscreenMode(WindowData->Renderer);
 
@@ -354,7 +354,7 @@ static WINDOW_PROC(WindowProc){
 					RendererSetFullscreenMode(WindowData->Renderer, WindowData->FullscreenMode);
 				}
 			}else{ // Lost focus
-				WindowData->AppInterface->FocusChange(WindowData->App, false);
+				App->FocusChange(WindowData->App, false);
 
 				WindowData->FullscreenMode = RendererGetFullscreenMode(WindowData->Renderer);
 
@@ -1239,7 +1239,7 @@ static void MakeArgv(int* argc, char*** argv){
 	}
 }
 
-static void UpdateAndRenderApplication(struct application* App, struct render_interface* Renderer, b8 ExitForced){
+static void UpdateAndRenderApplication(struct application_interface* App, struct render_interface* Renderer, b8 ExitForced){
 	Renderer->BeginFrame(Renderer);
 
 	if(ExitRequested)
@@ -1321,7 +1321,7 @@ int main(int argc, char** argv){
 					ExitForced = true;
 			}
 
-			UpdateAndRenderApplication(&App, &App, &Renderer, ExitForced);
+			UpdateAndRenderApplication(&App, &Renderer, ExitForced);
 		}
 
 		Renderer.Shutdown(&Renderer);
