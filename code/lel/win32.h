@@ -201,6 +201,19 @@ typedef struct{
 
 DLLIMPORT void WINAPI GetSystemInfo(SYSTEM_INFO* lpSystemInfo);
 
+typedef struct{
+	WORD wYear;
+	WORD wMonth;
+	WORD wDayOfWeek;
+	WORD wDay;
+	WORD wHour;
+	WORD wMinute;
+	WORD wSecond;
+	WORD wMilliseconds;
+} SYSTEMTIME;
+
+DLLIMPORT void GetLocalTime(SYSTEMTIME* lpSystemTime);
+
 typedef struct SECURITY_ATTRIBUTES SECURITY_ATTRIBUTES;
 
 #define THREAD_PROC(name) DWORD WINAPI name(void* lpThreadParameter)

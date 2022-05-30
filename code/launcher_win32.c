@@ -772,6 +772,21 @@ static PLATFORM_SLEEP(Win32Sleep){
 	Sleep(Milliseconds);
 }
 
+static PLATFORM_GET_TIME(Win32GetLocalTime){
+	SYSTEMTIME SystemTime;
+
+	GetLocalTime(&SystemTime);
+
+	DateTime->DayOfWeek   = SystemTime.wDayOfWeek;
+	DateTime->Year        = SystemTime.wYear;
+	DateTime->Month       = SystemTime.wMonth;
+	DateTime->Day         = SystemTime.wDay;
+	DateTime->Hour        = SystemTime.wHour;
+	DateTime->Minute      = SystemTime.wMinute;
+	DateTime->Second      = SystemTime.wSecond;
+	DateTime->Millisecond = SystemTime.wMilliseconds;
+}
+
 /*
  * Initialization
  */

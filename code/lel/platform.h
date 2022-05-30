@@ -108,6 +108,9 @@ typedef PLATFORM_USER_MESSAGE(platform_user_message);
 #define PLATFORM_SLEEP(name) void CALL name(u32 Milliseconds)
 typedef PLATFORM_SLEEP(platform_sleep);
 
+#define PLATFORM_GET_TIME(name) void CALL name(struct date_time* DateTime)
+typedef PLATFORM_GET_TIME(platform_get_time);
+
 struct platform_interface{
 	usize                         AllocationGranularity;
 	platform_reserve_memory*      ReserveMemory;
@@ -129,6 +132,7 @@ struct platform_interface{
 	platform_nanoseconds*         Nanoseconds;
 	platform_user_message*        UserMessage;
 	platform_sleep*               Sleep;
+	platform_get_time*            GetLocalTime;
 };
 
 b8   PlatformIsAbsolutePath(struct string Path);

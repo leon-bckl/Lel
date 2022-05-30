@@ -394,6 +394,31 @@ static PLATFORM_SLEEP(MacOSSleep){
 		Interrupted = true;
 }
 
+static PLATFORM_GET_TIME(MacOSGetLocalTime){
+	struct timespec TimeSpec;
+
+	clock_gettime(CLOCK_REALTIME, &TimeSpec);
+
+	// Round nanoseconds to milliseconds
+	if(TimeSpec.tv_nsec >= 999500000){
+		TimeSpec.tv_sec++;
+		DateTime->Millisecond = 0;
+	}else{
+		DateTime->Millisecond = (u16)((TimeSpec.tv_nsec + 500000) / 1000000);
+	}
+
+	struct tm* LocalTime = localtime(&TimeSpec.tv_sec);
+	ASSERT(LocalTime);
+
+	DateTime->DayOfWeek = (u16)LocalTime->tm_wday;
+	DateTime->Year      = (u16)LocalTime->tm_year + 1900;
+	DateTime->Month     = (u16)LocalTime->tm_mon + 1;
+	DateTime->Day       = (u16)LocalTime->tm_mday;
+	DateTime->Hour      = (u16)LocalTime->tm_hour;
+	DateTime->Minute    = (u16)LocalTime->tm_min;
+	DateTime->Second    = (u16)LocalTime->tm_sec;
+}
+
 // Custom view
 
 @interface RenderView : NSView{
@@ -819,6 +844,7 @@ static b8 InitializeMacOSPlatformLayer(){
 	MacOSPlatform.Nanoseconds           = MacOSNanoseconds;
 	MacOSPlatform.UserMessage           = MacOSUserMessage;
 	MacOSPlatform.Sleep                 = MacOSSleep;
+	MacOSPlatform.GetLocalTime          = MacOSGetLocalTime;
 
 	// Initialize directories
 

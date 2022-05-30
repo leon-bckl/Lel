@@ -23,6 +23,7 @@ VirtualAlloc
 VirtualProtect
 VirtualFree
 GetSystemInfo
+GetLocalTime
 CreateThread
 TerminateThread
 GetCurrentThreadId
