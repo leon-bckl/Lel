@@ -422,12 +422,12 @@ static PLATFORM_GET_TIME(MacOSGetLocalTime){
 // Custom view
 
 @interface RenderView : NSView{
-	@public struct renderer* Renderer;
+	@public struct render_interface* Renderer;
 }
 @end
 
 @implementation RenderView : NSView
-- (id)initWithWindow:(NSWindow*)Window andRenderer:(struct renderer*)InRenderer {
+- (id)initWithWindow:(NSWindow*)Window andRenderer:(struct render_interface*)InRenderer {
 	NSRect WindowContentRect = [[Window contentView] frame];
 
 	self = [super initWithFrame:WindowContentRect];
@@ -455,14 +455,14 @@ static PLATFORM_GET_TIME(MacOSGetLocalTime){
 // Windowing
 
 @interface MacOSWindow : NSWindow<NSWindowDelegate>{
-	@public struct application* Application;
-	@public struct renderer*    Renderer;
+	@public struct application_interface* Application;
+	@public struct render_interface*      Renderer;
 }
 @end
 
 @implementation MacOSWindow : NSWindow
 
-- (id)initWithApp:(struct application*)App width:(u32)Width height:(u32)Height {
+- (id)initWithApp:(struct application_interface*)App width:(u32)Width height:(u32)Height {
 	if(Width == 0 || Height == 0){
 		Width = 800;
 		Height = 600;
@@ -780,7 +780,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 	}
 }
 
-static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b8 Maximize, b8 AlwaysOnTop, struct application* App, struct renderer* Renderer){
+static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b8 Maximize, b8 AlwaysOnTop, struct application_interface* App, struct render_interface* Renderer){
 	@autoreleasepool{
 		DEBUG_NSLOG(@"Creating window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
@@ -978,10 +978,10 @@ static void ReloadAppModule(struct module_info* Module, struct application_inter
 }
 
 #ifdef STATIC_BUILD
-void InitializeRenderInterface(struct renderer* Renderer);
+void InitializeRenderInterface(struct render_interface* Renderer);
 #endif
 
-static void ReloadRenderModule(struct module_info* Module, struct renderer* Renderer){
+static void ReloadRenderModule(struct module_info* Module, struct render_interface* Renderer){
 #ifndef STATIC_BUILD
 	if(ReloadModule(Module)){
 		initialize_render_interface* InitInterface = (initialize_render_interface*)dlsym(Module->Handle, "InitializeRenderInterface");
@@ -1023,13 +1023,12 @@ int main(int argc, char** argv){
 
 	struct app_platform_info     PlatformInfo = {&MacOSPlatform, (u32)argc, argv, 1, {STR("lelgfx")}};
 	struct app_startup_info      StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
-	struct application_interface AppInterface = {0};
-	struct application           App = {0};
+	struct application_interface App = {0};
 	struct module_info           AppModule = {.Name = STR("app.dylib")};
 
-	ReloadAppModule(&AppModule, &AppInterface);
+	ReloadAppModule(&AppModule, &App);
 
-	b8 AppStartedUp = AppInterface.Startup(&App, &PlatformInfo, &StartupInfo);
+	b8 AppStartedUp = App.Startup(&App, &PlatformInfo, &StartupInfo);
 
 	ErrorMessageBox = StartupInfo.AppType == App_GUI;
 
@@ -1037,8 +1036,8 @@ int main(int argc, char** argv){
 		MacOSUserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
-		struct renderer Renderer = {0};
-		struct module_info   RenderModule = {.Name = STR("render_lelgfx.dylib")};
+		struct render_interface Renderer = {0};
+		struct module_info RenderModule = {.Name = STR("render_lelgfx.dylib")};
 		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Renderer);
 
 		ReloadRenderModule(&RenderModule, &Renderer);
@@ -1051,7 +1050,7 @@ int main(int argc, char** argv){
 
 		while(!ExitRequested){
 #ifndef STATIC_BUILD
-			ReloadAppModule(&AppModule, &AppInterface);
+			ReloadAppModule(&AppModule, &App);
 			ReloadRenderModule(&RenderModule, &Renderer);
 #endif
 
@@ -1074,7 +1073,7 @@ int main(int argc, char** argv){
 			if(ExitRequested)
 				App.State = AppState_ExitRequested;
 
-			AppInterface.UpdateAndRender(&App, &Renderer);
+			App.UpdateAndRender(&App, &Renderer);
 
 			ExitRequested = App.State != AppState_Running;
 			Interrupted = false;
@@ -1091,7 +1090,7 @@ int main(int argc, char** argv){
 		MainWindow = nil;
 	}
 
-	AppInterface.Shutdown(&App);
+	App.Shutdown(&App);
 	MacOSFindMatchingFiles(PlatformDirectory_Temp, STR("Lel/TmpModules/"), STR("*.dylib"), CleanModulesCallback, NULL);
 }
 

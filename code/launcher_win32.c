@@ -38,9 +38,8 @@ USER32_FUNCS
 #endif
 
 struct window_user_data{
-	struct application*           App;
-	struct application_interface* AppInterface;
-	struct renderer*              Renderer;
+	struct application_interface* App;
+	struct render_interface*      Renderer;
 	enum_fullscreen_mode          FullscreenMode;
 	b32                           WasMaximized;
 	RECT                          Rect;
@@ -147,7 +146,7 @@ static struct window_user_data* GetWindowUserData(HWND Window){
 	return (struct window_user_data*)GetWindowLongPtrW(Window, GWLP_USERDATA);
 }
 
-static void UpdateAndRenderApplication(struct application* App, struct application_interface* AppInterface, struct renderer* Renderer, b8 ExitForced);
+static void UpdateAndRenderApplication(struct application* App, struct render_interface* Renderer, b8 ExitForced);
 
 static WINDOW_PROC(WindowProc){
 	struct window_user_data* WindowData = GetWindowUserData(hWnd);
@@ -336,7 +335,7 @@ static WINDOW_PROC(WindowProc){
 		return 0;
 	case WM_PAINT:
 		if(WindowData)
-			UpdateAndRenderApplication(WindowData->App, WindowData->AppInterface, WindowData->Renderer, false);
+			UpdateAndRenderApplication(WindowData->App, WindowData->Renderer, false);
 
 		break;
 	case WM_ACTIVATEAPP:
@@ -1168,7 +1167,7 @@ static void ReloadAppModule(struct module_info* AppModule, struct application_in
 		Win32UserMessage(PlatformUserMessage_FatalError, STR("Unable to load app module"));
 }
 
-static void ReloadRenderModule(struct module_info* RenderModule, struct renderer* Renderer){
+static void ReloadRenderModule(struct module_info* RenderModule, struct render_interface* Renderer){
 	if(ReloadModule(RenderModule)){
 		initialize_render_interface* InitInterface = (initialize_render_interface*)GetProcAddress(RenderModule->Handle, "InitializeRenderInterface");
 
@@ -1240,7 +1239,7 @@ static void MakeArgv(int* argc, char*** argv){
 	}
 }
 
-static void UpdateAndRenderApplication(struct application* App, struct application_interface* AppInterface, struct renderer* Renderer, b8 ExitForced){
+static void UpdateAndRenderApplication(struct application* App, struct render_interface* Renderer, b8 ExitForced){
 	Renderer->BeginFrame(Renderer);
 
 	if(ExitRequested)
@@ -1251,7 +1250,7 @@ static void UpdateAndRenderApplication(struct application* App, struct applicati
 	else if(ExitRequested)
 		App->State = AppState_ExitRequested;
 
-	AppInterface->UpdateAndRender(App, Renderer);
+	App->UpdateAndRender(App, Renderer);
 
 	ExitRequested = ExitForced || App->State != AppState_Running;
 
@@ -1281,15 +1280,14 @@ int main(int argc, char** argv){
 	if(!InitializeWin32PlatformLayer())
 		Win32UserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize win32 platform layer"));
 
-	struct application App = {0};
+	struct application_interface App = {0};
 	struct app_platform_info PlatformInfo = {&Win32Platform, (u32)argc, argv, 3, {STR("d3d11"), STR("opengl"), STR("lelgfx")}};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
 	struct module_info AppModule = {.Name = STR("app.dll")};
-	struct application_interface AppInterface;
 
-	ReloadAppModule(&AppModule, &AppInterface);
+	ReloadAppModule(&AppModule, &App);
 
-	if(!AppInterface.Startup(&App, &PlatformInfo, &StartupInfo))
+	if(!App.Startup(&App, &PlatformInfo, &StartupInfo))
 		Win32UserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
@@ -1298,9 +1296,9 @@ int main(int argc, char** argv){
 #endif
 		LoadUser32Functions();
 
-		struct renderer Renderer = {0};
+		struct render_interface Renderer = {0};
 		struct module_info RenderModule = {.Name = STR("render_opengl.dll")};
-		struct window_user_data WindowData = {.App = &App, .AppInterface = &AppInterface, .Renderer = &Renderer};
+		struct window_user_data WindowData = {.App = &App, .Renderer = &Renderer};
 		HWND MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
 
 		ReloadRenderModule(&RenderModule, &Renderer);
@@ -1309,7 +1307,7 @@ int main(int argc, char** argv){
 			Win32UserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize renderer"));
 
 		while(!ExitRequested){
-			ReloadAppModule(&AppModule, &AppInterface);
+			ReloadAppModule(&AppModule, &App);
 			ReloadRenderModule(&RenderModule, &Renderer);
 
 			MSG Msg;
@@ -1323,14 +1321,14 @@ int main(int argc, char** argv){
 					ExitForced = true;
 			}
 
-			UpdateAndRenderApplication(&App, &AppInterface, &Renderer, ExitForced);
+			UpdateAndRenderApplication(&App, &App, &Renderer, ExitForced);
 		}
 
 		Renderer.Shutdown(&Renderer);
 		DestroyWindow(MainWindow);
 	}
 
-	AppInterface.Shutdown(&App);
+	App.Shutdown(&App);
 
 	// Clean temporary dlls
 	Win32FindMatchingFiles(PlatformDirectory_Temp, STR("Lel/TmpModules/"), STR("*.dll"), CleanDllsCallback, NULL);

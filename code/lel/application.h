@@ -6,8 +6,8 @@
 BEGIN_API
 
 struct platform_interface;
-struct application;
-struct renderer;
+struct application_interface;
+struct render_interface;
 struct input_state;
 
 struct app_platform_info{
@@ -33,25 +33,17 @@ struct app_startup_info{
 	u32                   RendererIndex; // Index into app_platform_info::renderers
 };
 
-#define APPLICATION_STARTUP(name) b8 CALL name(struct application* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo)
+#define APPLICATION_STARTUP(name) b8 CALL name(struct application_interface* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo)
 typedef APPLICATION_STARTUP(application_startup);
 
-#define APPLICATION_SHUTDOWN(name) void CALL name(struct application* App)
+#define APPLICATION_SHUTDOWN(name) void CALL name(struct application_interface* App)
 typedef APPLICATION_SHUTDOWN(application_shutdown);
 
-#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application* App, struct renderer* Renderer)
+#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, struct render_interface* Renderer)
 typedef APPLICATION_UPDATE_AND_RENDER(application_update_and_render);
 
-#define APPLICATION_FOCUS_CHANGE(name) void CALL name(struct application* App, b8 Focus)
+#define APPLICATION_FOCUS_CHANGE(name) void CALL name(struct application_interface* App, b8 Focus)
 typedef APPLICATION_FOCUS_CHANGE(application_focus_change);
-
-struct application_interface{
-	application_startup*           Startup;
-	application_shutdown*          Shutdown;
-	// The following functions are only called for GUI apps, console apps should do everything in Startup
-	application_update_and_render* UpdateAndRender;
-	application_focus_change*      FocusChange;
-};
 
 #define INITIALIZE_APPLICATION_INTERFACE(name) void CDECL name(struct application_interface* Interface)
 typedef INITIALIZE_APPLICATION_INTERFACE(initialize_application_interface);
@@ -62,12 +54,17 @@ ENUM(application_state, u32){
 	AppState_ExitForced
 };
 
-struct application{
-	void*                  Data;
-	struct input_state*    Input; // The input state the app wants the platform layer to use. Can be NULL
-	enum_application_state State;
-	b32                    WaitEvents;
-	i32                    ExitCode;
+struct application_interface{
+	void*                          Data;
+	struct input_state*            Input; // The input state the app wants the platform layer to use. Can be NULL
+	enum_application_state         State;
+	b32                            WaitEvents;
+	i32                            ExitCode;
+	application_startup*           Startup;
+	application_shutdown*          Shutdown;
+	// The following functions are only called for GUI apps, console apps should do everything in Startup
+	application_update_and_render* UpdateAndRender;
+	application_focus_change*      FocusChange;
 };
 
 END_API

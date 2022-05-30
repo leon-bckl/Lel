@@ -714,12 +714,12 @@ static b8 LoadModule(struct module_info* Module, const char** SymbolNames, void*
 	return true;
 }
 
-static void ReloadApp(struct module_info* AppModule, struct application* App){
+static void ReloadApp(struct module_info* AppModule, struct application_interface* App){
 	const char* InitFuncName = "InitializeApplicationInterface";
 	initialize_application_interface* InitFunc = NULL;
 
 	if(LoadModule(AppModule, &InitFuncName, (void**)&InitFunc, 1) && InitFunc)
-		InitFunc(&App->Impl);
+		InitFunc(&App);
 }
 
 // Entry point
@@ -749,7 +749,7 @@ int main(int argc, char** argv){
 	if(PlatformArgs.DebugOutput)
 		printf("Lel version %s\n", LinkedVersionString());
 
-	struct application App = {0};
+	struct application_interface App = {0};
 	struct module_info AppModule = {0};
 	struct app_startup_info StartupInfo = {0};
 
@@ -757,8 +757,8 @@ int main(int argc, char** argv){
 
 	ReloadApp(&AppModule, &App);
 
-	if(App.Impl.Startup){
-		if(!App.Impl.Startup(&App, argc, argv, &StartupInfo)){
+	if(App.Startup){
+		if(!App.Startup(&App, argc, argv, &StartupInfo)){
 			fputs("Failed to initialize app\n", stderr);
 
 			return 1;
@@ -780,15 +780,15 @@ int main(int argc, char** argv){
 		if(ExitRequested)
 			App.IsRunning = false;
 
-		if(App.Impl.Update)
-			App.Impl.Update(&App, NULL, NULL);
+		if(App.Update)
+			App.Update(&App, NULL, NULL);
 
 		ExitRequested = !App.IsRunning || Interrupted;
 		Interrupted = false;
 	}
 
-	if(App.Impl.Shutdown)
-		App.Impl.Shutdown(&App);
+	if(App.Shutdown)
+		App.Shutdown(&App);
 
 	FreeThreadPool(&MainThreadPool);
 
