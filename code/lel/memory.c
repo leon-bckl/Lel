@@ -423,7 +423,7 @@ void* ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize){
 	ASSERT(Header->IsAllocated);
 
 	if(NewSize > Header->Size){
-		if(!Header->Next->IsAllocated && Header->Size + Header->Next->Size + ALLOCATION_HEADER_SIZE >= NewSize){ // Merge Header with Next free one
+		if(Header->Next && !Header->Next->IsAllocated && Header->Size + Header->Next->Size + ALLOCATION_HEADER_SIZE >= NewSize){ // Merge Header with Next free one
 			RemoveFromFreelist(Heap, Header->Next);
 
 			Header->Size += Header->Next->Size + ALLOCATION_HEADER_SIZE;
