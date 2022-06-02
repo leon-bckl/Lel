@@ -37,13 +37,17 @@ b8            ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment)
 void          FreeArena(struct memory_arena* Arena);
 void*         PushBytes(struct memory_arena* Arena, usize Size);
 void*         PushBytesAligned(struct memory_arena* Arena, usize Size, u32 Alignment);
+void*         PushBytesZeroed(struct memory_arena* Arena, usize Size);
+void*         PushBytesZeroedAligned(struct memory_arena* Arena, usize Size, u32 Alignment);
 struct string PushString(struct memory_arena* Arena, struct string Str);
 #ifndef NO_CRT
 struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* Fmt, ...);
 #endif
 
 #define PUSH_TYPE(arena, type)         (type*)PushBytesAligned((arena), sizeof(type), ALIGNOF(type))
+#define PUSH_TYPE_ZEROED(arena, type)         (type*)PushBytesZeroedAligned((arena), sizeof(type), ALIGNOF(type))
 #define PUSH_ARRAY(arena, type, count) (type*)PushBytesAligned((arena), (count) * sizeof(type), ALIGNOF(type))
+#define PUSH_ARRAY_ZEROED(arena, type, count) (type*)PushBytesAlignedZeroed((arena), (count) * sizeof(type), ALIGNOF(type))
 
 // Temporary memory
 
@@ -62,7 +66,6 @@ void KeepTemporaryMemory(struct temporary_memory* TempMem);
 enum{
 	Heap_NoShrink      = BIT(0), // Realloc will not shrink allocations
 	Heap_DynamicExpand = BIT(1), // A new block is allocated if the current one is exhausted
-	Heap_ForceZeroed   = BIT(2)  // Newly allocated memory is guaranteed to be zeroed
 };
 
 struct memory_heap{
@@ -76,6 +79,8 @@ void  InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, usize
 void  InitializeStaticHeap(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags);
 void* AllocateHeapMemory(struct memory_heap* Heap, usize Size);
 void* ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize);
+void* AllocateZeroedHeapMemory(struct memory_heap* Heap, usize Size);
+void* ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize);
 void  FreeHeapMemory(struct memory_heap*, void* Ptr);
 void* AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size);
 

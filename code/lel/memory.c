@@ -256,6 +256,24 @@ void* PushBytesAligned(struct memory_arena* Arena, usize Size, u32 Alignment){
 	return Result;
 }
 
+void* PushBytesZeroed(struct memory_arena* Arena, usize Size){
+	void* Result = PushBytes(Arena, Size);
+
+	if(Result)
+		ZeroMemory(Result, Size);
+
+	return Result;
+}
+
+void* PushBytesZeroedAligned(struct memory_arena* Arena, usize Size, u32 Alignment){
+	void* Result = PushBytesAligned(Arena, Size, Alignment);
+
+	if(Result)
+		ZeroMemory(Result, Size);
+
+	return Result;
+}
+
 struct string PushString(struct memory_arena* Arena, struct string Str){
 	u8* Buffer = PushBytes(Arena, Str.Length);
 	struct string Result;
@@ -355,9 +373,6 @@ void InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, usize 
 void InitializeStaticHeap(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags){
 	ASSERT(Size > ALLOCATION_HEADER_SIZE);
 
-	if(Flags & Heap_ForceZeroed)
-		ZeroMemory(Memory, Size);
-
 	Heap->Arena = NULL;
 	Heap->FreeList = Memory;
 	Heap->FreeList->Size = Size - ALLOCATION_HEADER_SIZE;
@@ -446,6 +461,29 @@ void* ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize){
 	return Ptr;
 }
 
+
+void* AllocateZeroedHeapMemory(struct memory_heap* Heap, usize Size){
+	void* Result = AllocateHeapMemory(Heap, Size);
+
+	if(Result)
+		ZeroMemory(Result, Size);
+
+	return Result;
+}
+
+void* ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize){
+	if(!Ptr)
+		return AllocateZeroedHeapMemory(Heap, NewSize);
+
+	usize OldSize = HEADER_FROM_POINTER(Ptr)->Size;
+	void* Result = ReallocateHeapMemory(Heap, Ptr, NewSize);
+
+	if(Result && NewSize > OldSize)
+		ZeroMemory((u8*)Result + OldSize, NewSize - OldSize);
+
+	return Result;
+}
+
 void FreeHeapMemory(struct memory_heap* Heap, void* Ptr){
 	if(!Ptr)
 		return;
@@ -453,9 +491,6 @@ void FreeHeapMemory(struct memory_heap* Heap, void* Ptr){
 	struct allocation_header* Header = HEADER_FROM_POINTER(Ptr);
 
 	ASSERT(Header->IsAllocated);
-
-	if(Heap->Flags & Heap_ForceZeroed)
-		ZeroMemory(Ptr, Header->Size);
 
 	Header->IsAllocated = false;
 
