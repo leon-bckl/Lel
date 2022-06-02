@@ -139,8 +139,6 @@ static inline struct memory_block* GetArenaCurrentBlock(struct memory_arena* Are
 void InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size){
 	ASSERT(Size > sizeof(struct memory_block));
 
-	ZeroMemory(Mem, Size);
-
 	Arena->Platform = NULL;
 	Arena->Block.Prev = NULL;
 	Arena->Block.Memory = Mem;
@@ -350,7 +348,6 @@ void EndTemporaryMemory(struct temporary_memory* TempMem){
 		Block = &TempMem->Arena->Block;
 
 	ASSERT(TempMem->Used <= Block->Used);
-	ZeroMemory((u8*)Block->Memory + TempMem->Used, Block->Used - TempMem->Used);
 	Block->Used = TempMem->Used;
 }
 
