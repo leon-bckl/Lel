@@ -819,7 +819,7 @@ static b8 InitializeWin32PlatformLayer(void){
 	TimerFrequency = (u64)Freq.QuadPart;
 
 	SYSTEM_INFO SystemInfo;
-	MEMORYSTATUSEX MemoryStatus
+	MEMORYSTATUSEX MemoryStatus;
 
 	MemoryStatus.dwLength = sizeof(MEMORYSTATUSEX);
 
