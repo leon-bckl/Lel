@@ -134,6 +134,8 @@ typedef PLATFORM_UNLOCK_MUTEX(platform_unlock_mutex);
 
 struct platform_interface{
 	usize                         PageSize;
+	usize                         PhysicalMemory;
+	u32                           ProcessorCount;
 	platform_reserve_memory*      ReserveMemory;
 	platform_commit_memory*       CommitMemory;
 	platform_decommit_memory*     DecommitMemory;

@@ -157,11 +157,47 @@ u32 HashStringCaseInsensitive(struct string Str){
 	return Hash;
 }
 
+isize FindStringIndex(struct string Needle, struct string Haystack){
+	if(Needle.Length == 0)
+		return 0;
+
+	u8 First = Needle.Data[0];
+	u8 Last  = Needle.Data[Needle.Length - 1];
+
+	for(usize i = 0; i <= Haystack.Length - Needle.Length; i += Utf8CharSize(*(Haystack.Data + i))){
+		if(Haystack.Data[i] == First &&
+		   Haystack.Data[i + Needle.Length - 1] == Last &&
+		   (Needle.Length <= 2 || StringsAreEqual(Needle, MakeString(Haystack.Data + i, Needle.Length)))){
+			return (isize)i;
+		}
+	}
+
+	return INVALID_INDEX;
+}
+
+isize FindStringIndexCaseInsensitive(struct string Needle, struct string Haystack){
+	if(Needle.Length == 0)
+		return 0;
+
+	u32 First = CodePointToLower(Utf8ToCodePoint(Needle.Data));
+	u32 Last  = CodePointToLower(Utf8ToCodePoint(Needle.Data + Needle.Length - 1));
+
+	for(usize i = 0; i <= Haystack.Length - Needle.Length; i += Utf8CharSize(*(Haystack.Data + i))){
+		if(CodePointToLower(Utf8ToCodePoint(Haystack.Data + i)) == First &&
+		   Haystack.Data[i + Needle.Length - 1] == Last &&
+		   (Needle.Length <= 2 || StringsAreEqualCaseInsensitive(Needle, MakeString(Haystack.Data + i, Needle.Length)))){
+			return (isize)i;
+		}
+	}
+
+	return INVALID_INDEX;
+}
+
 INLINE b8 IsHexDigit(u8 C){
 	return IsDigit(C) || (C >= 'A' && C <= 'Z') || (C >= 'a' && C <= 'z');
 }
 
-u64 StringToU64Impl(struct string Str, b8 IsSigned, b8* Error){
+static u64 StringToU64Impl(struct string Str, b8 IsSigned, b8* Error){
 	TrimStringLeft(Str);
 
 	if(Str.Length == 0)

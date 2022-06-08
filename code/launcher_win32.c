@@ -819,12 +819,18 @@ static b8 InitializeWin32PlatformLayer(void){
 	TimerFrequency = (u64)Freq.QuadPart;
 
 	SYSTEM_INFO SystemInfo;
+	MEMORYSTATUSEX MemoryStatus
+
+	MemoryStatus.dwLength = sizeof(MEMORYSTATUSEX);
 
 	GetSystemInfo(&SystemInfo);
+	GlobalMemoryStatusEx(&MemoryStatus);
 
 	// Initialize functions
 
 	Win32Platform.PageSize          = SystemInfo.dwPageSize;
+	Win32Platform.PhysicalMemory    = MemoryStatus.ullTotalPhys;
+	Win32Platform.ProcessorCount    = SystemInfo.dwNumberOfProcessors;
 	Win32Platform.ReserveMemory     = Win32ReserveMemory;
 	Win32Platform.CommitMemory      = Win32CommitMemory;
 	Win32Platform.DecommitMemory    = Win32DecommitMemory;

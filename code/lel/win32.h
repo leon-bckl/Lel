@@ -202,6 +202,20 @@ typedef struct{
 DLLIMPORT void WINAPI GetSystemInfo(SYSTEM_INFO* lpSystemInfo);
 
 typedef struct{
+	DWORD     dwLength;
+	DWORD     dwMemoryLoad;
+	ULONGLONG ullTotalPhys;
+	ULONGLONG ullAvailPhys;
+	ULONGLONG ullTotalPageFile;
+	ULONGLONG ullAvailPageFile;
+	ULONGLONG ullTotalVirtual;
+	ULONGLONG ullAvailVirtual;
+	ULONGLONG ullAvailExtendedVirtual;
+} MEMORYSTATUSEX;
+
+DLLIMPORT BOOL GlobalMemoryStatusEx(MEMORYSTATUSEX* lpBuffer);
+
+typedef struct{
 	WORD wYear;
 	WORD wMonth;
 	WORD wDayOfWeek;

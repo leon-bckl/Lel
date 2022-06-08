@@ -879,6 +879,13 @@ static void MacOSDestroyWindow(NSWindow* Window){
 static b8 InitializeMacOSPlatformLayer(){
 	// Initialize platform interface
 
+	@autoreleasepool{
+		NSProcessInfo* ProcessInfo = [NSProcessInfo processInfo];
+
+		MacOSPlatform.ProcessorCount = ProcessInfo.activeProcessorCount;
+		MacOSPlatform.PhysicalMemory = ProcessInfo.physicalMemory;
+	}
+
 	MacOSPlatform.PageSize          = getpagesize();
 	MacOSPlatform.ReserveMemory     = MacOSReserveMemory;
 	MacOSPlatform.CommitMemory      = MacOSCommitMemory;
