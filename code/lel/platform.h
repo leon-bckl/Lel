@@ -5,11 +5,10 @@
 
 BEGIN_API
 
-struct memory_arena;
 struct string_buffer;
 
 /*
- * Basic platform functionality
+ * Platform interface
  */
 
 ENUM(platform_directory, u32){
@@ -18,7 +17,7 @@ ENUM(platform_directory, u32){
 	PlatformDirectory_User, // e.g. AppData/Local on Windows or Library/Application Support on macOS
 	PlatformDirectory_Save, // %USERPROFILE%/Saved Games on Windows. For other platforms probably a subdirectory of User
 	PlatformDirectory_Temp, // A location where to put temporary files
-	PlatformDirectory_None  // No directory prefix, but instead a platform specific absolute path
+	PlatformDirectory_None  // No directory prefix, but instead a platform specific path
 };
 
 struct platform_file_info{
@@ -99,7 +98,7 @@ ENUM(platform_user_message_type, u32){
 	PlatformUserMessage_Info,
 	PlatformUserMessage_Warning,
 	PlatformUserMessage_Error,
-	PlatformUserMessage_FatalError // Platform layer should terminate the application if it receives a message of this type
+	PlatformUserMessage_FatalError // Platform layer will terminate the application if it receives a message of this type
 };
 
 #define PLATFORM_USER_MESSAGE(name) void CALL name(enum_platform_user_message_type Type, struct string Msg)
@@ -111,8 +110,30 @@ typedef PLATFORM_SLEEP(platform_sleep);
 #define PLATFORM_GET_TIME(name) void CALL name(struct date_time* DateTime)
 typedef PLATFORM_GET_TIME(platform_get_time);
 
+typedef void* platform_thread_handle;
+
+#define PLATFORM_THREAD_PROC(name) void CALL name(void* Data)
+typedef PLATFORM_THREAD_PROC(platform_thread_proc);
+
+#define PLATFORM_CREATE_THREAD(name) b8 CALL name(platform_thread_handle* Handle, platform_thread_proc* Proc, void* Data)
+typedef PLATFORM_CREATE_THREAD(platform_create_thread);
+
+typedef void* platform_mutex_handle;
+
+#define PLATFORM_CREATE_MUTEX(name) b8 CALL name(platform_mutex_handle* Handle)
+typedef PLATFORM_CREATE_MUTEX(platform_create_mutex);
+
+#define PLATFORM_DESTROY_MUTEX(name) void CALL name(platform_mutex_handle Mutex)
+typedef PLATFORM_DESTROY_MUTEX(platform_destroy_mutex);
+
+#define PLATFORM_LOCK_MUTEX(name) void CALL name(platform_mutex_handle Mutex)
+typedef PLATFORM_LOCK_MUTEX(platform_lock_mutex);
+
+#define PLATFORM_UNLOCK_MUTEX(name) void CALL name(platform_mutex_handle Mutex)
+typedef PLATFORM_UNLOCK_MUTEX(platform_unlock_mutex);
+
 struct platform_interface{
-	usize                         AllocationGranularity;
+	usize                         PageSize;
 	platform_reserve_memory*      ReserveMemory;
 	platform_commit_memory*       CommitMemory;
 	platform_decommit_memory*     DecommitMemory;
@@ -133,7 +154,16 @@ struct platform_interface{
 	platform_user_message*        UserMessage;
 	platform_sleep*               Sleep;
 	platform_get_time*            GetLocalTime;
+	platform_create_thread*       CreateThread;
+	platform_create_mutex*        CreateMutex;
+	platform_destroy_mutex*       DestroyMutex;
+	platform_lock_mutex*          LockMutex;
+	platform_unlock_mutex*        UnlockMutex;
 };
+
+/*
+ * Helper functions
+ */
 
 b8   PlatformIsAbsolutePath(struct string Path);
 b8   PlatformPathIsAccessible(struct platform_file_info* FileInfo);

@@ -11,6 +11,7 @@
 #import <dirent.h>
 #import <signal.h>
 #import <fnmatch.h>
+#import <pthread.h>
 #import <copyfile.h>
 #import <sys/mman.h>
 #import <sys/stat.h>
@@ -419,6 +420,60 @@ static PLATFORM_GET_TIME(MacOSGetLocalTime){
 	DateTime->Second    = (u16)LocalTime->tm_sec;
 }
 
+struct macos_thread_data{
+	platform_thread_proc* Proc;
+	void*                 Data;
+};
+
+static void* PThreadProc(void* Data){
+	struct macos_thread_data* ThreadData = Data;
+	ThreadData->Proc(ThreadData->Data);
+	free(Data);
+	return NULL;
+}
+
+STATIC_ASSERT(sizeof(pthread_t) <= sizeof(platform_thread_handle), ThreadHandleSize);
+
+static PLATFORM_CREATE_THREAD(MacOSCreateThread){
+	struct macos_thread_data* ThreadData = malloc(sizeof(struct macos_thread_data));
+
+	ThreadData->Proc = Proc;
+	ThreadData->Data = Data;
+
+	if(pthread_create((pthread_t*)Handle, NULL, PThreadProc, ThreadData) != 0){
+		free(ThreadData);
+		return false;
+	}
+
+	return true;
+}
+
+static PLATFORM_CREATE_MUTEX(MacOSCreateMutex){
+	pthread_mutex_t* Mutex = malloc(sizeof(pthread_mutex_t));
+
+	if(pthread_mutex_init(Mutex, NULL) != 0){
+		free(Mutex);
+		return false;
+	}
+
+	*Handle = (platform_mutex_handle)Mutex;
+
+	return true;
+}
+
+static PLATFORM_DESTROY_MUTEX(MacOSDestroyMutex){
+	pthread_mutex_destroy((pthread_mutex_t*)Mutex);
+	free(Mutex);
+}
+
+static PLATFORM_LOCK_MUTEX(MacOSLockMutex){
+	pthread_mutex_lock((pthread_mutex_t*)Mutex);
+}
+
+static PLATFORM_UNLOCK_MUTEX(MacOSUnlockMutex){
+	pthread_mutex_unlock((pthread_mutex_t*)Mutex);
+}
+
 // Custom view
 
 @interface RenderView : NSView{
@@ -744,15 +799,15 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 		break;
 	case NSEventTypeScrollWheel:
 		if([Event hasPreciseScrollingDeltas])
-			Input->VerticalScroll = (float)[Event scrollingDeltaY] * 0.1f; // From glfw. The multiplication with 0.1 gives somewhat consistent values
+			Input->VerticalScroll = (f32)[Event scrollingDeltaY] * 0.1f; // From glfw. The multiplication with 0.1 gives somewhat consistent values
 		else
-			Input->VerticalScroll = (float)[Event scrollingDeltaY];
+			Input->VerticalScroll = (f32)[Event scrollingDeltaY];
 
 		break;
 	case NSEventTypeMouseMoved:
 		{
-			static float PrevX = -1.0f;
-			static float PrevY = -1.0f;
+			static f32 PrevX = -1.0f;
+			static f32 PrevY = -1.0f;
 
 			NSPoint Location = [NSEvent mouseLocation];
 
@@ -824,27 +879,32 @@ static void MacOSDestroyWindow(NSWindow* Window){
 static b8 InitializeMacOSPlatformLayer(){
 	// Initialize platform interface
 
-	MacOSPlatform.AllocationGranularity = getpagesize();
-	MacOSPlatform.ReserveMemory         = MacOSReserveMemory;
-	MacOSPlatform.CommitMemory          = MacOSCommitMemory;
-	MacOSPlatform.DecommitMemory        = MacOSDecommitMemory;
-	MacOSPlatform.FreeMemory            = MacOSFreeMemory;
-	MacOSPlatform.CreateDirectory       = MacOSCreateDirectory;
-	MacOSPlatform.FindFile              = MacOSFindFile;
-	MacOSPlatform.FindMatchingFiles     = MacOSFindMatchingFiles;
-	MacOSPlatform.RealPath              = MacOSRealPath;
-	MacOSPlatform.OpenFile              = MacOSOpenFile;
-	MacOSPlatform.CloseFile             = MacOSCloseFile;
-	MacOSPlatform.ReadFile              = MacOSReadFile;
-	MacOSPlatform.WriteFile             = MacOSWriteFile;
-	MacOSPlatform.FilePos               = MacOSFilePos;
-	MacOSPlatform.SetFilePos            = MacOSSetFilePos;
-	MacOSPlatform.CopyFile              = MacOSCopyFile;
-	MacOSPlatform.DeleteFile            = MacOSDeleteFile;
-	MacOSPlatform.Nanoseconds           = MacOSNanoseconds;
-	MacOSPlatform.UserMessage           = MacOSUserMessage;
-	MacOSPlatform.Sleep                 = MacOSSleep;
-	MacOSPlatform.GetLocalTime          = MacOSGetLocalTime;
+	MacOSPlatform.PageSize          = getpagesize();
+	MacOSPlatform.ReserveMemory     = MacOSReserveMemory;
+	MacOSPlatform.CommitMemory      = MacOSCommitMemory;
+	MacOSPlatform.DecommitMemory    = MacOSDecommitMemory;
+	MacOSPlatform.FreeMemory        = MacOSFreeMemory;
+	MacOSPlatform.CreateDirectory   = MacOSCreateDirectory;
+	MacOSPlatform.FindFile          = MacOSFindFile;
+	MacOSPlatform.FindMatchingFiles = MacOSFindMatchingFiles;
+	MacOSPlatform.RealPath          = MacOSRealPath;
+	MacOSPlatform.OpenFile          = MacOSOpenFile;
+	MacOSPlatform.CloseFile         = MacOSCloseFile;
+	MacOSPlatform.ReadFile          = MacOSReadFile;
+	MacOSPlatform.WriteFile         = MacOSWriteFile;
+	MacOSPlatform.FilePos           = MacOSFilePos;
+	MacOSPlatform.SetFilePos        = MacOSSetFilePos;
+	MacOSPlatform.CopyFile          = MacOSCopyFile;
+	MacOSPlatform.DeleteFile        = MacOSDeleteFile;
+	MacOSPlatform.Nanoseconds       = MacOSNanoseconds;
+	MacOSPlatform.UserMessage       = MacOSUserMessage;
+	MacOSPlatform.Sleep             = MacOSSleep;
+	MacOSPlatform.GetLocalTime      = MacOSGetLocalTime;
+	MacOSPlatform.CreateThread      = MacOSCreateThread;
+	MacOSPlatform.CreateMutex       = MacOSCreateMutex;
+	MacOSPlatform.DestroyMutex      = MacOSDestroyMutex;
+	MacOSPlatform.LockMutex         = MacOSLockMutex;
+	MacOSPlatform.UnlockMutex       = MacOSUnlockMutex;
 
 	// Initialize directories
 

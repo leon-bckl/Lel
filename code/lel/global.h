@@ -200,6 +200,9 @@ typedef u64 uptr;
 typedef iptr isize;
 typedef uptr usize;
 
+typedef float  f32;
+typedef double f64;
+
 STATIC_ASSERT(sizeof(i8) == 1, Int8Size);
 STATIC_ASSERT(sizeof(u8) == 1, UInt8Size);
 STATIC_ASSERT(sizeof(i16) == 2, Int16Size);
@@ -211,8 +214,8 @@ STATIC_ASSERT(sizeof(u64) == 8, UInt64Size);
 STATIC_ASSERT(sizeof(void*) == POINTER_SIZE, PointerSize);
 STATIC_ASSERT(sizeof(iptr) == sizeof(void*), IntPtrSize);
 STATIC_ASSERT(sizeof(uptr) == sizeof(void*), UIntPtrSize);
-STATIC_ASSERT(sizeof(float) == 4, FloatSize);
-STATIC_ASSERT(sizeof(double) == 8, DoubleSize);
+STATIC_ASSERT(sizeof(f32) == 4, F32Size);
+STATIC_ASSERT(sizeof(f64) == 8, F64Size);
 
 // Limits
 
@@ -233,12 +236,12 @@ STATIC_ASSERT(sizeof(double) == 8, DoubleSize);
 #define U64_MIN 0ULL
 #define U64_MAX 18446744073709551615ULL
 
-#define FLOAT_MIN      1.175494351e-38F
-#define FLOAT_MAX      3.402823466e+38F
-#define FLOAT_EPSILON  1.192092896e-07F
-#define DOUBLE_MIN     2.2250738585072014e-308
-#define DOUBLE_MAX     1.7976931348623158e+308
-#define DOUBLE_EPSILON 2.2204460492503131e-016
+#define F32_MIN     1.175494351e-38f
+#define F32_MAX     3.402823466e+38f
+#define F32_EPSILON 1.192092896e-07f
+#define F64_MIN     2.2250738585072014e-308
+#define F64_MAX     1.7976931348623158e+308
+#define F64_EPSILON 2.2204460492503131e-016
 
 // Bool
 
@@ -277,25 +280,25 @@ struct string{
 #endif
 
 struct vec2{
-	float X;
-	float Y;
+	f32 X;
+	f32 Y;
 };
 
 struct vec3{
-	float X;
-	float Y;
-	float Z;
+	f32 X;
+	f32 Y;
+	f32 Z;
 };
 
 struct vec4{
-	float X;
-	float Y;
-	float Z;
-	float W;
+	f32 X;
+	f32 Y;
+	f32 Z;
+	f32 W;
 };
 
 struct mat4{
-	float M[4][4];
+	f32 M[4][4];
 };
 
 struct ALIGN_TYPE(4) rgba_color{

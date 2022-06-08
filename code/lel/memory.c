@@ -97,9 +97,9 @@ static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Head
 
 // Allocates a new memory block of the given size. If Block is NULL the block itself is also allocated
 static struct memory_block* AllocateBlock(usize Size, b8 Commit, struct memory_block* Block, struct platform_interface* Platform){
-	ASSERT(IS_POW2(Platform->AllocationGranularity));
+	ASSERT(IS_POW2(Platform->PageSize));
 
-	usize BlockSize = ALIGN_POW2(Size, Platform->AllocationGranularity);
+	usize BlockSize = ALIGN_POW2(Size, Platform->PageSize);
 	void* Mem = Platform->ReserveMemory(BlockSize);
 	usize CommittedSize = 0;
 	usize UsedSize = 0;
@@ -110,7 +110,7 @@ static struct memory_block* AllocateBlock(usize Size, b8 Commit, struct memory_b
 	if(Commit)
 		CommittedSize = BlockSize;
 	else if(!Block) // We still need to commit enough memory to store the block itself
-		CommittedSize = ALIGN_POW2(sizeof(struct memory_block), Platform->AllocationGranularity);
+		CommittedSize = ALIGN_POW2(sizeof(struct memory_block), Platform->PageSize);
 
 	Platform->CommitMemory(Mem, CommittedSize);
 
@@ -172,14 +172,14 @@ b8 ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment){
 		usize BlockSize = Block->Size;
 
 		if(Size + sizeof(struct memory_block) > BlockSize)
-			BlockSize = ALIGN_POW2(Size, Arena->Platform->AllocationGranularity) * 2;
+			BlockSize = ALIGN_POW2(Size, Arena->Platform->PageSize) * 2;
 
 		Block = AllocateBlock(BlockSize, true, NULL, Arena->Platform);
 		Block->Prev = Arena->CurrentBlock;
 		Arena->CurrentBlock = Block;
 		Block->Used += ALIGN_POW2(Block->Used, (usize)Alignment) - Block->Used;
 	}else if(Arena->Type == Arena_DynamicCommit){
-		usize CommitSize = ALIGN_POW2(Size, Arena->Platform->AllocationGranularity);
+		usize CommitSize = ALIGN_POW2(Size, Arena->Platform->PageSize);
 
 		if(Block->Committed + CommitSize <= Block->Size){
 			Arena->Platform->CommitMemory((u8*)Block->Memory + Block->Committed, CommitSize);

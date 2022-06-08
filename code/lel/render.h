@@ -127,7 +127,7 @@ typedef RENDERER_RESOLUTION(renderer_resolution);
 #define RENDERER_FLUSH_RESOURCES(name) void CALL name(struct render_interface* Renderer)
 typedef RENDERER_FLUSH_RESOURCES(renderer_flush_resources);
 
-#define RENDERER_CLEAR(name) void CALL name(struct render_interface* Renderer, b8 ClearColor, struct rgba_color Color, b8 ClearDepth, float Depth, b8 ClearStencil, u8 Stencil)
+#define RENDERER_CLEAR(name) void CALL name(struct render_interface* Renderer, b8 ClearColor, struct rgba_color Color, b8 ClearDepth, f32 Depth, b8 ClearStencil, u8 Stencil)
 typedef RENDERER_CLEAR(renderer_clear);
 
 #define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct render_interface* Renderer, struct index_buffer* IndexBuffer)

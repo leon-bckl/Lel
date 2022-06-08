@@ -626,7 +626,7 @@ static b8 ParseJsonValue(struct json_parser* Parser, union json_value* Out, stru
 
 				if(errno == 0){
 					Out->Type = Json_Number;
-					Out->Number.Value = (double)Number;
+					Out->Number.Value = (f64)Number;
 					Result = true;
 				}
 			}

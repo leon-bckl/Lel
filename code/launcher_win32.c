@@ -253,7 +253,7 @@ static WINDOW_PROC(WindowProc){
 					// Wheel
 
 					if(Mouse->usButtonFlags & RI_MOUSE_WHEEL)
-						App->Input->VerticalScroll = (SHORT)Mouse->usButtonData / (float)WHEEL_DELTA;
+						App->Input->VerticalScroll = (SHORT)Mouse->usButtonData / (f32)WHEEL_DELTA;
 
 					// Movement
 
@@ -261,11 +261,11 @@ static WINDOW_PROC(WindowProc){
 						b8 IsVirtualDesktop = (Mouse->usFlags & MOUSE_VIRTUAL_DESKTOP) == MOUSE_VIRTUAL_DESKTOP;
 						int Width = GetSystemMetrics(IsVirtualDesktop ? SM_CXVIRTUALSCREEN : SM_CXSCREEN);
 						int Height = GetSystemMetrics(IsVirtualDesktop ? SM_CYVIRTUALSCREEN : SM_CYSCREEN);
-						float X = (Mouse->lLastX / 65535.0f) * Width;
-						float Y = (Mouse->lLastY / 65535.0f) * Height;
+						f32 X = (Mouse->lLastX / 65535.0f) * Width;
+						f32 Y = (Mouse->lLastY / 65535.0f) * Height;
 
-						static float PrevX = -1.0f;
-						static float PrevY = -1.0f;
+						static f32 PrevX = -1.0f;
+						static f32 PrevY = -1.0f;
 
 						if(PrevX >= 0.0f){ // Prevent initial high relative movement
 							App->Input->RelMouseX = X - PrevX;
@@ -275,8 +275,8 @@ static WINDOW_PROC(WindowProc){
 						PrevX = X;
 						PrevY = Y;
 					}else if(Mouse->lLastX != 0 || Mouse->lLastY != 0){
-						App->Input->RelMouseX = (float)Mouse->lLastX;
-						App->Input->RelMouseY = (float)Mouse->lLastY;
+						App->Input->RelMouseX = (f32)Mouse->lLastX;
+						App->Input->RelMouseY = (f32)Mouse->lLastY;
 					}
 				}
 			}
@@ -786,6 +786,26 @@ static PLATFORM_GET_TIME(Win32GetLocalTime){
 	DateTime->Millisecond = SystemTime.wMilliseconds;
 }
 
+static PLATFORM_CREATE_MUTEX(Win32CreateMutex){
+	HANDLE Mutex = CreateMutexW(NULL, false, NULL);
+
+	*Handle = (platform_mutex_handle)Mutex;
+
+	return Mutex != NULL;
+}
+
+static PLATFORM_DESTROY_MUTEX(Win32DestroyMutex){
+	CloseHandle((HANDLE)Mutex);
+}
+
+static PLATFORM_LOCK_MUTEX(Win32LockMutex){
+	WaitForSingleObject((HANDLE)Mutex, INFINITE);
+}
+
+static PLATFORM_UNLOCK_MUTEX(Win32UnlockMutex){
+	ReleaseMutex((HANDLE)Mutex);
+}
+
 /*
  * Initialization
  */
@@ -804,26 +824,31 @@ static b8 InitializeWin32PlatformLayer(void){
 
 	// Initialize functions
 
-	Win32Platform.AllocationGranularity = SystemInfo.dwPageSize;
-	Win32Platform.ReserveMemory         = Win32ReserveMemory;
-	Win32Platform.CommitMemory          = Win32CommitMemory;
-	Win32Platform.DecommitMemory        = Win32DecommitMemory;
-	Win32Platform.FreeMemory            = Win32FreeMemory;
-	Win32Platform.CreateDirectory       = Win32CreateDirectory;
-	Win32Platform.FindFile              = Win32FindFile;
-	Win32Platform.FindMatchingFiles     = Win32FindMatchingFiles;
-	Win32Platform.RealPath              = Win32RealPath;
-	Win32Platform.OpenFile              = Win32OpenFile;
-	Win32Platform.CloseFile             = Win32CloseFile;
-	Win32Platform.ReadFile              = Win32ReadFile;
-	Win32Platform.WriteFile             = Win32WriteFile;
-	Win32Platform.FilePos               = Win32FilePos;
-	Win32Platform.SetFilePos            = Win32SetFilePos;
-	Win32Platform.CopyFile              = Win32CopyFile;
-	Win32Platform.DeleteFile            = Win32DeleteFile;
-	Win32Platform.Nanoseconds           = Win32Nanoseconds;
-	Win32Platform.UserMessage           = Win32UserMessage;
-	Win32Platform.Sleep                 = Win32Sleep;
+	Win32Platform.PageSize          = SystemInfo.dwPageSize;
+	Win32Platform.ReserveMemory     = Win32ReserveMemory;
+	Win32Platform.CommitMemory      = Win32CommitMemory;
+	Win32Platform.DecommitMemory    = Win32DecommitMemory;
+	Win32Platform.FreeMemory        = Win32FreeMemory;
+	Win32Platform.CreateDirectory   = Win32CreateDirectory;
+	Win32Platform.FindFile          = Win32FindFile;
+	Win32Platform.FindMatchingFiles = Win32FindMatchingFiles;
+	Win32Platform.RealPath          = Win32RealPath;
+	Win32Platform.OpenFile          = Win32OpenFile;
+	Win32Platform.CloseFile         = Win32CloseFile;
+	Win32Platform.ReadFile          = Win32ReadFile;
+	Win32Platform.WriteFile         = Win32WriteFile;
+	Win32Platform.FilePos           = Win32FilePos;
+	Win32Platform.SetFilePos        = Win32SetFilePos;
+	Win32Platform.CopyFile          = Win32CopyFile;
+	Win32Platform.DeleteFile        = Win32DeleteFile;
+	Win32Platform.Nanoseconds       = Win32Nanoseconds;
+	Win32Platform.UserMessage       = Win32UserMessage;
+	Win32Platform.Sleep             = Win32Sleep;
+	Win32Platform.GetLocalTime      = Win32GetLocalTime;
+	Win32Platform.CreateMutex       = Win32CreateMutex;
+	Win32Platform.DestroyMutex      = Win32DestroyMutex;
+	Win32Platform.LockMutex         = Win32LockMutex;
+	Win32Platform.UnlockMutex       = Win32UnlockMutex;
 
 	// Initialize data and current working directory
 

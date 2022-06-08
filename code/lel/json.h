@@ -35,7 +35,7 @@ union json_value{
 
 	struct{
 		enum_json_value_type     _Type;
-		double                   Value;
+		f64                      Value;
 	} Number;
 
 	struct{

@@ -585,7 +585,7 @@ static b8 InitializeLinuxPlatformLayer(int* argc, char*** argv){
 
 	// Initialize functions
 
-	Platform.AllocationGranularity = getpagesize();
+	Platform.PageSize              = getpagesize();
 	Platform.MaxConcurrentTasks    = MaxConcurrentTasks;
 	Platform.ReserveMemory         = LinuxReserveMemory;
 	Platform.CommitMemory          = LinuxCommitMemory;

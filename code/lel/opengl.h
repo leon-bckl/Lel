@@ -30,10 +30,10 @@ typedef i16 GLshort;
 typedef u8 GLubyte;
 typedef u16 GLushort;
 typedef u32 GLulong;
-typedef float GLfloat;
-typedef float GLclampf;
-typedef double GLdouble;
-typedef double GLclampd;
+typedef f32 GLfloat;
+typedef f32 GLclampf;
+typedef f64 GLdouble;
+typedef f64 GLclampd;
 typedef void GLvoid;
 typedef char GLchar;
 

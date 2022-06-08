@@ -10,14 +10,14 @@ BEGIN_API
 #define TWO_PI  6.283185307179586
 #define INV_PI  0.318309886183791
 
-float Vec2Length(struct vec2 V);
-float Vec3Length(struct vec3 V);
+f32 Vec2Length(struct vec2 V);
+f32 Vec3Length(struct vec3 V);
 
 void IdentityMatrix(struct mat4* M);
-void TranslationMatrix(struct mat4* M, float X, float Y, float Z);
-void ScaleMatrix(struct mat4* M, float X, float Y, float Z);
-void RotationMatrix(struct mat4* M, float X, float Y, float Z);
-void PerspectiveMatrix(struct mat4* M, float Near, float Far, float AspectRatio, float FOV);
+void TranslationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
+void ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
+void RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
+void PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV);
 void MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* Out);
 void TransformVec4(const struct mat4* M, struct vec4* V);
 
@@ -53,28 +53,28 @@ INLINE u32 NearestPowerOfTwo(u32 V){
 	return (V - a) < (b - V) ? a : b;
 }
 
-INLINE float FMod(float X, float Y){
+INLINE f32 FMod(f32 X, f32 Y){
 	return X - (i64)(X / Y) * Y;
 }
 
-INLINE float ToRadians(float Degrees){
-	return Degrees * (float)PI / 180.0f;
+INLINE f32 ToRadians(f32 Degrees){
+	return Degrees * (f32)PI / 180.0f;
 }
 
-INLINE float ToDegrees(float Radians){
-	return Radians * 180.0f / (float)PI;
+INLINE f32 ToDegrees(f32 Radians){
+	return Radians * 180.0f / (f32)PI;
 }
 
 /*
  * Vec2 inlines
  */
 
-INLINE float Vec2LengthSquared(struct vec2 v){
+INLINE f32 Vec2LengthSquared(struct vec2 v){
 	return v.X * v.X + v.Y * v.Y;
 }
 
 INLINE struct vec2 NormalizeVec2(struct vec2 v){
-	float length = Vec2Length(v);
+	f32 length = Vec2Length(v);
 
 	v.X /= length;
 	v.Y /= length;
@@ -82,7 +82,7 @@ INLINE struct vec2 NormalizeVec2(struct vec2 v){
 	return v;
 }
 
-INLINE float Vec2Dot(struct vec2 a, struct vec2 b){
+INLINE f32 Vec2Dot(struct vec2 a, struct vec2 b){
 	return a.X * b.X + a.Y * b.Y;
 }
 
@@ -107,7 +107,7 @@ INLINE struct vec2 MultiplyVec2(struct vec2 a, struct vec2 b){
 	return a;
 }
 
-INLINE struct vec2 MultiplyVec2Float(struct vec2 a, float f){
+INLINE struct vec2 MultiplyVec2f32(struct vec2 a, f32 f){
 	a.X *= f;
 	a.Y *= f;
 
@@ -121,7 +121,7 @@ INLINE struct vec2 DivideVec2(struct vec2 a, struct vec2 b){
 	return a;
 }
 
-INLINE struct vec2 DivideVec2Float(struct vec2 a, float f){
+INLINE struct vec2 DivideVec2f32(struct vec2 a, f32 f){
 	a.X /= f;
 	a.Y /= f;
 
@@ -132,12 +132,12 @@ INLINE struct vec2 DivideVec2Float(struct vec2 a, float f){
  * Vec3 inlines
  */
 
-INLINE float Vec3LengthSquared(struct vec3 v){
+INLINE f32 Vec3LengthSquared(struct vec3 v){
 	return v.X * v.X + v.Y * v.Y + v.Z * v.Z;
 }
 
 INLINE struct vec3 NormalizeVec3(struct vec3 v){
-	float length = Vec3Length(v);
+	f32 length = Vec3Length(v);
 
 	v.X /= length;
 	v.Y /= length;
@@ -146,7 +146,7 @@ INLINE struct vec3 NormalizeVec3(struct vec3 v){
 	return v;
 }
 
-INLINE float Vec3Dot(struct vec3 a, struct vec3 b){
+INLINE f32 Vec3Dot(struct vec3 a, struct vec3 b){
 	return a.X * b.X + a.Y * b.Y + a.Z * b.Z;
 }
 
@@ -184,7 +184,7 @@ INLINE struct vec3 MultiplyVec3(struct vec3 a, struct vec3 b){
 	return a;
 }
 
-INLINE struct vec3 MultiplyVec3Float(struct vec3 a, float f){
+INLINE struct vec3 MultiplyVec3Float(struct vec3 a, f32 f){
 	a.X *= f;
 	a.Y *= f;
 	a.Z *= f;
@@ -200,7 +200,7 @@ INLINE struct vec3 DivideVec3(struct vec3 a, struct vec3 b){
 	return a;
 }
 
-INLINE struct vec3 DivideVec3Float(struct vec3 a, float f){
+INLINE struct vec3 DivideVec3Float(struct vec3 a, f32 f){
 	a.X /= f;
 	a.Y /= f;
 	a.Z /= f;
@@ -239,7 +239,7 @@ INLINE struct vec4 MultiplyVec4(struct vec4 a, struct vec4 b){
 	return a;
 }
 
-INLINE struct vec4 MultiplyVec4Float(struct vec4 a, float f){
+INLINE struct vec4 MultiplyVec4Float(struct vec4 a, f32 f){
 	a.X *= f;
 	a.Y *= f;
 	a.Z *= f;
@@ -257,7 +257,7 @@ INLINE struct vec4 DivideVec4(struct vec4 a, struct vec4 b){
 	return a;
 }
 
-INLINE struct vec4 DivideVec4Float(struct vec4 a, float f){
+INLINE struct vec4 DivideVec4Float(struct vec4 a, f32 f){
 	a.X /= f;
 	a.Y /= f;
 	a.Z /= f;
