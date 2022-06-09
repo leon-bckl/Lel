@@ -114,8 +114,10 @@ i32 CompareStrings(struct string S1, struct string S2);
 i32 CompareStringsCaseInsensitive(struct string S1, struct string S2);
 u32 HashString(struct string Str);
 u32 HashStringCaseInsensitive(struct string Str);
-isize FindStringIndex(struct string Needle, struct string Haystack);
-isize FindStringIndexCaseInsensitive(struct string Needle, struct string Haystack);
+isize FindStringIndex(struct string Haystack, struct string Needle);
+isize FindStringIndexCaseInsensitive(struct string Haystack, struct string Needle);
+struct string ReplaceString(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
+struct string ReplaceStringCaseInsensitive(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
 
 INLINE struct string StringLeft(struct string Str, usize Count){
 	Str.Length = MIN(Str.Length, Count);

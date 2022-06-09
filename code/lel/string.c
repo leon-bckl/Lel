@@ -1,11 +1,11 @@
 #include "string.h"
 #include "memory.h"
 
-static u32 CodePointToUpper(u32 C){
+static inline u32 CodePointToUpper(u32 C){
 	return (C >= 'a' && C <= 'z') || (C >= 0xE0 && C <= 0xFE && C != 0xF7) ? C - 32 : C;
 }
 
-static u32 CodePointToLower(u32 C){
+static inline u32 CodePointToLower(u32 C){
 	return (C >= 'A' && C <= 'Z') || (C >= 0xC0 && C <= 0xDE && C != 0xD7) ? C + 32 : C;
 }
 
@@ -157,7 +157,10 @@ u32 HashStringCaseInsensitive(struct string Str){
 	return Hash;
 }
 
-isize FindStringIndex(struct string Needle, struct string Haystack){
+isize FindStringIndex(struct string Haystack, struct string Needle){
+	if(Needle.Length > Haystack.Length)
+		return INVALID_INDEX;
+
 	if(Needle.Length == 0)
 		return 0;
 
@@ -175,7 +178,10 @@ isize FindStringIndex(struct string Needle, struct string Haystack){
 	return INVALID_INDEX;
 }
 
-isize FindStringIndexCaseInsensitive(struct string Needle, struct string Haystack){
+isize FindStringIndexCaseInsensitive(struct string Haystack, struct string Needle){
+	if(Needle.Length > Haystack.Length)
+		return INVALID_INDEX;
+
 	if(Needle.Length == 0)
 		return 0;
 
@@ -193,7 +199,41 @@ isize FindStringIndexCaseInsensitive(struct string Needle, struct string Haystac
 	return INVALID_INDEX;
 }
 
-INLINE b8 IsHexDigit(u8 C){
+struct string ReplaceString(struct string Str, struct string Pattern, struct string Replacement, struct string_buffer* Buffer){
+	if(Pattern.Length == 0)
+		return StringBufferPush(Buffer, Str);
+
+	struct string Result = MakeString(Buffer->Data + Buffer->Used, 0);
+
+	for(isize Index = FindStringIndex(Str, Pattern); Index >= 0; Index = FindStringIndex(Str, Pattern)){
+		Result.Length += StringBufferPush(Buffer, StringLeft(Str, Index)).Length;
+		Result.Length += StringBufferPush(Buffer, Replacement).Length;
+		Str = StringRight(Str, Str.Length - Index - Pattern.Length);
+	}
+
+	Result.Length += StringBufferPush(Buffer, Str).Length;
+
+	return Result;
+}
+
+struct string ReplaceStringCaseInsensitive(struct string Str, struct string Pattern, struct string Replacement, struct string_buffer* Buffer){
+	if(Pattern.Length == 0)
+		return StringBufferPush(Buffer, Str);
+
+	struct string Result = MakeString(Buffer->Data + Buffer->Used, 0);
+
+	for(isize Index = FindStringIndexCaseInsensitive(Str, Pattern); Index >= 0; Index = FindStringIndexCaseInsensitive(Str, Pattern)){
+		Result.Length += StringBufferPush(Buffer, StringLeft(Str, Index)).Length;
+		Result.Length += StringBufferPush(Buffer, Replacement).Length;
+		Str = StringRight(Str, Str.Length - Index - Pattern.Length);
+	}
+
+	Result.Length += StringBufferPush(Buffer, Str).Length;
+
+	return Result;
+}
+
+static inline b8 IsHexDigit(u8 C){
 	return IsDigit(C) || (C >= 'A' && C <= 'Z') || (C >= 'a' && C <= 'z');
 }
 
