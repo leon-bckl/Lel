@@ -62,27 +62,24 @@ ENUM(platform_file_open_mode, u32){
 	PlatformFile_WriteAppend
 };
 
-struct platform_file{
-	void* Handle;
-	b32   IsValid; // Needed since NULL might be a valid value for the handle
-};
+typedef void* platform_file_handle;
 
-#define PLATFORM_OPEN_FILE(name) b8 CALL name(struct platform_file_info* Info, enum_platform_file_open_mode Mode, struct platform_file* Out) // Must set size of file info when mode == Read
+#define PLATFORM_OPEN_FILE(name) b8 CALL name(platform_file_handle* Handle, struct platform_file_info* Info, enum_platform_file_open_mode Mode) // Must set size of file info when mode == Read
 typedef PLATFORM_OPEN_FILE(platform_open_file);
 
-#define PLATFORM_CLOSE_FILE(name) void CALL name(struct platform_file* File)
+#define PLATFORM_CLOSE_FILE(name) void CALL name(platform_file_handle File)
 typedef PLATFORM_CLOSE_FILE(platform_close_file);
 
-#define PLATFORM_READ_FILE(name) b8 CALL name(struct platform_file* File, void* Buffer, u64 Size)
+#define PLATFORM_READ_FILE(name) b8 CALL name(platform_file_handle File, void* Buffer, u64 Size)
 typedef PLATFORM_READ_FILE(platform_read_file);
 
-#define PLATFORM_WRITE_FILE(name) b8 CALL name(struct platform_file* File, const void* Data, u64 Size)
+#define PLATFORM_WRITE_FILE(name) b8 CALL name(platform_file_handle File, const void* Data, u64 Size)
 typedef PLATFORM_WRITE_FILE(platform_write_file);
 
-#define PLATFORM_FILE_POS(name) u64 CALL name(struct platform_file* File)
+#define PLATFORM_FILE_POS(name) u64 CALL name(platform_file_handle File)
 typedef PLATFORM_FILE_POS(platform_file_pos);
 
-#define PLATFORM_SET_FILE_POS(name) b8 CALL name(struct platform_file* File, u64 Pos)
+#define PLATFORM_SET_FILE_POS(name) b8 CALL name(platform_file_handle File, u64 Pos)
 typedef PLATFORM_SET_FILE_POS(platform_set_file_pos);
 
 #define PLATFORM_COPY_FILE(name) b8 CALL name(struct platform_file_info* Info, enum_platform_directory DestDir, struct string DestPrefix, struct string DestName)

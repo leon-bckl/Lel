@@ -259,10 +259,10 @@ static PLATFORM_REAL_PATH(MacOSRealPath){
 static PLATFORM_OPEN_FILE(MacOSOpenFile){
 	char Path[MAX_PATH_LENGTH];
 
-	Out->IsValid = false;
-
 	if(!PlatformPathIsAccessible(Info))
 		return false;
+
+	b8 Success = false;
 
 	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path), NULL)){
 		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
@@ -273,8 +273,8 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile){
 		int FileHandle = open(Path, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
 
 		if(FileHandle >= 0){
-			Out->IsValid = true;
-			Out->Handle = (void*)(iptr)FileHandle;
+			*Handle = (platform_file_handle)(iptr)FileHandle;
+			Success = true;
 
 			if(Mode == PlatformFile_WriteAppend){
 				lseek(FileHandle, 0, SEEK_END);
@@ -285,38 +285,33 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile){
 					Info->Size = sb.st_size;
 				}else{
 					close(FileHandle);
-					Out->IsValid = false;
-					Out->Handle = NULL;
+					Success = false;
 				}
 			}
 		}
 	}
 
-	return !!Out->IsValid;
+	return Success;
 }
 
 static PLATFORM_CLOSE_FILE(MacOSCloseFile){
-	if(File->IsValid){
-		close(*(int*)&File->Handle);
-		File->IsValid = false;
-		File->Handle = NULL;
-	}
+	close((int)(iptr)File);
 }
 
 static PLATFORM_READ_FILE(MacOSReadFile){
-	return read((int)(iptr)File->Handle, Buffer, Size) == (ssize_t)Size;
+	return read((int)(iptr)File, Buffer, Size) == (ssize_t)Size;
 }
 
 static PLATFORM_WRITE_FILE(MacOSWriteFile){
-	return write((int)(iptr)File->Handle, Data, Size) == (ssize_t)Size;
+	return write((int)(iptr)File, Data, Size) == (ssize_t)Size;
 }
 
 static PLATFORM_FILE_POS(MacOSFilePos){
-	return lseek((int)(iptr)File->Handle, 0, SEEK_CUR);
+	return lseek((int)(iptr)File, 0, SEEK_CUR);
 }
 
 static PLATFORM_SET_FILE_POS(MacOSSetFilePos){
-	return lseek((int)(iptr)File->Handle, Pos, SEEK_SET) >= 0;
+	return lseek((int)(iptr)File, Pos, SEEK_SET) >= 0;
 }
 
 static PLATFORM_COPY_FILE(MacOSCopyFile){
