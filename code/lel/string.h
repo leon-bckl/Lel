@@ -110,12 +110,12 @@ INLINE struct string TrimString(struct string Str){
 struct string StringToUpper(struct string Str, struct string_buffer* Buffer);
 struct string StringToLower(struct string Str, struct string_buffer* Buffer);
 struct string ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer);
-i32 CompareStrings(struct string S1, struct string S2);
-i32 CompareStringsCaseInsensitive(struct string S1, struct string S2);
-u32 HashString(struct string Str);
-u32 HashStringCaseInsensitive(struct string Str);
-isize FindStringIndex(struct string Haystack, struct string Needle);
-isize FindStringIndexCaseInsensitive(struct string Haystack, struct string Needle);
+i32           CompareStrings(struct string S1, struct string S2);
+i32           CompareStringsCaseInsensitive(struct string S1, struct string S2);
+u32           HashString(struct string Str);
+u32           HashStringCaseInsensitive(struct string Str);
+isize         FindStringIndex(struct string Haystack, struct string Needle);
+isize         FindStringIndexCaseInsensitive(struct string Haystack, struct string Needle);
 struct string ReplaceString(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
 struct string ReplaceStringCaseInsensitive(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
 
@@ -174,7 +174,8 @@ INLINE struct string FileExtensionFromPath(struct string Path){
 	for(usize i = Path.Length; i > 0; --i){
 		if(Path.Data[i - 1] == '.')
 			return MakeString(Path.Data + i, Path.Length - i);
-		else if(IsPathSeparator(Path.Data[i - 1]))
+
+		if(IsPathSeparator(Path.Data[i - 1]))
 			break;
 	}
 
@@ -198,9 +199,10 @@ INLINE struct string FileNameWithoutExtension(struct string Path){
 		if(Path.Data[i - 1] == '.'){
 			Path.Length = i - 1;
 			break;
-		}else if(IsPathSeparator(Path.Data[i - 1])){
-			break;
 		}
+
+		if(IsPathSeparator(Path.Data[i - 1]))
+			break;
 	}
 
 	return Path;
