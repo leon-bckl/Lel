@@ -1239,6 +1239,28 @@ static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
 
 // Entry point
 
+static void UpdateAndRenderApplication(struct application_interface* App, struct render_interface* Renderer, b8 ExitForced){
+	Renderer->BeginFrame(Renderer);
+
+	if(ExitRequested)
+		App->State = AppState_ExitRequested;
+
+	if(ExitForced)
+		App->State = AppState_ExitForced;
+	else if(ExitRequested)
+		App->State = AppState_ExitRequested;
+
+	App->UpdateAndRender(App, Renderer);
+
+	ExitRequested = ExitForced || App->State != AppState_Running;
+
+	RendererPresent(Renderer);
+	Renderer->EndFrame(Renderer);
+
+	if(App->Input)
+		App->Input->CharCount = 0;
+}
+
 #ifdef NO_CRT
 #include "lel/crt.c"
 
@@ -1267,28 +1289,6 @@ static void MakeArgv(int* argc, char*** argv){
 
 		FreeLibrary(Shell32);
 	}
-}
-
-static void UpdateAndRenderApplication(struct application_interface* App, struct render_interface* Renderer, b8 ExitForced){
-	Renderer->BeginFrame(Renderer);
-
-	if(ExitRequested)
-		App->State = AppState_ExitRequested;
-
-	if(ExitForced)
-		App->State = AppState_ExitForced;
-	else if(ExitRequested)
-		App->State = AppState_ExitRequested;
-
-	App->UpdateAndRender(App, Renderer);
-
-	ExitRequested = ExitForced || App->State != AppState_Running;
-
-	RendererPresent(Renderer);
-	Renderer->EndFrame(Renderer);
-
-	if(App->Input)
-		App->Input->CharCount = 0;
 }
 
 #if COMPILER_MSVC

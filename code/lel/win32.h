@@ -213,7 +213,7 @@ typedef struct{
 	ULONGLONG ullAvailExtendedVirtual;
 } MEMORYSTATUSEX;
 
-DLLIMPORT BOOL GlobalMemoryStatusEx(MEMORYSTATUSEX* lpBuffer);
+DLLIMPORT BOOL WINAPI GlobalMemoryStatusEx(MEMORYSTATUSEX* lpBuffer);
 
 typedef struct{
 	WORD wYear;
@@ -226,7 +226,7 @@ typedef struct{
 	WORD wMilliseconds;
 } SYSTEMTIME;
 
-DLLIMPORT void GetLocalTime(SYSTEMTIME* lpSystemTime);
+DLLIMPORT void WINAPI GetLocalTime(SYSTEMTIME* lpSystemTime);
 
 typedef struct SECURITY_ATTRIBUTES SECURITY_ATTRIBUTES;
 
