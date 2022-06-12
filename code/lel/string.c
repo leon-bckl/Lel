@@ -169,8 +169,9 @@ isize FindStringIndex(struct string Haystack, struct string Needle){
 
 	for(usize i = 0; i <= Haystack.Length - Needle.Length; i += Utf8CharSize(*(Haystack.Data + i))){
 		if(Haystack.Data[i] == First &&
-		   Haystack.Data[i + Needle.Length - 1] == Last &&
-		   (Needle.Length <= 2 || StringsAreEqual(Needle, MakeString(Haystack.Data + i, Needle.Length)))){
+		   (Needle.Length == 1 || (Haystack.Data[i + Needle.Length - 1] == Last &&
+		                           (Needle.Length == 2 || StringsAreEqual(Needle, MakeString(Haystack.Data + i, Needle.Length))))
+		   )){
 			return (isize)i;
 		}
 	}
@@ -190,8 +191,9 @@ isize FindStringIndexCaseInsensitive(struct string Haystack, struct string Needl
 
 	for(usize i = 0; i <= Haystack.Length - Needle.Length; i += Utf8CharSize(*(Haystack.Data + i))){
 		if(CodePointToLower(Utf8ToCodePoint(Haystack.Data + i)) == First &&
-		   Haystack.Data[i + Needle.Length - 1] == Last &&
-		   (Needle.Length <= 2 || StringsAreEqualCaseInsensitive(Needle, MakeString(Haystack.Data + i, Needle.Length)))){
+		   (Needle.Length == 1 || (CodePointToLower(Utf8ToCodePoint(Haystack.Data + i + Needle.Length - 1)) == Last &&
+		                           (Needle.Length == 2 || StringsAreEqualCaseInsensitive(Needle, MakeString(Haystack.Data + i, Needle.Length))))
+		   )){
 			return (isize)i;
 		}
 	}

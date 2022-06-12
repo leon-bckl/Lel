@@ -999,8 +999,8 @@ static b8 ReloadModule(struct module_info* Module){
 
 					char ModulePath[MAX_PATH_LENGTH];
 
-					//if(AssemblePath(PlatformDirectory_Temp, DestPath, TempFileName, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
-					if(AssemblePath(PlatformDirectory_None, FileInfo.Prefix, FileInfo.Name, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
+					if(AssemblePath(PlatformDirectory_Temp, DestPath, TempFileName, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
+					//if(AssemblePath(PlatformDirectory_None, FileInfo.Prefix, FileInfo.Name, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
 						Module->Handle = dlopen(ModulePath, RTLD_LAZY);
 						DEBUG_NSLOG(@"Loaded module %.*s (%p) - error: %s", EXPAND_STRING(Module->Name), Module->Handle, dlerror());
 						Module->LastModified = FileInfo.LastModified;
