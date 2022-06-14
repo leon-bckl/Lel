@@ -33,7 +33,7 @@ struct app_startup_info{
 	u32                   RendererIndex; // Index into app_platform_info::renderers
 };
 
-#define APPLICATION_STARTUP(name) b8 CALL name(struct application_interface* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo)
+#define APPLICATION_STARTUP(name) b32 CALL name(struct application_interface* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo)
 typedef APPLICATION_STARTUP(application_startup);
 
 #define APPLICATION_SHUTDOWN(name) void CALL name(struct application_interface* App)
@@ -42,7 +42,7 @@ typedef APPLICATION_SHUTDOWN(application_shutdown);
 #define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, struct render_interface* Renderer)
 typedef APPLICATION_UPDATE_AND_RENDER(application_update_and_render);
 
-#define APPLICATION_FOCUS_CHANGE(name) void CALL name(struct application_interface* App, b8 Focus)
+#define APPLICATION_FOCUS_CHANGE(name) void CALL name(struct application_interface* App, b32 Focus)
 typedef APPLICATION_FOCUS_CHANGE(application_focus_change);
 
 #define INITIALIZE_APPLICATION_INTERFACE(name) void CDECL name(struct application_interface* Interface)

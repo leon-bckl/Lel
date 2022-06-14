@@ -46,7 +46,7 @@ static b32                       ErrorMessageBox = true;
 	#define DEBUG_NSLOG(...)
 #endif
 
-static b8 AssemblePath(enum_platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, usize BufferSize, usize* OutPrefixOffset){
+static b32 AssemblePath(enum_platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, usize BufferSize, usize* OutPrefixOffset){
 	struct string BasePath;
 
 	switch(Directory){
@@ -262,7 +262,7 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile){
 	if(!PlatformPathIsAccessible(Info))
 		return false;
 
-	b8 Success = false;
+	b32 Success = false;
 
 	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path), NULL)){
 		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
@@ -837,7 +837,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 	}
 }
 
-static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b8 Maximize, b8 AlwaysOnTop, struct application_interface* App, struct render_interface* Renderer){
+static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 Maximize, b32 AlwaysOnTop, struct application_interface* App, struct render_interface* Renderer){
 	@autoreleasepool{
 		DEBUG_NSLOG(@"Creating window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
@@ -878,7 +878,7 @@ static void MacOSDestroyWindow(NSWindow* Window){
  * Initialization
  */
 
-static b8 InitializeMacOSPlatformLayer(){
+static b32 InitializeMacOSPlatformLayer(){
 	// Initialize platform interface
 
 	@autoreleasepool{
@@ -984,9 +984,9 @@ struct module_info{
 };
 
 #ifndef STATIC_BUILD
-static b8 ReloadModule(struct module_info* Module){
+static b32 ReloadModule(struct module_info* Module){
 	@autoreleasepool{
-		b8 Result = false;
+		b32 Result = false;
 		u8 ModulePathBufferData[MAX_PATH_LENGTH];
 		struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
 		struct platform_file_info FileInfo;
@@ -1098,7 +1098,7 @@ int main(int argc, char** argv){
 
 	ReloadAppModule(&AppModule, &App);
 
-	b8 AppStartedUp = App.Startup(&App, &PlatformInfo, &StartupInfo);
+	b32 AppStartedUp = App.Startup(&App, &PlatformInfo, &StartupInfo);
 
 	ErrorMessageBox = StartupInfo.AppType == App_GUI;
 

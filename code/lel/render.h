@@ -94,13 +94,13 @@ struct vertex_buffer_desc{
 struct platform_interface;
 struct render_interface;
 
-#define RENDERER_STARTUP(name) b8 CALL name(struct render_interface* Renderer, void* PlatformWindow, struct platform_interface* Platform)
+#define RENDERER_STARTUP(name) b32 CALL name(struct render_interface* Renderer, void* PlatformWindow, struct platform_interface* Platform)
 typedef RENDERER_STARTUP(renderer_startup);
 
 #define RENDERER_SHUTDOWN(name) void CALL name(struct render_interface* Renderer)
 typedef RENDERER_SHUTDOWN(renderer_shutdown);
 
-#define RENDERER_BEGIN_FRAME(name) b8 CALL name(struct render_interface* Renderer)
+#define RENDERER_BEGIN_FRAME(name) b32 CALL name(struct render_interface* Renderer)
 typedef RENDERER_BEGIN_FRAME(renderer_begin_frame);
 
 #define RENDERER_END_FRAME(name) void CALL name(struct render_interface* Renderer)
@@ -127,7 +127,7 @@ typedef RENDERER_RESOLUTION(renderer_resolution);
 #define RENDERER_FLUSH_RESOURCES(name) void CALL name(struct render_interface* Renderer)
 typedef RENDERER_FLUSH_RESOURCES(renderer_flush_resources);
 
-#define RENDERER_CLEAR(name) void CALL name(struct render_interface* Renderer, b8 ClearColor, struct rgba_color Color, b8 ClearDepth, f32 Depth, b8 ClearStencil, u8 Stencil)
+#define RENDERER_CLEAR(name) void CALL name(struct render_interface* Renderer, b32 ClearColor, struct rgba_color Color, b32 ClearDepth, f32 Depth, b32 ClearStencil, u8 Stencil)
 typedef RENDERER_CLEAR(renderer_clear);
 
 #define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct render_interface* Renderer, struct index_buffer* IndexBuffer)

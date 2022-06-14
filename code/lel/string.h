@@ -15,10 +15,10 @@ BEGIN_API
  * ASCII chars
  */
 
-INLINE b8 IsWhitespace(u8 c){ return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'; }
-INLINE b8 IsDigit(u8 c){ return c >= '0' && c <= '9'; }
-INLINE b8 IsAlpha(u8 c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
-INLINE b8 IsAlphanumeric(u8 c){ return IsAlpha(c) || IsDigit(c); }
+INLINE b32 IsWhitespace(u8 c){ return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'; }
+INLINE b32 IsDigit(u8 c){ return c >= '0' && c <= '9'; }
+INLINE b32 IsAlpha(u8 c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+INLINE b32 IsAlphanumeric(u8 c){ return IsAlpha(c) || IsDigit(c); }
 
 /*
  * String
@@ -112,35 +112,35 @@ INLINE struct string StringRight(struct string Str, usize Count){
 	return Str;
 }
 
-INLINE b8 StringsAreEqual(struct string S1, struct string S2){
+INLINE b32 StringsAreEqual(struct string S1, struct string S2){
 	return S1.Length == S2.Length && CompareStrings(S1, S2) == 0;
 }
 
-INLINE b8 StringsAreEqualCaseInsensitive(struct string S1, struct string S2){
+INLINE b32 StringsAreEqualCaseInsensitive(struct string S1, struct string S2){
 	return S1.Length == S2.Length && CompareStringsCaseInsensitive(S1, S2) == 0;
 }
 
-INLINE b8 StringStartsWith(struct string Str, struct string Start){
+INLINE b32 StringStartsWith(struct string Str, struct string Start){
 	return Start.Length <= Str.Length && CompareStrings(StringLeft(Str, Start.Length), Start) == 0;
 }
 
-INLINE b8 StringStartsWithCaseInsensitive(struct string Str, struct string Start){
+INLINE b32 StringStartsWithCaseInsensitive(struct string Str, struct string Start){
 	return Start.Length <= Str.Length && CompareStringsCaseInsensitive(StringLeft(Str, Start.Length), Start) == 0;
 }
 
-INLINE b8 StringEndsWith(struct string Str, struct string End){
+INLINE b32 StringEndsWith(struct string Str, struct string End){
 	return End.Length <= Str.Length && CompareStrings(StringRight(Str, End.Length), End) == 0;
 }
 
-INLINE b8 StringEndsWithCaseInsensitive(struct string Str, struct string End){
+INLINE b32 StringEndsWithCaseInsensitive(struct string Str, struct string End){
 	return End.Length <= Str.Length && CompareStringsCaseInsensitive(StringRight(Str, End.Length), End) == 0;
 }
 
-INLINE b8 StringContains(struct string S1, struct string S2){
+INLINE b32 StringContains(struct string S1, struct string S2){
 	return FindStringIndex(S1, S2) >= 0;
 }
 
-INLINE b8 StringContainsCaseInsensitive(struct string S1, struct string S2){
+INLINE b32 StringContainsCaseInsensitive(struct string S1, struct string S2){
 	return FindStringIndexCaseInsensitive(S1, S2) >= 0;
 }
 
@@ -148,7 +148,7 @@ INLINE b8 StringContainsCaseInsensitive(struct string S1, struct string S2){
  * File path operations
  */
 
-INLINE b8 IsPathSeparator(u8 C){
+INLINE b32 IsPathSeparator(u8 C){
 #if PLATFORM_WINDOWS
 	return C == '/' || C == '\\';
 #else
@@ -223,8 +223,8 @@ INLINE struct string ConcatenatePaths(struct string P1, struct string P2, struct
  * Conversion
  */
 
-i64           StringToI64(struct string Str, b8* Error);
-u64           StringToU64(struct string Str, b8* Error);
+i64           StringToI64(struct string Str, b32* Error);
+u64           StringToU64(struct string Str, b32* Error);
 struct string I64ToString(i64 Number, struct string_buffer* Buffer);
 struct string U64ToString(u64 Number, struct string_buffer* Buffer);
 

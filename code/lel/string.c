@@ -225,11 +225,11 @@ struct string ReplaceStringCaseInsensitive(struct string Str, struct string Patt
 	return Result;
 }
 
-static inline b8 IsHexDigit(u8 C){
+static inline b32 IsHexDigit(u8 C){
 	return IsDigit(C) || (C >= 'A' && C <= 'Z') || (C >= 'a' && C <= 'z');
 }
 
-static u64 StringToU64Impl(struct string Str, b8 IsSigned, b8* Error){
+static u64 StringToU64Impl(struct string Str, b32 IsSigned, b32* Error){
 	TrimStringLeft(Str);
 
 	if(Str.Length == 0)
@@ -318,11 +318,11 @@ static u64 StringToU64Impl(struct string Str, b8 IsSigned, b8* Error){
 	return (i64)Result;
 }
 
-i64 StringToI64(struct string Str, b8* Error){
+i64 StringToI64(struct string Str, b32* Error){
 	return (i64)StringToU64Impl(Str, true, Error);
 }
 
-u64 StringToU64(struct string Str, b8* Error){
+u64 StringToU64(struct string Str, b32* Error){
 	return StringToU64Impl(Str, false, Error);
 }
 
@@ -333,7 +333,7 @@ struct string I64ToString(i64 Number, struct string_buffer* Buffer){
 	if(Buffer->Used >= Buffer->Size)
 		return STR("");
 
-	b8 Signed = Number < 0;
+	b32 Signed = Number < 0;
 
 	Buffer->Used += Signed;
 

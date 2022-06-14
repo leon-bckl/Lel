@@ -89,13 +89,13 @@ struct lel_gfx{
 	u32                          NextFreeVertexBuffer;
 };
 
-#define LELGFX_PLATFORM_INITIALIZE b8 LelGfxPlatformInitialize(struct lel_gfx* LelGfx, void* PlatformWindow)
+#define LELGFX_PLATFORM_INITIALIZE b32 LelGfxPlatformInitialize(struct lel_gfx* LelGfx, void* PlatformWindow)
 LELGFX_PLATFORM_INITIALIZE;
 
 #define LELGFX_PLATFORM_SHUTDOWN void LelGfxPlatformShutdown(struct lel_gfx* LelGfx)
 LELGFX_PLATFORM_SHUTDOWN;
 
-#define LELGFX_PLATFORM_BEGIN_FRAME b8 LelGfxPlatformBeginFrame(struct lel_gfx* LelGfx)
+#define LELGFX_PLATFORM_BEGIN_FRAME b32 LelGfxPlatformBeginFrame(struct lel_gfx* LelGfx)
 LELGFX_PLATFORM_BEGIN_FRAME;
 
 #define LELGFX_PLATFORM_END_FRAME void LelGfxPlatformEndFrame(struct lel_gfx* LelGfx)

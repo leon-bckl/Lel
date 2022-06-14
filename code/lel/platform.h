@@ -42,13 +42,13 @@ typedef PLATFORM_DECOMMIT_MEMORY(platform_decommit_memory);
 #define PLATFORM_FREE_MEMORY(name) void CALL name(void* Ptr, usize Size)
 typedef PLATFORM_FREE_MEMORY(platform_free_memory);
 
-#define PLATFORM_CREATE_DIRECTORY(name) b8 CALL name(enum_platform_directory Parent, struct string RelativePath)
+#define PLATFORM_CREATE_DIRECTORY(name) b32 CALL name(enum_platform_directory Parent, struct string RelativePath)
 typedef PLATFORM_CREATE_DIRECTORY(platform_create_directory);
 
-#define PLATFORM_FIND_FILE(name) b8 CALL name(enum_platform_directory Directory, struct string RelativePath, struct platform_file_info* Out)
+#define PLATFORM_FIND_FILE(name) b32 CALL name(enum_platform_directory Directory, struct string RelativePath, struct platform_file_info* Out)
 typedef PLATFORM_FIND_FILE(platform_find_file);
 
-#define PLATFORM_FILE_INFO_CALLBACK(name) b8 CALL name(struct platform_file_info* FileInfo, void* UserData)
+#define PLATFORM_FILE_INFO_CALLBACK(name) b32 CALL name(struct platform_file_info* FileInfo, void* UserData)
 typedef PLATFORM_FILE_INFO_CALLBACK(platform_file_info_callback);
 
 #define PLATFORM_FIND_MATCHING_FILES(name) void CALL name(enum_platform_directory Directory, struct string Prefix, struct string Pattern, platform_file_info_callback Callback, void* UserData)
@@ -65,28 +65,28 @@ ENUM(platform_file_open_mode, u32){
 
 typedef void* platform_file_handle;
 
-#define PLATFORM_OPEN_FILE(name) b8 CALL name(platform_file_handle* Handle, struct platform_file_info* Info, enum_platform_file_open_mode Mode) // Must set size of file info when mode == Read
+#define PLATFORM_OPEN_FILE(name) b32 CALL name(platform_file_handle* Handle, struct platform_file_info* Info, enum_platform_file_open_mode Mode) // Must set size of file info when mode == Read
 typedef PLATFORM_OPEN_FILE(platform_open_file);
 
 #define PLATFORM_CLOSE_FILE(name) void CALL name(platform_file_handle File)
 typedef PLATFORM_CLOSE_FILE(platform_close_file);
 
-#define PLATFORM_READ_FILE(name) b8 CALL name(platform_file_handle File, void* Buffer, u64 Size)
+#define PLATFORM_READ_FILE(name) b32 CALL name(platform_file_handle File, void* Buffer, u64 Size)
 typedef PLATFORM_READ_FILE(platform_read_file);
 
-#define PLATFORM_WRITE_FILE(name) b8 CALL name(platform_file_handle File, const void* Data, u64 Size)
+#define PLATFORM_WRITE_FILE(name) b32 CALL name(platform_file_handle File, const void* Data, u64 Size)
 typedef PLATFORM_WRITE_FILE(platform_write_file);
 
 #define PLATFORM_FILE_POS(name) u64 CALL name(platform_file_handle File)
 typedef PLATFORM_FILE_POS(platform_file_pos);
 
-#define PLATFORM_SET_FILE_POS(name) b8 CALL name(platform_file_handle File, u64 Pos)
+#define PLATFORM_SET_FILE_POS(name) b32 CALL name(platform_file_handle File, u64 Pos)
 typedef PLATFORM_SET_FILE_POS(platform_set_file_pos);
 
-#define PLATFORM_COPY_FILE(name) b8 CALL name(struct platform_file_info* Info, enum_platform_directory DestDir, struct string DestPrefix, struct string DestName)
+#define PLATFORM_COPY_FILE(name) b32 CALL name(struct platform_file_info* Info, enum_platform_directory DestDir, struct string DestPrefix, struct string DestName)
 typedef PLATFORM_COPY_FILE(platform_copy_file);
 
-#define PLATFORM_DELETE_FILE(name) b8 CALL name(struct platform_file_info* Info)
+#define PLATFORM_DELETE_FILE(name) b32 CALL name(struct platform_file_info* Info)
 typedef PLATFORM_DELETE_FILE(platform_delete_file);
 
 #define PLATFORM_NANOSECONDS(name) u64 CALL name(void)
@@ -113,12 +113,12 @@ typedef void* platform_thread_handle;
 #define PLATFORM_THREAD_PROC(name) void CALL name(void* Data)
 typedef PLATFORM_THREAD_PROC(platform_thread_proc);
 
-#define PLATFORM_CREATE_THREAD(name) b8 CALL name(platform_thread_handle* Handle, platform_thread_proc* Proc, void* Data)
+#define PLATFORM_CREATE_THREAD(name) b32 CALL name(platform_thread_handle* Handle, platform_thread_proc* Proc, void* Data)
 typedef PLATFORM_CREATE_THREAD(platform_create_thread);
 
 typedef void* platform_mutex_handle;
 
-#define PLATFORM_CREATE_MUTEX(name) b8 CALL name(platform_mutex_handle* Handle)
+#define PLATFORM_CREATE_MUTEX(name) b32 CALL name(platform_mutex_handle* Handle)
 typedef PLATFORM_CREATE_MUTEX(platform_create_mutex);
 
 #define PLATFORM_DESTROY_MUTEX(name) void CALL name(platform_mutex_handle Mutex)
@@ -130,7 +130,7 @@ typedef PLATFORM_LOCK_MUTEX(platform_lock_mutex);
 #define PLATFORM_UNLOCK_MUTEX(name) void CALL name(platform_mutex_handle Mutex)
 typedef PLATFORM_UNLOCK_MUTEX(platform_unlock_mutex);
 
-#define PLATFORM_SWITCH_RENDERER(name) b8 CALL name(struct render_interface* Renderer, struct string NewRendererName)
+#define PLATFORM_SWITCH_RENDERER(name) b32 CALL name(struct render_interface* Renderer, struct string NewRendererName)
 typedef PLATFORM_SWITCH_RENDERER(platform_switch_renderer);
 
 struct platform_interface{
@@ -169,8 +169,8 @@ struct platform_interface{
  * Helper functions
  */
 
-b8   PlatformIsAbsolutePath(struct string Path);
-b8   PlatformPathIsAccessible(struct platform_file_info* FileInfo);
+b32  PlatformIsAbsolutePath(struct string Path);
+b32  PlatformPathIsAccessible(struct platform_file_info* FileInfo);
 void PlatformInitFileInfo(struct platform_file_info* FileInfo, enum_platform_directory Directory, struct string RelativePath);
 
 END_API

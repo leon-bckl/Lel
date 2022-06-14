@@ -96,7 +96,7 @@ static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Head
 }
 
 // Allocates a new memory block of the given size. If Block is NULL the block itself is also allocated
-static struct memory_block* AllocateBlock(usize Size, b8 Commit, struct memory_block* Block, struct platform_interface* Platform){
+static struct memory_block* AllocateBlock(usize Size, b32 Commit, struct memory_block* Block, struct platform_interface* Platform){
 	ASSERT(IS_POW2(Platform->PageSize));
 
 	usize BlockSize = ALIGN_POW2(Size, Platform->PageSize);
@@ -163,7 +163,7 @@ void InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, s
 	AllocateBlock(TotalSize, false, &Arena->Block, Platform);
 }
 
-b8 ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment){
+b32 ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment){
 	ASSERT(IS_POW2(Alignment));
 
 	struct memory_block* Block = GetArenaCurrentBlock(Arena);
@@ -231,7 +231,7 @@ void* PushBytesAligned(struct memory_arena* Arena, usize Size, u32 Alignment){
 	ASSERT(IS_POW2(Alignment));
 
 	struct memory_block* Block = GetArenaCurrentBlock(Arena);
-	b8* Ptr = (u8*)Block->Memory + Block->Used;
+	u8* Ptr = (u8*)Block->Memory + Block->Used;
 	usize AlignmentOffset = ALIGN_POW2((uptr)Ptr, (uptr)Alignment) - (uptr)Ptr;
 
 	Size += AlignmentOffset;

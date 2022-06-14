@@ -33,7 +33,7 @@ struct memory_arena{
 void          InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size);
 void          InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, struct platform_interface* Platform);
 void          InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform);
-b8            ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment);
+b32           ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment);
 void          FreeArena(struct memory_arena* Arena);
 void*         PushBytes(struct memory_arena* Arena, usize Size);
 void*         PushBytesAligned(struct memory_arena* Arena, usize Size, u32 Alignment);

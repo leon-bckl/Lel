@@ -346,7 +346,7 @@ static RENDERER_BEGIN_FRAME(LelGfxBeginFrame){
 	struct lel_gfx* LelGfx = Renderer->Data;
 	int Width = LelGfx->Width;
 	int Height = LelGfx->Height;
-	b8 Render = LelGfxPlatformBeginFrame(Renderer->Data);
+	b32 Render = LelGfxPlatformBeginFrame(Renderer->Data);
 
 	if(LelGfx->ColorBuffer && (Width != LelGfx->Width || Height != LelGfx->Height)){
 		LelGfx->Platform->FreeMemory(LelGfx->ColorBuffer, Width * Height * sizeof(u32));

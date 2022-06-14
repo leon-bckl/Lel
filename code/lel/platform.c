@@ -4,7 +4,7 @@
 #include "memory.h"
 #include "string.h"
 
-b8 PlatformIsAbsolutePath(struct string Path){
+b32 PlatformIsAbsolutePath(struct string Path){
 #if PLATFORM_WINDOWS
 	return Path.Length >= 2 && IsAlpha(Path.Data[0]) && Path.Data[1] == ':';
 #elif PLATFORM_APPLE || PLATFORM_LINUX
@@ -56,7 +56,7 @@ static int CheckRelativePath(struct string Path){
 	return MinLevel < 0 ? MinLevel : Level;
 }
 
-b8 PlatformPathIsAccessible(struct platform_file_info* FileInfo){
+b32 PlatformPathIsAccessible(struct platform_file_info* FileInfo){
 	// This is a platform-specific absolute path or the current working directory that can point anywhere and thus is always valid.
 	if(FileInfo->Directory == PlatformDirectory_None || FileInfo->Directory == PlatformDirectory_Curr)
 		return true;

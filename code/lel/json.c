@@ -79,11 +79,11 @@ static void JsonLexerUpdateLineAndColumn(struct json_lexer* Lexer, const char* P
 	}
 }
 
-static b8 IsValidJsonToken(char C){
+static b32 IsValidJsonToken(char C){
 	return C == ',' || C == ':' || C == '{' || C == '}' || C == '[' || C == ']';
 }
 
-static b8 LexerNextToken(struct json_lexer* Lexer, struct json_lexer_token* Token){
+static b32 LexerNextToken(struct json_lexer* Lexer, struct json_lexer_token* Token){
 	const char* PrevPos = Lexer->Pos;
 
 	Lexer->Error = JsonLexer_NoError;
@@ -173,8 +173,8 @@ static b8 LexerNextToken(struct json_lexer* Lexer, struct json_lexer_token* Toke
 	}else if(IsDigit(*Lexer->Pos) || (*Lexer->Pos == '-' && IsDigit(Lexer->Pos[1]))){
 		Token->Type = JsonToken_Number;
 
-		b8 HasDecimalPoint = false;
-		b8 IsScientific = false;
+		b32 HasDecimalPoint = false;
+		b32 IsScientific = false;
 
 		if(*Lexer->Pos == '-')
 			++Lexer->Pos;
@@ -404,7 +404,7 @@ struct string JsonPushString(struct json_parser* Parser, struct memory_arena* Ar
 	if(!(out).Data) \
 		return false
 
-static b8 JsonNextToken(struct json_parser* Parser){
+static b32 JsonNextToken(struct json_parser* Parser){
 	if(!LexerNextToken(&Parser->Lexer, &Parser->CurrentToken) && Parser->CurrentToken.Type != JsonToken_EndOfFile){
 		JsonSetError(Parser, Parser->Lexer.Line, Parser->Lexer.Column, JsonError_Token);
 
@@ -420,9 +420,9 @@ static void InitializeJsonParser(struct json_parser* Parser, struct string Text)
 	Parser->Error = (struct json_error){0};
 }
 
-static b8 ParseJsonValue(struct json_parser* Parser, union json_value* Out, struct memory_arena* Arena);
+static b32 ParseJsonValue(struct json_parser* Parser, union json_value* Out, struct memory_arena* Arena);
 
-static b8 ParseJsonArray(struct json_parser* Parser, union json_value* Out, struct memory_arena* Arena){
+static b32 ParseJsonArray(struct json_parser* Parser, union json_value* Out, struct memory_arena* Arena){
 	ASSERT(Parser->CurrentToken.Type == '[');
 
 	u32 Line = Parser->CurrentToken.Line;
@@ -489,7 +489,7 @@ static b8 ParseJsonArray(struct json_parser* Parser, union json_value* Out, stru
 	return true;
 }
 
-static b8 ParseJsonObject(struct json_parser* Parser, union json_value* Out, struct memory_arena* Arena){
+static b32 ParseJsonObject(struct json_parser* Parser, union json_value* Out, struct memory_arena* Arena){
 	ASSERT(Parser->CurrentToken.Type == '{');
 
 	u32 Line = Parser->CurrentToken.Line;
@@ -590,7 +590,7 @@ static b8 ParseJsonObject(struct json_parser* Parser, union json_value* Out, str
 	return true;
 }
 
-static b8 ParseJsonValue(struct json_parser* Parser, union json_value* Out, struct memory_arena* Arena){
+static b32 ParseJsonValue(struct json_parser* Parser, union json_value* Out, struct memory_arena* Arena){
 	switch(Parser->CurrentToken.Type){
 	case JsonToken_Null:
 		Out->Type = Json_Null;
@@ -608,7 +608,7 @@ static b8 ParseJsonValue(struct json_parser* Parser, union json_value* Out, stru
 		return true;
 	case JsonToken_Number:
 		{
-			b8 Result = false;
+			b32 Result = false;
 			char TempBuffer[64];
 
 			errno = 0;

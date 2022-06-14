@@ -21,7 +21,7 @@ static enum_keyboard_key         KeysByKeyCode[256]; // Mapping between windows 
 
 static u64                       TimerFrequency;
 
-static b8                        ExitRequested;
+static b32                       ExitRequested;
 
 #define WIN32_FUNC(name, ret, args) static ret(WINAPI*name)args;
 USER32_FUNCS
@@ -46,7 +46,7 @@ struct window_user_data{
 	wchar_t                       LowSurrogate;
 };
 
-static b8 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD BufferSize){
+static b32 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD BufferSize){
 	if(Path.Length == 0){
 		*Buffer = L'\0';
 
@@ -83,7 +83,7 @@ static usize WideStringLength(const wchar_t* Str){
 	return Result;
 }
 
-static b8 AssemblePath(enum_platform_directory Directory, struct string Prefix, struct string FileName, wchar_t* Buffer, DWORD BufferSize){
+static b32 AssemblePath(enum_platform_directory Directory, struct string Prefix, struct string FileName, wchar_t* Buffer, DWORD BufferSize){
 	const wchar_t* BasePath = NULL;
 
 	switch(Directory){
@@ -146,7 +146,7 @@ static struct window_user_data* GetWindowUserData(HWND Window){
 	return (struct window_user_data*)GetWindowLongPtrW(Window, GWLP_USERDATA);
 }
 
-static void UpdateAndRenderApplication(struct application_interface* App, struct render_interface* Renderer, b8 ExitForced);
+static void UpdateAndRenderApplication(struct application_interface* App, struct render_interface* Renderer, b32 ExitForced);
 
 static WINDOW_PROC(WindowProc){
 	struct window_user_data* WindowData = GetWindowUserData(hWnd);
@@ -258,7 +258,7 @@ static WINDOW_PROC(WindowProc){
 					// Movement
 
 					if((Mouse->usFlags & MOUSE_MOVE_ABSOLUTE) == MOUSE_MOVE_ABSOLUTE){
-						b8 IsVirtualDesktop = (Mouse->usFlags & MOUSE_VIRTUAL_DESKTOP) == MOUSE_VIRTUAL_DESKTOP;
+						b32 IsVirtualDesktop = (Mouse->usFlags & MOUSE_VIRTUAL_DESKTOP) == MOUSE_VIRTUAL_DESKTOP;
 						int Width = GetSystemMetrics(IsVirtualDesktop ? SM_CXVIRTUALSCREEN : SM_CXSCREEN);
 						int Height = GetSystemMetrics(IsVirtualDesktop ? SM_CYVIRTUALSCREEN : SM_CYSCREEN);
 						f32 X = (Mouse->lLastX / 65535.0f) * Width;
@@ -816,7 +816,7 @@ static PLATFORM_SWITCH_RENDERER(Win32SwitchRenderer){
  * Initialization
  */
 
-static b8 InitializeWin32PlatformLayer(void){
+static b32 InitializeWin32PlatformLayer(void){
 	// Initialize timer
 
 	LARGE_INTEGER Freq;
@@ -1153,8 +1153,8 @@ struct module_info{
 	HMODULE       Handle;
 };
 
-static b8 ReloadModule(struct module_info* Module){
-	b8 Result = false;
+static b32 ReloadModule(struct module_info* Module){
+	b32 Result = false;
 	struct platform_file_info FileInfo;
 
 	if(!Win32FindFile(PlatformDirectory_Base, STR("tmp.lock"), &FileInfo)){
@@ -1247,7 +1247,7 @@ static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
 
 // Entry point
 
-static void UpdateAndRenderApplication(struct application_interface* App, struct render_interface* Renderer, b8 ExitForced){
+static void UpdateAndRenderApplication(struct application_interface* App, struct render_interface* Renderer, b32 ExitForced){
 	Renderer->BeginFrame(Renderer);
 
 	if(ExitRequested)
@@ -1349,7 +1349,7 @@ int main(int argc, char** argv){
 			ReloadRenderModule(&RenderModule, &Renderer);
 
 			MSG Msg;
-			b8 ExitForced = false;
+			b32 ExitForced = false;
 
 			while(PeekMessageW(&Msg, NULL, 0, 0, PM_REMOVE)){
 				TranslateMessage(&Msg);
