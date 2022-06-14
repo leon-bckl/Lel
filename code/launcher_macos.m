@@ -1091,10 +1091,10 @@ int main(int argc, char** argv){
 		return 1;
 	}
 
-	struct app_platform_info     PlatformInfo = {&MacOSPlatform, (u32)argc, argv, 1, {STR("lelgfx")}};
-	struct app_startup_info      StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
+	struct app_platform_info PlatformInfo = {&MacOSPlatform, (u32)argc, argv, 1, {STR("lelgfx")}};
+	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
 	struct application_interface App = {0};
-	struct module_info           AppModule = {.Name = STR("app.dylib")};
+	struct module_info AppModule = {.Name = STR("app.dylib")};
 
 	ReloadAppModule(&AppModule, &App);
 
@@ -1106,6 +1106,7 @@ int main(int argc, char** argv){
 		MacOSUserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
+		struct input_state Input = {0};
 		struct render_interface Renderer = {0};
 		struct module_info RenderModule = {.Name = STR("render_lelgfx.dylib")};
 		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Renderer);
@@ -1130,8 +1131,7 @@ int main(int argc, char** argv){
 				while((Event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES])){
 					[NSApp sendEvent:Event];
 
-					if(App.Input)
-						ProcessEvent(Event, App.Input);
+					ProcessEvent(Event, &Input);
 				}
 			}
 
@@ -1143,14 +1143,12 @@ int main(int argc, char** argv){
 			if(ExitRequested)
 				App.State = AppState_ExitRequested;
 
-			App.UpdateAndRender(&App, &Renderer);
+			App.UpdateAndRender(&App, &Input, &Renderer);
 
 			ExitRequested = App.State != AppState_Running;
 			Interrupted = false;
 
-			if(App.Input)
-				App.Input->CharCount = 0;
-
+			Input.CharCount = 0;
 			Renderer.Present(&Renderer);
 			Renderer.EndFrame(&Renderer);
 		}

@@ -29,7 +29,6 @@ static INDEX_BUFFER_GET_DATA(GetTestIndexData){
 
 struct test_app{
 	struct platform_interface* Platform;
-	struct input_state         Input;
 	struct input_state         PrevInput;
 	b32                        IsFullscreen;
 	struct vertex_buffer       TestVertexBuffer;
@@ -51,7 +50,6 @@ static APPLICATION_STARTUP(TestAppStartup){
 	if(AppData){
 		Platform->Interface->CommitMemory(AppData, sizeof(struct test_app));
 		AppData->Platform = Platform->Interface;
-		App->Input = &AppData->Input;
 		App->Data = AppData;
 
 		AppData->TestVertexBuffer = (struct vertex_buffer){
@@ -93,11 +91,11 @@ static APPLICATION_STARTUP(TestAppStartup){
 static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 	struct test_app* TestApp = App->Data;
 
-	if(App->Input && App->Input->Keys[Key_Escape])
+	if(Input && Input->Keys[Key_Escape])
 		App->State = AppState_ExitRequested;
 
 	if(Renderer){
-		if(!TestApp->PrevInput.Keys[Key_F11] && App->Input->Keys[Key_F11]){
+		if(!TestApp->PrevInput.Keys[Key_F11] && Input->Keys[Key_F11]){
 			RendererSetFullscreenMode(Renderer, TestApp->IsFullscreen ? Fullscreen_None : Fullscreen_Borderless);
 			TestApp->IsFullscreen = !TestApp->IsFullscreen;
 		}
@@ -118,17 +116,17 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 		//RendererDrawIndexed(Renderer, Render_Triangles, 3);
 		RendererDraw(Renderer, Render_Triangles, 3);
 
-		if(!TestApp->PrevInput.Keys[Key_Tab] && App->Input->Keys[Key_Tab])
+		if(!TestApp->PrevInput.Keys[Key_Tab] && Input->Keys[Key_Tab])
 			RendererFlushResources(Renderer);
 
-		if(!TestApp->PrevInput.Keys[Key_Space] && App->Input->Keys[Key_Space]){
+		if(!TestApp->PrevInput.Keys[Key_Space] && Input->Keys[Key_Space]){
 			TestVertexData[0].Color.G += 25;
 			++TestApp->TestVertexBuffer.Revision;
 		}
 	}
 
-	if(App->Input)
-		CopyMemory(&TestApp->PrevInput, App->Input, sizeof(struct input_state));
+	if(Input)
+		CopyMemory(&TestApp->PrevInput, Input, sizeof(struct input_state));
 
 	TestApp->Platform->Sleep(32);
 }

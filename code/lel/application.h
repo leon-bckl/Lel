@@ -39,7 +39,7 @@ typedef APPLICATION_STARTUP(application_startup);
 #define APPLICATION_SHUTDOWN(name) void CALL name(struct application_interface* App)
 typedef APPLICATION_SHUTDOWN(application_shutdown);
 
-#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, struct render_interface* Renderer)
+#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, const struct input_state* Input, struct render_interface* Renderer)
 typedef APPLICATION_UPDATE_AND_RENDER(application_update_and_render);
 
 #define APPLICATION_FOCUS_CHANGE(name) void CALL name(struct application_interface* App, b32 Focus)
@@ -56,7 +56,6 @@ ENUM(application_state, u32){
 
 struct application_interface{
 	void*                          Data;
-	struct input_state*            Input; // The input state the app wants the platform layer to use. Can be NULL
 	enum_application_state         State;
 	b32                            WaitEvents;
 	i32                            ExitCode;

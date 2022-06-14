@@ -39,6 +39,7 @@ USER32_FUNCS
 
 struct window_user_data{
 	struct application_interface* App;
+	struct input_state*           Input;
 	struct render_interface*      Renderer;
 	enum_fullscreen_mode          FullscreenMode;
 	b32                           WasMaximized;
@@ -146,15 +147,16 @@ static struct window_user_data* GetWindowUserData(HWND Window){
 	return (struct window_user_data*)GetWindowLongPtrW(Window, GWLP_USERDATA);
 }
 
-static void UpdateAndRenderApplication(struct application_interface* App, struct render_interface* Renderer, b32 ExitForced);
+static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced);
 
 static WINDOW_PROC(WindowProc){
 	struct window_user_data* WindowData = GetWindowUserData(hWnd);
 	struct application_interface* App = WindowData ? WindowData->App : NULL;
+	struct input_state* Input = WindowData ? WindowData->Input : NULL;
 
 	switch(Msg){
 	case WM_INPUT:
-		if(App && App->Input){
+		if(App && Input){
 			RAWINPUT RawInput;
 			UINT RawInputSize = sizeof(RawInput);
 
@@ -219,41 +221,41 @@ static WINDOW_PROC(WindowProc){
 					}
 
 					if(KeyCode < ARRAY_COUNT(KeysByKeyCode))
-						App->Input->Keys[KeysByKeyCode[KeyCode]] = (Keyboard->Flags & RI_KEY_BREAK) == 0;
+						Input->Keys[KeysByKeyCode[KeyCode]] = (Keyboard->Flags & RI_KEY_BREAK) == 0;
 				}else if(RawInput.header.dwType == RIM_TYPEMOUSE){
 					const RAWMOUSE* Mouse = &RawInput.data.mouse;
 
 					// Buttons
 
 					if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_DOWN)
-						App->Input->Buttons[MouseButton_Left] = true;
+						Input->Buttons[MouseButton_Left] = true;
 					else if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_UP)
-						App->Input->Buttons[MouseButton_Left] = false;
+						Input->Buttons[MouseButton_Left] = false;
 
 					if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_DOWN)
-						App->Input->Buttons[MouseButton_Right] = true;
+						Input->Buttons[MouseButton_Right] = true;
 					else if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_UP)
-						App->Input->Buttons[MouseButton_Right] = false;
+						Input->Buttons[MouseButton_Right] = false;
 
 					if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_DOWN)
-						App->Input->Buttons[MouseButton_Middle] = true;
+						Input->Buttons[MouseButton_Middle] = true;
 					else if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_UP)
-						App->Input->Buttons[MouseButton_Middle] = false;
+						Input->Buttons[MouseButton_Middle] = false;
 
 					if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_DOWN)
-						App->Input->Buttons[MouseButton_Extra1] = true;
+						Input->Buttons[MouseButton_Extra1] = true;
 					else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_UP)
-						App->Input->Buttons[MouseButton_Extra1] = false;
+						Input->Buttons[MouseButton_Extra1] = false;
 
 					if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_DOWN)
-						App->Input->Buttons[MouseButton_Extra2] = true;
+						Input->Buttons[MouseButton_Extra2] = true;
 					else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_UP)
-						App->Input->Buttons[MouseButton_Extra2] = false;
+						Input->Buttons[MouseButton_Extra2] = false;
 
 					// Wheel
 
 					if(Mouse->usButtonFlags & RI_MOUSE_WHEEL)
-						App->Input->VerticalScroll = (SHORT)Mouse->usButtonData / (f32)WHEEL_DELTA;
+						Input->VerticalScroll = (SHORT)Mouse->usButtonData / (f32)WHEEL_DELTA;
 
 					// Movement
 
@@ -268,15 +270,15 @@ static WINDOW_PROC(WindowProc){
 						static f32 PrevY = -1.0f;
 
 						if(PrevX >= 0.0f){ // Prevent initial high relative movement
-							App->Input->RelMouseX = X - PrevX;
-							App->Input->RelMouseY = Y - PrevY;
+							Input->RelMouseX = X - PrevX;
+							Input->RelMouseY = Y - PrevY;
 						}
 
 						PrevX = X;
 						PrevY = Y;
 					}else if(Mouse->lLastX != 0 || Mouse->lLastY != 0){
-						App->Input->RelMouseX = (f32)Mouse->lLastX;
-						App->Input->RelMouseY = (f32)Mouse->lLastY;
+						Input->RelMouseX = (f32)Mouse->lLastX;
+						Input->RelMouseY = (f32)Mouse->lLastY;
 					}
 				}
 			}
@@ -286,9 +288,9 @@ static WINDOW_PROC(WindowProc){
 
 		return 0;
 	case WM_MOUSEMOVE:
-		if(App && App->Input){
-			App->Input->MouseX = MAX(GET_X_LPARAM(lParam), 0);
-			App->Input->MouseY = MAX(GET_Y_LPARAM(lParam), 0);
+		if(App && Input){
+			Input->MouseX = MAX(GET_X_LPARAM(lParam), 0);
+			Input->MouseY = MAX(GET_Y_LPARAM(lParam), 0);
 		}
 
 		return 0;
@@ -316,18 +318,18 @@ static WINDOW_PROC(WindowProc){
 				}
 			}
 
-			if(App && App->Input && WideCharCount > 0){
-				int BufferSize = (int)sizeof(App->Input->Chars) - (int)App->Input->CharCount;
+			if(App && Input && WideCharCount > 0){
+				int BufferSize = (int)sizeof(Input->Chars) - (int)Input->CharCount;
 
 				if(BufferSize > 0){
-					App->Input->CharCount += WideCharToMultiByte(CP_UTF8,
-					                                             0,
-					                                             WideChar,
-					                                             WideCharCount,
-					                                             &App->Input->Chars[App->Input->CharCount],
-					                                             BufferSize,
-					                                             NULL,
-					                                             NULL);
+					Input->CharCount += WideCharToMultiByte(CP_UTF8,
+					                                        0,
+					                                        WideChar,
+					                                        WideCharCount,
+					                                        &Input->Chars[Input->CharCount],
+					                                        BufferSize,
+					                                        NULL,
+					                                        NULL);
 				}
 			}
 		}
@@ -335,7 +337,7 @@ static WINDOW_PROC(WindowProc){
 		return 0;
 	case WM_PAINT:
 		if(WindowData)
-			UpdateAndRenderApplication(WindowData->App, WindowData->Renderer, false);
+			UpdateAndRenderApplication(WindowData->App, WindowData->Input, WindowData->Renderer, false);
 
 		break;
 	case WM_ACTIVATEAPP:
@@ -1247,7 +1249,7 @@ static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
 
 // Entry point
 
-static void UpdateAndRenderApplication(struct application_interface* App, struct render_interface* Renderer, b32 ExitForced){
+static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced){
 	Renderer->BeginFrame(Renderer);
 
 	if(ExitRequested)
@@ -1258,15 +1260,14 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 	else if(ExitRequested)
 		App->State = AppState_ExitRequested;
 
-	App->UpdateAndRender(App, Renderer);
+	App->UpdateAndRender(App, Input, Renderer);
 
 	ExitRequested = ExitForced || App->State != AppState_Running;
 
 	RendererPresent(Renderer);
 	Renderer->EndFrame(Renderer);
 
-	if(App->Input)
-		App->Input->CharCount = 0;
+	Input->CharCount = 0;
 }
 
 #ifdef NO_CRT
@@ -1334,9 +1335,10 @@ int main(int argc, char** argv){
 #endif
 		LoadUser32Functions();
 
+		struct input_state Input = {0};
 		struct render_interface Renderer = {0};
 		struct module_info RenderModule = {.Name = STR("render_opengl.dll")};
-		struct window_user_data WindowData = {.App = &App, .Renderer = &Renderer};
+		struct window_user_data WindowData = {.App = &App, .Input = &Input, .Renderer = &Renderer};
 		HWND MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
 
 		ReloadRenderModule(&RenderModule, &Renderer);
@@ -1359,7 +1361,7 @@ int main(int argc, char** argv){
 					ExitForced = true;
 			}
 
-			UpdateAndRenderApplication(&App, &Renderer, ExitForced);
+			UpdateAndRenderApplication(&App, &Input, &Renderer, ExitForced);
 		}
 
 		Renderer.Shutdown(&Renderer);
