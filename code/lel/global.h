@@ -279,6 +279,18 @@ struct string{
 	#define STR(str) (struct string){(const u8*)str, sizeof(str) / sizeof((str)[0]) - 1}
 #endif
 
+struct string_buffer{
+	u8*   Data;
+	usize Size;
+	usize Used;
+};
+
+#ifdef __cplusplus
+	#define STR_BUFFER(buf) {buf, sizeof(buf), 0}
+#else
+	#define STR_BUFFER(buf) (struct string_buffer){buf, sizeof(buf), 0}
+#endif
+
 struct vec2{
 	f32 X;
 	f32 Y;

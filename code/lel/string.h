@@ -12,35 +12,7 @@ BEGIN_API
  */
 
 /*
- * String buffer
- */
-
-struct string_buffer{
-	u8*   Data;
-	usize Size;
-	usize Used;
-};
-
-#ifdef __cplusplus
-	#define STR_BUFFER(buf) {buf, sizeof(buf), 0}
-#else
-	#define STR_BUFFER(buf) (struct string_buffer){buf, sizeof(buf), 0}
-#endif
-
-INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
-	struct string_buffer Result;
-
-	Result.Data = (u8*)Data;
-	Result.Size = Size;
-	Result.Used = 0;
-
-	return Result;
-}
-
-struct string StringBufferPush(struct string_buffer* Buffer, struct string Str);
-
-/*
- * Misc
+ * ASCII chars
  */
 
 INLINE b8 IsWhitespace(u8 c){ return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'; }
@@ -331,6 +303,22 @@ INLINE u32 Utf8StringLength(struct string Str){
 
 	return Len;
 }
+
+/*
+ * String buffer
+ */
+
+INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
+	struct string_buffer Result;
+
+	Result.Data = (u8*)Data;
+	Result.Size = Size;
+	Result.Used = 0;
+
+	return Result;
+}
+
+struct string StringBufferPush(struct string_buffer* Buffer, struct string Str);
 
 END_API
 

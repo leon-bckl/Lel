@@ -13,16 +13,6 @@ static inline u32 CodePointToLower(u32 C){
  * String interface
  */
 
-struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
-	usize PushSize = Buffer->Size - Buffer->Used;
-
-	PushSize = MIN(Str.Length, PushSize);
-	CopyMemory(Buffer->Data + Buffer->Used, Str.Data, PushSize);
-	Buffer->Used += PushSize;
-
-	return MakeString(Buffer->Data + Buffer->Used - PushSize, PushSize);
-}
-
 struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
 	u8* Data = Buffer->Data + Buffer->Used;
 	usize Length = 0;
@@ -408,3 +398,14 @@ struct string U64ToString(u64 Number, struct string_buffer* Buffer){
 
 	return MakeString(Buffer->Data + BufferFirst, Size);
 }
+
+struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
+	usize PushSize = Buffer->Size - Buffer->Used;
+
+	PushSize = MIN(Str.Length, PushSize);
+	CopyMemory(Buffer->Data + Buffer->Used, Str.Data, PushSize);
+	Buffer->Used += PushSize;
+
+	return MakeString(Buffer->Data + Buffer->Used - PushSize, PushSize);
+}
+
