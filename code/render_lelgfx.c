@@ -476,7 +476,7 @@ static RENDERER_DRAW_INDEXED(LelGfxDrawIndexed){
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
-	Renderer->Name              = STR("LelGFX software renderer");
+	Renderer->RendererName      = STR("LelGFX software renderer");
 	Renderer->Startup           = LelGfxStartup;
 	Renderer->Shutdown          = LelGfxShutdown;
 	Renderer->BeginFrame        = LelGfxBeginFrame;

@@ -6,6 +6,7 @@
 BEGIN_API
 
 struct string_buffer;
+struct render_interface;
 
 /*
  * Platform interface
@@ -129,6 +130,9 @@ typedef PLATFORM_LOCK_MUTEX(platform_lock_mutex);
 #define PLATFORM_UNLOCK_MUTEX(name) void CALL name(platform_mutex_handle Mutex)
 typedef PLATFORM_UNLOCK_MUTEX(platform_unlock_mutex);
 
+#define PLATFORM_SWITCH_RENDERER(name) b8 CALL name(struct render_interface* Renderer, struct string NewRendererName)
+typedef PLATFORM_SWITCH_RENDERER(platform_switch_renderer);
+
 struct platform_interface{
 	usize                         PageSize;
 	u64                           PhysicalMemory;
@@ -158,6 +162,7 @@ struct platform_interface{
 	platform_destroy_mutex*       DestroyMutex;
 	platform_lock_mutex*          LockMutex;
 	platform_unlock_mutex*        UnlockMutex;
+	platform_switch_renderer*     SwitchRenderer;
 };
 
 /*

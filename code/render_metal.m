@@ -61,19 +61,19 @@ static RENDERER_DRAW_INDEXED(MetalDrawIndexed){
 END_IGNORE_WARNINGS
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
-	Renderer->Name = STR("Metal");
-	Renderer->Startup = MetalStartup;
-	Renderer->Shutdown = MetalShutdown;
-	Renderer->BeginFrame = MetalBeginFrame;
-	Renderer->EndFrame = MetalEndFrame;
-	Renderer->Present = MetalPresent;
-	Renderer->FullscreenMode = MetalGetFullscreenMode;
+	Renderer->RendererName      = STR("Metal");
+	Renderer->Startup           = MetalStartup;
+	Renderer->Shutdown          = MetalShutdown;
+	Renderer->BeginFrame        = MetalBeginFrame;
+	Renderer->EndFrame          = MetalEndFrame;
+	Renderer->Present           = MetalPresent;
+	Renderer->FullscreenMode    = MetalGetFullscreenMode;
 	Renderer->SetFullscreenMode = MetalSetFullscreenMode;
-	Renderer->Resolution = MetalResolution;
-	Renderer->FlushResources = MetalFlushResources;
-	Renderer->Clear = MetalClear;
-	Renderer->SetIndexBuffer = MetalSetIndexBuffer;
-	Renderer->SetVertexBuffers = MetalSetVertexBuffers;
-	Renderer->Draw = MetalDraw;
-	Renderer->DrawIndexed = MetalDrawIndexed;
+	Renderer->Resolution        = MetalResolution;
+	Renderer->FlushResources    = MetalFlushResources;
+	Renderer->Clear             = MetalClear;
+	Renderer->SetIndexBuffer    = MetalSetIndexBuffer;
+	Renderer->SetVertexBuffers  = MetalSetVertexBuffers;
+	Renderer->Draw              = MetalDraw;
+	Renderer->DrawIndexed       = MetalDrawIndexed;
 }

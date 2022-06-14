@@ -805,6 +805,13 @@ static PLATFORM_UNLOCK_MUTEX(Win32UnlockMutex){
 	ReleaseMutex((HANDLE)Mutex);
 }
 
+static PLATFORM_SWITCH_RENDERER(Win32SwitchRenderer){
+	UNUSED(Renderer);
+	UNUSED(NewRendererName);
+
+	return false;
+}
+
 /*
  * Initialization
  */
@@ -854,6 +861,7 @@ static b8 InitializeWin32PlatformLayer(void){
 	Win32Platform.DestroyMutex      = Win32DestroyMutex;
 	Win32Platform.LockMutex         = Win32LockMutex;
 	Win32Platform.UnlockMutex       = Win32UnlockMutex;
+	Win32Platform.SwitchRenderer    = Win32SwitchRenderer;
 
 	// Initialize data and current working directory
 

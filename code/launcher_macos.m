@@ -469,6 +469,13 @@ static PLATFORM_UNLOCK_MUTEX(MacOSUnlockMutex){
 	pthread_mutex_unlock((pthread_mutex_t*)Mutex);
 }
 
+static PLATFORM_SWITCH_RENDERER(MacOSSwitchRenderer){
+	UNUSED(Renderer);
+	UNUSED(NewRendererName);
+
+	return false;
+}
+
 // Custom view
 
 @interface RenderView : NSView{
@@ -907,6 +914,7 @@ static b8 InitializeMacOSPlatformLayer(){
 	MacOSPlatform.DestroyMutex      = MacOSDestroyMutex;
 	MacOSPlatform.LockMutex         = MacOSLockMutex;
 	MacOSPlatform.UnlockMutex       = MacOSUnlockMutex;
+	MacOSPlatform.SwitchRenderer    = MacOSSwitchRenderer;
 
 	// Initialize directories
 

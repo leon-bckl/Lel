@@ -9,7 +9,7 @@ BEGIN_IGNORE_WARNINGS
 #include <d3dcompiler.h>
 END_IGNORE_WARNINGS
 
-static HINSTANCE DllInstance;
+static HINSTANCE DllInstance = NULL;
 
 #ifndef STATIC_BUILD
 int STDCALL DllMain(void* hDllHandle, DWORD dwReason, void* lpReserved){
@@ -532,25 +532,31 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
  */
 
 static HMODULE LoadD3DCompilerDll(const wchar_t* DllName){
-	HMODULE Handle = LoadLibraryW(DllName);
+	HMODULE Handle = NULL;
 
-	if(!Handle){
-		wchar_t Buffer[MAX_PATH];
-		DWORD PathLen = GetModuleFileNameW(DllInstance ? DllInstance : GetModuleHandleW(NULL), Buffer, ARRAY_COUNT(Buffer));
-		DWORD NameLen = 0;
+#ifndef STATIC_BUILD
+	ASSERT(DllInstance);
 
-		for(const wchar_t* P = DllName; *P; ++P)
-			++NameLen;
+	// Check for compiler dll next to renderer dll
 
-		if(PathLen + NameLen + 2 < ARRAY_COUNT(Buffer)){
-			Buffer[PathLen] = L'\\';
-			CopyMemory(Buffer + PathLen + 1, DllName, NameLen);
-			Buffer[PathLen + 1 + NameLen] = '\0';
-			Handle = LoadLibraryW(Buffer);
-		}
+	wchar_t Buffer[MAX_PATH];
+	DWORD PathLen = GetModuleFileNameW(DllInstance, Buffer, ARRAY_COUNT(Buffer));
+	DWORD NameLen = 0;
+
+	for(const wchar_t* P = DllName; *P; ++P)
+		++NameLen;
+
+	if(PathLen + NameLen + 2 < ARRAY_COUNT(Buffer)){
+		Buffer[PathLen] = L'\\';
+		CopyMemory(Buffer + PathLen + 1, DllName, NameLen);
+		Buffer[PathLen + 1 + NameLen] = '\0';
+		Handle = LoadLibraryW(Buffer);
 	}
 
-	return Handle;
+	return Handle ? Handle : LoadLibraryW(DllName);
+#else
+	return LoadLibraryW(DllName);
+#endif
 }
 
 /*
@@ -1209,7 +1215,7 @@ static RENDERER_DRAW_INDEXED(D3D11DrawIndexed){
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
-	Renderer->Name              = STR("Direct3D 11");
+	Renderer->RendererName      = STR("Direct3D 11");
 	Renderer->Startup           = D3D11Startup;
 	Renderer->Shutdown          = D3D11Shutdown;
 	Renderer->BeginFrame        = D3D11BeginFrame;

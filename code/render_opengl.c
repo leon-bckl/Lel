@@ -709,7 +709,7 @@ static RENDERER_DRAW_INDEXED(OpenGLDrawIndexed){
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
-	Renderer->Name              = STR("OpenGL 4.5");
+	Renderer->RendererName      = STR("OpenGL 4.5");
 	Renderer->Startup           = OpenGLStartup;
 	Renderer->Shutdown          = OpenGLShutdown;
 	Renderer->BeginFrame        = OpenGLBeginFrame;

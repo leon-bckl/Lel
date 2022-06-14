@@ -155,7 +155,7 @@ typedef INITIALIZE_RENDER_INTERFACE(initialize_render_interface);
 
 struct render_interface{
 	void*                         Data;
-	struct string                 Name;
+	struct string                 RendererName;
 	renderer_startup*             Startup;
 	renderer_shutdown*            Shutdown;
 	renderer_begin_frame*         BeginFrame;
