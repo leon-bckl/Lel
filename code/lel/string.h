@@ -6,6 +6,12 @@
 BEGIN_API
 
 /*
+ * NOTE:
+ *   All strings are utf-8
+ *   Anything called 'case insensitive' only works correctly in the Latin-1 range
+ */
+
+/*
  * String buffer
  */
 
@@ -156,6 +162,14 @@ INLINE b8 StringEndsWith(struct string Str, struct string End){
 
 INLINE b8 StringEndsWithCaseInsensitive(struct string Str, struct string End){
 	return End.Length <= Str.Length && CompareStringsCaseInsensitive(StringRight(Str, End.Length), End) == 0;
+}
+
+INLINE b8 StringContains(struct string S1, struct string S2){
+	return FindStringIndex(S1, S2) >= 0;
+}
+
+INLINE b8 StringContainsCaseInsensitive(struct string S1, struct string S2){
+	return FindStringIndexCaseInsensitive(S1, S2) >= 0;
 }
 
 /*
