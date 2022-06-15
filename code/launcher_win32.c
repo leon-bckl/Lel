@@ -738,30 +738,37 @@ const wchar_t* MsgTypeStr[] = {
 };
 
 static PLATFORM_CONSOLE_MESSAGE(Win32ConsoleMessage){
-	wchar_t MsgW[4096];
-	usize BufferSize = ARRAY_SIZE(MsgW);
 	HANDLE OutHandle = GetStdHandle(Type == PlatformMessage_Info ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE);
+	DWORD Mode;
+	BOOL RedirectedToFile = !GetConsoleMode(OutHandle, &Mode);
 
-	while(Message.Length > 0){
-		usize TempLen = MIN(Message.Size, BufferSize);
+	if(RedirectedToFile){
+		WriteFile(OutHandle, Message.Data, (DWORD)Message.Length, NULL, NULL);
+		WriteFile(OutHandle, "\n", 1, NULL, NULL);
+	}else{
+		wchar_t MsgW[4096];
+		usize BufferSize = ARRAY_COUNT(MsgW);
 
-		// Make sure the buffer does not end with a partial utf8 character
-		if(Message.Data[TempLen - 1] & 0xC0 == 0x80 || Utf8CharSize(Message.Data[TempLen - 1]) > 1){
-			while(TempLen > 0 && Message.Data[TempLen] & 0xC0 == 0x80)
-				--TempLen;
+		while(Message.Length > 0){
+			usize TempLen = MIN(Message.Length, BufferSize);
+
+			// Make sure the buffer does not end with a partial utf8 character
+			if((Message.Data[TempLen - 1] & 0xC0) == 0x80 || Utf8CharSize(Message.Data[TempLen - 1]) > 1){
+				while(TempLen > 0 && (Message.Data[TempLen] & 0xC0) == 0x80)
+					--TempLen;
+			}
+
+			int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Message.Data, (int)Message.Length, MsgW, ARRAY_COUNT(MsgW));
+
+			if(MsgLen > 0)
+				WriteConsoleW(OutHandle, MsgW, MsgLen, NULL, NULL);
+
+			Message.Length -= TempLen;
+			Message.Data += TempLen;
 		}
 
-		int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Message.Data, (int)Message.Length, MsgW, ARRAY_COUNT(MsgW));
-
-		// TODO: Use WriteFile if output is redirected to file
-		if(MsgLen > 0)
-			WriteConsoleW(OutHandle, MsgW, MsgLen, NULL, NULL);
-
-		Message.Length -= TempLength;
-		Message.Data += TempLength;
+		WriteConsoleW(OutHandle, L"\n", 1, NULL, NULL);
 	}
-
-	WriteConsoleW(OutHandle, L"\n", 1, NULL, NULL);
 
 	if(Type == PlatformMessage_FatalError)
 		ExitProcess(1);
@@ -886,6 +893,7 @@ static b32 InitializeWin32PlatformLayer(void){
 	Win32Platform.CopyFile          = Win32CopyFile;
 	Win32Platform.DeleteFile        = Win32DeleteFile;
 	Win32Platform.Nanoseconds       = Win32Nanoseconds;
+	Win32Platform.ConsoleMessage    = Win32ConsoleMessage;
 	Win32Platform.UserMessage       = Win32UserMessage;
 	Win32Platform.Sleep             = Win32Sleep;
 	Win32Platform.GetLocalTime      = Win32GetLocalTime;

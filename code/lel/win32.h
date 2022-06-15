@@ -161,6 +161,7 @@ DLLIMPORT BOOL WINAPI SetConsoleCtrlHandler(HANDLER_ROUTINE* HandlerRoutine, BOO
 
 DLLIMPORT HANDLE WINAPI GetStdHandle(DWORD nStdHandle);
 DLLIMPORT BOOL WINAPI WriteConsoleW(HANDLE hConsoleOutput, const wchar_t* lpBuffer, DWORD nNumberOfCharsToWrite, DWORD* lpNumberOfCharsWritten, void* lpReserved);
+DLLIMPORT BOOL WINAPI GetConsoleMode(HANDLE hConsoleHandle, DWORD* lpMode);
 
 #define PAGE_NOACCESS          0x01
 #define PAGE_READONLY          0x02

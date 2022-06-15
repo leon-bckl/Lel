@@ -19,6 +19,7 @@ FreeConsole
 SetConsoleCtrlHandler
 GetStdHandle
 WriteConsoleW
+GetConsoleMode
 VirtualAlloc
 VirtualProtect
 VirtualFree
