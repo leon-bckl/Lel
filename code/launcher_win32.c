@@ -1264,7 +1264,7 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 
 	// UpdateAndRender might change the state back to running but if ExitForced we always want to quit no matter what
 	if(ExitForced)
-		App.State = AppState_Running;
+		App->State = AppState_Running;
 
 	if(Render){
 		RendererPresent(Renderer);
