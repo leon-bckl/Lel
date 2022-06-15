@@ -92,14 +92,17 @@ typedef PLATFORM_DELETE_FILE(platform_delete_file);
 #define PLATFORM_NANOSECONDS(name) u64 CALL name(void)
 typedef PLATFORM_NANOSECONDS(platform_nanoseconds);
 
-ENUM(platform_user_message_type, u32){
-	PlatformUserMessage_Info,
-	PlatformUserMessage_Warning,
-	PlatformUserMessage_Error,
-	PlatformUserMessage_FatalError // Platform layer will terminate the application if it receives a message of this type
+ENUM(platform_message_type, u32){
+	PlatformMessage_Info,
+	PlatformMessage_Warning,
+	PlatformMessage_Error,
+	PlatformMessage_FatalError // Platform layer will terminate the application if it receives a message of this type
 };
 
-#define PLATFORM_USER_MESSAGE(name) void CALL name(enum_platform_user_message_type Type, struct string Msg)
+#define PLATFORM_CONSOLE_MESSAGE(name) void CALL name(enum_platform_message_type Type, struct string Message)
+typedef PLATFORM_CONSOLE_MESSAGE(platform_console_message);
+
+#define PLATFORM_USER_MESSAGE(name) void CALL name(enum_platform_message_type Type, struct string Message)
 typedef PLATFORM_USER_MESSAGE(platform_user_message);
 
 #define PLATFORM_SLEEP(name) void CALL name(u32 Milliseconds)
@@ -154,6 +157,7 @@ struct platform_interface{
 	platform_copy_file*           CopyFile;
 	platform_delete_file*         DeleteFile;
 	platform_nanoseconds*         Nanoseconds;
+	platform_console_message*     ConsoleMessage;
 	platform_user_message*        UserMessage;
 	platform_sleep*               Sleep;
 	platform_get_time*            GetLocalTime;

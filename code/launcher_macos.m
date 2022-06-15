@@ -338,34 +338,42 @@ static PLATFORM_NANOSECONDS(MacOSNanoseconds){
 	return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
 }
 
+static const char* MsgTypeStr[] = {
+	"Info",
+	"Warning",
+	"Error",
+	"Fatal Error"
+};
+
+static PLATFORM_CONSOLE_MESSAGE(MacOSConsoleMessage){
+	NSLog(@"%s: %.*s", MsgTypeStr[Type], EXPAND_STRING(Message));
+
+	if(Type == PlatformMessage_FatalError)
+		abort();
+}
+
 static PLATFORM_USER_MESSAGE(MacOSUserMessage){
 	@autoreleasepool{
-		NSString* MsgTypeStr[] = {
-			@"Info",
-			@"Warning",
-			@"Error",
-			@"Fatal Error"
-		};
-		NSString* MsgStr = [[NSString alloc] initWithBytes:Msg.Data length:Msg.Length encoding:NSUTF8StringEncoding];
+		NSString* MsgStr = [[NSString alloc] initWithBytes:Message.Data length:Message.Length encoding:NSUTF8StringEncoding];
 
-		DEBUG_NSLOG(@"%@: %@", MsgTypeStr[Type], MsgStr);
+		DEBUG_NSLOG(@"%s: %@", MsgTypeStr[Type], MsgStr);
 
 		if(ErrorMessageBox){
 			NSAlert* Alert = [NSAlert new];
 
 			switch(Type){
-			case PlatformUserMessage_Warning:
+			case PlatformMessage_Warning:
 				Alert.alertStyle = NSAlertStyleWarning;
 				break;
-			case PlatformUserMessage_Error:
-			case PlatformUserMessage_FatalError:
+			case PlatformMessage_Error:
+			case PlatformMessage_FatalError:
 				Alert.alertStyle = NSAlertStyleCritical;
 				break;
 			default:
 				Alert.alertStyle = NSAlertStyleInformational;
 			}
 
-			Alert.messageText = MsgTypeStr[Type];
+			Alert.messageText = [[NSString alloc] initWithUTF8String:MsgTypeStr[Type]];
 			Alert.informativeText = MsgStr;
 			[Alert addButtonWithTitle:@"OK"];
 			[NSApp activateIgnoringOtherApps:YES];
@@ -373,7 +381,7 @@ static PLATFORM_USER_MESSAGE(MacOSUserMessage){
 		}
 	}
 
-	if(Type == PlatformUserMessage_FatalError)
+	if(Type == PlatformMessage_FatalError)
 		abort();
 }
 
@@ -904,6 +912,7 @@ static b32 InitializeMacOSPlatformLayer(){
 	MacOSPlatform.CopyFile          = MacOSCopyFile;
 	MacOSPlatform.DeleteFile        = MacOSDeleteFile;
 	MacOSPlatform.Nanoseconds       = MacOSNanoseconds;
+	MacOSPlatform.ConsoleMessage    = MacOSConsoleMessage;
 	MacOSPlatform.UserMessage       = MacOSUserMessage;
 	MacOSPlatform.Sleep             = MacOSSleep;
 	MacOSPlatform.GetLocalTime      = MacOSGetLocalTime;
@@ -1035,7 +1044,7 @@ static void ReloadAppModule(struct module_info* Module, struct application_inter
 		initialize_application_interface* InitInterface = (initialize_application_interface*)dlsym(Module->Handle, "InitializeApplicationInterface");
 
 		if(!InitInterface)
-			MacOSUserMessage(PlatformUserMessage_FatalError, STR("InitializeApplicationInterface not found in app module"));
+			MacOSUserMessage(PlatformMessage_FatalError, STR("InitializeApplicationInterface not found in app module"));
 
 		InitInterface(Interface);
 	}
@@ -1055,7 +1064,7 @@ static void ReloadRenderModule(struct module_info* Module, struct render_interfa
 		initialize_render_interface* InitInterface = (initialize_render_interface*)dlsym(Module->Handle, "InitializeRenderInterface");
 
 		if(!InitInterface)
-			MacOSUserMessage(PlatformUserMessage_FatalError, STR("InitializeRenderInterface not found in app module"));
+			MacOSUserMessage(PlatformMessage_FatalError, STR("InitializeRenderInterface not found in app module"));
 
 		InitInterface(Renderer);
 	}
@@ -1081,7 +1090,7 @@ static void SignalHandler(int Signal){
 
 int main(int argc, char** argv){
 	if(!InitializeMacOSPlatformLayer()){
-		MacOSUserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize application"));
+		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to initialize application"));
 
 		return 1;
 	}
@@ -1098,7 +1107,7 @@ int main(int argc, char** argv){
 	ErrorMessageBox = StartupInfo.AppType == App_GUI;
 
 	if(!AppStartedUp)
-		MacOSUserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize app"));
+		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
 		signal(SIGINT, SignalHandler);
@@ -1112,7 +1121,7 @@ int main(int argc, char** argv){
 		ReloadRenderModule(&RenderModule, &Renderer);
 
 		if(!Renderer.Startup(&Renderer, (__bridge void*)MainWindow, &MacOSPlatform)){
-			MacOSUserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize renderer"));
+			MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to initialize renderer"));
 
 			return 1;
 		}

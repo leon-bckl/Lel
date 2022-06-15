@@ -498,7 +498,7 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 		HRESULT Hr = D3D11->D3DCompile(ShaderText.Data, ShaderText.Length, NULL, NULL, NULL, "vs_main", VERTEX_SHADER_VERSION, 0, 0, &VBlob, &Error);
 
 		if(FAILED(Hr))
-			D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, StringFromCString(ID3D10Blob_GetBufferPointer(Error)));
+			D3D11->Platform->UserMessage(PlatformMessage_FatalError, StringFromCString(ID3D10Blob_GetBufferPointer(Error)));
 
 		if(Error)
 			ID3D10Blob_Release(Error);
@@ -609,14 +609,14 @@ static RENDERER_STARTUP(D3D11Startup){
 	HMODULE User32 = GetModuleHandleW(L"user32.dll"); // User32 must always be loaded at this point
 
 	if(!User32){
-		D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, STR("user32.dll not loaded"));
+		D3D11->Platform->UserMessage(PlatformMessage_FatalError, STR("user32.dll not loaded"));
 		goto error_cleanup;
 	}
 
 #define WIN32_FUNC(name, ret, args) \
 	D3D11->name = (ret(WINAPI*)args)GetProcAddress(User32, STRINGIFY(name)); \
 	if(!D3D11->name){ \
-		D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, STR("Unable to load required procedures from user32.dll")); \
+		D3D11->Platform->UserMessage(PlatformMessage_FatalError, STR("Unable to load required procedures from user32.dll")); \
 		goto error_cleanup; \
 	}
 	USER32_FUNCS
@@ -634,7 +634,7 @@ static RENDERER_STARTUP(D3D11Startup){
 	D3D11->D3D11Dll = LoadLibraryW(L"d3d11.dll");
 
 	if(!D3D11->D3D11Dll){
-		D3D11->Platform->UserMessage(PlatformUserMessage_Error, STR("Unable to load d3d11.dll"));
+		D3D11->Platform->UserMessage(PlatformMessage_Error, STR("Unable to load d3d11.dll"));
 		goto error_cleanup;
 	}
 
@@ -656,7 +656,7 @@ static RENDERER_STARTUP(D3D11Startup){
 	create_device_and_swap_chain D3D11CreateDeviceAndSwapChain = (create_device_and_swap_chain)GetProcAddress(D3D11->D3D11Dll, "D3D11CreateDeviceAndSwapChain");
 
 	if(!D3D11CreateDeviceAndSwapChain){
-		D3D11->Platform->UserMessage(PlatformUserMessage_Error, STR("Procedure D3DCreateDeviceAndSwapChain not found in d3d11.dll"));
+		D3D11->Platform->UserMessage(PlatformMessage_Error, STR("Procedure D3DCreateDeviceAndSwapChain not found in d3d11.dll"));
 		goto error_cleanup;
 	}
 
@@ -710,7 +710,7 @@ static RENDERER_STARTUP(D3D11Startup){
 	                                   &D3D11->Context);
 
 	if(FAILED(Hr)){
-		Platform->UserMessage(PlatformUserMessage_Error, STR("Failed to create D3D11 Device and swap chain"));
+		Platform->UserMessage(PlatformMessage_Error, STR("Failed to create D3D11 Device and swap chain"));
 		goto error_cleanup;
 	}
 
@@ -793,7 +793,7 @@ static RENDERER_STARTUP(D3D11Startup){
 		D3D11->D3DCompilerDll = LoadD3DCompilerDll(L"D3DCompiler_43.dll");
 
 	if(!D3D11->D3DCompilerDll){
-		D3D11->Platform->UserMessage(PlatformUserMessage_Error, STR("Unable to load supported d3dcompiler.dll"));
+		D3D11->Platform->UserMessage(PlatformMessage_Error, STR("Unable to load supported d3dcompiler.dll"));
 		goto error_cleanup;
 	}
 
@@ -835,7 +835,7 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	if(FAILED(Hr)){
 		ID3D10Blob_Release(VBlob);
-		D3D11->Platform->UserMessage(PlatformUserMessage_Error, StringFromCString(ID3D10Blob_GetBufferPointer(Error)));
+		D3D11->Platform->UserMessage(PlatformMessage_Error, StringFromCString(ID3D10Blob_GetBufferPointer(Error)));
 		goto error_cleanup;
 	}
 
@@ -845,7 +845,7 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	if(FAILED(Hr)){
 		ID3D10Blob_Release(PBlob);
-		D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, StringFromCString(ID3D10Blob_GetBufferPointer(Error)));
+		D3D11->Platform->UserMessage(PlatformMessage_FatalError, StringFromCString(ID3D10Blob_GetBufferPointer(Error)));
 		goto error_cleanup;
 	}
 
@@ -974,7 +974,7 @@ static RENDERER_BEGIN_FRAME(D3D11BeginFrame){
 		}
 
 		if(FAILED(Hr))
-			D3D11->Platform->UserMessage(PlatformUserMessage_FatalError, STR("D3D11: Failed to resize swap chain"));
+			D3D11->Platform->UserMessage(PlatformMessage_FatalError, STR("D3D11: Failed to resize swap chain"));
 
 		// Create render target view
 
@@ -1241,7 +1241,7 @@ static void HandleD3D11DeviceLost(struct render_interface* Renderer){
 	InitializeRenderInterface(Renderer);
 
 	if(!D3D11Startup(Renderer, Window, Platform))
-		Platform->UserMessage(PlatformUserMessage_FatalError, STR("D3D11: Device lost"));
+		Platform->UserMessage(PlatformMessage_FatalError, STR("D3D11: Device lost"));
 }
 
 #ifndef STATIC_BUILD

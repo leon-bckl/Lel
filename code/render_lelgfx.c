@@ -114,7 +114,7 @@ static struct lelgfx_index_buffer* GetCachedIndexBuffer(struct lel_gfx* LelGfx, 
 		LelGfxBuffer->Indices = ReallocateHeapMemory(&LelGfx->ResourceHeap, LelGfxBuffer->Indices, IndexBuffer->Size);
 
 		if(!LelGfxBuffer->Indices) // TODO: Free old resources to make room
-			LelGfx->Platform->UserMessage(PlatformUserMessage_FatalError, STR("LelGfx: Unable to allocate enough memory for index buffer"));
+			LelGfx->Platform->UserMessage(PlatformMessage_FatalError, STR("LelGfx: Unable to allocate enough memory for index buffer"));
 
 		IndexBuffer->GetData(IndexBuffer, LelGfxBuffer->Indices);
 	}
@@ -168,7 +168,7 @@ static struct lelgfx_vertex_buffer* GetCachedVertexBuffer(struct lel_gfx* LelGfx
 		LelGfxBuffer->Data = ReallocateHeapMemory(&LelGfx->ResourceHeap, LelGfxBuffer->Data, VertexBuffer->Size);
 
 		if(!LelGfxBuffer->Data) // TODO: Free old resources to make room
-			LelGfx->Platform->UserMessage(PlatformUserMessage_FatalError, STR("LelGfx: Unable to allocate enough memory for vertex buffer"));
+			LelGfx->Platform->UserMessage(PlatformMessage_FatalError, STR("LelGfx: Unable to allocate enough memory for vertex buffer"));
 
 		VertexBuffer->GetData(VertexBuffer, LelGfxBuffer->Data);
 	}
