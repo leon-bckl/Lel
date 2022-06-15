@@ -21,7 +21,7 @@ static enum_keyboard_key         KeysByKeyCode[256]; // Mapping between windows 
 
 static u64                       TimerFrequency;
 
-static b32                       ExitRequested;
+static b32                       Interrupted;
 
 #define WIN32_FUNC(name, ret, args) static ret(WINAPI*name)args;
 USER32_FUNCS
@@ -1223,7 +1223,7 @@ static void ReloadRenderModule(struct module_info* RenderModule, struct render_i
 
 static BOOL WINAPI SignalHandler(DWORD Signal){
 	UNUSED(Signal);
-	ExitRequested = true;
+	Interrupted = true;
 
 	return true;
 }
@@ -1250,22 +1250,26 @@ static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
 // Entry point
 
 static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced){
-	Renderer->BeginFrame(Renderer);
+	b32 Render = Renderer->BeginFrame(Renderer);
 
-	if(ExitRequested)
-		App->State = AppState_ExitRequested;
-
-	if(ExitForced)
+	if(ExitForced){
 		App->State = AppState_ExitForced;
-	else if(ExitRequested)
+	}else if(Interrupted){
+		DEBUG_PRINTA("Interrupted");
 		App->State = AppState_ExitRequested;
+		Interrupted = false;
+	}
 
-	App->UpdateAndRender(App, Input, Renderer);
+	App->UpdateAndRender(App, Input, Render ? Renderer : NULL);
 
-	ExitRequested = ExitForced || App->State != AppState_Running;
+	// UpdateAndRender might change the state back to running but if ExitForced we always want to quit no matter what
+	if(ExitForced)
+		App.State = AppState_Running;
 
-	RendererPresent(Renderer);
-	Renderer->EndFrame(Renderer);
+	if(Render){
+		RendererPresent(Renderer);
+		Renderer->EndFrame(Renderer);
+	}
 
 	Input->CharCount = 0;
 }
@@ -1346,7 +1350,7 @@ int main(int argc, char** argv){
 		if(!Renderer.Startup(&Renderer, MainWindow, &Win32Platform))
 			Win32UserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize renderer"));
 
-		while(!ExitRequested){
+		while(App.State == AppState_Running){
 			ReloadAppModule(&AppModule, &App);
 			ReloadRenderModule(&RenderModule, &Renderer);
 

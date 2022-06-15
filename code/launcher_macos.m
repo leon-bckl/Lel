@@ -33,9 +33,7 @@ struct string                    TempDirectory;
 static char                      CurrDirectoryBuffer[MAX_PATH_LENGTH];
 struct string                    CurrDirectory;
 
-static b32                       ExitRequested;
 static volatile sig_atomic_t     Interrupted;
-
 static b32                       ErrorMessageBox = true;
 
 // Helpers
@@ -551,7 +549,7 @@ static PLATFORM_SWITCH_RENDERER(MacOSSwitchRenderer){
 - (BOOL)windowShouldClose:(NSWindow*)sender {
 	UNUSED(sender);
 
-	ExitRequested = true;
+	Application->State = AppState_ExitRequested;
 
 	return false;
 }
@@ -560,7 +558,7 @@ static PLATFORM_SWITCH_RENDERER(MacOSSwitchRenderer){
 	UNUSED(event);
 	UNUSED(replyEvent);
 
-	ExitRequested = true;
+	Application->State = AppState_ExitRequested;
 }
 
 // It is necessary to implement this function to avoid getting a system sound when a key is pressed
@@ -1082,9 +1080,6 @@ static void SignalHandler(int Signal){
 }
 
 int main(int argc, char** argv){
-	signal(SIGINT, SignalHandler);
-	signal(SIGTERM, SignalHandler);
-
 	if(!InitializeMacOSPlatformLayer()){
 		MacOSUserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize application"));
 
@@ -1106,6 +1101,9 @@ int main(int argc, char** argv){
 		MacOSUserMessage(PlatformUserMessage_FatalError, STR("Failed to initialize app"));
 
 	if(StartupInfo.AppType == App_GUI){
+		signal(SIGINT, SignalHandler);
+		signal(SIGTERM, SignalHandler);
+
 		struct input_state Input = {0};
 		struct render_interface Renderer = {0};
 		struct module_info RenderModule = {.Name = STR("render_lelgfx.dylib")};
@@ -1119,7 +1117,7 @@ int main(int argc, char** argv){
 			return 1;
 		}
 
-		while(!ExitRequested){
+		while(App.State == AppState_Running){
 #ifndef STATIC_BUILD
 			ReloadAppModule(&AppModule, &App);
 			ReloadRenderModule(&RenderModule, &Renderer);
@@ -1135,22 +1133,22 @@ int main(int argc, char** argv){
 				}
 			}
 
-			Renderer.BeginFrame(&Renderer);
+			b32 Render = Renderer.BeginFrame(&Renderer);
 
-			if(Interrupted)
-				ExitRequested = true;
-
-			if(ExitRequested)
+			if(Interrupted){
+				DEBUG_NSLOG(@"Interrupted");
 				App.State = AppState_ExitRequested;
+				Interrupted = false;
+			}
 
-			App.UpdateAndRender(&App, &Input, &Renderer);
-
-			ExitRequested = App.State != AppState_Running;
-			Interrupted = false;
+			App.UpdateAndRender(&App, &Input, Render ? &Renderer : NULL);
 
 			Input.CharCount = 0;
-			Renderer.Present(&Renderer);
-			Renderer.EndFrame(&Renderer);
+
+			if(Render){
+				Renderer.Present(&Renderer);
+				Renderer.EndFrame(&Renderer);
+			}
 		}
 
 		Renderer.Shutdown(&Renderer);

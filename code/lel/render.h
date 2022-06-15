@@ -159,7 +159,7 @@ struct render_interface{
 	renderer_startup*             Startup;
 	renderer_shutdown*            Shutdown;
 	renderer_begin_frame*         BeginFrame;
-	renderer_end_frame*           EndFrame;
+	renderer_end_frame*           EndFrame; // Only called if BeginFrame returns true
 	renderer_present*             Present;
 	renderer_get_fullscreen_mode* FullscreenMode;
 	renderer_set_fullscreen_mode* SetFullscreenMode;
