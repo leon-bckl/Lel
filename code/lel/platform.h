@@ -169,9 +169,9 @@ struct platform_interface{
  * Helper functions
  */
 
-b32  PlatformIsAbsolutePath(struct string Path);
-b32  PlatformPathIsAccessible(struct platform_file_info* FileInfo);
-void PlatformInitFileInfo(struct platform_file_info* FileInfo, enum_platform_directory Directory, struct string RelativePath);
+API b32  CALL PlatformIsAbsolutePath(struct string Path);
+API b32  CALL PlatformPathIsAccessible(struct platform_file_info* FileInfo);
+API void CALL PlatformInitFileInfo(struct platform_file_info* FileInfo, enum_platform_directory Directory, struct string RelativePath);
 
 END_API
 

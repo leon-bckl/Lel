@@ -30,16 +30,16 @@ struct memory_arena{
 	enum_arena_type            Type;         // Type determines how the arena manages it's memory
 };
 
-void          InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size);
-void          InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, struct platform_interface* Platform);
-void          InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform);
-b32           ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment);
-void          FreeArena(struct memory_arena* Arena);
-void*         PushBytes(struct memory_arena* Arena, usize Size);
-void*         PushBytesAligned(struct memory_arena* Arena, usize Size, u32 Alignment);
-void*         PushBytesZeroed(struct memory_arena* Arena, usize Size);
-void*         PushBytesZeroedAligned(struct memory_arena* Arena, usize Size, u32 Alignment);
-struct string PushString(struct memory_arena* Arena, struct string Str);
+API void          CALL InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size);
+API void          CALL InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, struct platform_interface* Platform);
+API void          CALL InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform);
+API b32           CALL ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment);
+API void          CALL FreeArena(struct memory_arena* Arena);
+API void*         CALL PushBytes(struct memory_arena* Arena, usize Size);
+API void*         CALL PushBytesAligned(struct memory_arena* Arena, usize Size, u32 Alignment);
+API void*         CALL PushBytesZeroed(struct memory_arena* Arena, usize Size);
+API void*         CALL PushBytesZeroedAligned(struct memory_arena* Arena, usize Size, u32 Alignment);
+API struct string CALL PushString(struct memory_arena* Arena, struct string Str);
 #ifndef NO_CRT
 struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* Fmt, ...);
 #endif
@@ -57,9 +57,9 @@ struct temporary_memory{
 	usize                Used;
 };
 
-void BeginTemporaryMemory(struct temporary_memory* TempMem, struct memory_arena* Arena);
-void EndTemporaryMemory(struct temporary_memory* TempMem);
-void KeepTemporaryMemory(struct temporary_memory* TempMem);
+API void CALL BeginTemporaryMemory(struct temporary_memory* TempMem, struct memory_arena* Arena);
+API void CALL EndTemporaryMemory(struct temporary_memory* TempMem);
+API void CALL KeepTemporaryMemory(struct temporary_memory* TempMem);
 
 // Heap Allocator
 
@@ -75,14 +75,14 @@ struct memory_heap{
 	u32                       Flags;
 };
 
-void  InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags);
-void  InitializeStaticHeap(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags);
-void* AllocateHeapMemory(struct memory_heap* Heap, usize Size);
-void* ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize);
-void* AllocateZeroedHeapMemory(struct memory_heap* Heap, usize Size);
-void* ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize);
-void  FreeHeapMemory(struct memory_heap*, void* Ptr);
-void* AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size);
+API void  CALL InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags);
+API void  CALL InitializeStaticHeap(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags);
+API void* CALL AllocateHeapMemory(struct memory_heap* Heap, usize Size);
+API void* CALL ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize);
+API void* CALL AllocateZeroedHeapMemory(struct memory_heap* Heap, usize Size);
+API void* CALL ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize);
+API void  CALL FreeHeapMemory(struct memory_heap*, void* Ptr);
+API void* CALL AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size);
 
 // Helper functions
 

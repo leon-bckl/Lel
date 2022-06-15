@@ -47,8 +47,8 @@ enum json_lexer_error{
 };
 
 struct json_lexer{
-	const char*           Pos;
-	const char*           End;
+	const u8*             Pos;
+	const u8*             End;
 	enum json_lexer_error Error;
 	u32                   Line;
 	u32                   Column;
@@ -64,7 +64,7 @@ static void JsonLexerInitialize(struct json_lexer* Lexer, struct string Text, b3
 	Lexer->ParseIdentifiers = ParseIdentifiers;
 }
 
-static void JsonLexerUpdateLineAndColumn(struct json_lexer* Lexer, const char* PrevPos){
+static void JsonLexerUpdateLineAndColumn(struct json_lexer* Lexer, const u8* PrevPos){
 	ASSERT(PrevPos <= Lexer->Pos);
 
 	while(PrevPos != Lexer->Pos){
@@ -79,12 +79,12 @@ static void JsonLexerUpdateLineAndColumn(struct json_lexer* Lexer, const char* P
 	}
 }
 
-static b32 IsValidJsonToken(char C){
+static b32 IsValidJsonToken(u8 C){
 	return C == ',' || C == ':' || C == '{' || C == '}' || C == '[' || C == ']';
 }
 
 static b32 LexerNextToken(struct json_lexer* Lexer, struct json_lexer_token* Token){
-	const char* PrevPos = Lexer->Pos;
+	const u8* PrevPos = Lexer->Pos;
 
 	Lexer->Error = JsonLexer_NoError;
 
@@ -292,7 +292,7 @@ struct json_parser{
 	struct json_error       Error;
 };
 
-static void JsonSetError(struct json_parser* Parser, u32 Line, u32 Column, json_error_code Code){
+static void JsonSetError(struct json_parser* Parser, u32 Line, u32 Column, enum_json_error_code Code){
 	Parser->Error.Code = Code;
 	Parser->Error.Line = Line;
 	Parser->Error.Column = Column;
@@ -686,7 +686,7 @@ static usize PushJsonValueString(struct memory_arena* Arena, const union json_va
 		break;
 	case Json_Number:
 		{
-			char TempBuffer[256];
+			u8 TempBuffer[256];
 			struct memory_arena TempArena;
 
 			InitializeStaticArena(&TempArena, TempBuffer, sizeof(TempBuffer));
@@ -914,7 +914,7 @@ union json_value* FindJsonValue(union json_value* Parent, struct string Key){
 
 struct string JsonToString(struct memory_arena* Arena, const union json_value* Json, struct string Indent){
 	struct string Result;
-	arena_type ArenaType = Arena->Type;
+	enum_arena_type ArenaType = Arena->Type;
 
 	// We need a contiguous buffer for the output string, so we temporarily set the arena type to static to prevent it from allocating blocks
 	if(Arena->Type == Arena_Dynamic)

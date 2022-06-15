@@ -85,17 +85,17 @@ INLINE struct string TrimString(struct string Str){
 	return Str;
 }
 
-struct string StringToUpper(struct string Str, struct string_buffer* Buffer);
-struct string StringToLower(struct string Str, struct string_buffer* Buffer);
-struct string ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer);
-i32           CompareStrings(struct string S1, struct string S2);
-i32           CompareStringsCaseInsensitive(struct string S1, struct string S2);
-u32           HashString(struct string Str);
-u32           HashStringCaseInsensitive(struct string Str);
-isize         FindStringIndex(struct string Haystack, struct string Needle);
-isize         FindStringIndexCaseInsensitive(struct string Haystack, struct string Needle);
-struct string ReplaceString(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
-struct string ReplaceStringCaseInsensitive(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
+API struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer);
+API struct string CALL StringToLower(struct string Str, struct string_buffer* Buffer);
+API struct string CALL ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer);
+API i32           CALL CompareStrings(struct string S1, struct string S2);
+API i32           CALL CompareStringsCaseInsensitive(struct string S1, struct string S2);
+API u32           CALL HashString(struct string Str);
+API u32           CALL HashStringCaseInsensitive(struct string Str);
+API isize         CALL FindStringIndex(struct string Haystack, struct string Needle);
+API isize         CALL FindStringIndexCaseInsensitive(struct string Haystack, struct string Needle);
+API struct string CALL ReplaceString(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
+API struct string CALL ReplaceStringCaseInsensitive(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
 
 INLINE struct string StringLeft(struct string Str, usize Count){
 	Str.Length = MIN(Str.Length, Count);
@@ -223,10 +223,10 @@ INLINE struct string ConcatenatePaths(struct string P1, struct string P2, struct
  * Conversion
  */
 
-i64           StringToI64(struct string Str, b32* Error);
-u64           StringToU64(struct string Str, b32* Error);
-struct string I64ToString(i64 Number, struct string_buffer* Buffer);
-struct string U64ToString(u64 Number, struct string_buffer* Buffer);
+API i64           CALL StringToI64(struct string Str, b32* Error);
+API u64           CALL StringToU64(struct string Str, b32* Error);
+API struct string CALL I64ToString(i64 Number, struct string_buffer* Buffer);
+API struct string CALL U64ToString(u64 Number, struct string_buffer* Buffer);
 
 /*
  * UTF-8
@@ -318,7 +318,7 @@ INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
 	return Result;
 }
 
-struct string StringBufferPush(struct string_buffer* Buffer, struct string Str);
+API struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string Str);
 
 END_API
 

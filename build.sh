@@ -129,9 +129,11 @@ if [ $TESTAPP = YES ]; then
 	build_module app "$CODE_DIR/app_test.c"
 	TESTAPP_NAME=LelTest
 
+	echo Creating $TESTAPP_NAME.app
+
 	if [ $LEL_MODULES_ONLY = YES ]; then
 		if [ $LINK_TYPE = dynamic ]; then
-			$LEL_DIR/misc/create_app_bundle.sh $TESTAPP_NAME.app -p $MODULE_DIR # Only copy the modules into the bundle
+			$LEL_DIR/misc/create_bundle.sh -b APP $TESTAPP_NAME.app -p $MODULE_DIR # Only copy the modules into the bundle
 		fi
 	else
 		TESTAPP_TEMP=$BUILD_DIR/TestAppTemp
@@ -142,13 +144,13 @@ if [ $TESTAPP = YES ]; then
 		mkdir -p $TESTAPP_TEMP
 
 		if [ $LINK_TYPE = dynamic ]; then
-			TESTAPP_FLAGS+=(-rpath @executable_path/../Frameworks -ldl)
+			TESTAPP_FLAGS+=(-rpath @executable_path/../../Frameworks -ldl)
 			TESTAPP_BUNDLE+=(-p $MODULE_DIR)
 		else
 			TESTAPP_FLAGS+=($MODULE_DIR/app.o $MODULE_DIR/render_lelgfx.o)
 		fi
 
-		if clang $CODE_DIR/launcher_macos.m $TESTAPP_FLAGS -rpath @executable_path/../../Frameworks -o $TESTAPP; then
+		if clang $CODE_DIR/launcher_macos.m $TESTAPP_FLAGS -o $TESTAPP; then
 			if [ BUILD_TYPE = release ]; then
 				strip -S $TESTAPP
 			fi
@@ -159,7 +161,7 @@ if [ $TESTAPP = YES ]; then
 		cp $LEL_DIR/misc/launcher_res/Info.plist $TESTAPP_TEMP
 		$LEL_DIR/misc/patch_plist.sh -a $TESTAPP_NAME -d "Lel Test App" -e $TESTAPP_NAME -i Lel -v "0.1.0" $TESTAPP_TEMP/Info.plist
 
-		if ! $LEL_DIR/misc/create_app_bundle.sh -i $TESTAPP_TEMP/Info.plist -e $TESTAPP -e $TESTAPP.dSYM $TESTAPP_BUNDLE $TESTAPP_NAME.app; then
+		if ! $LEL_DIR/misc/create_bundle.sh -b APP -i $TESTAPP_TEMP/Info.plist -e $TESTAPP -e $TESTAPP.dSYM $TESTAPP_BUNDLE $TESTAPP_NAME; then
 			>&2 echo Unable to create app bundle
 		fi
 

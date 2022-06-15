@@ -87,9 +87,9 @@ struct json_error{
 	struct string        Str;
 };
 
-union json_value* ParseJson(struct memory_arena* Arena, struct string Text, struct json_error* Error);
-union json_value* FindJsonValue(union json_value* Parent, struct string Key);
-struct string     JsonToString(struct memory_arena* Arena, const union json_value* Json, struct string Indent);
+API union json_value* CALL ParseJson(struct memory_arena* Arena, struct string Text, struct json_error* Error);
+API union json_value* CALL FindJsonValue(union json_value* Parent, struct string Key);
+API struct string     CALL JsonToString(struct memory_arena* Arena, const union json_value* Json, struct string Indent);
 
 END_API
 

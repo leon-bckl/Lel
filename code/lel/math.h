@@ -10,16 +10,16 @@ BEGIN_API
 #define TWO_PI  6.283185307179586
 #define INV_PI  0.318309886183791
 
-f32 Vec2Length(struct vec2 V);
-f32 Vec3Length(struct vec3 V);
+API f32 CALL Vec2Length(struct vec2 V);
+API f32 CALL Vec3Length(struct vec3 V);
 
-void IdentityMatrix(struct mat4* M);
-void TranslationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
-void ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
-void RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
-void PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV);
-void MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* Out);
-void TransformVec4(const struct mat4* M, struct vec4* V);
+API void CALL IdentityMatrix(struct mat4* M);
+API void CALL TranslationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
+API void CALL ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
+API void CALL RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
+API void CALL PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV);
+API void CALL MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* Out);
+API void CALL TransformVec4(const struct mat4* M, struct vec4* V);
 
 /*
  * Inlines

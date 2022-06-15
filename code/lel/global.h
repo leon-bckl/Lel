@@ -345,6 +345,10 @@ struct date_time{
 
 // Misc
 
+#ifndef API
+	#define API
+#endif
+
 #ifndef DEBUG
 	#define DEBUG 0
 
@@ -385,8 +389,8 @@ struct date_time{
 #define MEMBER_SIZE(s, m) sizeof(((s*)NULL)->m)
 
 #define IS_POW2(x) ((x) && !((x) & ((x) - 1)))
-
 #define ALIGN_POW2(value, alignment) (((value) + (alignment) - 1) & ~((alignment) - 1))
+
 #define MAX_PATH_LENGTH 512
 #define INVALID_INDEX (-1)
 
@@ -396,7 +400,7 @@ struct date_time{
 	#if DEBUG
 		#define ASSERT(expr) \
 			if(!(expr)) \
-				*(volatile int*)NULL = 0;
+				*(volatile int*)NULL = 0
 	#else
 		#define ASSERT(expr) (void)(0)
 	#endif
