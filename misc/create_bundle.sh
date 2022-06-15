@@ -64,10 +64,9 @@ if [[ $BUNDLE_NAME = "" ]]; then
 	exit 1
 fi
 
-rm -rf $BUNDLE_NAME # Delete existing bundle to avoid issues with code signature
-
 if [ $BUNDLE_TYPE = APP ]; then
 	BUNDLE_NAME=$BUNDLE_NAME.app
+	rm -rf $BUNDLE_NAME # Delete existing bundle to avoid issues with code signature
 
 	if [ $IOS_BUNDLE = NO ]; then
 		BUNDLE_CONTENTS=$BUNDLE_NAME/Contents
@@ -99,6 +98,7 @@ elif [ $BUNDLE_TYPE = FMWK ]; then
 	BUNDLE_CONTENTS=$BUNDLE_NAME/Versions/A
 	BUNDLE_BIN=$BUNDLE_CONTENTS
 	BUNDLE_RES=$BUNDLE_CONTENTS/Resources
+	rm -rf $BUNDLE_NAME # Delete existing bundle to avoid issues with code signature
 else
 	>&2 echo Invalid bundle type
 	exit 1
