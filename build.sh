@@ -8,6 +8,7 @@ TESTAPP=NO
 LELGFX=YES
 METAL=YES
 export LEL_MODULES_ONLY=NO
+ARCH=$(arch)
 
 while [[ $# -gt 0 ]]; do
 	key="$1"
@@ -72,6 +73,10 @@ CLANG_FLAGS=(-g -Wall -Wextra -pedantic -fvisibility=hidden -fobjc-arc)
 
 if [ $BUILD_TYPE = release ]; then
 	CLANG_FLAGS+=(-O3 -DNDEBUG)
+
+	if ! [ $ARCH = x86_64 ]; then
+		CLANG_FLAGS+=(-arch $ARCH -arch x86_64) # Build a universal binary in release mode
+	fi
 else
 	CLANG_FLAGS+=(-O0 -DDEBUG=1 -fno-omit-frame-pointer -fsanitize=undefined -fsanitize=address)
 fi
