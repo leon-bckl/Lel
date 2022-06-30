@@ -403,8 +403,19 @@ struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
 	usize PushSize = Buffer->Size - Buffer->Used;
 
 	PushSize = MIN(Str.Length, PushSize);
-	CopyMemory(Buffer->Data + Buffer->Used, Str.Data, PushSize);
-	Buffer->Used += PushSize;
+
+	if(PushSize > 0){
+		// Make sure the buffer does not end with a partial utf8 character
+		if((Str.Data[PushSize - 1] & 0xC0) == 0x80 || Utf8CharSize(Str.Data[PushSize - 1]) > 1){
+			while(PushSize > 0 && (Str.Data[PushSize] & 0xC0) == 0x80){
+				ASSERT(PushSize > 0);
+				--PushSize;
+			}
+		}
+
+		CopyMemory(Buffer->Data + Buffer->Used, Str.Data, PushSize);
+		Buffer->Used += PushSize;
+	}
 
 	return MakeString(Buffer->Data + Buffer->Used - PushSize, PushSize);
 }
