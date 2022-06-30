@@ -3,7 +3,7 @@
 
 #ifdef _MSC_VER
 	#pragma warning(push)
-	#pragma warning(disable : 4201) // nonstandard extension used: nameless struct/union
+	#pragma warning(disable : 4201) /* nonstandard extension used: nameless struct/union */
 #elif defined(__GNUC__) || defined(__clang__)
 	#pragma GCC diagnostic push
 	#pragma GCC diagnostic ignored "-Wpedantic"
@@ -755,4 +755,4 @@ typedef struct{
 	#pragma GCC diagnostic pop
 #endif
 
-#endif // LEL_WIN32_INCLUDED
+#endif /* LEL_WIN32_INCLUDED */

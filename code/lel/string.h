@@ -322,4 +322,4 @@ API struct string CALL StringBufferPush(struct string_buffer* Buffer, struct str
 
 END_API
 
-#endif // LEL_STRING_INCLUDED
+#endif /* LEL_STRING_INCLUDED */

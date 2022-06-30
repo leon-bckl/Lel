@@ -25,12 +25,12 @@ ENUM(application_type, u32){
 
 struct app_startup_info{
 	enum_application_type AppType;
-	// The following values are optional and might be ignored by the platform layer
+	/* The following values are optional and might be ignored by the platform layer */
 	struct string         WindowTitle;
 	u32                   WindowWidth;
 	u32                   WindowHeight;
 	b32                   MaximizeWindow;
-	u32                   RendererIndex; // Index into app_platform_info::renderers
+	u32                   RendererIndex; /* Index into app_platform_info::renderers */
 };
 
 #define APPLICATION_STARTUP(name) b32 CALL name(struct application_interface* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo)
@@ -61,11 +61,11 @@ struct application_interface{
 	i32                            ExitCode;
 	application_startup*           Startup;
 	application_shutdown*          Shutdown;
-	// The following functions are only called for GUI apps, console apps should do everything in Startup
+	/* The following functions are only called for GUI apps, console apps should do everything in Startup */
 	application_update_and_render* UpdateAndRender;
 	application_focus_change*      FocusChange;
 };
 
 END_API
 
-#endif // LEL_APPLICATION_INCLUDED
+#endif /* LEL_APPLICATION_INCLUDED */

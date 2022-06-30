@@ -1,7 +1,7 @@
 #ifndef LEL_GLOBAL_INCLUDED
 #define LEL_GLOBAL_INCLUDED
 
-// Platform detection
+/* Platform detection */
 
 #define PLATFORM_APPLE 0
 #define PLATFORM_MACOS 0
@@ -34,7 +34,7 @@
 	#error "Unsupported platform or missing defines"
 #endif
 
-// Compiler detection
+/* Compiler detection */
 
 #define COMPILER_CLANG 0
 #define COMPILER_MSVC 0
@@ -53,7 +53,7 @@
 	#error "Unsupported compiler"
 #endif
 
-// Architecture detection
+/* Architecture detection */
 
 #define ARCH_X86    0
 #define ARCH_X86_64 0
@@ -78,7 +78,7 @@
 	#error "Unsupported target architecture or missing preprocessor define"
 #endif
 
-// Compiler and architecture specific defines
+/* Compiler and architecture specific defines */
 
 #if PLATFORM_WINDOWS
 	#define EXPORT __declspec(dllexport)
@@ -126,8 +126,8 @@
 	#define NO_INLINE __declspec(noinline)
 	#define NORETURN void __declspec(noreturn)
 	#define ALIGN_TYPE(alignment) __declspec(align(alignment))
-	#pragma warning(disable: 4116) // unnamed type definition in parentheses
-	#pragma warning(disable: 4324) // structure was padded due to alignment specifier
+	#pragma warning(disable: 4116) /* unnamed type definition in parentheses */
+	#pragma warning(disable: 4324) /* structure was padded due to alignment specifier */
 #else
 	#define FORCE_INLINE INLINE __attribute__((always_inline))
 	#define NO_INLINE __attribute__((noinline))
@@ -145,7 +145,7 @@
 		_Pragma("GCC diagnostic ignored \"-Wall\"") \
 		_Pragma("GCC diagnostic ignored \"-Wextra\"") \
 		_Pragma("GCC diagnostic ignored \"-Wpedantic\"") \
-		/* Add common warnings here since ignoring -Wall doesn't seem to work? */\
+		/* Add common warnings here since ignoring -Wall doesn't seem to work? */ \
 		_Pragma("GCC diagnostic ignored \"-Wunused-parameter\"") \
 		_Pragma("GCC diagnostic ignored \"-Wunused-variable\"") \
 		_Pragma("GCC diagnostic ignored \"-Wunused-function\"") \
@@ -159,9 +159,9 @@
 		_Pragma("warning pop")
 #endif
 
-// Static assert
+/* Static assert */
 
-#if defined(__cplusplus) && __cplusplus >= 201103L // C++11
+#if defined(__cplusplus) && __cplusplus >= 201103L /* C++11 */
 	#define STATIC_ASSERT(expr, msg) static_assert(expr, #msg)
 #else
 	#define STATIC_ASSERT(expr, msg) \
@@ -170,7 +170,7 @@
 		} StaticAssert##msg
 #endif
 
-// Sized integer types
+/* Sized integer types */
 
 typedef signed char    i8;
 typedef unsigned char  u8;
@@ -217,7 +217,7 @@ STATIC_ASSERT(sizeof(uptr) == sizeof(void*), UIntPtrSize);
 STATIC_ASSERT(sizeof(f32) == 4, F32Size);
 STATIC_ASSERT(sizeof(f64) == 8, F64Size);
 
-// Limits
+/* Limits */
 
 #define I8_MIN  (-128)
 #define I8_MAX  127
@@ -227,7 +227,7 @@ STATIC_ASSERT(sizeof(f64) == 8, F64Size);
 #define I16_MAX 32767
 #define U16_MIN 0
 #define U16_MAX 65535
-#define I32_MIN (-2147483647 - 1) // -1 because MSVC is retarded
+#define I32_MIN (-2147483647 - 1) /* -1 because MSVC is retarded */
 #define I32_MAX 2147483647
 #define U32_MIN 0
 #define U32_MAX 4294967295
@@ -243,7 +243,7 @@ STATIC_ASSERT(sizeof(f64) == 8, F64Size);
 #define F64_MAX     1.7976931348623158e+308
 #define F64_EPSILON 2.2204460492503131e-016
 
-// Bool
+/* Bool */
 
 typedef u8  b8;
 typedef u32 b32;
@@ -253,9 +253,9 @@ typedef u32 b32;
 	#define false 0
 #endif
 
-// Enums with explicit type
+/* Enums with explicit type */
 
-#if defined(__cplusplus) && __cplusplus >= 201103L // C++11
+#if defined(__cplusplus) && __cplusplus >= 201103L /* C++11 */
 	#define ENUM(name, type) \
 		enum enum_ ## name : type
 #else
@@ -264,7 +264,7 @@ typedef u32 b32;
 		enum
 #endif
 
-// Common Types
+/* Common Types */
 
 struct string{
 	const u8* Data;
@@ -343,7 +343,7 @@ struct date_time{
 	u16          Millisecond;
 };
 
-// Misc
+/* Misc */
 
 #ifndef API
 	#define API
@@ -359,7 +359,7 @@ struct date_time{
 
 #ifndef NULL
 	#ifdef __cplusplus
-		#if __cplusplus >= 201103L // C++11
+		#if __cplusplus >= 201103L /* C++11 */
 			#define NULL nullptr
 		#else
 			#define NULL 0
@@ -394,7 +394,7 @@ struct date_time{
 #define MAX_PATH_LENGTH 512
 #define INVALID_INDEX (-1)
 
-// Assert
+/* Assert */
 
 #ifndef ASSERT
 	#if DEBUG
@@ -406,7 +406,7 @@ struct date_time{
 	#endif
 #endif
 
-// Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared
+/* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
 #if COMPILER_MSVC && defined(NO_CRT)
 void* CDECL memset(void* Dest, int Fill, usize Size);
 #pragma intrinsic(memset)
@@ -421,4 +421,4 @@ void* CDECL memmove(void* Dest, const void* Src, usize Size);
 #define FillMemory(dest, size, fill) memset(dest, fill, size)
 #endif
 
-#endif // LEL_GLOBAL_INCLUDED
+#endif /* LEL_GLOBAL_INCLUDED */

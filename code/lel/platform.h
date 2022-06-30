@@ -13,12 +13,12 @@ struct render_interface;
  */
 
 ENUM(platform_directory, u32){
-	PlatformDirectory_Curr, // Current working directory
-	PlatformDirectory_Base, // Usually the directory of the main executable
-	PlatformDirectory_User, // e.g. AppData/Local on Windows or Library/Application Support on macOS
-	PlatformDirectory_Save, // %USERPROFILE%/Saved Games on Windows. For other platforms probably a subdirectory of User
-	PlatformDirectory_Temp, // A location where to put temporary files
-	PlatformDirectory_None  // No directory prefix, but instead a platform specific path
+	PlatformDirectory_Curr, /* Current working directory */
+	PlatformDirectory_Base, /* Usually the directory of the main executable */
+	PlatformDirectory_User, /* e.g. AppData/Local on Windows or Library/Application Support on macOS */
+	PlatformDirectory_Save, /* %USERPROFILE%/Saved Games on Windows. For other platforms probably a subdirectory of User */
+	PlatformDirectory_Temp, /* A location where to put temporary files */
+	PlatformDirectory_None  /* No directory prefix, but instead a platform specific path */
 };
 
 struct platform_file_info{
@@ -27,7 +27,7 @@ struct platform_file_info{
 	struct string           Prefix;
 	struct string           Name;
 	u64                     Size;
-	u64                     LastModified; // We don't care about the meaning of the value here, just that it changes when the file is modified
+	u64                     LastModified; /* We don't care about the meaning of the value here, just that it changes when the file is modified */
 };
 
 #define PLATFORM_RESERVE_MEMORY(name) void* CALL name(usize Size)
@@ -65,7 +65,7 @@ ENUM(platform_file_open_mode, u32){
 
 typedef void* platform_file_handle;
 
-#define PLATFORM_OPEN_FILE(name) b32 CALL name(platform_file_handle* Handle, struct platform_file_info* Info, enum_platform_file_open_mode Mode) // Must set size of file info when mode == Read
+#define PLATFORM_OPEN_FILE(name) b32 CALL name(platform_file_handle* Handle, struct platform_file_info* Info, enum_platform_file_open_mode Mode) /* Must set size of file info when mode == Read */
 typedef PLATFORM_OPEN_FILE(platform_open_file);
 
 #define PLATFORM_CLOSE_FILE(name) void CALL name(platform_file_handle File)
@@ -96,7 +96,7 @@ ENUM(platform_message_type, u32){
 	PlatformMessage_Info,
 	PlatformMessage_Warning,
 	PlatformMessage_Error,
-	PlatformMessage_FatalError // Platform layer will terminate the application if it receives a message of this type
+	PlatformMessage_FatalError /* Platform layer will terminate the application if it receives a message of this type */
 };
 
 #define PLATFORM_CONSOLE_MESSAGE(name) void CALL name(enum_platform_message_type Type, struct string Message)
@@ -179,4 +179,4 @@ API void CALL PlatformInitFileInfo(struct platform_file_info* FileInfo, enum_pla
 
 END_API
 
-#endif // LEL_PLATFORM_LAYER_INCLUDED
+#endif /* LEL_PLATFORM_LAYER_INCLUDED */

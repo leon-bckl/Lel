@@ -228,7 +228,7 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 
 #if PLATFORM_WINDOWS
 
-// wgl
+/* wgl */
 
 #define WGL_CONTEXT_DEBUG_BIT_ARB              0x0001
 #define WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB 0x0002
@@ -255,7 +255,7 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 
 #endif
 
-// standard opengl
+/* standard opengl */
 
 #define GL_PREFIX gl
 
@@ -355,4 +355,4 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 #define GL_EXT_FUNCS \
 	GL_FUNC(CompressedTextureImage2DEXT, void, (GLuint Texture, GLenum Target, GLint Level, GLenum InternalFormat, GLsizei Width, GLsizei Height, GLint Border, GLsizei ImageSize, const void* Data))
 
-#endif // LEL_OPENGL_INCLUDED
+#endif /* LEL_OPENGL_INCLUDED */

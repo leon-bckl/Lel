@@ -93,4 +93,4 @@ API struct string     CALL JsonToString(struct memory_arena* Arena, const union 
 
 END_API
 
-#endif // LEL_JSON_INCLUDED
+#endif /* LEL_JSON_INCLUDED */

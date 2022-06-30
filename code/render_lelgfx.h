@@ -104,4 +104,4 @@ LELGFX_PLATFORM_END_FRAME;
 #define LELGFX_PLATFORM_PRESENT void LelGfxPlatformPresent(struct lel_gfx* LelGfx)
 LELGFX_PLATFORM_PRESENT;
 
-#endif // LEL_GFX_INCLUDED
+#endif /* LEL_GFX_INCLUDED */

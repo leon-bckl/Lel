@@ -40,7 +40,7 @@ INLINE u32 NextPowerOfTwo(u32 V){
 INLINE u32 PreviousPowerOfTwo(u32 V){
 	V = NextPowerOfTwo(V);
 
-	if(V != 1) // We don't want this to create super high values when v == 1
+	if(V != 1) /* We don't want this to create super high values when v == 1 */
 		V >>= 1;
 
 	return V;
@@ -268,4 +268,4 @@ INLINE struct vec4 DivideVec4Float(struct vec4 a, f32 f){
 
 END_API
 
-#endif // LEL_MATH_INCLUDED
+#endif /* LEL_MATH_INCLUDED */

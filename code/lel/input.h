@@ -154,8 +154,8 @@ struct input_state{
 	b8   Buttons[MouseButton_MAX_VALUE];
 	u32  MouseX;
 	u32  MouseY;
-	f32  RelMouseX;   // Platform specific values
-	f32  RelMouseY;   // For accurate relative movement within a window use MouseX and MouseY
+	f32  RelMouseX;   /* Platform specific values */
+	f32  RelMouseY;   /* For accurate relative movement within a window use MouseX and MouseY */
 	f32  VerticalScroll;
 	u32  CharCount;
 	char Chars[32];
@@ -163,4 +163,4 @@ struct input_state{
 
 END_API
 
-#endif // LEL_INPUT_INCLUDED
+#endif /* LEL_INPUT_INCLUDED */

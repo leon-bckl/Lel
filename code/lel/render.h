@@ -18,7 +18,7 @@ ENUM(render_storage_hint, u32){
 	RenderStorage_Dynamic
 };
 
-// Index buffer
+/* Index buffer */
 
 ENUM(index_buffer_type, u32){
 	IndexBuffer_U16,
@@ -40,17 +40,17 @@ struct index_buffer{
 	index_buffer_get_data*   GetData;
 };
 
-// Vertex buffer
+/* Vertex buffer */
 
 ENUM(vertex_component_type, u32){
-	VertexComponent_Position,     // vec3
-	VertexComponent_Normal,       // vec3
-	VertexComponent_Color,        // rgba_color
-	VertexComponent_TexCoord2D_0, // vec2
+	VertexComponent_Position,     /* vec3 */
+	VertexComponent_Normal,       /* vec3 */
+	VertexComponent_Color,        /* rgba_color */
+	VertexComponent_TexCoord2D_0, /* vec2 */
 	VertexComponent_TexCoord2D_1,
 	VertexComponent_TexCoord2D_2,
 	VertexComponent_TexCoord2D_3,
-	VertexComponent_TexCoord3D_0, // vec3
+	VertexComponent_TexCoord3D_0, /* vec3 */
 	VertexComponent_TexCoord3D_1,
 	VertexComponent_TexCoord3D_2,
 	VertexComponent_TexCoord3D_3,
@@ -159,7 +159,7 @@ struct render_interface{
 	renderer_startup*             Startup;
 	renderer_shutdown*            Shutdown;
 	renderer_begin_frame*         BeginFrame;
-	renderer_end_frame*           EndFrame; // Only called if BeginFrame returns true
+	renderer_end_frame*           EndFrame; /* Only called if BeginFrame returns true */
 	renderer_present*             Present;
 	renderer_get_fullscreen_mode* FullscreenMode;
 	renderer_set_fullscreen_mode* SetFullscreenMode;
@@ -193,4 +193,4 @@ struct render_interface{
 
 END_API
 
-#endif // LEL_RENDER_INCLUDED
+#endif /* LEL_RENDER_INCLUDED */

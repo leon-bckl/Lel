@@ -51,7 +51,7 @@ INLINE void AppendHashIndex(struct index_hash* Hash, u64 HashValue, i32 Index){
 INLINE void RemoveHashIndex(struct index_hash* Hash, i32 Index){
 	i32* Tmp = NULL;
 
-	// Search for Index in the hash array
+	/* Search for Index in the hash array */
 
 	for(u32 i = 0; i < Hash->HashCount; ++i){
 		if(Hash->HashIndices[i] == Index){
@@ -60,7 +60,7 @@ INLINE void RemoveHashIndex(struct index_hash* Hash, i32 Index){
 		}
 	}
 
-	// If not found, search for Index in the Indices array
+	/* If not found, search for Index in the Indices array */
 
 	if(!Tmp){
 		for(u32 i = 0; i < Hash->IndexCount; ++i){
@@ -71,7 +71,7 @@ INLINE void RemoveHashIndex(struct index_hash* Hash, i32 Index){
 		}
 	}
 
-	// If found, remove Index and replace with next value
+	/* If found, remove Index and replace with next value */
 
 	if(Tmp){
 		do{
@@ -91,4 +91,4 @@ INLINE i32 NextHashIndex(const struct index_hash* Hash, i32 Index){
 	return Hash->Indices[Index];
 }
 
-#endif // LEL_INDEX_HASH_INCLUDED
+#endif /* LEL_INDEX_HASH_INCLUDED */

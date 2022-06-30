@@ -7,27 +7,27 @@ BEGIN_API
 
 struct platform_interface;
 
-// Arena
+/* Arena */
 
 struct memory_block{
 	struct memory_block* Prev;
 	void*                Memory;
-	usize                Size;      // Total size of the memory block
-	usize                Committed; // Size of actually usable memory
-	usize                Used;      // Amount of memory that is currently used
+	usize                Size;      /* Total size of the memory block */
+	usize                Committed; /* Size of actually usable memory */
+	usize                Used;      /* Amount of memory that is currently used */
 };
 
 ENUM(arena_type, u32){
-	Arena_Static,       // Fixed size memory block that does not grow
-	Arena_Dynamic,      // A new memory block will be allocated if the current one is not enough for an allocation
-	Arena_DynamicCommit // A Fixed size memory block is reserved and parts of it are committed as needed
+	Arena_Static,       /* Fixed size memory block that does not grow */
+	Arena_Dynamic,      /* A new memory block will be allocated if the current one is not enough for an allocation */
+	Arena_DynamicCommit /* A Fixed size memory block is reserved and parts of it are committed as needed */
 };
 
 struct memory_arena{
 	struct platform_interface* Platform;
-	struct memory_block        Block;        // Initial block. Not stored within allocated memory
-	struct memory_block*       CurrentBlock; // Current allocated block. NULL if no blocks were allocated past the initial one
-	enum_arena_type            Type;         // Type determines how the arena manages it's memory
+	struct memory_block        Block;        /* Initial block. Not stored within allocated memory */
+	struct memory_block*       CurrentBlock; /* Current allocated block. NULL if no blocks were allocated past the initial one */
+	enum_arena_type            Type;         /* Type determines how the arena manages it's memory */
 };
 
 API void          CALL InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size);
@@ -49,7 +49,7 @@ struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* F
 #define PUSH_ARRAY(arena, type, count) (type*)PushBytesAligned((arena), (count) * sizeof(type), ALIGNOF(type))
 #define PUSH_ARRAY_ZEROED(arena, type, count) (type*)PushBytesAlignedZeroed((arena), (count) * sizeof(type), ALIGNOF(type))
 
-// Temporary memory
+/* Temporary memory */
 
 struct temporary_memory{
 	struct memory_arena* Arena;
@@ -61,11 +61,11 @@ API void CALL BeginTemporaryMemory(struct temporary_memory* TempMem, struct memo
 API void CALL EndTemporaryMemory(struct temporary_memory* TempMem);
 API void CALL KeepTemporaryMemory(struct temporary_memory* TempMem);
 
-// Heap Allocator
+/* Heap Allocator */
 
 enum{
-	Heap_NoShrink      = BIT(0), // Realloc will not shrink allocations
-	Heap_DynamicExpand = BIT(1), // A new block is allocated if the current one is exhausted
+	Heap_NoShrink      = BIT(0), /* Realloc will not shrink allocations */
+	Heap_DynamicExpand = BIT(1), /* A new block is allocated if the current one is exhausted */
 };
 
 struct memory_heap{
@@ -84,7 +84,7 @@ API void* CALL ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, u
 API void  CALL FreeHeapMemory(struct memory_heap*, void* Ptr);
 API void* CALL AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size);
 
-// Helper functions
+/* Helper functions */
 
 #ifndef CopyMemory
 INLINE void CopyMemory(void* Dest, const void* Src, usize Size){
@@ -158,4 +158,4 @@ INLINE struct string HeapAllocateString(struct memory_heap* Heap, struct string 
 
 END_API
 
-#endif // LEL_MEMORY_INCLUDED
+#endif /* LEL_MEMORY_INCLUDED */
