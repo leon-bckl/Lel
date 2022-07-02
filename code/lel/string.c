@@ -232,8 +232,12 @@ static inline b32 IsHexDigit(u8 C){
 static u64 StringToU64Impl(struct string Str, b32 IsSigned, b32* Error){
 	TrimStringLeft(Str);
 
-	if(Str.Length == 0)
+	if(Str.Length == 0){
+		if(Error)
+			*Error = true;
+
 		return 0;
+	}
 
 	int IsNegative = 0;
 
@@ -243,8 +247,12 @@ static u64 StringToU64Impl(struct string Str, b32 IsSigned, b32* Error){
 		--Str.Length;
 		TrimStringLeft(Str);
 
-		if(Str.Length == 0)
+		if(Str.Length == 0){
+			if(Error)
+				*Error = true;
+
 			return 0;
+		}
 	}
 
 	u64 Result = 0;
@@ -324,6 +332,89 @@ i64 StringToI64(struct string Str, b32* Error){
 
 u64 StringToU64(struct string Str, b32* Error){
 	return StringToU64Impl(Str, false, Error);
+}
+
+f64 StringToF64(struct string Str, b32* Error){
+	Str = TrimStringLeft(Str);
+
+	if(Str.Length == 0){
+		if(Error)
+			*Error = true;
+
+		return 0.0;
+	}
+
+	b32 Signed = false;
+
+	if(Str.Data[0] == '-'){
+		Signed = true;
+		++Str.Data;
+		--Str.Length;
+	}else if(Str.Data[0] == '+'){
+		++Str.Data;
+		--Str.Length;
+	}
+
+	if(Str.Length == 0){
+		if(Error)
+			*Error = true;
+
+		return 0.0;
+	}
+
+	usize DigitCount = 0;
+	f64 Result;
+
+	while(DigitCount < Str.Length && IsDigit(Str.Data[DigitCount]))
+		++DigitCount;
+
+	b32 TempError = false;
+
+	if(DigitCount == 0 && Str.Data[0] == '.'){
+		Result = 0.0;
+	}else{
+		Result = StringToU64(StringLeft(Str, DigitCount), &TempError);
+
+		if(TempError){
+			if(Error)
+				*Error = true;
+
+			return 0.0;
+		}
+	}
+
+	if(DigitCount < Str.Length && Str.Data[DigitCount] == '.'){
+		Str = StringRight(Str, Str.Length - DigitCount - 1);
+
+		DigitCount = 0;
+
+		while(DigitCount < Str.Length && IsDigit(Str.Data[DigitCount]))
+			++DigitCount;
+
+		if(DigitCount > 0){
+			f64 FractionalPart = StringToU64(StringLeft(Str, DigitCount), &TempError);
+
+			if(TempError){
+				if(Error)
+					*Error = TempError;
+
+				return 0.0;
+			}
+
+			for(u32 i = 0; i < DigitCount; ++i)
+				FractionalPart *= 0.1;
+
+			Result += FractionalPart;
+		}
+	}
+
+	if(Signed)
+		Result = -Result;
+
+	if(Error)
+		*Error = false;
+
+	return Result;
 }
 
 struct string I64ToString(i64 Number, struct string_buffer* Buffer){
