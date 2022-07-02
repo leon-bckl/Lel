@@ -227,6 +227,7 @@ API i64           CALL StringToI64(struct string Str, b32* Error);
 API u64           CALL StringToU64(struct string Str, b32* Error);
 API struct string CALL I64ToString(i64 Number, struct string_buffer* Buffer);
 API struct string CALL U64ToString(u64 Number, struct string_buffer* Buffer);
+API struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffer);
 
 /*
  * UTF-8

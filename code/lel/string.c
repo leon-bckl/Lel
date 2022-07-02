@@ -399,6 +399,44 @@ struct string U64ToString(u64 Number, struct string_buffer* Buffer){
 	return MakeString(Buffer->Data + BufferFirst, Size);
 }
 
+struct string F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffer){
+	b32 Signed = false;
+
+	if(Number < 0){
+		Signed = true;
+		Number = -Number;
+	}
+
+	// Not correct but it is just assumed that all floats are < U64_MAX which they are in pretty much any real use case
+	if(Number > U64_MAX)
+		return Signed ? STR("-INF") : STR("INF");
+
+	u8 TempBufferData[32];
+	struct string_buffer TempBuffer = STR_BUFFER(TempBufferData);
+	struct string Result = {0};
+
+	if(Signed)
+		Result = StringBufferPush(Buffer, STR("-"));
+
+	Result = ConcatenateStrings(Result, U64ToString((u64)Number, &TempBuffer), Buffer);
+
+	if(Precision > 0){
+		f64 FractionalPart = Number - (u64)Number;
+
+		Precision = MIN(Precision, 20); // 20 is the max length of U64
+
+		while(Precision > 0 && FractionalPart * 10 < U64_MAX){
+			FractionalPart *= 10;
+			--Precision;
+		}
+
+		Result = ConcatenateStrings(Result, StringBufferPush(Buffer, STR(".")), Buffer);
+		Result = ConcatenateStrings(Result, U64ToString((u64)FractionalPart, &TempBuffer), Buffer);
+	}
+
+	return Result;
+}
+
 struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
 	usize PushSize = Buffer->Size - Buffer->Used;
 
