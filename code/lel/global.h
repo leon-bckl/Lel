@@ -107,14 +107,18 @@
 
 #ifdef __cplusplus
 	#define EXTERN extern "C"
-	#define INLINE inline
 	#define BEGIN_API extern "C"{
 	#define END_API }
+	#ifndef INLINE
+		#define INLINE inline
+	#endif
 #else
 	#define EXTERN extern
-	#define INLINE static inline
 	#define BEGIN_API
 	#define END_API
+	#ifndef INLINE
+		#define INLINE static inline
+	#endif
 #endif
 
 #if COMPILER_MSVC

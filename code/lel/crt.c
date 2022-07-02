@@ -59,7 +59,7 @@
 #define _DllMainCRTStartup DllMainCRTStartup
 #endif
 
-#ifdef USER_DLLMAIN
+#ifndef NO_DLLMAIN
 int STDCALL DllMain(void* hDllHandle, unsigned long dwReason, void* lpReserved);
 #endif
 
@@ -68,7 +68,7 @@ int STDCALL _DllMainCRTStartup(void* hDllHandle, unsigned long dwReason, void* l
 	UNUSED(dwReason);
 	UNUSED(lpReserved);
 
-#ifdef USER_DLLMAIN
+#ifndef NO_DLLMAIN
 	DllMain(hDllHandle, dwReason, lpReserved);
 #endif
 

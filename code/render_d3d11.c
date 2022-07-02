@@ -9,9 +9,9 @@ BEGIN_IGNORE_WARNINGS
 #include <d3dcompiler.h>
 END_IGNORE_WARNINGS
 
+#ifndef STATIC_BUILD
 static HINSTANCE DllInstance = NULL;
 
-#ifndef STATIC_BUILD
 int STDCALL DllMain(void* hDllHandle, DWORD dwReason, void* lpReserved){
 	DllInstance = hDllHandle;
 
@@ -1248,7 +1248,6 @@ static void HandleD3D11DeviceLost(struct render_interface* Renderer){
 #include "lel/memory.c"
 #include "lel/string.c"
 #ifdef NO_CRT
-#define USER_DLLMAIN
 #include "lel/crt.c"
 #endif
 

@@ -152,6 +152,7 @@ EXPORT INITIALIZE_APPLICATION_INTERFACE(InitializeApplicationInterface){
 
 #if !defined(STATIC_BUILD)
 #ifdef NO_CRT
+#define NO_DLLMAIN
 #include "lel/crt.c"
 #endif
 #endif

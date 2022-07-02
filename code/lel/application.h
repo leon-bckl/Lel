@@ -61,7 +61,7 @@ struct application_interface{
 	i32                            ExitCode;
 	application_startup*           Startup;
 	application_shutdown*          Shutdown;
-	/* The following functions are only called for GUI apps, console apps should do everything in Startup */
+	/* The following functions are only called for GUI apps, console apps should do everything in Startup and Shutdown */
 	application_update_and_render* UpdateAndRender;
 	application_focus_change*      FocusChange;
 };

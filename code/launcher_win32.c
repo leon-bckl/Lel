@@ -1313,6 +1313,7 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 }
 
 #ifdef NO_CRT
+#define NO_DLLMAIN
 #include "lel/crt.c"
 
 static void MakeArgv(int* argc, char*** argv){
