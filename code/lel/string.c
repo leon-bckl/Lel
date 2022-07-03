@@ -373,7 +373,7 @@ f64 StringToF64(struct string Str, b32* Error){
 	if(DigitCount == 0 && Str.Data[0] == '.'){
 		Result = 0.0;
 	}else{
-		Result = StringToU64(StringLeft(Str, DigitCount), &TempError);
+		Result = (f64)StringToU64(StringLeft(Str, DigitCount), &TempError);
 
 		if(TempError){
 			if(Error)
@@ -392,7 +392,7 @@ f64 StringToF64(struct string Str, b32* Error){
 			++DigitCount;
 
 		if(DigitCount > 0){
-			f64 FractionalPart = StringToU64(StringLeft(Str, DigitCount), &TempError);
+			f64 FractionalPart = (f64)StringToU64(StringLeft(Str, DigitCount), &TempError);
 
 			if(TempError){
 				if(Error)

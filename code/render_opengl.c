@@ -728,6 +728,7 @@ EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
 
 #ifndef STATIC_BUILD
 #ifdef NO_CRT
+#define NO_DLLMAIN
 #include "lel/crt.c"
 #endif
 #endif
