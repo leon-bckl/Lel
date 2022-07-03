@@ -3,8 +3,6 @@
 #include "math.h"
 #include "string.h"
 #include "memory.h"
-#include <stdlib.h>
-#include <errno.h>
 
 /*
  * Lexer
@@ -608,35 +606,19 @@ static b32 ParseJsonValue(struct json_parser* Parser, union json_value* Out, str
 		return true;
 	case JsonToken_Number:
 		{
-			b32 Result = false;
-			char TempBuffer[64];
+			b32 Error;
+			f64 Number = StringToF64(Parser->CurrentToken.Str, &Error);
 
-			errno = 0;
-
-			if(Parser->CurrentToken.Str.Length >= ARRAY_COUNT(TempBuffer) - 1){
-				Result = false; // Unreasonably large number
+			if(!Error){
+				Out->Type = Json_Number;
+				Out->Number.Value = (f64)Number;
 			}else{
-				// Workaround for GCC on windows:
-				// strtold crashes due to a stack overflow if the input string is very large.
-				// This is fixed by only copying the part we care about to a temporary zero terminated buffer.
-				CopyMemory(TempBuffer, Parser->CurrentToken.Str.Data, Parser->CurrentToken.Str.Length);
-				TempBuffer[Parser->CurrentToken.Str.Length] = '\0';
-
-				long double Number = strtold(TempBuffer, NULL);
-
-				if(errno == 0){
-					Out->Type = Json_Number;
-					Out->Number.Value = (f64)Number;
-					Result = true;
-				}
-			}
-
-			if(!Result)
 				JsonSetError(Parser, Parser->CurrentToken.Line, Parser->CurrentToken.Column, JsonError_InvalidValue);
+			}
 
 			JsonNextToken(Parser);
 
-			return Result;
+			return !Error;
 		}
 	case JsonToken_String:
 		{
@@ -686,12 +668,9 @@ static usize PushJsonValueString(struct memory_arena* Arena, const union json_va
 		break;
 	case Json_Number:
 		{
-			u8 TempBuffer[256];
-			struct memory_arena TempArena;
-
-			InitializeStaticArena(&TempArena, TempBuffer, sizeof(TempBuffer));
-
-			struct string Number = PushStringf(&TempArena, "%Lf", Value->Number.Value);
+			u8 TempBufferData[64];
+			struct string_buffer TempBuffer = STR_BUFFER(TempBufferData);
+			struct string Number = F64ToString(Value->Number.Value, 20, &TempBuffer);
 			usize NumberSize = Number.Length;
 
 			// Strip trailing zeroes behind decimal point

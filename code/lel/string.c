@@ -548,4 +548,3 @@ struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
 
 	return MakeString(Buffer->Data + Buffer->Used - PushSize, PushSize);
 }
-
