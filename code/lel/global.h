@@ -273,12 +273,20 @@ typedef u32 b32;
 struct string{
 	const u8* Data;
 	usize     Length;
+
+#ifdef __cplusplus
+	static string Create(const u8* Data, usize Length){
+		string Result = {Data, Length};
+
+		return Result;
+	}
+#endif
 };
 
 #define EXPAND_STRING(str) (int)(str).Length, (str).Data
 
 #ifdef __cplusplus
-	#define STR(str) {reinterpret_cast<const u8*>(str), sizeof(str) / sizeof((str)[0]) - 1}
+	#define STR(str) string::Create(reinterpret_cast<const u8*>(str), sizeof(str) / sizeof((str)[0]) - 1)
 #else
 	#define STR(str) (struct string){(const u8*)str, sizeof(str) / sizeof((str)[0]) - 1}
 #endif
@@ -287,10 +295,18 @@ struct string_buffer{
 	u8*   Data;
 	usize Size;
 	usize Used;
+
+#ifdef __cplusplus
+	static string_buffer Create(u8* Data, usize Size){
+		string_buffer Result = {Data, Size, 0};
+
+		return Result;
+	}
+#endif
 };
 
 #ifdef __cplusplus
-	#define STR_BUFFER(buf) {buf, sizeof(buf), 0}
+	#define STR_BUFFER(buf) string_buffer::Create(buf, sizeof(buf))
 #else
 	#define STR_BUFFER(buf) (struct string_buffer){buf, sizeof(buf), 0}
 #endif
