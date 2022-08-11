@@ -1209,7 +1209,7 @@ static b32 ReloadModule(struct module_info* Module){
 
 			u8 TempFileNameBufferData[32];
 			struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
-			struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
+			struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), 10, &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
 			struct string DstPath = STR("Lel/TmpModules/");
 
 			Win32CreateDirectory(PlatformDirectory_Temp, DstPath);

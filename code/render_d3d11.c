@@ -482,11 +482,11 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 
 			ShaderText.Length += PushString(&Arena, TypeName).Length;
 			ShaderText.Length += PushString(&Arena, STR(" var")).Length;
-			ShaderText.Length += PushString(&Arena, U64ToString(i, &NumberBuffer)).Length;
+			ShaderText.Length += PushString(&Arena, U64ToString(i, 10, &NumberBuffer)).Length;
 			ShaderText.Length += PushString(&Arena, STR(":")).Length;
 			ShaderText.Length += PushString(&Arena, SemanticName).Length;
 			NumberBuffer.Used = 0;
-			ShaderText.Length += PushString(&Arena, U64ToString(SemanticIndex, &NumberBuffer)).Length;
+			ShaderText.Length += PushString(&Arena, U64ToString(SemanticIndex, 10, &NumberBuffer)).Length;
 			ShaderText.Length += PushString(&Arena, STR(";")).Length;
 		}
 

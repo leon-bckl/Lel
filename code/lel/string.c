@@ -196,34 +196,34 @@ isize FindStringIndexCaseInsensitive(struct string Haystack, struct string Needl
 
 struct string ReplaceString(struct string Str, struct string Pattern, struct string Replacement, struct string_buffer* Buffer){
 	if(Pattern.Length == 0)
-		return StringBufferPush(Buffer, Str);
+		return StringBufferPushString(Buffer, Str);
 
 	struct string Result = MakeString(Buffer->Data + Buffer->Used, 0);
 
 	for(isize Index = FindStringIndex(Str, Pattern); Index >= 0; Index = FindStringIndex(Str, Pattern)){
-		Result.Length += StringBufferPush(Buffer, StringLeft(Str, Index)).Length;
-		Result.Length += StringBufferPush(Buffer, Replacement).Length;
+		Result.Length += StringBufferPushString(Buffer, StringLeft(Str, Index)).Length;
+		Result.Length += StringBufferPushString(Buffer, Replacement).Length;
 		Str = StringRight(Str, Str.Length - Index - Pattern.Length);
 	}
 
-	Result.Length += StringBufferPush(Buffer, Str).Length;
+	Result.Length += StringBufferPushString(Buffer, Str).Length;
 
 	return Result;
 }
 
 struct string ReplaceStringCaseInsensitive(struct string Str, struct string Pattern, struct string Replacement, struct string_buffer* Buffer){
 	if(Pattern.Length == 0)
-		return StringBufferPush(Buffer, Str);
+		return StringBufferPushString(Buffer, Str);
 
 	struct string Result = MakeString(Buffer->Data + Buffer->Used, 0);
 
 	for(isize Index = FindStringIndexCaseInsensitive(Str, Pattern); Index >= 0; Index = FindStringIndexCaseInsensitive(Str, Pattern)){
-		Result.Length += StringBufferPush(Buffer, StringLeft(Str, Index)).Length;
-		Result.Length += StringBufferPush(Buffer, Replacement).Length;
+		Result.Length += StringBufferPushString(Buffer, StringLeft(Str, Index)).Length;
+		Result.Length += StringBufferPushString(Buffer, Replacement).Length;
 		Str = StringRight(Str, Str.Length - Index - Pattern.Length);
 	}
 
-	Result.Length += StringBufferPush(Buffer, Str).Length;
+	Result.Length += StringBufferPushString(Buffer, Str).Length;
 
 	return Result;
 }
@@ -431,77 +431,48 @@ f64 StringToF64(struct string Str, b32* Error){
 	return Result;
 }
 
-struct string I64ToString(i64 Number, struct string_buffer* Buffer){
+static struct string U64ToStringImpl(u64 Number, u32 Base, struct string_buffer* Buffer, b32 Signed){
 	if(Number == 0)
 		return STR("0");
 
-	if(Buffer->Used >= Buffer->Size)
+	if(Base < 2 || Base > 36)
 		return STR("");
 
-	b32 Signed = Number < 0;
-
-	Buffer->Used += Signed;
-
-	usize BufferFirst = Buffer->Used;
+	u8 TempBuffer[65]; // Worst-case scenario: base 2 + sign = 65 chars
 	u32 Size = 0;
-	i64 Remainder;
 
-	if(Signed)
-		Number = -Number;
+	while(Number > 0){
+		u64 Remainder = Number % Base;
 
-	while(Number > 0 && Buffer->Size > BufferFirst + Size){
-		Remainder = Number % 10;
-		Number /= 10;
-		Buffer->Data[BufferFirst + Size] = '0' + (char)Remainder;
+		Number /= Base;
+		TempBuffer[ARRAY_COUNT(TempBuffer) - 1 - Size] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Remainder];
 		++Size;
-	}
-
-	Buffer->Used += Size;
-
-	for(u32 i = 0, j = Size - 1; i < Size / 2; ++i, --j){
-		char Temp = Buffer->Data[BufferFirst + i];
-
-		Buffer->Data[BufferFirst + i] = Buffer->Data[BufferFirst + j];
-		Buffer->Data[BufferFirst + j] = Temp;
 	}
 
 	if(Signed){
-		--BufferFirst;
+		TempBuffer[ARRAY_COUNT(TempBuffer) - 1 - Size] = '-';
 		++Size;
-		Buffer->Data[BufferFirst] = '-';
 	}
 
-	return MakeString(Buffer->Data + BufferFirst, Size);
+	struct string Result = {0};
+	u8* ResultBuffer = StringBufferPush(Buffer, Size);
+
+	if(ResultBuffer){
+		CopyMemory(ResultBuffer, &TempBuffer[ARRAY_COUNT(TempBuffer) - Size], Size);
+		Result = MakeString(ResultBuffer, Size);
+	}
+
+	return Result;
 }
 
-struct string U64ToString(u64 Number, struct string_buffer* Buffer){
-	if(Number == 0)
-		return STR("0");
+struct string I64ToString(i64 Number, u32 Base, struct string_buffer* Buffer){
+	b32 Signed = Number < 0;
 
-	if(Buffer->Used >= Buffer->Size)
-		return STR("");
+	return U64ToStringImpl(Signed ? (u64)-Number : (u64)Number, Base, Buffer, Signed);
+}
 
-	u32 Size = 0;
-	u64 Remainder;
-	usize BufferFirst = Buffer->Used;
-
-	while(Number > 0 && BufferFirst + Size < Buffer->Size){
-		Remainder = Number % 10;
-		Number /= 10;
-		Buffer->Data[BufferFirst + Size] = '0' + (char)Remainder;
-		++Size;
-	}
-
-	Buffer->Used += Size;
-
-	for(u32 i = 0, j = Size - 1; i < Size / 2; ++i, --j){
-		char Temp = Buffer->Data[BufferFirst + i];
-
-		Buffer->Data[BufferFirst + i] = Buffer->Data[BufferFirst + j];
-		Buffer->Data[BufferFirst + j] = Temp;
-	}
-
-	return MakeString(Buffer->Data + BufferFirst, Size);
+struct string U64ToString(u64 Number, u32 Base, struct string_buffer* Buffer){
+	return U64ToStringImpl(Number, Base, Buffer, false);
 }
 
 struct string F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffer){
@@ -521,9 +492,9 @@ struct string F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffe
 	struct string Result = {0};
 
 	if(Signed)
-		Result = StringBufferPush(Buffer, STR("-"));
+		Result = StringBufferPushString(Buffer, STR("-"));
 
-	Result = ConcatenateStrings(Result, U64ToString((u64)Number, &TempBuffer), Buffer);
+	Result = ConcatenateStrings(Result, U64ToString((u64)Number, 10, &TempBuffer), Buffer);
 
 	if(Precision > 0){
 		f64 FractionalPart = Number - (u64)Number;
@@ -535,14 +506,28 @@ struct string F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffe
 			--Precision;
 		}
 
-		Result = ConcatenateStrings(Result, StringBufferPush(Buffer, STR(".")), Buffer);
-		Result = ConcatenateStrings(Result, U64ToString((u64)FractionalPart, &TempBuffer), Buffer);
+		Result = ConcatenateStrings(Result, StringBufferPushString(Buffer, STR(".")), Buffer);
+		Result = ConcatenateStrings(Result, U64ToString((u64)FractionalPart, 10, &TempBuffer), Buffer);
 	}
 
 	return Result;
 }
 
-struct string StringBufferPush(struct string_buffer* Buffer, struct string Str){
+u8* StringBufferPush(struct string_buffer* Buffer, usize Size){
+	usize PushSize = Buffer->Size - Buffer->Used;
+	u8* Result = NULL;
+
+	PushSize = MIN(Size, PushSize);
+
+	if(PushSize > 0){
+		Result = Buffer->Data + Buffer->Used;
+		Buffer->Used += PushSize;
+	}
+
+	return Result;
+}
+
+struct string StringBufferPushString(struct string_buffer* Buffer, struct string Str){
 	usize PushSize = Buffer->Size - Buffer->Used;
 
 	PushSize = MIN(Str.Length, PushSize);

@@ -245,7 +245,7 @@ static PLATFORM_REAL_PATH(MacOSRealPath){
 			usize Len = CStringLength(RealPath);
 
 			if(Len <= Buffer->Size - Buffer->Used)
-				Result = StringBufferPush(Buffer, StringFromCString(RealPath));
+				Result = StringBufferPushString(Buffer, StringFromCString(RealPath));
 
 			free(RealPath);
 		}
@@ -1005,7 +1005,7 @@ static b32 ReloadModule(struct module_info* Module){
 			if(Module->LastModified != FileInfo.LastModified || !Module->Handle){
 				u8 TempFileNameBufferData[64];
 				struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
-				struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), &TempFileNameBuffer);
+				struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), 10, &TempFileNameBuffer);
 				struct string TempFileName = ConcatenateStrings(TempFileNameBase, STR(".dylib"), &TempFileNameBuffer);
 				struct string DestPath = STR("Lel/TmpModules/");
 
