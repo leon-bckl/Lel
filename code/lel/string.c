@@ -103,7 +103,10 @@ i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
 	u32 S1Index = 0;
 	u32 S2Index = 0;
 
-	for(usize MaxLength = MIN(S1Index, S2Index); MaxLength > 0; --MaxLength){
+	for(;;){
+		if(S1Index >= S1.Length || S2Index >= S2.Length)
+			break;
+
 		u32 Lower1 = CodePointToLower(Utf8ToCodePoint(S1.Data + S1Index));
 		u32 Lower2 = CodePointToLower(Utf8ToCodePoint(S2.Data + S2Index));
 
@@ -225,19 +228,27 @@ struct string ReplaceStringCaseInsensitive(struct string Str, struct string Patt
 	return Result;
 }
 
-static inline b32 IsHexDigit(u8 C){
-	return IsDigit(C) || (C >= 'A' && C <= 'Z') || (C >= 'a' && C <= 'z');
+static inline b32 IsExtendedDigit(char c, u32* Value){
+	if(c >= '0'){
+		if(c <= '9'){
+			*Value = c - '0';
+
+			return true;
+		}
+
+		u32 Upper = CodePointToUpper(c);
+		b32 Result =  Upper >= 'A' || Upper <= 'Z';
+
+		*Value = Upper - 'A' + 10;
+
+		return Result;
+	}
+
+	return false;
 }
 
-static u64 StringToU64Impl(struct string Str, b32 IsSigned, b32* Error){
-	TrimStringLeft(Str);
-
-	if(Str.Length == 0){
-		if(Error)
-			*Error = true;
-
-		return 0;
-	}
+static u64 StringToU64Impl(struct string Str, u32 Base, b32* Error, b32 IsSigned){
+	Str = TrimStringLeft(Str);
 
 	int IsNegative = 0;
 
@@ -245,7 +256,7 @@ static u64 StringToU64Impl(struct string Str, b32 IsSigned, b32* Error){
 		IsNegative = *Str.Data == '-';
 		++Str.Data;
 		--Str.Length;
-		TrimStringLeft(Str);
+		Str = TrimStringLeft(Str);
 
 		if(Str.Length == 0){
 			if(Error)
@@ -255,84 +266,69 @@ static u64 StringToU64Impl(struct string Str, b32 IsSigned, b32* Error){
 		}
 	}
 
+	if(Base == 0){
+		if(Str.Length >= 2 && *Str.Data == '0'){
+			u32 Lower = CodePointToLower(Str.Data[1]);
+
+			if(Lower == 'x')
+				Base = 16;
+			else if(Lower == 'o')
+				Base = 8;
+			else if(Lower == 'b')
+				Base = 2;
+
+			Str.Length -= 2;
+			Str.Data += 2;
+		}else if(IsDigit(*Str.Data)){
+			Base = 10;
+		}
+	}else if((Base == 16 && StringStartsWithCaseInsensitive(Str, STR("0x"))) ||
+	         (Base == 8 && StringStartsWithCaseInsensitive(Str, STR("0o"))) ||
+	         (Base == 2 && StringStartsWithCaseInsensitive(Str, STR("0b")))){
+		Str.Length -= 2;
+		Str.Data += 2;
+	}
+
+	if(Base < 2 || Base > 36){
+		if(Error)
+			*Error = true;
+
+		return 0;
+	}
+
+	Str = TrimStringLeft(Str);
+
 	u64 Result = 0;
+	u32 DigitValue;
 
-	if(Str.Length > 2 && *Str.Data == '0' && (Str.Data[1] == 'x' || Str.Data[1] == 'X') && IsHexDigit(Str.Data[2])){
-		Str.Data += 2; // Skip 0x
-		Str.Length -= 2;
+	while(Str.Length && IsExtendedDigit(*Str.Data, &DigitValue)){
+		u64 OverflowCheck = Result;
 
-		while(Str.Length && IsHexDigit(*Str.Data)){
-			u64 OverflowCheck = Result;
+		// Reached a character that is a digit but not for the current base.
+		// Just stop parsing and do not report an error.
+		if(DigitValue >= Base)
+			break;
 
-			Result *= 16;
+		Result *= Base;
 
-			if(Result < OverflowCheck){
-				if(Error)
-					*Error = true;
+		if(Result < OverflowCheck){
+			if(Error)
+				*Error = true;
 
-				return 0;
-			}
-
-			if(*Str.Data >= 'a')
-				Result += *Str.Data - 'a' + 10;
-			else if(*Str.Data >= 'A')
-				Result += *Str.Data - 'A' + 10;
-			else if(*Str.Data >= '0')
-				Result += *Str.Data - '0';
-
-			if(IsSigned && Result > (u64)I64_MAX + IsNegative){
-				if(Error)
-					*Error = true;
-
-				return 0;
-			}
-
-			++Str.Data;
-			--Str.Length;
+			return 0;
 		}
-	}else if(Str.Length > 2 && *Str.Data == '0' && (Str.Data[1] == 'b' || Str.Data[1] == 'B') && IsDigit(Str.Data[2])){
-		Str.Data += 2; // Skip 0b
-		Str.Length -= 2;
 
-		usize i = 0;
+		Result += DigitValue;
 
-		while(i < Str.Length && IsDigit(Str.Data[i])){
-			if(i >= 64 || (Str.Data[i] >= '2' && Str.Data[i] <= '9')){
-				if(Error)
-					*Error = true;
+		if(IsSigned && Result > (u64)I64_MAX + IsNegative){
+			if(Error)
+				*Error = true;
 
-				return 0;
-			}
-
-			Result <<= 1;
-			Result |= Str.Data[i] == '1';
-			++i;
+			return 0;
 		}
-	}else{
-		while(Str.Length && IsDigit(*Str.Data)){
-			u64 OverflowCheck = Result;
 
-			Result *= 10;
-
-			if(Result < OverflowCheck){
-				if(Error)
-					*Error = true;
-
-				return 0;
-			}
-
-			Result += *Str.Data - '0';
-
-			if(IsSigned && Result > (u64)I64_MAX + IsNegative){
-				if(Error)
-					*Error = true;
-
-				return 0;
-			}
-
-			++Str.Data;
-			--Str.Length;
-		}
+		++Str.Data;
+		--Str.Length;
 	}
 
 	if(IsNegative)
@@ -341,15 +337,15 @@ static u64 StringToU64Impl(struct string Str, b32 IsSigned, b32* Error){
 	if(Error)
 		*Error = false;
 
-	return (i64)Result;
+	return Result;
 }
 
-i64 StringToI64(struct string Str, b32* Error){
-	return (i64)StringToU64Impl(Str, true, Error);
+i64 StringToI64(struct string Str, u32 Base, b32* Error){
+	return (i64)StringToU64Impl(Str, Base, Error, true);
 }
 
-u64 StringToU64(struct string Str, b32* Error){
-	return StringToU64Impl(Str, false, Error);
+u64 StringToU64(struct string Str, u32 Base, b32* Error){
+	return StringToU64Impl(Str, Base, Error, false);
 }
 
 f64 StringToF64(struct string Str, b32* Error){
@@ -391,7 +387,7 @@ f64 StringToF64(struct string Str, b32* Error){
 	if(DigitCount == 0 && Str.Data[0] == '.'){
 		Result = 0.0;
 	}else{
-		Result = (f64)StringToU64(StringLeft(Str, DigitCount), &TempError);
+		Result = (f64)StringToU64(StringLeft(Str, DigitCount), 10, &TempError);
 
 		if(TempError){
 			if(Error)
@@ -410,7 +406,7 @@ f64 StringToF64(struct string Str, b32* Error){
 			++DigitCount;
 
 		if(DigitCount > 0){
-			f64 FractionalPart = (f64)StringToU64(StringLeft(Str, DigitCount), &TempError);
+			f64 FractionalPart = (f64)StringToU64(StringLeft(Str, DigitCount), 10, &TempError);
 
 			if(TempError){
 				if(Error)

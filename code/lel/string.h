@@ -223,8 +223,8 @@ INLINE struct string ConcatenatePaths(struct string P1, struct string P2, struct
  * Conversion
  */
 
-API i64           CALL StringToI64(struct string Str, b32* Error);
-API u64           CALL StringToU64(struct string Str, b32* Error);
+API i64           CALL StringToI64(struct string Str, u32 Base, b32* Error);
+API u64           CALL StringToU64(struct string Str, u32 Base, b32* Error);
 API f64           CALL StringToF64(struct string Str, b32* Error);
 API struct string CALL I64ToString(i64 Number, struct string_buffer* Buffer);
 API struct string CALL U64ToString(u64 Number, struct string_buffer* Buffer);
