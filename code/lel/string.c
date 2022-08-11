@@ -290,6 +290,24 @@ static u64 StringToU64Impl(struct string Str, b32 IsSigned, b32* Error){
 			++Str.Data;
 			--Str.Length;
 		}
+	}else if(Str.Length > 2 && *Str.Data == '0' && (Str.Data[1] == 'b' || Str.Data[1] == 'B') && IsDigit(Str.Data[2])){
+		Str.Data += 2; // Skip 0b
+		Str.Length -= 2;
+
+		usize i = 0;
+
+		while(i < Str.Length && IsDigit(Str.Data[i])){
+			if(i >= 64 || (Str.Data[i] >= '2' && Str.Data[i] <= '9')){
+				if(Error)
+					*Error = true;
+
+				return 0;
+			}
+
+			Result <<= 1;
+			Result |= Str.Data[i] == '1';
+			++i;
+		}
 	}else{
 		while(Str.Length && IsDigit(*Str.Data)){
 			u64 OverflowCheck = Result;
