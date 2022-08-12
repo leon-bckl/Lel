@@ -837,7 +837,7 @@ union json_value* FindJsonValue(union json_value* Parent, struct string Key){
 			LexerNextToken(&Lexer, &Token);
 
 			if(Token.Type == JsonToken_Number){
-				u64 Index = StringToU64(Token.Str, NULL);
+				u64 Index = StringToU64(Token.Str, 10, NULL);
 
 				if(Value->Type == Json_Array && Index < Value->Array.Count)
 					Value = &Value->Array.Items[Index]->Value;
