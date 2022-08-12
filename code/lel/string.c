@@ -514,14 +514,11 @@ struct string F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffe
 }
 
 u8* StringBufferPush(struct string_buffer* Buffer, usize Size){
-	usize PushSize = Buffer->Size - Buffer->Used;
 	u8* Result = NULL;
 
-	PushSize = MIN(Size, PushSize);
-
-	if(PushSize > 0){
+	if(Buffer->Size - Buffer->Used >= Size){
 		Result = Buffer->Data + Buffer->Used;
-		Buffer->Used += PushSize;
+		Buffer->Used += Size;
 	}
 
 	return Result;
