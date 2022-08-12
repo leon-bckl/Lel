@@ -1,14 +1,6 @@
 #include "string.h"
 #include "memory.h"
 
-static inline u32 CodePointToUpper(u32 C){
-	return (C >= 'a' && C <= 'z') || (C >= 0xE0 && C <= 0xFE && C != 0xF7) ? C - 32 : C;
-}
-
-static inline u32 CodePointToLower(u32 C){
-	return (C >= 'A' && C <= 'Z') || (C >= 0xC0 && C <= 0xDE && C != 0xD7) ? C + 32 : C;
-}
-
 /*
  * String interface
  */
@@ -18,7 +10,7 @@ struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
 	usize Length = 0;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
-		struct utf8_char Char = CodePointToUtf8(CodePointToUpper(Utf8ToCodePoint(Str.Data + i)));
+		struct utf8_char Char = CodePointToUtf8(ToUpper(Utf8ToCodePoint(Str.Data + i)));
 		u32 CharSize = Utf8CharSize(Char.Components[0]);
 
 		if(Buffer->Used + CharSize >= Buffer->Size)
@@ -39,7 +31,7 @@ struct string StringToLower(struct string Str, struct string_buffer* Buffer){
 	usize Length = 0;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
-		struct utf8_char Char = CodePointToUtf8(CodePointToLower(Utf8ToCodePoint(Str.Data + i)));
+		struct utf8_char Char = CodePointToUtf8(ToLower(Utf8ToCodePoint(Str.Data + i)));
 		u32 CharSize = Utf8CharSize(Char.Components[0]);
 
 		if(Buffer->Used + CharSize >= Buffer->Size)
@@ -107,8 +99,8 @@ i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
 		if(S1Index >= S1.Length || S2Index >= S2.Length)
 			break;
 
-		u32 Lower1 = CodePointToLower(Utf8ToCodePoint(S1.Data + S1Index));
-		u32 Lower2 = CodePointToLower(Utf8ToCodePoint(S2.Data + S2Index));
+		u32 Lower1 = ToLower(Utf8ToCodePoint(S1.Data + S1Index));
+		u32 Lower2 = ToLower(Utf8ToCodePoint(S2.Data + S2Index));
 
 		if(Lower1 != Lower2){
 			Result = (i32)Lower1 - (i32)Lower2;
@@ -145,7 +137,7 @@ u32 HashStringCaseInsensitive(struct string Str){
 	u32 Hash = 5381;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
-		Hash = ((Hash << 5) + Hash) + CodePointToLower(Utf8ToCodePoint(Str.Data + i));
+		Hash = ((Hash << 5) + Hash) + ToLower(Utf8ToCodePoint(Str.Data + i));
 
 	return Hash;
 }
@@ -179,12 +171,12 @@ isize FindStringIndexCaseInsensitive(struct string Haystack, struct string Needl
 	if(Needle.Length == 0)
 		return 0;
 
-	u32 First = CodePointToLower(Utf8ToCodePoint(Needle.Data));
-	u32 Last  = CodePointToLower(Utf8ToCodePoint(Needle.Data + Needle.Length - 1));
+	u32 First = ToLower(Utf8ToCodePoint(Needle.Data));
+	u32 Last  = ToLower(Utf8ToCodePoint(Needle.Data + Needle.Length - 1));
 
 	for(usize i = 0; i <= Haystack.Length - Needle.Length; i += Utf8CharSize(*(Haystack.Data + i))){
-		if(CodePointToLower(Utf8ToCodePoint(Haystack.Data + i)) == First &&
-		   (Needle.Length == 1 || (CodePointToLower(Utf8ToCodePoint(Haystack.Data + i + Needle.Length - 1)) == Last &&
+		if(ToLower(Utf8ToCodePoint(Haystack.Data + i)) == First &&
+		   (Needle.Length == 1 || (ToLower(Utf8ToCodePoint(Haystack.Data + i + Needle.Length - 1)) == Last &&
 		                           (Needle.Length == 2 || StringsAreEqualCaseInsensitive(Needle, MakeString(Haystack.Data + i, Needle.Length))))
 		   )){
 			return (isize)i;
@@ -236,7 +228,7 @@ static inline b32 IsExtendedDigit(char c, u32* Value){
 			return true;
 		}
 
-		u32 Upper = CodePointToUpper(c);
+		u32 Upper = ToUpper(c);
 		b32 Result =  Upper >= 'A' || Upper <= 'Z';
 
 		*Value = Upper - 'A' + 10;
@@ -268,7 +260,7 @@ static u64 StringToU64Impl(struct string Str, u32 Base, b32* Error, b32 IsSigned
 
 	if(Base == 0){
 		if(Str.Length >= 2 && *Str.Data == '0'){
-			u32 Lower = CodePointToLower(Str.Data[1]);
+			u32 Lower = ToLower(Str.Data[1]);
 
 			if(Lower == 'x')
 				Base = 16;
