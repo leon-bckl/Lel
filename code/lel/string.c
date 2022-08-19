@@ -344,11 +344,13 @@ struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
 				{
 					u32 DigitValue = 0;
 					u32 CharValue = 0;
+					u32 MaxDigits = 3;
 
-					while(i < Str.Length && IsDigitForBase(Str.Data[i], 8, &DigitValue)){
+					while(MaxDigits > 0 && i < Str.Length && IsDigitForBase(Str.Data[i], 8, &DigitValue)){
 						CharValue *= 8;
 						CharValue += DigitValue;
 						++i;
+						--MaxDigits;
 					}
 
 					Char.Components[0] = (u8)CharValue;
