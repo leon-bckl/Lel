@@ -2,6 +2,28 @@
 #include "memory.h"
 
 /*
+ * Helpers
+ */
+
+static inline b32 IsDigitForBase(u8 c, u32 Base, u32* Value){
+	if(c >= '0' && c <= '9'){
+		*Value = c - '0';
+
+		return *Value < Base;
+	}
+
+	u32 Upper = ToUpper(c);
+
+	if(Upper >= 'A' && Upper <= 'Z'){
+		*Value = Upper - 'A' + 10;
+
+		return *Value < Base;
+	}
+
+	return false;
+}
+
+/*
  * String interface
  */
 
@@ -220,23 +242,212 @@ struct string ReplaceStringCaseInsensitive(struct string Str, struct string Patt
 	return Result;
 }
 
-static inline b32 IsExtendedDigit(char c, u32* Value){
-	if(c >= '0'){
-		if(c <= '9'){
-			*Value = c - '0';
+struct string EscapeString(struct string Str, struct string_buffer* Buffer){
+	usize BufferSize = Buffer->Size - Buffer->Used;
 
-			return true;
+	BufferSize = MIN(BufferSize, Str.Length);
+
+	u8* Dest = StringBufferPush(Buffer, BufferSize);
+	usize DestIndex = 0;
+	u32 ExtraChars = 0;
+
+	for(usize i = 0; i < Str.Length; ++i){
+		u8 Char;
+
+		switch(Str.Data[i]){
+		case 0x0:
+			Char = '0';
+			break;
+		case 0x7:
+			Char = 'a';
+			break;
+		case 0x8:
+			Char = 'b';
+			break;
+		case 0x9:
+			Char = 't';
+			break;
+		case 0xa:
+			Char = 'n';
+			break;
+		case 0xb:
+			Char = 'v';
+			break;
+		case 0xc:
+			Char = 'f';
+			break;
+		case 0xd:
+			Char = 'r';
+			break;
+		case 0x1b:
+			Char = 'e';
+			break;
+		case 0x22:
+			Char = '\"';
+			break;
+		case 0x27:
+			Char = '\'';
+			break;
+		case 0x5c:
+			Char = '\\';
+			break;
+		default:
+			Char = 0;
 		}
 
-		u32 Upper = ToUpper(c);
-		b32 Result =  Upper >= 'A' || Upper <= 'Z';
+		if(DestIndex + !!Char >= BufferSize){
+			if(!StringBufferPush(Buffer, ExtraChars))
+				break;
 
-		*Value = Upper - 'A' + 10;
+			BufferSize += ExtraChars;
+			ExtraChars = 0;
+		}
 
-		return Result;
+		if(Char){
+			Dest[DestIndex] = '\\';
+			Dest[DestIndex + 1] = Char;
+			DestIndex += 2;
+			++ExtraChars;
+		}else{
+			Dest[DestIndex] = Str.Data[i];
+			++DestIndex;
+		}
 	}
 
-	return false;
+	return MakeString(Dest, DestIndex);
+}
+
+struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
+	usize BufferSize = Buffer->Size - Buffer->Used;
+
+	BufferSize = MIN(BufferSize, Str.Length);
+
+	u8* Dest = StringBufferPush(Buffer, BufferSize);
+	usize DestIndex = 0;
+
+	for(usize i = 0; i < Str.Length; ++i){
+		struct utf8_char Char;
+		u32 CharSize = 1;
+
+		if(Str.Data[i] == '\\' && i + 1 < Str.Length){
+			++i; // Skip '\'
+
+			switch(Str.Data[i]){
+			case '0':
+			case '1':
+			case '2':
+			case '3':
+			case '4':
+			case '5':
+			case '6':
+			case '7':
+				{
+					u32 DigitValue = 0;
+					u32 CharValue = 0;
+
+					while(i < Str.Length && IsDigitForBase(Str.Data[i], 8, &DigitValue)){
+						CharValue *= 8;
+						CharValue += DigitValue;
+						++i;
+					}
+
+					Char.Components[0] = (u8)CharValue;
+					break;
+				}
+			case 'a':
+				Char.Components[0] = 0x7;
+				break;
+			case 'b':
+				Char.Components[0] = 0x8;
+				break;
+			case 't':
+				Char.Components[0] = 0x9;
+				break;
+			case 'n':
+				Char.Components[0] = 0xa;
+				break;
+			case 'v':
+				Char.Components[0] = 0xb;
+				break;
+			case 'f':
+				Char.Components[0] = 0xc;
+				break;
+			case 'r':
+				Char.Components[0] = 0xd;
+				break;
+			case 'e':
+				Char.Components[0] = 0x1b;
+				break;
+			case '\"':
+				Char.Components[0] = 0x22;
+				break;
+			case '\'':
+				Char.Components[0] = 0x27;
+				break;
+			case '\\':
+				Char.Components[0] = 0x5c;
+				break;
+			case 'x':
+				{
+					u32 DigitValue;
+
+					if(i + 1 < Str.Length && IsDigitForBase(Str.Data[i + 1], 16, &DigitValue)){
+						u32 CharValue = 0;
+
+						do{
+							++i;
+							CharValue *= 16;
+							CharValue += DigitValue;
+						}while(i + 1 < Str.Length && IsDigitForBase(Str.Data[i + 1], 16, &DigitValue));
+
+						Char.Components[0] = (u8)CharValue;
+					}else{
+						Char.Components[0] = Str.Data[i];
+					}
+
+					break;
+				}
+			case 'u':
+			case 'U':
+				{
+					u32 DigitValue;
+
+					if(i + 1 < Str.Length && IsDigitForBase(Str.Data[i + 1], 16, &DigitValue)){
+						u32 RemainingDigits = Str.Data[i] == 'u' ? 3 : 7; // Initial digit was already parsed so start at max - 1
+						u32 CodePoint = 0;
+
+						do{
+							++i;
+							CodePoint *= 16;
+							CodePoint += DigitValue;
+							--RemainingDigits;
+						}while(RemainingDigits > 0 && i + 1 < Str.Length && IsDigitForBase(Str.Data[i + 1], 16, &DigitValue));
+
+						Char = CodePointToUtf8(CodePoint);
+						CharSize = Utf8CharSize(Char.Components[0]);
+					}else{
+						Char.Components[0] = Str.Data[i];
+					}
+
+					break;
+				}
+			default:
+				Char.Components[0] = Str.Data[i];
+			}
+		}else{
+			Char.Components[0] = Str.Data[i];
+		}
+
+		if(DestIndex + CharSize - 1 >= BufferSize){
+			if(!StringBufferPush(Buffer, DestIndex + CharSize - BufferSize))
+				break;
+		}
+
+		CopyMemory(Dest + DestIndex, Char.Components, CharSize);
+		DestIndex += CharSize;
+	}
+
+	return MakeString(Dest, DestIndex);
 }
 
 static u64 StringToU64Impl(struct string Str, u32 Base, b32* Error, b32 IsSigned){
@@ -293,13 +504,8 @@ static u64 StringToU64Impl(struct string Str, u32 Base, b32* Error, b32 IsSigned
 	u64 Result = 0;
 	u32 DigitValue;
 
-	while(Str.Length && IsExtendedDigit(*Str.Data, &DigitValue)){
+	while(Str.Length && IsDigitForBase(*Str.Data, Base, &DigitValue)){
 		u64 OverflowCheck = Result;
-
-		// Reached a character that is a digit but not for the current base.
-		// Just stop parsing and do not report an error.
-		if(DigitValue >= Base)
-			break;
 
 		Result *= Base;
 

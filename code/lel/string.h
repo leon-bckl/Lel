@@ -103,6 +103,8 @@ API isize         CALL FindStringIndex(struct string Haystack, struct string Nee
 API isize         CALL FindStringIndexCaseInsensitive(struct string Haystack, struct string Needle);
 API struct string CALL ReplaceString(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
 API struct string CALL ReplaceStringCaseInsensitive(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
+API struct string CALL EscapeString(struct string Str, struct string_buffer* Buffer);
+API struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffer);
 
 INLINE struct string StringLeft(struct string Str, usize Count){
 	Str.Length = MIN(Str.Length, Count);
