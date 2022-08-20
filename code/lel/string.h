@@ -279,28 +279,28 @@ INLINE u32 Utf8ToCodePoint(const u8* Char){
 }
 
 struct utf8_char{
-	u8 Components[4];
+	u8 C[4];
 };
 
 INLINE struct utf8_char CodePointToUtf8(u32 CodePoint){
 	struct utf8_char Result;
 
 	if(CodePoint < 0x80){
-		Result.Components[0] = (u8)CodePoint;
+		Result.C[0] = (u8)CodePoint;
 	}else if(CodePoint < 0x800){
-		Result.Components[0] = (u8)(0xC0 | ((CodePoint >> 6) & 0x1F));
-		Result.Components[1] = (u8)(0x80 | (CodePoint & 0x3F));
+		Result.C[0] = (u8)(0xC0 | ((CodePoint >> 6) & 0x1F));
+		Result.C[1] = (u8)(0x80 | (CodePoint & 0x3F));
 	}else if(CodePoint < 0x10000){
-		Result.Components[0] = (u8)(0xE0 | ((CodePoint >> 12) & 0xF));
-		Result.Components[1] = (u8)(0x80 | ((CodePoint >> 6) & 0x3F));
-		Result.Components[2] = (u8)(0x80 | (CodePoint & 0x3F));
+		Result.C[0] = (u8)(0xE0 | ((CodePoint >> 12) & 0xF));
+		Result.C[1] = (u8)(0x80 | ((CodePoint >> 6) & 0x3F));
+		Result.C[2] = (u8)(0x80 | (CodePoint & 0x3F));
 	}else if(CodePoint < 0x200000){
-		Result.Components[0] = (u8)(0xF0 | ((CodePoint >> 18) & 0x7));
-		Result.Components[1] = (u8)(0x80 | ((CodePoint >> 12) & 0x3F));
-		Result.Components[2] = (u8)(0x80 | ((CodePoint >> 6) & 0x3F));
-		Result.Components[3] = (u8)(0x80 | (CodePoint & 0x3F));
+		Result.C[0] = (u8)(0xF0 | ((CodePoint >> 18) & 0x7));
+		Result.C[1] = (u8)(0x80 | ((CodePoint >> 12) & 0x3F));
+		Result.C[2] = (u8)(0x80 | ((CodePoint >> 6) & 0x3F));
+		Result.C[3] = (u8)(0x80 | (CodePoint & 0x3F));
 	}else{
-		Result.Components[0] = '?';
+		Result.C[0] = '?';
 	}
 
 	return Result;

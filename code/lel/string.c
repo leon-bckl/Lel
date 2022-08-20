@@ -5,14 +5,14 @@
  * Helpers
  */
 
-static inline b32 IsDigitForBase(u8 c, u32 Base, u32* Value){
-	if(c >= '0' && c <= '9'){
-		*Value = c - '0';
+static inline b32 IsDigitForBase(u8 C, u32 Base, u32* Value){
+	if(C >= '0' && C <= '9'){
+		*Value = C - '0';
 
 		return *Value < Base;
 	}
 
-	u32 Upper = ToUpper(c);
+	u32 Upper = ToUpper(C);
 
 	if(Upper >= 'A' && Upper <= 'Z'){
 		*Value = Upper - 'A' + 10;
@@ -33,13 +33,13 @@ struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
 		struct utf8_char Char = CodePointToUtf8(ToUpper(Utf8ToCodePoint(Str.Data + i)));
-		u32 CharSize = Utf8CharSize(Char.Components[0]);
+		u32 CharSize = Utf8CharSize(Char.C[0]);
 
 		if(Buffer->Used + CharSize >= Buffer->Size)
 			break;
 
 		for(u32 c = 0; c < CharSize; ++c)
-			Buffer->Data[Length + c] = Char.Components[c];
+			Buffer->Data[Length + c] = Char.C[c];
 
 		Length += CharSize;
 		Buffer->Used += CharSize;
@@ -54,13 +54,13 @@ struct string StringToLower(struct string Str, struct string_buffer* Buffer){
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
 		struct utf8_char Char = CodePointToUtf8(ToLower(Utf8ToCodePoint(Str.Data + i)));
-		u32 CharSize = Utf8CharSize(Char.Components[0]);
+		u32 CharSize = Utf8CharSize(Char.C[0]);
 
 		if(Buffer->Used + CharSize >= Buffer->Size)
 			break;
 
 		for(u32 c = 0; c < CharSize; ++c)
-			Buffer->Data[Length + c] = Char.Components[c];
+			Buffer->Data[Length + c] = Char.C[c];
 
 		Length += CharSize;
 		Buffer->Used += CharSize;
@@ -353,41 +353,41 @@ struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
 						--MaxDigits;
 					}
 
-					Char.Components[0] = (u8)CharValue;
+					Char.C[0] = (u8)CharValue;
 					break;
 				}
 			case 'a':
-				Char.Components[0] = 0x7;
+				Char.C[0] = 0x7;
 				break;
 			case 'b':
-				Char.Components[0] = 0x8;
+				Char.C[0] = 0x8;
 				break;
 			case 't':
-				Char.Components[0] = 0x9;
+				Char.C[0] = 0x9;
 				break;
 			case 'n':
-				Char.Components[0] = 0xa;
+				Char.C[0] = 0xa;
 				break;
 			case 'v':
-				Char.Components[0] = 0xb;
+				Char.C[0] = 0xb;
 				break;
 			case 'f':
-				Char.Components[0] = 0xc;
+				Char.C[0] = 0xc;
 				break;
 			case 'r':
-				Char.Components[0] = 0xd;
+				Char.C[0] = 0xd;
 				break;
 			case 'e':
-				Char.Components[0] = 0x1b;
+				Char.C[0] = 0x1b;
 				break;
 			case '\"':
-				Char.Components[0] = 0x22;
+				Char.C[0] = 0x22;
 				break;
 			case '\'':
-				Char.Components[0] = 0x27;
+				Char.C[0] = 0x27;
 				break;
 			case '\\':
-				Char.Components[0] = 0x5c;
+				Char.C[0] = 0x5c;
 				break;
 			case 'x':
 				{
@@ -402,9 +402,9 @@ struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
 							CharValue += DigitValue;
 						}while(i + 1 < Str.Length && IsDigitForBase(Str.Data[i + 1], 16, &DigitValue));
 
-						Char.Components[0] = (u8)CharValue;
+						Char.C[0] = (u8)CharValue;
 					}else{
-						Char.Components[0] = Str.Data[i];
+						Char.C[0] = Str.Data[i];
 					}
 
 					break;
@@ -426,18 +426,18 @@ struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
 						}while(RemainingDigits > 0 && i + 1 < Str.Length && IsDigitForBase(Str.Data[i + 1], 16, &DigitValue));
 
 						Char = CodePointToUtf8(CodePoint);
-						CharSize = Utf8CharSize(Char.Components[0]);
+						CharSize = Utf8CharSize(Char.C[0]);
 					}else{
-						Char.Components[0] = Str.Data[i];
+						Char.C[0] = Str.Data[i];
 					}
 
 					break;
 				}
 			default:
-				Char.Components[0] = Str.Data[i];
+				Char.C[0] = Str.Data[i];
 			}
 		}else{
-			Char.Components[0] = Str.Data[i];
+			Char.C[0] = Str.Data[i];
 		}
 
 		if(DestIndex + CharSize - 1 >= BufferSize){
@@ -445,7 +445,7 @@ struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
 				break;
 		}
 
-		CopyMemory(Dest + DestIndex, Char.Components, CharSize);
+		CopyMemory(Dest + DestIndex, Char.C, CharSize);
 		DestIndex += CharSize;
 	}
 
