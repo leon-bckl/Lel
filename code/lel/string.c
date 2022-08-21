@@ -569,6 +569,8 @@ f64 StringToF64(struct string Str, b32* Error){
 		--Str.Length;
 	}
 
+	Str = TrimStringLeft(Str);
+
 	if(Str.Length == 0){
 		if(Error)
 			*Error = true;
@@ -619,6 +621,29 @@ f64 StringToF64(struct string Str, b32* Error){
 				FractionalPart *= 0.1;
 
 			Result += FractionalPart;
+		}
+	}
+
+	if(DigitCount < Str.Length && (Str.Data[DigitCount] == 'e' || Str.Data[DigitCount] == 'E')){
+		Str = StringRight(Str, Str.Length - DigitCount - 1);
+
+		i64 Exponent = StringToI64(Str, 10, &TempError);
+
+		if(TempError){
+			if(Error)
+				*Error = TempError;
+
+			return 0.0;
+		}
+
+		while(Exponent > 0){
+			--Exponent;
+			Result *= 10;
+		}
+
+		while(Exponent < 0){
+			++Exponent;
+			Result *= 0.1;
 		}
 	}
 
