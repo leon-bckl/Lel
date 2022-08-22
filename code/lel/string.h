@@ -92,19 +92,54 @@ INLINE struct string TrimString(struct string Str){
 	return Str;
 }
 
-API struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer);
-API struct string CALL StringToLower(struct string Str, struct string_buffer* Buffer);
-API struct string CALL ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer);
 API i32           CALL CompareStrings(struct string S1, struct string S2);
 API i32           CALL CompareStringsCaseInsensitive(struct string S1, struct string S2);
 API u32           CALL HashString(struct string Str);
 API u32           CALL HashStringCaseInsensitive(struct string Str);
 API isize         CALL FindStringIndex(struct string Haystack, struct string Needle);
 API isize         CALL FindStringIndexCaseInsensitive(struct string Haystack, struct string Needle);
+API struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer);
+API struct string CALL StringToLower(struct string Str, struct string_buffer* Buffer);
+API struct string CALL ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer);
 API struct string CALL ReplaceString(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
 API struct string CALL ReplaceStringCaseInsensitive(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
 API struct string CALL EscapeString(struct string Str, struct string_buffer* Buffer);
 API struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffer);
+API struct string CALL FormatString(struct string_buffer* Buffer, struct string Fmt, struct string* Args, u32 ArgCount);
+
+INLINE struct string FormatString1(struct string_buffer* Buffer, struct string Fmt, struct string Arg){
+	return FormatString(Buffer, Fmt, &Arg, 1);
+}
+
+INLINE struct string FormatString2(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2){
+	struct string Args[2];
+
+	Args[0] = Arg1;
+	Args[1] = Arg2;
+
+	return FormatString(Buffer, Fmt, Args, 2);
+}
+
+INLINE struct string FormatString3(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2, struct string Arg3){
+	struct string Args[3];
+
+	Args[0] = Arg1;
+	Args[1] = Arg2;
+	Args[2] = Arg3;
+
+	return FormatString(Buffer, Fmt, Args, 3);
+}
+
+INLINE struct string FormatString4(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2, struct string Arg3, struct string Arg4){
+	struct string Args[4];
+
+	Args[0] = Arg1;
+	Args[1] = Arg2;
+	Args[2] = Arg3;
+	Args[3] = Arg4;
+
+	return FormatString(Buffer, Fmt, Args, 4);
+}
 
 INLINE struct string StringLeft(struct string Str, usize Count){
 	Str.Length = MIN(Str.Length, Count);
