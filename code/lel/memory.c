@@ -210,11 +210,11 @@ void FreeArena(struct memory_arena* Arena){
 	}
 }
 
-void* PushBytes(struct memory_arena* Arena, usize Size){
+void* PushBytes(struct memory_arena* Arena, usize Count){
 	struct memory_block* Block = GetArenaCurrentBlock(Arena);
 
-	if(Block->Committed - Block->Used < Size){
-		if(!ExpandArena(Arena, Size, 1))
+	if(Block->Committed - Block->Used < Count){
+		if(!ExpandArena(Arena, Count, 1))
 			return NULL;
 
 		Block = GetArenaCurrentBlock(Arena);
@@ -222,22 +222,22 @@ void* PushBytes(struct memory_arena* Arena, usize Size){
 
 	void* Result = (u8*)Block->Memory + Block->Used;
 
-	Block->Used += Size;
+	Block->Used += Count;
 
 	return Result;
 }
 
-void* PushBytesAligned(struct memory_arena* Arena, usize Size, u32 Alignment){
+void* PushBytesAligned(struct memory_arena* Arena, usize Count, u32 Alignment){
 	ASSERT(IS_POW2(Alignment));
 
 	struct memory_block* Block = GetArenaCurrentBlock(Arena);
 	u8* Ptr = (u8*)Block->Memory + Block->Used;
 	usize AlignmentOffset = ALIGN_POW2((uptr)Ptr, (uptr)Alignment) - (uptr)Ptr;
 
-	Size += AlignmentOffset;
+	Count += AlignmentOffset;
 
-	if(Block->Committed - Block->Used < Size){
-		if(!ExpandArena(Arena, Size, Alignment))
+	if(Block->Committed - Block->Used < Count){
+		if(!ExpandArena(Arena, Count, Alignment))
 			return NULL;
 
 		Block = GetArenaCurrentBlock(Arena);
@@ -247,27 +247,27 @@ void* PushBytesAligned(struct memory_arena* Arena, usize Size, u32 Alignment){
 
 	void* Result = (u8*)Block->Memory + Block->Used + AlignmentOffset;
 
-	Block->Used += Size;
+	Block->Used += Count;
 
 	ASSERT(((uptr)Result & ((uptr)Alignment - 1)) == 0);
 
 	return Result;
 }
 
-void* PushBytesZeroed(struct memory_arena* Arena, usize Size){
-	void* Result = PushBytes(Arena, Size);
+void* PushBytesZeroed(struct memory_arena* Arena, usize Count){
+	void* Result = PushBytes(Arena, Count);
 
 	if(Result)
-		ZeroMemory(Result, Size);
+		ZeroMemory(Result, Count);
 
 	return Result;
 }
 
-void* PushBytesZeroedAligned(struct memory_arena* Arena, usize Size, u32 Alignment){
-	void* Result = PushBytesAligned(Arena, Size, Alignment);
+void* PushBytesZeroedAligned(struct memory_arena* Arena, usize Count, u32 Alignment){
+	void* Result = PushBytesAligned(Arena, Count, Alignment);
 
 	if(Result)
-		ZeroMemory(Result, Size);
+		ZeroMemory(Result, Count);
 
 	return Result;
 }
@@ -325,6 +325,19 @@ struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* F
 	return Result;
 }
 #endif
+
+void PopBytes(struct memory_arena* Arena, usize Count){
+	struct memory_block* Block = GetArenaCurrentBlock(Arena);
+
+	// Popping more than the previous push is allowed but won't necessarily give back all of the memory if a new block was created
+	Block->Used -= MIN(Block->Used, Count);
+
+	// Free block if the previous one has some space left
+	if(Block->Used == 0 && Block->Prev && Block->Prev->Size - Block->Prev->Used >= MIN_ALLOCATION_SIZE){
+		Arena->CurrentBlock = Block->Prev;
+		Arena->Platform->FreeMemory(Block, Block->Size);
+	}
+}
 
 void BeginTemporaryMemory(struct temporary_memory* TempMem, struct memory_arena* Arena){
 	TempMem->Arena = Arena;

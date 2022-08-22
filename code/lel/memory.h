@@ -24,7 +24,7 @@ ENUM(arena_type, u32){
 };
 
 struct memory_arena{
-	struct platform_interface* Platform;
+	struct platform_interface* Platform;     /* Platform memory allocation for dynamic arenas */
 	struct memory_block        Block;        /* Initial block. Not stored within allocated memory */
 	struct memory_block*       CurrentBlock; /* Current allocated block. NULL if no blocks were allocated past the initial one */
 	enum_arena_type            Type;         /* Type determines how the arena manages it's memory */
@@ -35,19 +35,21 @@ API void          CALL InitializeDynamicArena(struct memory_arena* Arena, usize 
 API void          CALL InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform);
 API b32           CALL ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment);
 API void          CALL FreeArena(struct memory_arena* Arena);
-API void*         CALL PushBytes(struct memory_arena* Arena, usize Size);
-API void*         CALL PushBytesAligned(struct memory_arena* Arena, usize Size, u32 Alignment);
-API void*         CALL PushBytesZeroed(struct memory_arena* Arena, usize Size);
-API void*         CALL PushBytesZeroedAligned(struct memory_arena* Arena, usize Size, u32 Alignment);
+API void*         CALL PushBytes(struct memory_arena* Arena, usize Count);
+API void*         CALL PushBytesAligned(struct memory_arena* Arena, usize Count, u32 Alignment);
+API void*         CALL PushBytesZeroed(struct memory_arena* Arena, usize Count);
+API void*         CALL PushBytesZeroedAligned(struct memory_arena* Arena, usize Count, u32 Alignment);
 API struct string CALL PushString(struct memory_arena* Arena, struct string Str);
 #ifndef NO_CRT
 struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* Fmt, ...);
 #endif
 
-#define PUSH_TYPE(arena, type)         (type*)PushBytesAligned((arena), sizeof(type), ALIGNOF(type))
+#define PUSH_TYPE(arena, type)                (type*)PushBytesAligned((arena), sizeof(type), ALIGNOF(type))
 #define PUSH_TYPE_ZEROED(arena, type)         (type*)PushBytesZeroedAligned((arena), sizeof(type), ALIGNOF(type))
-#define PUSH_ARRAY(arena, type, count) (type*)PushBytesAligned((arena), (count) * sizeof(type), ALIGNOF(type))
+#define PUSH_ARRAY(arena, type, count)        (type*)PushBytesAligned((arena), (count) * sizeof(type), ALIGNOF(type))
 #define PUSH_ARRAY_ZEROED(arena, type, count) (type*)PushBytesAlignedZeroed((arena), (count) * sizeof(type), ALIGNOF(type))
+
+API void CALL PopBytes(struct memory_arena* Arena, usize Count);
 
 /* Temporary memory */
 
