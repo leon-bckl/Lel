@@ -12,20 +12,27 @@ BEGIN_API
  */
 
 /*
- * ASCII chars
- */
-
-INLINE b32 IsWhitespace(u8 C){ return C == ' ' || C == '\t' || C == '\n' || C == '\r' || C == '\v' || C == '\f'; }
-INLINE b32 IsDigit(u8 C){ return C >= '0' && C <= '9'; }
-INLINE b32 IsAlpha(u8 C){ return (C >= 'a' && C <= 'z') || (C >= 'A' && C <= 'Z'); }
-INLINE b32 IsAlphanumeric(u8 C){ return IsAlpha(C) || IsDigit(C); }
-
-/*
  * Chars
  */
 
 INLINE u32 ToUpper(u32 C){ return (C >= 'a' && C <= 'z') || (C >= 0xE0 && C <= 0xFE && C != 0xF7) ? C - 32 : C; }
 INLINE u32 ToLower(u32 C){ return (C >= 'A' && C <= 'Z') || (C >= 0xC0 && C <= 0xDE && C != 0xD7) ? C + 32 : C; }
+INLINE b32 IsWhitespace(u8 C){ return C == ' ' || C == '\t' || C == '\n' || C == '\r' || C == '\v' || C == '\f'; }
+INLINE b32 IsDigit(u8 C){ return C >= '0' && C <= '9'; }
+INLINE b32 IsAlpha(u8 C){ return (C >= 'a' && C <= 'z') || (C >= 'A' && C <= 'Z'); }
+INLINE b32 IsAlphanumeric(u8 C){ return IsAlpha(C) || IsDigit(C); }
+
+INLINE b32 IsDigitForBase(u8 C, u32 Base){
+	if(C >= '0' && C <= '9')
+		return C - '0' < Base;
+
+	u32 Upper = ToUpper(C);
+
+	if(IsAlpha(Upper))
+		return Upper - 'A' + 10 < Base;
+
+	return false;
+}
 
 /*
  * String

@@ -5,7 +5,7 @@
  * Helpers
  */
 
-static inline b32 IsDigitForBase(u8 C, u32 Base, u32* Value){
+static inline b32 DigitValueForBase(u8 C, u32 Base, u32* Value){
 	if(C >= '0' && C <= '9'){
 		*Value = C - '0';
 
@@ -346,7 +346,7 @@ struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
 					u32 CharValue = 0;
 					u32 MaxDigits = 3;
 
-					while(MaxDigits > 0 && i < Str.Length && IsDigitForBase(Str.Data[i], 8, &DigitValue)){
+					while(MaxDigits > 0 && i < Str.Length && DigitValueForBase(Str.Data[i], 8, &DigitValue)){
 						CharValue *= 8;
 						CharValue += DigitValue;
 						++i;
@@ -393,14 +393,14 @@ struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
 				{
 					u32 DigitValue;
 
-					if(i + 1 < Str.Length && IsDigitForBase(Str.Data[i + 1], 16, &DigitValue)){
+					if(i + 1 < Str.Length && DigitValueForBase(Str.Data[i + 1], 16, &DigitValue)){
 						u32 CharValue = 0;
 
 						do{
 							++i;
 							CharValue *= 16;
 							CharValue += DigitValue;
-						}while(i + 1 < Str.Length && IsDigitForBase(Str.Data[i + 1], 16, &DigitValue));
+						}while(i + 1 < Str.Length && DigitValueForBase(Str.Data[i + 1], 16, &DigitValue));
 
 						Char.C[0] = (u8)CharValue;
 					}else{
@@ -414,7 +414,7 @@ struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
 				{
 					u32 DigitValue;
 
-					if(i + 1 < Str.Length && IsDigitForBase(Str.Data[i + 1], 16, &DigitValue)){
+					if(i + 1 < Str.Length && DigitValueForBase(Str.Data[i + 1], 16, &DigitValue)){
 						u32 RemainingDigits = Str.Data[i] == 'u' ? 3 : 7; // Initial digit was already parsed so start at max - 1
 						u32 CodePoint = 0;
 
@@ -423,7 +423,7 @@ struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
 							CodePoint *= 16;
 							CodePoint += DigitValue;
 							--RemainingDigits;
-						}while(RemainingDigits > 0 && i + 1 < Str.Length && IsDigitForBase(Str.Data[i + 1], 16, &DigitValue));
+						}while(RemainingDigits > 0 && i + 1 < Str.Length && DigitValueForBase(Str.Data[i + 1], 16, &DigitValue));
 
 						Char = CodePointToUtf8(CodePoint);
 						CharSize = Utf8CharSize(Char.C[0]);
@@ -540,7 +540,7 @@ static u64 StringToU64Impl(struct string Str, u32 Base, b32* Error, b32 IsSigned
 	u64 Result = 0;
 	u32 DigitValue;
 
-	while(Str.Length && IsDigitForBase(*Str.Data, Base, &DigitValue)){
+	while(Str.Length && DigitValueForBase(*Str.Data, Base, &DigitValue)){
 		u64 OverflowCheck = Result;
 
 		Result *= Base;
