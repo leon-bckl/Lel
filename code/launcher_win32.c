@@ -730,21 +730,13 @@ static PLATFORM_NANOSECONDS(Win32Nanoseconds){
 	return (u64)Count.QuadPart * 1000000000ULL / TimerFrequency;
 }
 
-const wchar_t* MsgTypeStr[] = {
-	L"Info",
-	L"Warning",
-	L"Error",
-	L"Fatal Error"
-};
-
 static PLATFORM_CONSOLE_MESSAGE(Win32ConsoleMessage){
-	HANDLE OutHandle = GetStdHandle(Type == PlatformMessage_Info ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE);
+	HANDLE OutHandle = GetStdHandle(Type == PlatformConsole_Stdout ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE);
 	DWORD Mode;
 	BOOL RedirectedToFile = !GetConsoleMode(OutHandle, &Mode);
 
 	if(RedirectedToFile){
 		WriteFile(OutHandle, Message.Data, (DWORD)Message.Length, NULL, NULL);
-		WriteFile(OutHandle, "\n", 1, NULL, NULL);
 	}else{
 		wchar_t MsgW[4096];
 		usize BufferSize = ARRAY_COUNT(MsgW);
@@ -766,12 +758,7 @@ static PLATFORM_CONSOLE_MESSAGE(Win32ConsoleMessage){
 			Message.Length -= TempLen;
 			Message.Data += TempLen;
 		}
-
-		WriteConsoleW(OutHandle, L"\n", 1, NULL, NULL);
 	}
-
-	if(Type == PlatformMessage_FatalError)
-		ExitProcess(1);
 }
 
 static PLATFORM_USER_MESSAGE(Win32UserMessage){
@@ -797,6 +784,13 @@ static PLATFORM_USER_MESSAGE(Win32UserMessage){
 		default:
 			MessageBoxType |= MB_ICONINFORMATION;
 		}
+
+		const wchar_t* MsgTypeStr[] = {
+			L"Info",
+			L"Warning",
+			L"Error",
+			L"Fatal Error"
+		};
 
 		MessageBoxW(NULL, MsgW, MsgTypeStr[Type], MessageBoxType);
 	}

@@ -338,23 +338,19 @@ static PLATFORM_NANOSECONDS(MacOSNanoseconds){
 	return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
 }
 
-static const char* MsgTypeStr[] = {
-	"Info",
-	"Warning",
-	"Error",
-	"Fatal Error"
-};
-
 static PLATFORM_CONSOLE_MESSAGE(MacOSConsoleMessage){
-	NSLog(@"%s: %.*s", MsgTypeStr[Type], EXPAND_STRING(Message));
-
-	if(Type == PlatformMessage_FatalError)
-		abort();
+	fwrite(Message.Data, sizeof(Message.Data[0]), Message.Length, Type == PlatformConsole_Stdout ? stdout : stderr);
 }
 
 static PLATFORM_USER_MESSAGE(MacOSUserMessage){
 	@autoreleasepool{
 		NSString* MsgStr = [[NSString alloc] initWithBytes:Message.Data length:Message.Length encoding:NSUTF8StringEncoding];
+		const char* MsgTypeStr[] = {
+			"Info",
+			"Warning",
+			"Error",
+			"Fatal Error"
+		};
 
 		DEBUG_NSLOG(@"%s: %@", MsgTypeStr[Type], MsgStr);
 
