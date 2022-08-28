@@ -24,11 +24,11 @@ INLINE b32 IsAlphanumeric(u8 C){ return IsAlpha(C) || IsDigit(C); }
 
 INLINE b32 IsDigitForBase(u8 C, u32 Base){
 	if(C >= '0' && C <= '9')
-		return C - '0' < Base;
+		return (u32)(C - '0') < Base;
 
 	u32 Upper = ToUpper(C);
 
-	if(IsAlpha(Upper))
+	if(Upper < 128 && IsAlpha((u8)Upper))
 		return Upper - 'A' + 10 < Base;
 
 	return false;
