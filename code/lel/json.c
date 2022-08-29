@@ -606,7 +606,7 @@ static b32 ParseJsonValue(struct json_parser* Parser, union json_value* Out, str
 		return true;
 	case JsonToken_Number:
 		{
-			b32 Error;
+			enum_string_to_number_error Error;
 			f64 Number = StringToF64(Parser->CurrentToken.Str, &Error);
 
 			if(!Error){

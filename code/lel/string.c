@@ -486,10 +486,17 @@ struct string FormatString(struct string_buffer* Buffer, struct string Fmt, stru
 	return Result;
 }
 
-static u64 StringToU64Impl(struct string Str, u32 Base, b32* Error, b32 IsSigned){
+static u64 StringToU64Impl(struct string Str, u32 Base, enum_string_to_number_error* Error, b32 IsSigned){
 	Str = TrimStringLeft(Str);
 
-	int IsNegative = 0;
+	if(Str.Length == 0){
+		if(Error)
+			*Error = StringToNumberError_Syntax;
+
+		return 0;
+	}
+
+	b32 IsNegative = 0;
 
 	if(*Str.Data == '-' || *Str.Data == '+'){
 		IsNegative = *Str.Data == '-';
@@ -499,7 +506,7 @@ static u64 StringToU64Impl(struct string Str, u32 Base, b32* Error, b32 IsSigned
 
 		if(Str.Length == 0){
 			if(Error)
-				*Error = true;
+				*Error = StringToNumberError_Syntax;
 
 			return 0;
 		}
@@ -530,7 +537,7 @@ static u64 StringToU64Impl(struct string Str, u32 Base, b32* Error, b32 IsSigned
 
 	if(Base < 2 || Base > 36){
 		if(Error)
-			*Error = true;
+			*Error = StringToNumberError_InvalidBase;
 
 		return 0;
 	}
@@ -547,7 +554,7 @@ static u64 StringToU64Impl(struct string Str, u32 Base, b32* Error, b32 IsSigned
 
 		if(Result < OverflowCheck){
 			if(Error)
-				*Error = true;
+				*Error = StringToNumberError_Overflow;
 
 			return 0;
 		}
@@ -556,7 +563,7 @@ static u64 StringToU64Impl(struct string Str, u32 Base, b32* Error, b32 IsSigned
 
 		if(IsSigned && Result > (u64)I64_MAX + IsNegative){
 			if(Error)
-				*Error = true;
+				*Error = StringToNumberError_Overflow;
 
 			return 0;
 		}
@@ -569,25 +576,25 @@ static u64 StringToU64Impl(struct string Str, u32 Base, b32* Error, b32 IsSigned
 		Result = ~Result + 1; // Same as -Result but avoids compiler warning
 
 	if(Error)
-		*Error = false;
+		*Error = StringToNumberError_NoError;
 
 	return Result;
 }
 
-i64 StringToI64(struct string Str, u32 Base, b32* Error){
+i64 StringToI64(struct string Str, u32 Base, enum_string_to_number_error* Error){
 	return (i64)StringToU64Impl(Str, Base, Error, true);
 }
 
-u64 StringToU64(struct string Str, u32 Base, b32* Error){
+u64 StringToU64(struct string Str, u32 Base, enum_string_to_number_error* Error){
 	return StringToU64Impl(Str, Base, Error, false);
 }
 
-f64 StringToF64(struct string Str, b32* Error){
+f64 StringToF64(struct string Str, enum_string_to_number_error* Error){
 	Str = TrimStringLeft(Str);
 
 	if(Str.Length == 0){
 		if(Error)
-			*Error = true;
+			*Error = StringToNumberError_Syntax;
 
 		return 0.0;
 	}
@@ -607,7 +614,7 @@ f64 StringToF64(struct string Str, b32* Error){
 
 	if(Str.Length == 0){
 		if(Error)
-			*Error = true;
+			*Error = StringToNumberError_Syntax;
 
 		return 0.0;
 	}
@@ -618,16 +625,16 @@ f64 StringToF64(struct string Str, b32* Error){
 	while(DigitCount < Str.Length && IsDigit(Str.Data[DigitCount]))
 		++DigitCount;
 
-	b32 TempError = false;
+	enum_string_to_number_error TempError;
 
 	if(DigitCount == 0 && Str.Data[0] == '.'){
 		Result = 0.0;
 	}else{
 		Result = (f64)StringToU64(StringLeft(Str, DigitCount), 10, &TempError);
 
-		if(TempError){
+		if(TempError != StringToNumberError_NoError){
 			if(Error)
-				*Error = true;
+				*Error = TempError;
 
 			return 0.0;
 		}
@@ -644,7 +651,7 @@ f64 StringToF64(struct string Str, b32* Error){
 		if(DigitCount > 0){
 			f64 FractionalPart = (f64)StringToU64(StringLeft(Str, DigitCount), 10, &TempError);
 
-			if(TempError){
+			if(TempError != StringToNumberError_NoError){
 				if(Error)
 					*Error = TempError;
 
@@ -663,7 +670,7 @@ f64 StringToF64(struct string Str, b32* Error){
 
 		i64 Exponent = StringToI64(Str, 10, &TempError);
 
-		if(TempError){
+		if(TempError != StringToNumberError_NoError){
 			if(Error)
 				*Error = TempError;
 
@@ -685,7 +692,7 @@ f64 StringToF64(struct string Str, b32* Error){
 		Result = -Result;
 
 	if(Error)
-		*Error = false;
+		*Error = StringToNumberError_NoError;
 
 	return Result;
 }
