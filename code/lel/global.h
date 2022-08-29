@@ -398,6 +398,9 @@ struct date_time{
 #define STRINGIFY_HELPER(x) #x
 #define STRINGIFY(x) STRINGIFY_HELPER(x)
 
+#define CONCAT_HELPER(a, b) a ## b
+#define CONCAT(a, b) CONCAT_HELPER(a, b)
+
 #define UNUSED(x) (void)(x)
 #define ARRAY_COUNT(a) (sizeof(a) / sizeof(a[0]))
 
