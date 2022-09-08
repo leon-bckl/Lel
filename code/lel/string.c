@@ -296,8 +296,8 @@ struct string EscapeString(struct string Str, struct string_buffer* Buffer){
 		}
 
 		if(DestIndex + !!Char >= BufferSize){
-			if(!StringBufferPush(Buffer, ExtraChars))
-				break;
+			if(ExtraChars == 0 || !StringBufferPush(Buffer, ExtraChars))
+				break; // Ran out of space in the buffer so just return
 
 			BufferSize += ExtraChars;
 			ExtraChars = 0;
