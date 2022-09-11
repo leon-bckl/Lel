@@ -358,8 +358,8 @@ INLINE struct utf8_char CodePointToUtf8(u32 CodePoint){
 INLINE u32 Utf8StringLength(struct string Str){
 	u32 Len = 0;
 
-	for(usize i = 0; i < Str.Length; ++i)
-		Len += Utf8CharSize(Str.Data[i]);
+	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
+		++Len;
 
 	return Len;
 }
