@@ -678,6 +678,7 @@ typedef struct {
 	WIN32_FUNC(WaitMessage, BOOL, (void)) \
 	WIN32_FUNC(TranslateMessage, BOOL, (const MSG* lpMsg)) \
 	WIN32_FUNC(DispatchMessageW, LRESULT, (const MSG* lpMsg)) \
+	WIN32_FUNC(PostMessageW, BOOL, (HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)) \
 	WIN32_FUNC(PostThreadMessageW, BOOL, (DWORD idThread, UINT Msg, WPARAM wParam, LPARAM lParam)) \
 	WIN32_FUNC(LoadImageW, HANDLE, (HINSTANCE hInst, const wchar_t* name, UINT type, int cx, int cy, UINT fuLoad)) \
 	WIN32_FUNC(DefWindowProcW, LRESULT, (HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)) \

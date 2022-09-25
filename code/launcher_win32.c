@@ -29,6 +29,8 @@ USER32_FUNCS
 
 // Helpers
 
+#define WM_WINDOW_CLOSED (WM_USER + 1)
+
 #if DEBUG || defined(DEBUG_OUTPUT)
 	#define DEBUG_PRINTW(msg) OutputDebugStringW(msg)
 	#define DEBUG_PRINTA(msg) OutputDebugStringA(msg)
@@ -377,9 +379,9 @@ static WINDOW_PROC(WindowProc){
 
 		return 0;
 	case WM_CLOSE:
+		PostMessageW(hWnd, WM_WINDOW_CLOSED, 0, 0);
+		return 0;
 	case WM_DESTROY:
-		PostQuitMessage(0);
-
 		return 0;
 	}
 
@@ -1394,11 +1396,18 @@ int main(int argc, char** argv){
 				TranslateMessage(&Msg);
 				DispatchMessageW(&Msg);
 
-				if(Msg.message == WM_QUIT)
+				if(Msg.message == WM_QUIT){ // Cannot recover from WM_QUIT
 					ExitForced = true;
+					App.State = AppState_ExitForced;
+				}else if(Msg.message == WM_WINDOW_CLOSED){
+					App.State = AppState_ExitRequested;
+				}
 			}
 
 			UpdateAndRenderApplication(&App, &Input, &Renderer, ExitForced);
+
+			if(ExitForced)
+				break;
 		}
 
 		Renderer.Shutdown(&Renderer);
