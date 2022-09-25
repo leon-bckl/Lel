@@ -28,9 +28,6 @@ if not exist build mkdir build
 cd build
 
 set BUILD_DIR=%CD%
-set MODULE_DIR=%BUILD_DIR%\Modules
-
-if not exist %MODULE_DIR% mkdir %MODULE_DIR%
 
 if not %ERRORLEVEL% == 0 (
 	echo ERROR: Failed to create build directory
@@ -38,7 +35,6 @@ if not %ERRORLEVEL% == 0 (
 )
 
 del /S /Q %BUILD_DIR%\*.pdb > NUL 2> NUL
-del /S /Q %MODULE_DIR%\*.pdb > NUL 2> NUL
 
 rem Set common compiler flags
 
@@ -83,21 +79,21 @@ rem ==================================================================Modules===
 if "%NO_TEST_APP%" == "" (
 	echo Building app.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\app.dll"  "%CODE_DIR%\app_test.c" /link /DLL %LINKER_FLAGS% /PDB:%MODULE_DIR%\app_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:app.dll"  "%CODE_DIR%\app_test.c" /link /DLL %LINKER_FLAGS% /PDB:app_%RANDOM%.pdb
 )
 
 if "%NO_RENDERER%" == "" (
 	echo Building LelGfx.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_lelgfx.dll" "%CODE_DIR%\render_lelgfx_win32.c" /link /DLL %LINKER_FLAGS% /PDB:%MODULE_DIR%\render_lelgfx_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:render_lelgfx.dll" "%CODE_DIR%\render_lelgfx_win32.c" /link /DLL %LINKER_FLAGS% /PDB:render_lelgfx_%RANDOM%.pdb
 
 	echo Building render_d3d11.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_d3d11.dll" "%CODE_DIR%\render_d3d11.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:%MODULE_DIR%\render_d3d11_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:render_d3d11.dll" "%CODE_DIR%\render_d3d11.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_d3d11_%RANDOM%.pdb
 
 	echo Building render_opengl.dll
 
-	cl %CL_FLAGS% "/Fe:%MODULE_DIR%\render_opengl.dll" "%CODE_DIR%\render_opengl.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:%MODULE_DIR%\render_opengl_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:render_opengl.dll" "%CODE_DIR%\render_opengl.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_opengl_%RANDOM%.pdb
 )
 
 :cleanup

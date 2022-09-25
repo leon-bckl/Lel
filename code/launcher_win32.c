@@ -1194,13 +1194,7 @@ static b32 ReloadModule(struct module_info* Module){
 	struct platform_file_info FileInfo;
 
 	if(!Win32FindFile(PlatformDirectory_Base, STR("tmp.lock"), &FileInfo)){
-		char SrcPathBuffer[MAX_PATH_LENGTH] = "Modules/";
-		struct string SrcPath = StringFromCString(SrcPathBuffer);
-
-		CopyMemory(SrcPathBuffer + SrcPath.Length, Module->Name.Data, Module->Name.Length);
-		SrcPath.Length += Module->Name.Length;
-
-		if(Win32FindFile(PlatformDirectory_Base, SrcPath, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
+		if(Win32FindFile(PlatformDirectory_Base, Module->Name, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
 			// NOTE: We don't actually call FreeLibrary(Module->Handle) because there might still be active pointers to strings or functions
 
 			u8 TempFileNameBufferData[32];
