@@ -169,9 +169,9 @@
 	#define STATIC_ASSERT(expr, msg) static_assert(expr, #msg)
 #else
 	#define STATIC_ASSERT(expr, msg) \
-		struct{ \
-			int static_assertion_failed_##msg : !!(expr); /* Zero width bit field to trigger error */ \
-		} StaticAssert##msg
+		struct StaticAssert ## msg{ \
+			int static_assertion_failed_ ## msg : !!(expr); /* Zero width bit field to trigger error */ \
+		}
 #endif
 
 /* Sized integer types */
@@ -247,6 +247,20 @@ STATIC_ASSERT(sizeof(f64) == 8, F64Size);
 #define F64_MAX     1.7976931348623158e+308
 #define F64_EPSILON 2.2204460492503131e-016
 
+#ifndef NAN
+	#define NAN (0.0 / 0.0)
+#endif
+
+#define IS_NAN(x) ((x) != (x))
+
+#ifndef INF
+	#ifdef INFINITY
+		#define INF INFINITY
+	#else
+		#define INF (1.0 / 0.0)
+	#endif
+#endif
+
 /* Bool */
 
 typedef u8  b8;
@@ -261,7 +275,9 @@ typedef u32 b32;
 
 #if defined(__cplusplus) && __cplusplus >= 201103L /* C++11 */
 	#define ENUM(name, type) \
-		enum enum_ ## name : type
+		enum name : type; \
+		using enum_ ## name = name; \
+		enum name : type
 #else
 	#define ENUM(name, type) \
 		typedef type enum_ ## name; \
@@ -286,9 +302,9 @@ struct string{
 #define EXPAND_STRING(str) (int)(str).Length, (str).Data
 
 #ifdef __cplusplus
-	#define STR(str) string::Create(reinterpret_cast<const u8*>(str), sizeof(str) / sizeof((str)[0]) - 1)
+	#define STR(str) string::Create(reinterpret_cast<const u8*>(str), sizeof((str)[0]) - 1)
 #else
-	#define STR(str) (struct string){(const u8*)str, sizeof(str) / sizeof((str)[0]) - 1}
+	#define STR(str) (struct string){(const u8*)(str), sizeof((str)[0]) - 1}
 #endif
 
 struct string_buffer{
@@ -389,7 +405,7 @@ struct date_time{
 	#endif
 #endif
 
-#define BIT(x) (1 << x)
+#define BIT(x) (1 << (x))
 
 #define KILOBYTES(x) ((x) * 1024ULL)
 #define MEGABYTES(x) (KILOBYTES(x) * 1024ULL)
@@ -402,7 +418,8 @@ struct date_time{
 #define CONCAT(a, b) CONCAT_HELPER(a, b)
 
 #define UNUSED(x) (void)(x)
-#define ARRAY_COUNT(a) (sizeof(a) / sizeof(a[0]))
+
+#define ARRAY_COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))

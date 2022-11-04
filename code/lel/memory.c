@@ -99,13 +99,16 @@ static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Head
 static struct memory_block* AllocateBlock(usize Size, b32 Commit, struct memory_block* Block, struct platform_interface* Platform){
 	ASSERT(IS_POW2(Platform->PageSize));
 
+	if(!Block)
+		Size += sizeof(struct memory_block); // Need some extra space to store the block itself
+
 	usize BlockSize = ALIGN_POW2(Size, Platform->PageSize);
 	void* Mem = Platform->ReserveMemory(BlockSize);
 	usize CommittedSize = 0;
 	usize UsedSize = 0;
 
 	if(!Mem)
-		Platform->UserMessage(PlatformMessage_FatalError, STR("Failed to reserve memory"));
+		return NULL;
 
 	if(Commit)
 		CommittedSize = BlockSize;
@@ -149,18 +152,18 @@ void InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size){
 	Arena->Type = Arena_Static;
 }
 
-void InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, struct platform_interface* Platform){
+b32 InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, struct platform_interface* Platform){
 	Arena->Platform = Platform;
 	Arena->CurrentBlock = NULL;
 	Arena->Type = Arena_Dynamic;
-	AllocateBlock(InitialBlockSize, true, &Arena->Block, Platform);
+	return AllocateBlock(InitialBlockSize, true, &Arena->Block, Platform) != NULL;
 }
 
-void InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform){
+b32 InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform){
 	Arena->Platform = Platform;
 	Arena->CurrentBlock = NULL;
 	Arena->Type = Arena_DynamicCommit;
-	AllocateBlock(TotalSize, false, &Arena->Block, Platform);
+	return AllocateBlock(TotalSize, false, &Arena->Block, Platform) != NULL;
 }
 
 b32 ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment){

@@ -31,8 +31,8 @@ struct memory_arena{
 };
 
 API void          CALL InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size);
-API void          CALL InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, struct platform_interface* Platform);
-API void          CALL InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform);
+API b32           CALL InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, struct platform_interface* Platform);
+API b32           CALL InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform);
 API b32           CALL ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment);
 API void          CALL FreeArena(struct memory_arena* Arena);
 API void*         CALL PushBytes(struct memory_arena* Arena, usize Count);
@@ -47,7 +47,7 @@ struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* F
 #define PUSH_TYPE(arena, type)                (type*)PushBytesAligned((arena), sizeof(type), ALIGNOF(type))
 #define PUSH_TYPE_ZEROED(arena, type)         (type*)PushBytesZeroedAligned((arena), sizeof(type), ALIGNOF(type))
 #define PUSH_ARRAY(arena, type, count)        (type*)PushBytesAligned((arena), (count) * sizeof(type), ALIGNOF(type))
-#define PUSH_ARRAY_ZEROED(arena, type, count) (type*)PushBytesAlignedZeroed((arena), (count) * sizeof(type), ALIGNOF(type))
+#define PUSH_ARRAY_ZEROED(arena, type, count) (type*)PushBytesZeroedAligned((arena), (count) * sizeof(type), ALIGNOF(type))
 
 API void CALL PopBytes(struct memory_arena* Arena, usize Count);
 

@@ -619,6 +619,12 @@ f64 StringToF64(struct string Str, enum_string_to_number_error* Error){
 		return 0.0;
 	}
 
+	if(StringsAreEqualCaseInsensitive(StringLeft(Str, 3), STR("inf")))
+		return Signed ? -INF : INF;
+
+	if(StringsAreEqualCaseInsensitive(StringLeft(Str, 3), STR("nan")))
+		return NAN;
+
 	usize DigitCount = 0;
 	f64 Result;
 
@@ -742,6 +748,9 @@ struct string U64ToString(u64 Number, u32 Base, struct string_buffer* Buffer){
 }
 
 struct string F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffer){
+	if(IS_NAN(Number))
+		return STR("nan");
+
 	b32 Signed = false;
 
 	if(Number < 0){
@@ -751,7 +760,7 @@ struct string F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffe
 
 	// Not correct but it is just assumed that all floats are < U64_MAX which they are in pretty much any real use case
 	if(Number > U64_MAX)
-		return Signed ? STR("-INF") : STR("INF");
+		return Signed ? STR("-inf") : STR("inf");
 
 	u8 TempBufferData[32];
 	struct string_buffer TempBuffer = STR_BUFFER(TempBufferData);
@@ -763,7 +772,7 @@ struct string F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffe
 	Result = ConcatenateStrings(Result, U64ToString((u64)Number, 10, &TempBuffer), Buffer);
 
 	if(Precision > 0){
-		f64 FractionalPart = Number - (u64)Number;
+		f64 FractionalPart = Number - (f64)(u64)Number;
 
 		Precision = MIN(Precision, 20); // 20 is the max length of U64
 
