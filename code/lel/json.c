@@ -763,7 +763,7 @@ static usize PushJsonValueString(struct memory_arena* Arena, const union json_va
  * Json interface
  */
 
-union json_value* ParseJson(struct memory_arena* Arena, struct string Text, struct json_error* Error){
+union json_value* CALL ParseJson(struct memory_arena* Arena, struct string Text, struct json_error* Error){
 	struct temporary_memory TempMem;
 	struct json_parser Parser;
 
@@ -794,7 +794,7 @@ error:
 	return Result;
 }
 
-union json_value* FindJsonValue(union json_value* Parent, struct string Key){
+union json_value* CALL FindJsonValue(union json_value* Parent, struct string Key){
 	if(Parent->Type != Json_Object && Parent->Type != Json_Array)
 		return NULL;
 
@@ -891,7 +891,7 @@ union json_value* FindJsonValue(union json_value* Parent, struct string Key){
 	return Value;
 }
 
-struct string JsonToString(struct memory_arena* Arena, const union json_value* Json, struct string Indent){
+struct string CALL JsonToString(struct memory_arena* Arena, const union json_value* Json, struct string Indent){
 	struct string Result;
 	enum_arena_type ArenaType = Arena->Type;
 

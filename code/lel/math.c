@@ -6,36 +6,36 @@
  * Math interface
  */
 
-f32 Vec2Length(struct vec2 V){
+f32 CALL Vec2Length(struct vec2 V){
 	return sqrtf(V.X * V.X + V.Y * V.Y);
 }
 
-f32 Vec3Length(struct vec3 V){
+f32 CALL Vec3Length(struct vec3 V){
 	return sqrtf(V.X * V.X + V.Y * V.Y + V.Z * V.Z);
 }
 
-void IdentityMatrix(struct mat4* M){
+void CALL IdentityMatrix(struct mat4* M){
 	M->M[0][0] = 1.0f; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = 0.0f;
 	M->M[0][1] = 0.0f; M->M[1][1] = 1.0f; M->M[2][1] = 0.0f; M->M[3][1] = 0.0f;
 	M->M[0][2] = 0.0f; M->M[1][2] = 0.0f; M->M[2][2] = 1.0f; M->M[3][2] = 0.0f;
 	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
 }
 
-void TranslationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
+void CALL TranslationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
 	M->M[0][0] = 1.0f; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = X;
 	M->M[0][1] = 0.0f; M->M[1][1] = 1.0f; M->M[2][1] = 0.0f; M->M[3][1] = Y;
 	M->M[0][2] = 0.0f; M->M[1][2] = 0.0f; M->M[2][2] = 1.0f; M->M[3][2] = Z;
 	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
 }
 
-void ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
+void CALL ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
 	M->M[0][0] = X;    M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = 0.0f;
 	M->M[0][1] = 0.0f; M->M[1][1] = Y;    M->M[2][1] = 0.0f; M->M[3][1] = 0.0f;
 	M->M[0][2] = 0.0f; M->M[1][2] = 0.0f; M->M[2][2] = Z;    M->M[3][2] = 0.0f;
 	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
 }
 
-void RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
+void CALL RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
 	struct mat4 Tmp;
 	f32 XRad = ToRadians(X);
 	f32 SinX = sinf(XRad);
@@ -67,7 +67,7 @@ void RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
 	MultiplyMatrices(M, &Tmp, M);
 }
 
-void PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV){
+void CALL PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV){
 	f32 S = 1.0f / tanf(ToRadians(FOV / 2.0f));
 	f32 Range = Far - Near;
 
@@ -77,7 +77,7 @@ void PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 F
 	M->M[0][3] = 0.0f;            M->M[1][3] = 0.0f; M->M[2][3] = -1.0f;       M->M[3][3] = 0.0f;
 }
 
-void MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* Out){
+void CALL MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* Out){
 	struct mat4 Result;
 
 	for(int j = 0; j < 4; ++j){
@@ -92,7 +92,7 @@ void MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* O
 	*Out = Result;
 }
 
-void TransformVec4(const struct mat4* M, struct vec4* V){
+void CALL TransformVec4(const struct mat4* M, struct vec4* V){
 	struct vec4 T = *V;
 
 	V->X = T.X * M->M[0][0] + T.Y * M->M[1][0] + T.Z * M->M[2][0] + T.W * M->M[3][0];
