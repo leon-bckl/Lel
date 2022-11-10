@@ -27,7 +27,7 @@ static inline b32 DigitValueForBase(u8 C, u32 Base, u32* Value){
  * String interface
  */
 
-i32 CompareStrings(struct string S1, struct string S2){
+i32 CALL CompareStrings(struct string S1, struct string S2){
 	i32 Result = 0;
 
 	for(usize i = 0; i < MIN(S1.Length, S2.Length); ++i){
@@ -47,7 +47,7 @@ i32 CompareStrings(struct string S1, struct string S2){
 	return Result;
 }
 
-i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
+i32 CALL CompareStringsCaseInsensitive(struct string S1, struct string S2){
 	i32 Result = 0;
 	u32 S1Index = 0;
 	u32 S2Index = 0;
@@ -81,7 +81,7 @@ i32 CompareStringsCaseInsensitive(struct string S1, struct string S2){
 // Hash function from https://stackoverflow.com/a/7666577/5257359
 // Good enough for now...
 
-u32 HashString(struct string Str){
+u32 CALL HashString(struct string Str){
 	u32 Hash = 5381;
 
 	for(usize i = 0; i < Str.Length; ++i)
@@ -90,7 +90,7 @@ u32 HashString(struct string Str){
 	return Hash;
 }
 
-u32 HashStringCaseInsensitive(struct string Str){
+u32 CALL HashStringCaseInsensitive(struct string Str){
 	u32 Hash = 5381;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
@@ -99,7 +99,7 @@ u32 HashStringCaseInsensitive(struct string Str){
 	return Hash;
 }
 
-isize FindStringIndex(struct string Haystack, struct string Needle){
+isize CALL FindStringIndex(struct string Haystack, struct string Needle){
 	if(Needle.Length > Haystack.Length)
 		return INVALID_INDEX;
 
@@ -121,7 +121,7 @@ isize FindStringIndex(struct string Haystack, struct string Needle){
 	return INVALID_INDEX;
 }
 
-isize FindStringIndexCaseInsensitive(struct string Haystack, struct string Needle){
+isize CALL FindStringIndexCaseInsensitive(struct string Haystack, struct string Needle){
 	if(Needle.Length > Haystack.Length)
 		return INVALID_INDEX;
 
@@ -143,7 +143,7 @@ isize FindStringIndexCaseInsensitive(struct string Haystack, struct string Needl
 	return INVALID_INDEX;
 }
 
-struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
+struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer){
 	u8* Data = Buffer->Data + Buffer->Used;
 	usize Length = 0;
 
@@ -164,7 +164,7 @@ struct string StringToUpper(struct string Str, struct string_buffer* Buffer){
 	return MakeString(Data, Length);
 }
 
-struct string StringToLower(struct string Str, struct string_buffer* Buffer){
+struct string CALL StringToLower(struct string Str, struct string_buffer* Buffer){
 	u8* Data = Buffer->Data + Buffer->Used;
 	usize Length = 0;
 
@@ -185,7 +185,7 @@ struct string StringToLower(struct string Str, struct string_buffer* Buffer){
 	return MakeString(Data, Length);
 }
 
-struct string ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer){
+struct string CALL ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer){
 	usize CopySize;
 	usize ResultSize;
 
@@ -208,7 +208,7 @@ struct string ConcatenateStrings(struct string S1, struct string S2, struct stri
 	return MakeString(Buffer->Data + Buffer->Used - ResultSize, ResultSize);
 }
 
-struct string ReplaceString(struct string Str, struct string Pattern, struct string Replacement, struct string_buffer* Buffer){
+struct string CALL ReplaceString(struct string Str, struct string Pattern, struct string Replacement, struct string_buffer* Buffer){
 	if(Pattern.Length == 0)
 		return StringBufferPushString(Buffer, Str);
 
@@ -225,7 +225,7 @@ struct string ReplaceString(struct string Str, struct string Pattern, struct str
 	return Result;
 }
 
-struct string ReplaceStringCaseInsensitive(struct string Str, struct string Pattern, struct string Replacement, struct string_buffer* Buffer){
+struct string CALL ReplaceStringCaseInsensitive(struct string Str, struct string Pattern, struct string Replacement, struct string_buffer* Buffer){
 	if(Pattern.Length == 0)
 		return StringBufferPushString(Buffer, Str);
 
@@ -242,7 +242,7 @@ struct string ReplaceStringCaseInsensitive(struct string Str, struct string Patt
 	return Result;
 }
 
-struct string EscapeString(struct string Str, struct string_buffer* Buffer){
+struct string CALL EscapeString(struct string Str, struct string_buffer* Buffer){
 	usize BufferSize = Buffer->Size - Buffer->Used;
 
 	BufferSize = MIN(BufferSize, Str.Length);
@@ -317,7 +317,7 @@ struct string EscapeString(struct string Str, struct string_buffer* Buffer){
 	return MakeString(Dest, DestIndex);
 }
 
-struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
+struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffer){
 	usize BufferSize = Buffer->Size - Buffer->Used;
 
 	BufferSize = MIN(BufferSize, Str.Length);
@@ -452,7 +452,7 @@ struct string UnescapeString(struct string Str, struct string_buffer* Buffer){
 	return MakeString(Dest, DestIndex);
 }
 
-struct string FormatString(struct string_buffer* Buffer, struct string Fmt, struct string* Args, u32 ArgCount){
+struct string CALL FormatString(struct string_buffer* Buffer, struct string Fmt, struct string* Args, u32 ArgCount){
 	struct string Result = MakeString(Buffer->Data + Buffer->Used, 0);
 
 	for(isize Index = FindStringIndex(Fmt, STR("%")); Index >= 0; Index = FindStringIndex(Fmt, STR("%"))){
@@ -581,15 +581,15 @@ static u64 StringToU64Impl(struct string Str, u32 Base, enum_string_to_number_er
 	return Result;
 }
 
-i64 StringToI64(struct string Str, u32 Base, enum_string_to_number_error* Error){
+i64 CALL StringToI64(struct string Str, u32 Base, enum_string_to_number_error* Error){
 	return (i64)StringToU64Impl(Str, Base, Error, true);
 }
 
-u64 StringToU64(struct string Str, u32 Base, enum_string_to_number_error* Error){
+u64 CALL StringToU64(struct string Str, u32 Base, enum_string_to_number_error* Error){
 	return StringToU64Impl(Str, Base, Error, false);
 }
 
-f64 StringToF64(struct string Str, enum_string_to_number_error* Error){
+f64 CALL StringToF64(struct string Str, enum_string_to_number_error* Error){
 	Str = TrimStringLeft(Str);
 
 	if(Str.Length == 0){
@@ -704,8 +704,7 @@ f64 StringToF64(struct string Str, enum_string_to_number_error* Error){
 }
 
 static struct string U64ToStringImpl(u64 Number, u32 Base, struct string_buffer* Buffer, b32 Signed){
-	if(Number == 0)
-		return STR("0");
+	ASSERT(Base >= 2 && Base <= 36);
 
 	if(Base < 2 || Base > 36)
 		return STR("");
@@ -713,13 +712,12 @@ static struct string U64ToStringImpl(u64 Number, u32 Base, struct string_buffer*
 	u8 TempBuffer[65]; // Worst-case scenario: base 2 + sign = 65 chars
 	u32 Size = 0;
 
-	while(Number > 0){
+	do{
 		u64 Remainder = Number % Base;
-
 		Number /= Base;
 		TempBuffer[ARRAY_COUNT(TempBuffer) - 1 - Size] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Remainder];
 		++Size;
-	}
+	}while(Number > 0);
 
 	if(Signed){
 		TempBuffer[ARRAY_COUNT(TempBuffer) - 1 - Size] = '-';
@@ -737,19 +735,19 @@ static struct string U64ToStringImpl(u64 Number, u32 Base, struct string_buffer*
 	return Result;
 }
 
-struct string I64ToString(i64 Number, u32 Base, struct string_buffer* Buffer){
+struct string CALL I64ToString(i64 Number, u32 Base, struct string_buffer* Buffer){
 	b32 Signed = Number < 0;
 
 	return U64ToStringImpl(Signed ? (u64)-Number : (u64)Number, Base, Buffer, Signed);
 }
 
-struct string U64ToString(u64 Number, u32 Base, struct string_buffer* Buffer){
+struct string CALL U64ToString(u64 Number, u32 Base, struct string_buffer* Buffer){
 	return U64ToStringImpl(Number, Base, Buffer, false);
 }
 
-struct string F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffer){
+struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffer){
 	if(IS_NAN(Number))
-		return STR("nan");
+		return StringBufferPushString(Buffer, STR("nan"));
 
 	b32 Signed = false;
 
@@ -760,7 +758,7 @@ struct string F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffe
 
 	// Not correct but it is just assumed that all floats are < U64_MAX which they are in pretty much any real use case
 	if(Number > U64_MAX)
-		return Signed ? STR("-inf") : STR("inf");
+		return StringBufferPushString(Buffer, Signed ? STR("-inf") : STR("inf"));
 
 	u8 TempBufferData[32];
 	struct string_buffer TempBuffer = STR_BUFFER(TempBufferData);
@@ -788,7 +786,7 @@ struct string F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffe
 	return Result;
 }
 
-u8* StringBufferPush(struct string_buffer* Buffer, usize Size){
+u8* CALL StringBufferPush(struct string_buffer* Buffer, usize Size){
 	u8* Result = NULL;
 
 	if(Buffer->Size - Buffer->Used >= Size){
@@ -799,7 +797,7 @@ u8* StringBufferPush(struct string_buffer* Buffer, usize Size){
 	return Result;
 }
 
-struct string StringBufferPushString(struct string_buffer* Buffer, struct string Str){
+struct string CALL StringBufferPushString(struct string_buffer* Buffer, struct string Str){
 	usize PushSize = Buffer->Size - Buffer->Used;
 
 	PushSize = MIN(Str.Length, PushSize);
