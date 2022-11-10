@@ -304,9 +304,9 @@ struct string{
 #define EXPAND_STRING(str) (int)(str).Length, (str).Data
 
 #ifdef __cplusplus
-	#define STR(str) string::Create(reinterpret_cast<const u8*>(str), sizeof((str)[0]) - 1)
+	#define STR(str) string::Create(reinterpret_cast<const u8*>(str), sizeof(str) - 1)
 #else
-	#define STR(str) (struct string){(const u8*)(str), sizeof((str)[0]) - 1}
+	#define STR(str) (struct string){(const u8*)(str), sizeof(str) - 1}
 #endif
 
 struct string_buffer{
