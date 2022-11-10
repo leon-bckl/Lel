@@ -253,6 +253,8 @@ STATIC_ASSERT(sizeof(f64) == 8, F64Size);
 
 #define IS_NAN(x) ((x) != (x))
 
+STATIC_ASSERT(IS_NAN(NAN), NaNisNaN);
+
 #ifndef INF
 	#ifdef INFINITY
 		#define INF INFINITY
