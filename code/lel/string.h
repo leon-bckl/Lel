@@ -76,6 +76,21 @@ INLINE struct string Substring(struct string Str, usize First, usize Count){
 	return Str;
 }
 
+INLINE struct string StringLeft(struct string Str, usize Count){
+	Str.Length = MIN(Str.Length, Count);
+
+	return Str;
+}
+
+INLINE struct string StringRight(struct string Str, usize Count){
+	usize Length = MIN(Str.Length, Count);
+
+	Str.Data += Str.Length - Count;
+	Str.Length = Length;
+
+	return Str;
+}
+
 INLINE struct string TrimStringLeft(struct string Str){
 	while(Str.Length > 0 && IsWhitespace(*Str.Data)){
 		++Str.Data;
@@ -146,21 +161,6 @@ INLINE struct string FormatString4(struct string_buffer* Buffer, struct string F
 	Args[3] = Arg4;
 
 	return FormatString(Buffer, Fmt, Args, 4);
-}
-
-INLINE struct string StringLeft(struct string Str, usize Count){
-	Str.Length = MIN(Str.Length, Count);
-
-	return Str;
-}
-
-INLINE struct string StringRight(struct string Str, usize Count){
-	usize Length = MIN(Str.Length, Count);
-
-	Str.Data += Str.Length - Count;
-	Str.Length = Length;
-
-	return Str;
 }
 
 INLINE b32 StringsAreEqual(struct string S1, struct string S2){
@@ -378,8 +378,8 @@ INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
 	return Result;
 }
 
-API u8*           CALL StringBufferPush(struct string_buffer* Buffer, usize Size);
-API struct string CALL StringBufferPushString(struct string_buffer* Buffer, struct string Str);
+API u8*           CALL StringBufferPushChars(struct string_buffer* Buffer, usize Size);
+API struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string Str);
 
 END_API
 

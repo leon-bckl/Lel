@@ -65,6 +65,8 @@ static b32 AssemblePath(enum_platform_directory Directory, struct string Prefix,
 		break;
 	case PlatformDirectory_Curr:
 		BasePath = CurrDirectory;
+	default:
+		ASSERT(!"Invalid directory");
 	}
 
 	if(BufferSize <= BasePath.Length + Prefix.Length + FileName.Length + 2){
@@ -245,7 +247,7 @@ static PLATFORM_REAL_PATH(MacOSRealPath){
 			usize Len = CStringLength(RealPath);
 
 			if(Len <= Buffer->Size - Buffer->Used)
-				Result = StringBufferPushString(Buffer, StringFromCString(RealPath));
+				Result = StringBufferPush(Buffer, StringFromCString(RealPath));
 
 			free(RealPath);
 		}
@@ -309,7 +311,7 @@ static PLATFORM_FILE_POS(MacOSFilePos){
 }
 
 static PLATFORM_SET_FILE_POS(MacOSSetFilePos){
-	return lseek((int)(iptr)File, Pos, SEEK_SET) >= 0;
+	return lseek((int)(iptr)File, (off_t)Pos, SEEK_SET) >= 0;
 }
 
 static PLATFORM_COPY_FILE(MacOSCopyFile){
@@ -816,12 +818,12 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 			NSPoint Location = [NSEvent mouseLocation];
 
 			if(PrevX >= 0.0f){ // Prevent initial high relative movement
-				Input->RelMouseX = Location.x - PrevX;
-				Input->RelMouseY = Location.y - PrevY;
+				Input->RelMouseX = (f32)Location.x - PrevX;
+				Input->RelMouseY = (f32)Location.y - PrevY;
 			}
 
-			PrevX = Location.x;
-			PrevY = Location.y;
+			PrevX = (f32)Location.x;
+			PrevY = (f32)Location.y;
 
 			NSWindow* Window = [Event window];
 
