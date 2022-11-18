@@ -54,7 +54,7 @@ INLINE u32 NearestPowerOfTwo(u32 V){
 }
 
 INLINE f32 FMod(f32 X, f32 Y){
-	return X - (i64)(X / Y) * Y;
+	return X - (f32)(i64)(X / Y) * Y;
 }
 
 INLINE f32 ToRadians(f32 Degrees){

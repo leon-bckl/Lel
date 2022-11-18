@@ -534,3 +534,19 @@ void* CALL AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size){
 
 	return Result;
 }
+
+struct string CALL HeapAllocateString(struct memory_heap* Heap, struct string Str){
+	struct string Result = {0};
+
+	if(Str.Length > 0){
+		u8* Data = (u8*)AllocateHeapMemory(Heap, Str.Length);
+
+		if(Data){
+			CopyMemory(Data, Str.Data, Str.Length);
+			Result.Data = Data;
+			Result.Length = Str.Length;
+		}
+	}
+
+	return Result;
+}

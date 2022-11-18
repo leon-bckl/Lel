@@ -67,7 +67,7 @@ API void CALL KeepTemporaryMemory(struct temporary_memory* TempMem);
 
 enum{
 	Heap_NoShrink      = BIT(0), /* Realloc will not shrink allocations */
-	Heap_DynamicExpand = BIT(1), /* A new block is allocated if the current one is exhausted */
+	Heap_DynamicExpand = BIT(1)  /* A new block is allocated if the current one is exhausted */
 };
 
 struct memory_heap{
@@ -85,6 +85,7 @@ API void* CALL AllocateZeroedHeapMemory(struct memory_heap* Heap, usize Size);
 API void* CALL ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize);
 API void  CALL FreeHeapMemory(struct memory_heap*, void* Ptr);
 API void* CALL AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size);
+API struct string CALL HeapAllocateString(struct memory_heap* Heap, struct string Str);
 
 /* Helper functions */
 
@@ -141,22 +142,6 @@ INLINE void FillMemory(void* Dest, usize Size, u8 Fill){
 	}
 }
 #endif
-
-INLINE struct string HeapAllocateString(struct memory_heap* Heap, struct string Str){
-	struct string Result = {0};
-
-	if(Str.Length > 0){
-		u8* Data = (u8*)AllocateHeapMemory(Heap, Str.Length);
-
-		if(Data){
-			CopyMemory(Data, Str.Data, Str.Length);
-			Result.Data = Data;
-			Result.Length = Str.Length;
-		}
-	}
-
-	return Result;
-}
 
 END_API
 

@@ -2,6 +2,7 @@
 #include "crt.c"
 #endif
 
+#include "indexhash.c"
 #include "json.c"
 #include "math.c"
 #include "memory.c"

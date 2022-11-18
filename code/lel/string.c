@@ -27,6 +27,85 @@ static inline b32 DigitValueForBase(u8 C, u32 Base, u32* Value){
  * String interface
  */
 
+b32  CALL IsDigitForBase(u8 C, u32 Base){
+	if(C >= '0' && C <= '9')
+		return (u32)(C - '0') < Base;
+
+	u32 Upper = ToUpper(C);
+
+	if(Upper < 128 && IsAlpha((u8)Upper))
+		return Upper - 'A' + 10 < Base;
+
+	return false;
+}
+
+usize CALL CStringLength(const char* Str){
+	const char* P = Str;
+
+	while(*P)
+		++P;
+
+	return (usize)(P - Str);
+}
+
+struct string CALL StringFromCString(const char* CStr){
+	struct string Result;
+
+	Result.Data = (const u8*)CStr;
+	Result.Length = CStringLength(CStr);
+
+	return Result;
+}
+
+struct string CALL Substring(struct string Str, usize First, usize Count){
+	if(First >= Str.Length)
+		return STR("");
+
+	Str.Data += First;
+	Str.Length = Str.Length - First;
+	Str.Length = MIN(Str.Length, Count);
+
+	return Str;
+}
+
+struct string CALL StringLeft(struct string Str, usize Count){
+	Str.Length = MIN(Str.Length, Count);
+
+	return Str;
+}
+
+struct string CALL StringRight(struct string Str, usize Count){
+	usize Length = MIN(Str.Length, Count);
+
+	Str.Data += Str.Length - Count;
+	Str.Length = Length;
+
+	return Str;
+}
+
+struct string CALL TrimStringLeft(struct string Str){
+	while(Str.Length > 0 && IsWhitespace(*Str.Data)){
+		++Str.Data;
+		--Str.Length;
+	}
+
+	return Str;
+}
+
+struct string CALL TrimStringRight(struct string Str){
+	while(Str.Length > 0 && IsWhitespace(Str.Data[Str.Length - 1]))
+		--Str.Length;
+
+	return Str;
+}
+
+struct string CALL TrimString(struct string Str){
+	Str = TrimStringLeft(Str);
+	Str = TrimStringRight(Str);
+
+	return Str;
+}
+
 i32 CALL CompareStrings(struct string S1, struct string S2){
 	i32 Result = 0;
 
@@ -78,25 +157,36 @@ i32 CALL CompareStringsCaseInsensitive(struct string S1, struct string S2){
 	return Result;
 }
 
-// Hash function from https://stackoverflow.com/a/7666577/5257359
-// Good enough for now...
-
-u32 CALL HashString(struct string Str){
-	u32 Hash = 5381;
-
-	for(usize i = 0; i < Str.Length; ++i)
-		Hash = ((Hash << 5) + Hash) + Str.Data[i];
-
-	return Hash;
+b32 CALL StringsAreEqual(struct string S1, struct string S2){
+	return S1.Length == S2.Length && CompareStrings(S1, S2) == 0;
 }
 
-u32 CALL HashStringCaseInsensitive(struct string Str){
-	u32 Hash = 5381;
+b32 CALL StringsAreEqualCaseInsensitive(struct string S1, struct string S2){
+	return S1.Length == S2.Length && CompareStringsCaseInsensitive(S1, S2) == 0;
+}
 
-	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
-		Hash = ((Hash << 5) + Hash) + ToLower(Utf8ToCodePoint(Str.Data + i));
+b32 CALL StringStartsWith(struct string Str, struct string Start){
+	return Start.Length <= Str.Length && CompareStrings(StringLeft(Str, Start.Length), Start) == 0;
+}
 
-	return Hash;
+b32 CALL StringStartsWithCaseInsensitive(struct string Str, struct string Start){
+	return Start.Length <= Str.Length && CompareStringsCaseInsensitive(StringLeft(Str, Start.Length), Start) == 0;
+}
+
+b32 CALL StringEndsWith(struct string Str, struct string End){
+	return End.Length <= Str.Length && CompareStrings(StringRight(Str, End.Length), End) == 0;
+}
+
+b32 CALL StringEndsWithCaseInsensitive(struct string Str, struct string End){
+	return End.Length <= Str.Length && CompareStringsCaseInsensitive(StringRight(Str, End.Length), End) == 0;
+}
+
+b32 CALL StringContains(struct string S1, struct string S2){
+	return FindStringIndex(S1, S2) >= 0;
+}
+
+b32 CALL StringContainsCaseInsensitive(struct string S1, struct string S2){
+	return FindStringIndexCaseInsensitive(S1, S2) >= 0;
 }
 
 isize CALL FindStringIndex(struct string Haystack, struct string Needle){
@@ -486,6 +576,124 @@ struct string CALL FormatString(struct string_buffer* Buffer, struct string Fmt,
 	return Result;
 }
 
+struct string CALL FormatString1(struct string_buffer* Buffer, struct string Fmt, struct string Arg){
+	return FormatString(Buffer, Fmt, &Arg, 1);
+}
+
+struct string CALL FormatString2(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2){
+	struct string Args[2];
+
+	Args[0] = Arg1;
+	Args[1] = Arg2;
+
+	return FormatString(Buffer, Fmt, Args, 2);
+}
+
+struct string CALL FormatString3(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2, struct string Arg3){
+	struct string Args[3];
+
+	Args[0] = Arg1;
+	Args[1] = Arg2;
+	Args[2] = Arg3;
+
+	return FormatString(Buffer, Fmt, Args, 3);
+}
+
+struct string CALL FormatString4(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2, struct string Arg3, struct string Arg4){
+	struct string Args[4];
+
+	Args[0] = Arg1;
+	Args[1] = Arg2;
+	Args[2] = Arg3;
+	Args[3] = Arg4;
+
+	return FormatString(Buffer, Fmt, Args, 4);
+}
+
+// Hash function from https://stackoverflow.com/a/7666577/5257359
+// Good enough for now...
+
+u32 CALL HashString(struct string Str){
+	u32 Hash = 5381;
+
+	for(usize i = 0; i < Str.Length; ++i)
+		Hash = ((Hash << 5) + Hash) + Str.Data[i];
+
+	return Hash;
+}
+
+u32 CALL HashStringCaseInsensitive(struct string Str){
+	u32 Hash = 5381;
+
+	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
+		Hash = ((Hash << 5) + Hash) + ToLower(Utf8ToCodePoint(Str.Data + i));
+
+	return Hash;
+}
+
+struct string CALL FileExtensionFromPath(struct string Path){
+	for(usize i = Path.Length; i > 0; --i){
+		if(Path.Data[i - 1] == '.')
+			return MakeString(Path.Data + i, Path.Length - i);
+
+		if(IsPathSeparator(Path.Data[i - 1]))
+			break;
+	}
+
+	return STR("");
+}
+
+struct string CALL FileNameFromPath(struct string Path){
+	for(usize i = Path.Length; i > 0; --i){
+		if(IsPathSeparator(Path.Data[i - 1])){
+			Path.Data += i;
+			Path.Length -= i;
+			break;
+		}
+	}
+
+	return Path;
+}
+
+struct string CALL FileNameWithoutExtension(struct string Path){
+	for(usize i = Path.Length; i > 0; --i){
+		if(Path.Data[i - 1] == '.'){
+			Path.Length = i - 1;
+			break;
+		}
+
+		if(IsPathSeparator(Path.Data[i - 1]))
+			break;
+	}
+
+	return Path;
+}
+
+struct string CALL PathWithoutFileName(struct string Path){
+	for(usize i = Path.Length; i > 0; --i){
+		if(IsPathSeparator(Path.Data[i - 1])){
+			Path.Length = i;
+
+			return Path;
+		}
+	}
+
+	return STR("");
+}
+
+struct string CALL ConcatenatePaths(struct string P1, struct string P2, struct string_buffer* Buffer){
+	struct string Result;
+
+	if(P1.Length > 0 && !IsPathSeparator(P1.Data[P1.Length - 1]) && (P2.Length == 0 || !IsPathSeparator(P2.Data[0]))){
+		Result = ConcatenateStrings(P1, STR("/"), Buffer);
+		Result = ConcatenateStrings(Result, P2, Buffer);
+	}else{
+		Result = ConcatenateStrings(P1, P2, Buffer);
+	}
+
+	return Result;
+}
+
 static u64 StringToU64Impl(struct string Str, u32 Base, enum_string_to_number_error* Error, b32 IsSigned){
 	Str = TrimStringLeft(Str);
 
@@ -798,6 +1006,63 @@ struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buffer* 
 	}
 
 	return Result;
+}
+
+struct utf8_char CALL CodePointToUtf8(u32 CodePoint){
+	struct utf8_char Result;
+
+	if(CodePoint < 0x80){
+		Result.C[0] = (u8)CodePoint;
+	}else if(CodePoint < 0x800){
+		Result.C[0] = (u8)(0xC0 | ((CodePoint >> 6) & 0x1F));
+		Result.C[1] = (u8)(0x80 | (CodePoint & 0x3F));
+	}else if(CodePoint < 0x10000){
+		Result.C[0] = (u8)(0xE0 | ((CodePoint >> 12) & 0xF));
+		Result.C[1] = (u8)(0x80 | ((CodePoint >> 6) & 0x3F));
+		Result.C[2] = (u8)(0x80 | (CodePoint & 0x3F));
+	}else if(CodePoint < 0x200000){
+		Result.C[0] = (u8)(0xF0 | ((CodePoint >> 18) & 0x7));
+		Result.C[1] = (u8)(0x80 | ((CodePoint >> 12) & 0x3F));
+		Result.C[2] = (u8)(0x80 | ((CodePoint >> 6) & 0x3F));
+		Result.C[3] = (u8)(0x80 | (CodePoint & 0x3F));
+	}else{
+		Result.C[0] = '?';
+	}
+
+	return Result;
+}
+
+u32 CALL Utf8ToCodePoint(const u8* Char){
+	u32 Size = Utf8CharSize(*Char);
+	u32 Result;
+
+	switch(Size){
+	case 1:
+		Result = *Char;
+		break;
+	case 2:
+		Result = (Char[0] & 0x1F) << 6 | (Char[1] & 0x3F);
+		break;
+	case 3:
+		Result = (Char[0] & 0xF) << 12 | (Char[1] & 0x3F) << 6 | (Char[2] & 0x3F);
+		break;
+	case 4:
+		Result = (Char[0] & 0x7) << 18 | (Char[1] & 0x3F) << 12 | (Char[2] & 0x3F) << 6 | (Char[3] & 0x3F);
+		break;
+	default:
+		Result = '?';
+	}
+
+	return Result;
+}
+
+u32 CALL Utf8StringLength(struct string Str){
+	u32 Len = 0;
+
+	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
+		++Len;
+
+	return Len;
 }
 
 u8* CALL StringBufferPushChars(struct string_buffer* Buffer, usize Size){
