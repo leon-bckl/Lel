@@ -247,21 +247,29 @@ STATIC_ASSERT(sizeof(f64) == 8, F64Size);
 #define F64_MAX     1.7976931348623158e+308
 #define F64_EPSILON 2.2204460492503131e-016
 
+#ifndef INF
+	#ifdef INFINITY
+		#define INF INFINITY
+	#else
+		#if COMPILER_MSVC
+			#define INF ((float)(1e+300 * 1e+300))
+		#else
+			#define INF (1.0 / 0.0)
+		#endif
+	#endif
+#endif
+
 #ifndef NAN
-	#define NAN (0.0 / 0.0)
+	#if COMPILER_MSVC
+		#define NAN (-(float)(INF * 0.0f))
+	#else
+		#define NAN (0.0 / 0.0)
+	#endif
 #endif
 
 #define IS_NAN(x) ((x) != (x))
 
 STATIC_ASSERT(IS_NAN(NAN), NaNisNaN);
-
-#ifndef INF
-	#ifdef INFINITY
-		#define INF INFINITY
-	#else
-		#define INF (1.0 / 0.0)
-	#endif
-#endif
 
 /* Bool */
 
