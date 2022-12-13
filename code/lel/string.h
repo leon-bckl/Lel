@@ -72,6 +72,7 @@ API struct string CALL FormatString3(struct string_buffer* Buffer, struct string
 API struct string CALL FormatString4(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2, struct string Arg3, struct string Arg4);
 API u32           CALL HashString(struct string Str);
 API u32           CALL HashStringCaseInsensitive(struct string Str);
+
 /*
  * File path operations
  */

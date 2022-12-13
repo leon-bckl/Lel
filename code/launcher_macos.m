@@ -15,7 +15,7 @@
 #import <copyfile.h>
 #import <sys/mman.h>
 #import <sys/stat.h>
-#import <Cocoa/Cocoa.h>
+#import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
 
 // Globals
@@ -33,7 +33,7 @@ struct string                    TempDirectory;
 static char                      CurrDirectoryBuffer[MAX_PATH_LENGTH];
 struct string                    CurrDirectory;
 
-static volatile sig_atomic_t     Interrupted;
+static volatile sig_atomic_t     Interrupted = false;
 static b32                       ErrorMessageBox = true;
 
 // Helpers
@@ -503,12 +503,9 @@ static PLATFORM_SWITCH_RENDERER(MacOSSwitchRenderer){
 
 - (void)drawRect:(NSRect)dirtyRect {
 	UNUSED(dirtyRect);
-	u32 Width;
-	u32 Height;
+	CGSize Size = self.bounds.size;
 
-	Renderer->Resolution(Renderer, &Width, &Height);
-
-	if(Width > 0 && Height > 0)
+	if(Size.width > 0 && Size.height > 0)
 		Renderer->Present(Renderer);
 }
 @end
@@ -1068,7 +1065,7 @@ static void ReloadRenderModule(struct module_info* Module, struct render_interfa
 	}
 #else
 	UNUSED(Module);
-	InitializeRenderInterface(Interface);
+	InitializeRenderInterface(Renderer);
 #endif
 }
 
@@ -1093,7 +1090,7 @@ int main(int argc, char** argv){
 		return 1;
 	}
 
-	struct app_platform_info PlatformInfo = {&MacOSPlatform, (u32)argc, argv, 1, {STR("lelgfx")}};
+	struct app_platform_info PlatformInfo = {&MacOSPlatform, (u32)argc, argv, 1, {STR("metal")}};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
 	struct application_interface App = {0};
 	struct module_info AppModule = {.Name = STR("app.dylib")};
@@ -1113,7 +1110,7 @@ int main(int argc, char** argv){
 
 		struct input_state Input = {0};
 		struct render_interface Renderer = {0};
-		struct module_info RenderModule = {.Name = STR("render_lelgfx.dylib")};
+		struct module_info RenderModule = {.Name = STR("render_metal.dylib")};
 		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Renderer);
 
 		ReloadRenderModule(&RenderModule, &Renderer);

@@ -1,0 +1,109 @@
+BUILD_DIR ?= ./build
+MODULE_DIR ?= $(BUILD_DIR)/Modules
+
+# Build type (debug or release)
+BUILD_TYPE ?= debug
+
+ifneq ($(BUILD_TYPE),debug)
+  BUILD_TYPE := release
+endif
+
+$(info build type: $(BUILD_TYPE))
+
+# Common compiler flags for all configurations
+CFLAGS := -g -Wall -Wextra -pedantic -fvisibility=hidden
+
+ARCH := $(shell uname -m)
+HOST := $(shell uname -s)
+
+# Platform detection
+ifeq ($(HOST),Darwin)
+  CC := clang
+  CFLAGS += -fobjc-arc
+  TARGET ?= macos
+  MODULE_EXT = .dylib
+
+  ifeq ($(TARGET),ios)
+    $(error iOS is not supported yet)
+  else ifneq ($(TARGET),macos)
+		$(error unsupported target platform: "$(TARGET)")
+  endif
+else ifeq ($(HOST),Linux)
+  CC := gcc
+  CFLAGS += -fPIC
+  TARGET ?= linux
+  MODULE_EXT = .so
+
+  ifneq ($(TARGET),linux)
+		$(error Unsupported target platform: "$(TARGET)")
+  endif
+else
+  $(error Unsupported host platform: "$(SYSTEM)")
+endif
+
+$(info using $(CC))
+
+ifeq ($(BUILD_TYPE),release)
+  CFLAGS += -O3 -DNDEBUG
+else
+  CFLAGS += -O0 -DDEBUG=1 -fno-omit-frame-pointer -fsanitize=undefined -fsanitize=address
+endif
+
+MODULE_CFLAGS := $(CFLAGS)
+
+# Source files
+CODE_DIR := ./code
+SRCS := $(shell find $(CODE_DIR) -name '*.h' -or -name '*.c' -or -name '*.m')
+LAUNCHER_NAME ?= Lel
+
+# Targets
+LAUNCHER := $(BUILD_DIR)/$(LAUNCHER_NAME)
+TESTAPP := $(MODULE_DIR)/app$(MODULE_EXT)
+METAL_RENDERER := $(MODULE_DIR)/render_metal$(MODULE_EXT)
+ALL_DEPS := $(LAUNCHER) $(TESTAPP)
+MODULES := $(TESTAPP) $(METAL_RENDERER)
+
+ifeq ($(TARGET),macos)
+  LAUNCHER_SRC = $(CODE_DIR)/launcher_macos.m
+  LAUNCHER_CFLAGS += -framework Cocoa -framework Carbon -ldl
+  APP_BUNDLE := $(BUILD_DIR)/$(LAUNCHER_NAME).app
+  ALL_DEPS += $(APP_BUNDLE)
+  MODULE_CFLAGS += -bundle
+  ALL_DEPS += $(METAL_RENDERER)
+else ifeq ($(TARGET),linux)
+  LAUNCHER_SRC = $(CODE_DIR)/launcher_linux.m
+  MODULE_CFLAGS += --shared
+endif
+
+ALL_DEPS += $(MODULES)
+
+# Rules
+
+.PHONY: all
+all: $(ALL_DEPS)
+
+$(LAUNCHER): $(SRCS)
+	mkdir -p $(BUILD_DIR)
+	$(CC) $(LAUNCHER_SRC) $(CFLAGS) $(LAUNCHER_CFLAGS) -o $@
+	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
+
+$(APP_BUNDLE): $(LAUNCHER) ./misc/launcher_res/Info.plist $(MODULES)
+	cp ./misc/launcher_res/Info.plist $(BUILD_DIR)
+	./misc/patch_plist.sh -a $(LAUNCHER_NAME) -d "Lel Launcher" -e $(LAUNCHER_NAME) -i Lel -v "0.1.0" "$(BUILD_DIR)/Info.plist"
+	install_name_tool -add_rpath @executable_path/../../Frameworks $(LAUNCHER)
+	./misc/create_bundle.sh -b APP -i $(BUILD_DIR)/Info.plist -e $(LAUNCHER) -e $(LAUNCHER).dSYM "$(BUILD_DIR)/$(LAUNCHER_NAME)" -p $(MODULE_DIR)
+	rm $(BUILD_DIR)/Info.plist
+
+$(TESTAPP):
+	mkdir -p $(MODULE_DIR)
+	$(CC) $(CODE_DIR)/app_test.c $(MODULE_CFLAGS) -o $@
+	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
+
+$(METAL_RENDERER):
+	mkdir -p $(MODULE_DIR)
+	$(CC) $(CODE_DIR)/render_metal.m $(MODULE_CFLAGS) -o $@ -framework Metal -framework QuartzCore
+	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
+
+.PHONY: clean
+clean:
+	rm -rf $(BUILD_DIR)
