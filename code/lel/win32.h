@@ -1,12 +1,12 @@
 #ifndef LEL_WIN32_INCLUDED
 #define LEL_WIN32_INCLUDED
 
-#ifdef _MSC_VER
-	#pragma warning(push)
-	#pragma warning(disable : 4201) /* nonstandard extension used: nameless struct/union */
-#elif defined(__GNUC__) || defined(__clang__)
+#if defined(__GNUC__) || defined(__clang__)
 	#pragma GCC diagnostic push
 	#pragma GCC diagnostic ignored "-Wpedantic"
+#elif defined(_MSC_VER)
+	#pragma warning(push)
+	#pragma warning(disable : 4201) /* nonstandard extension used: nameless struct/union */
 #endif
 
 #ifdef __cplusplus
@@ -48,7 +48,7 @@ typedef unsigned int       uptr;
 typedef iptr               LONG_PTR;
 typedef uptr               ULONG_PTR;
 typedef uptr               DWORD_PTR;
-typedef usize              SIZE_T;
+typedef uptr               SIZE_T;
 
 typedef uptr               WPARAM;
 typedef iptr               LPARAM;
@@ -701,10 +701,6 @@ typedef struct {
 	WIN32_FUNC(RegisterRawInputDevices, BOOL, (const RAWINPUTDEVICE* pRawInputDevices, UINT uiNumDevices, UINT cbSize)) \
 	WIN32_FUNC(GetRawInputData, UINT, (HRAWINPUT hRawInput, UINT uiCommand, void* pData, UINT* pcbSize, UINT cbSizeHeader))
 
-#ifdef __cplusplus
-}
-#endif
-
 /*
  * Gdi32
  */
@@ -750,10 +746,14 @@ typedef struct{
 	WIN32_FUNC(SetPixelFormat, BOOL, (HDC hdc, int format, const PIXELFORMATDESCRIPTOR* ppfd)) \
 	WIN32_FUNC(SwapBuffers, BOOL, (HDC hdc))
 
-#ifdef _MSC_VER
-	#pragma warning(pop)
-#elif defined(__GNUC__) || defined(__clang__)
+#ifdef __cplusplus
+}
+#endif
+
+#if defined(__GNUC__) || defined(__clang__)
 	#pragma GCC diagnostic pop
+#elif defined(_MSC_VER)
+	#pragma warning(pop)
 #endif
 
 #endif /* LEL_WIN32_INCLUDED */

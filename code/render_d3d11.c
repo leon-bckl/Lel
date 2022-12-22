@@ -13,6 +13,8 @@ END_IGNORE_WARNINGS
 static HINSTANCE DllInstance = NULL;
 
 int STDCALL DllMain(void* hDllHandle, DWORD dwReason, void* lpReserved){
+	UNUSED(dwReason);
+	UNUSED(lpReserved);
 	DllInstance = hDllHandle;
 
 	return true;
@@ -145,7 +147,7 @@ struct d3d11{
 
 #define WIN32_FUNC(name, ret, args) ret(WINAPI*name)args;
 	USER32_FUNCS
-#undef WIN32_FUNCS
+#undef WIN32_FUNC
 
 	GUID                       IID_IDXGIFactory;
 	GUID                       IID_ID3D11InfoQueue;
@@ -469,7 +471,7 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 				ASSERT(!"Invalid vertex component function");
 			}
 
-			InputDesc[i].SemanticName = SemanticName.Data;
+			InputDesc[i].SemanticName = (LPCSTR)SemanticName.Data;
 			InputDesc[i].SemanticIndex = SemanticIndex;
 			InputDesc[i].Format = Format;
 			InputDesc[i].InputSlot = VertexBufferDesc->Components[i].BufferIndex;
@@ -477,7 +479,7 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 			InputDesc[i].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
 			InputDesc[i].InstanceDataStepRate = 0;
 
-			char NumberBufferData[22];
+			u8 NumberBufferData[22];
 			struct string_buffer NumberBuffer = STR_BUFFER(NumberBufferData);
 
 			ShaderText.Length += PushString(&Arena, TypeName).Length;

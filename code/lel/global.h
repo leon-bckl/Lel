@@ -137,6 +137,8 @@
 	#define NO_INLINE __attribute__((noinline))
 	#define NORETURN void __attribute__((noreturn))
 	#define ALIGN_TYPE(alignment) __attribute__((aligned(alignment)))
+
+	_Pragma("GCC diagnostic ignored \"-Wgnu-folding-constant\"")
 #endif
 
 #ifdef _MSC_VER

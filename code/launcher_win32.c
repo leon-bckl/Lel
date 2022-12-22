@@ -460,10 +460,6 @@ static HWND CreateWindow(struct string Title, u32 Width, u32 Height, b32 Maximiz
 	return Window;
 }
 
-static void CALL Win32DestroyWindow(HWND Window){
-	DestroyWindow(Window);
-}
-
 /*
  * Win32 platform interface
  */
