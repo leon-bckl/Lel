@@ -52,8 +52,8 @@ if /I "%1" == "release" (
 )
 
 if "%VSCMD_ARG_TGT_ARCH%" == "x64" (
-	set CL_FLAGS=%CL_FLAGS% /GS- /Gs9999999 /DNO_CRT
-	set LINKER_FLAGS=%LINKER_FLAGS% /NODEFAULTLIB /STACK:0x100000,0x100000
+	set CL_FLAGS=%CL_FLAGS% /GS- /Gs9999999 /Zl /DNO_CRT
+	set LINKER_FLAGS=%LINKER_FLAGS% /STACK:0x100000,0x100000
 
 	rem Create import library for kernel32
 
