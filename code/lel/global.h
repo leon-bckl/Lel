@@ -370,25 +370,15 @@ struct ALIGN_TYPE(4) rgba_color{
 
 typedef void(CDECL*void_func)(void);
 
-ENUM(weekday, u16){
-	Day_Sunday,
-	Day_Monday,
-	Day_Tuesday,
-	Day_Wednesday,
-	Day_Thursday,
-	Day_Friday,
-	Day_Saturday
-};
-
 struct date_time{
-	enum_weekday DayOfWeek;
-	u16          Year;
-	u16          Month;
-	u16          Day;
-	u16          Hour;
-	u16          Minute;
-	u16          Second;
-	u16          Millisecond;
+	u16 DayOfWeek; /* Sunday = 0 */
+	u16 Year;
+	u16 Month;
+	u16 Day;
+	u16 Hour;
+	u16 Minute;
+	u16 Second;
+	u16 Millisecond;
 };
 
 /* Misc */

@@ -18,7 +18,7 @@ ENUM(platform_directory, u32){
 	PlatformDirectory_User, /* e.g. AppData/Local on Windows or Library/Application Support on macOS */
 	PlatformDirectory_Save, /* %USERPROFILE%/Saved Games on Windows. For other platforms probably a subdirectory of User */
 	PlatformDirectory_Temp, /* A location where to put temporary files */
-	PlatformDirectory_None  /* No directory prefix, but instead a platform specific path */
+	PlatformDirectory_None  /* No directory prefix, but instead a platform specific full path (e.g. C:\... or /usr/... */
 };
 
 struct platform_file_info{
@@ -27,7 +27,7 @@ struct platform_file_info{
 	struct string           Prefix;
 	struct string           Name;
 	u64                     Size;
-	u64                     LastModified; /* We don't care about the meaning of the value here, just that it changes when the file is modified */
+	u64                     LastModified; /* The actual value doesn't matter, only that it changes when the file is modified */
 };
 
 #define PLATFORM_RESERVE_MEMORY(name) void* CALL name(usize Size)

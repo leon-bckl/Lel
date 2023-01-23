@@ -138,16 +138,16 @@ static APPLICATION_SHUTDOWN(TestAppShutdown){
 	App->Data = NULL;
 }
 
-static APPLICATION_FOCUS_CHANGE(TestAppFocusChange){
+static APPLICATION_ON_EVENT(TestAppOnEvent){
 	UNUSED(App);
-	UNUSED(Focus);
+	UNUSED(Event);
 }
 
 EXPORT INITIALIZE_APPLICATION_INTERFACE(InitializeApplicationInterface){
 	Interface->Startup         = TestAppStartup;
 	Interface->UpdateAndRender = TestAppUpdateAndRender;
 	Interface->Shutdown        = TestAppShutdown;
-	Interface->FocusChange     = TestAppFocusChange;
+	Interface->OnEvent         = TestAppOnEvent;
 }
 
 #if !defined(STATIC_BUILD)

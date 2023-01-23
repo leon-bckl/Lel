@@ -345,7 +345,7 @@ static WINDOW_PROC(WindowProc){
 	case WM_ACTIVATEAPP:
 		if(WindowData){
 			if(wParam){ // Gained focus
-				App->FocusChange(WindowData->App, true);
+				App->OnEvent(WindowData->App, AppEvent_GainedFocus);
 
 				enum_fullscreen_mode Mode = RendererGetFullscreenMode(WindowData->Renderer);
 
@@ -358,7 +358,7 @@ static WINDOW_PROC(WindowProc){
 					RendererSetFullscreenMode(WindowData->Renderer, WindowData->FullscreenMode);
 				}
 			}else{ // Lost focus
-				App->FocusChange(WindowData->App, false);
+				App->OnEvent(WindowData->App, AppEvent_LostFocus);
 
 				WindowData->FullscreenMode = RendererGetFullscreenMode(WindowData->Renderer);
 
@@ -682,15 +682,15 @@ static PLATFORM_WRITE_FILE(Win32WriteFile){
 static PLATFORM_FILE_POS(Win32FilePos){
 	LARGE_INTEGER Pos;
 
-    SetFilePointerEx((HANDLE)File, (LARGE_INTEGER){0}, &Pos, FILE_CURRENT);
+	SetFilePointerEx((HANDLE)File, (LARGE_INTEGER){0}, &Pos, FILE_CURRENT);
 
-    return (usize)Pos.QuadPart;
+	return (usize)Pos.QuadPart;
 }
 
 static PLATFORM_SET_FILE_POS(Win32SetFilePos){
 	LARGE_INTEGER NewPos = {0};
 
-	NewPos.QuadPart = Pos;
+	NewPos.QuadPart = (LONGLONG)Pos;
 
 	return SetFilePointerEx((HANDLE)File, NewPos, NULL, FILE_BEGIN) != 0;
 }

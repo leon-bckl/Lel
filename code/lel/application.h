@@ -42,8 +42,16 @@ typedef APPLICATION_SHUTDOWN(application_shutdown);
 #define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, const struct input_state* Input, struct render_interface* Renderer)
 typedef APPLICATION_UPDATE_AND_RENDER(application_update_and_render);
 
-#define APPLICATION_FOCUS_CHANGE(name) void CALL name(struct application_interface* App, b32 Focus)
-typedef APPLICATION_FOCUS_CHANGE(application_focus_change);
+ENUM(application_event, u32){
+	AppEvent_GainedFocus,
+	AppEvent_LostFocus,
+	AppEvent_InputLanguageChanged
+};
+
+#define APPLICATION_ON_EVENT(name) void CALL name(struct application_interface* App, enum_application_event Event)
+typedef APPLICATION_ON_EVENT(application_on_event);
+
+/* Function that is exported from a dll and initializes all fields of a application_interface struct */
 
 #define INITIALIZE_APPLICATION_INTERFACE(name) void CDECL name(struct application_interface* Interface)
 typedef INITIALIZE_APPLICATION_INTERFACE(initialize_application_interface);
@@ -63,7 +71,7 @@ struct application_interface{
 	application_shutdown*          Shutdown;
 	/* The following functions are only called for GUI apps, console apps should do everything in Startup and Shutdown */
 	application_update_and_render* UpdateAndRender;
-	application_focus_change*      FocusChange;
+	application_on_event*          OnEvent;
 };
 
 END_API
