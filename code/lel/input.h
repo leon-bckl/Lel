@@ -158,7 +158,7 @@ struct input_state{
 	f32  RelMouseY;   /* For accurate relative movement within a window use MouseX and MouseY */
 	f32  VerticalScroll;
 	u32  CharCount;
-	char Chars[32];
+	u8   Chars[32]; /* UTF-8 */
 };
 
 END_API

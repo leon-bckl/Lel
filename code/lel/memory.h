@@ -35,21 +35,20 @@ API b32           CALL InitializeDynamicArena(struct memory_arena* Arena, usize 
 API b32           CALL InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform);
 API b32           CALL ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment);
 API void          CALL FreeArena(struct memory_arena* Arena);
-API void*         CALL PushBytes(struct memory_arena* Arena, usize Count);
-API void*         CALL PushBytesAligned(struct memory_arena* Arena, usize Count, u32 Alignment);
-API void*         CALL PushBytesZeroed(struct memory_arena* Arena, usize Count);
-API void*         CALL PushBytesZeroedAligned(struct memory_arena* Arena, usize Count, u32 Alignment);
+API void*         CALL PushMemory(struct memory_arena* Arena, usize Count);
+API void*         CALL PushMemoryAligned(struct memory_arena* Arena, usize Count, u32 Alignment);
+API void*         CALL PushMemoryZeroed(struct memory_arena* Arena, usize Count);
+API void*         CALL PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Count, u32 Alignment);
+API void          CALL PopMemory(struct memory_arena* Arena, usize Count);
 API struct string CALL PushString(struct memory_arena* Arena, struct string Str);
 #ifndef NO_CRT
 struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* Fmt, ...);
 #endif
 
-#define PUSH_TYPE(arena, type)                (type*)PushBytesAligned((arena), sizeof(type), ALIGNOF(type))
-#define PUSH_TYPE_ZEROED(arena, type)         (type*)PushBytesZeroedAligned((arena), sizeof(type), ALIGNOF(type))
-#define PUSH_ARRAY(arena, type, count)        (type*)PushBytesAligned((arena), (count) * sizeof(type), ALIGNOF(type))
-#define PUSH_ARRAY_ZEROED(arena, type, count) (type*)PushBytesZeroedAligned((arena), (count) * sizeof(type), ALIGNOF(type))
-
-API void CALL PopBytes(struct memory_arena* Arena, usize Count);
+#define PUSH_TYPE(arena, type)                (type*)PushMemoryAligned((arena), sizeof(type), ALIGNOF(type))
+#define PUSH_TYPE_ZEROED(arena, type)         (type*)PushMemoryAlignedZeroed((arena), sizeof(type), ALIGNOF(type))
+#define PUSH_ARRAY(arena, type, count)        (type*)PushMemoryAligned((arena), (count) * sizeof(type), ALIGNOF(type))
+#define PUSH_ARRAY_ZEROED(arena, type, count) (type*)PushMemoryAligned((arena), (count) * sizeof(type), ALIGNOF(type))
 
 /* Temporary memory */
 

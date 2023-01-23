@@ -59,7 +59,7 @@ struct string CALL StringFromCString(const char* CStr){
 
 struct string CALL Substring(struct string Str, usize First, usize Count){
 	if(First >= Str.Length)
-		return STR("");
+		return MakeString(Str.Data + Str.Length, 0);
 
 	Str.Data += First;
 	Str.Length = Str.Length - First;
@@ -77,7 +77,7 @@ struct string CALL StringLeft(struct string Str, usize Count){
 struct string CALL StringRight(struct string Str, usize Count){
 	usize Length = MIN(Str.Length, Count);
 
-	Str.Data += Str.Length - Count;
+	Str.Data += Str.Length - Length;
 	Str.Length = Length;
 
 	return Str;
@@ -166,19 +166,19 @@ b32 CALL StringsAreEqualCaseInsensitive(struct string S1, struct string S2){
 }
 
 b32 CALL StringStartsWith(struct string Str, struct string Start){
-	return Start.Length <= Str.Length && CompareStrings(StringLeft(Str, Start.Length), Start) == 0;
+	return Start.Length <= Str.Length && StringsAreEqual(StringLeft(Str, Start.Length), Start);
 }
 
 b32 CALL StringStartsWithCaseInsensitive(struct string Str, struct string Start){
-	return Start.Length <= Str.Length && CompareStringsCaseInsensitive(StringLeft(Str, Start.Length), Start) == 0;
+	return Start.Length <= Str.Length && StringsAreEqualCaseInsensitive(StringLeft(Str, Start.Length), Start);
 }
 
 b32 CALL StringEndsWith(struct string Str, struct string End){
-	return End.Length <= Str.Length && CompareStrings(StringRight(Str, End.Length), End) == 0;
+	return End.Length <= Str.Length && StringsAreEqual(StringRight(Str, End.Length), End);
 }
 
 b32 CALL StringEndsWithCaseInsensitive(struct string Str, struct string End){
-	return End.Length <= Str.Length && CompareStringsCaseInsensitive(StringRight(Str, End.Length), End) == 0;
+	return End.Length <= Str.Length && StringsAreEqualCaseInsensitive(StringRight(Str, End.Length), End);
 }
 
 b32 CALL StringContains(struct string S1, struct string S2){
@@ -640,16 +640,13 @@ struct string CALL FileExtensionFromPath(struct string Path){
 			break;
 	}
 
-	return STR("");
+	return MakeString(Path.Data + Path.Length, 0);
 }
 
 struct string CALL FileNameFromPath(struct string Path){
 	for(usize i = Path.Length; i > 0; --i){
-		if(IsPathSeparator(Path.Data[i - 1])){
-			Path.Data += i;
-			Path.Length -= i;
-			break;
-		}
+		if(IsPathSeparator(Path.Data[i - 1]))
+			return MakeString(Path.Data + i, Path.Length - i);
 	}
 
 	return Path;
@@ -657,10 +654,8 @@ struct string CALL FileNameFromPath(struct string Path){
 
 struct string CALL FileNameWithoutExtension(struct string Path){
 	for(usize i = Path.Length; i > 0; --i){
-		if(Path.Data[i - 1] == '.'){
-			Path.Length = i - 1;
-			break;
-		}
+		if(Path.Data[i - 1] == '.')
+			return MakeString(Path.Data, i - 1);
 
 		if(IsPathSeparator(Path.Data[i - 1]))
 			break;
@@ -671,14 +666,11 @@ struct string CALL FileNameWithoutExtension(struct string Path){
 
 struct string CALL PathWithoutFileName(struct string Path){
 	for(usize i = Path.Length; i > 0; --i){
-		if(IsPathSeparator(Path.Data[i - 1])){
-			Path.Length = i;
-
-			return Path;
-		}
+		if(IsPathSeparator(Path.Data[i - 1]))
+			return MakeString(Path.Data, i);
 	}
 
-	return STR("");
+	return MakeString(Path.Data, 0);
 }
 
 struct string CALL ConcatenatePaths(struct string P1, struct string P2, struct string_buffer* Buffer){
@@ -929,7 +921,7 @@ static struct string U64ToStringImpl(u64 Number, u32 Base, struct string_buffer*
 	ASSERT(Base >= 2 && Base <= 36);
 
 	if(Base < 2 || Base > 36)
-		return STR("");
+		return StringBufferPush(Buffer, STR(""));
 
 	u8 TempBuffer[65]; // Worst-case scenario: base 2 + sign = 65 chars
 	u32 Size = 0;
