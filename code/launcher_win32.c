@@ -185,15 +185,17 @@ static WINDOW_PROC(WindowProc){
 							ScanCode = MapVirtualKeyW(KeyCode, MAPVK_VK_TO_VSC);
 					}
 
-					if(KeyCode == VK_SHIFT){
+					if(KeyCode == VK_SHIFT){ // Differentiate between left and right shift
 						KeyCode = MapVirtualKeyW(ScanCode, MAPVK_VSC_TO_VK_EX);
-					}else if(IsExtendedKey){
+					}else if(IsExtendedKey){ // Extended key: take the other version of the key on the right side of the keyboard
 						switch(KeyCode){
 						case VK_CONTROL: KeyCode = VK_RCONTROL;  break;
 						case VK_MENU:    KeyCode = VK_RMENU;     break;
 						case VK_RETURN:  KeyCode = VK_SEPARATOR; break;
+						default:
+							break;
 						}
-					}else{
+					}else{ // Non-extended key: translate to vk on standard us layout using the scan code
 						switch(KeyCode){
 						case VK_CONTROL: KeyCode = VK_LCONTROL; break;
 						case VK_MENU:    KeyCode = VK_LMENU;    break;
@@ -257,7 +259,7 @@ static WINDOW_PROC(WindowProc){
 					// Wheel
 
 					if(Mouse->usButtonFlags & RI_MOUSE_WHEEL)
-						Input->VerticalScroll = (SHORT)Mouse->usButtonData / (f32)WHEEL_DELTA;
+						Input->VerticalScroll = (f32)(SHORT)Mouse->usButtonData / (f32)WHEEL_DELTA;
 
 					// Movement
 
@@ -265,8 +267,8 @@ static WINDOW_PROC(WindowProc){
 						b32 IsVirtualDesktop = (Mouse->usFlags & MOUSE_VIRTUAL_DESKTOP) == MOUSE_VIRTUAL_DESKTOP;
 						int Width = GetSystemMetrics(IsVirtualDesktop ? SM_CXVIRTUALSCREEN : SM_CXSCREEN);
 						int Height = GetSystemMetrics(IsVirtualDesktop ? SM_CYVIRTUALSCREEN : SM_CYSCREEN);
-						f32 X = (Mouse->lLastX / 65535.0f) * Width;
-						f32 Y = (Mouse->lLastY / 65535.0f) * Height;
+						f32 X = ((f32)Mouse->lLastX / 65535.0f) * (f32)Width;
+						f32 Y = ((f32)Mouse->lLastY / 65535.0f) * (f32)Height;
 
 						static f32 PrevX = -1.0f;
 						static f32 PrevY = -1.0f;
@@ -328,7 +330,7 @@ static WINDOW_PROC(WindowProc){
 					                                        0,
 					                                        WideChar,
 					                                        WideCharCount,
-					                                        &Input->Chars[Input->CharCount],
+					                                        (char*)&Input->Chars[Input->CharCount],
 					                                        BufferSize,
 					                                        NULL,
 					                                        NULL);
