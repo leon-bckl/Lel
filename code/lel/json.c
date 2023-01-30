@@ -370,7 +370,7 @@ static void JsonSetError(struct json_parser* Parser, u32 Line, u32 Column, enum_
 
 
 static void* JsonPushBytes(struct json_parser* Parser, struct memory_arena* Arena, usize Size, u32 Alignment){
-	void* Mem = PushBytesZeroedAligned(Arena, Size, Alignment);
+	void* Mem = PushMemoryAlignedZeroed(Arena, Size, Alignment);
 
 	if(!Mem)
 		JsonSetError(Parser, Parser->Lexer.Line, Parser->Lexer.Column, JsonError_OutOfMemory);
