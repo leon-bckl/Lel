@@ -138,7 +138,7 @@
 	#define NORETURN void __attribute__((noreturn))
 	#define ALIGN_TYPE(alignment) __attribute__((aligned(alignment)))
 
-	_Pragma("GCC diagnostic ignored \"-Wgnu-folding-constant\"")
+	#pragma GCC diagnostic ignored "-Wgnu-folding-constant"
 #endif
 
 #ifdef _MSC_VER
@@ -148,14 +148,8 @@
 #if COMPILER_CLANG || COMPILER_GCC
 	#define BEGIN_IGNORE_WARNINGS \
 		_Pragma("GCC diagnostic push") \
-		_Pragma("GCC diagnostic ignored \"-Wall\"") \
-		_Pragma("GCC diagnostic ignored \"-Wextra\"") \
-		_Pragma("GCC diagnostic ignored \"-Wpedantic\"") \
-		/* Add common warnings here since ignoring -Wall doesn't seem to work? */ \
-		_Pragma("GCC diagnostic ignored \"-Wunused-parameter\"") \
-		_Pragma("GCC diagnostic ignored \"-Wunused-variable\"") \
-		_Pragma("GCC diagnostic ignored \"-Wunused-function\"") \
-		_Pragma("GCC diagnostic ignored \"-Woverflow\"")
+		_Pragma("GCC diagnostic ignored \"-Weverything\"") \
+		_Pragma("GCC diagnostic ignored \"-Wall\"")
 	#define END_IGNORE_WARNINGS \
 		_Pragma("GCC diagnostic pop")
 #elif COMPILER_MSVC
@@ -389,11 +383,9 @@ typedef void(CDECL*void_func)(void);
 /* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
 #if COMPILER_MSVC && defined(NO_CRT)
 void* CDECL memset(void* Dest, int Fill, usize Size);
-#pragma intrinsic(memset)
 void* CDECL memcpy(void* Dest, const void* Src, usize Size);
-#pragma intrinsic(memcpy)
 void* CDECL memmove(void* Dest, const void* Src, usize Size);
-#pragma intrinsic(memmove)
+#pragma intrinsic(memset,memcpy,memmove)
 
 #define CopyMemory(dest, src, size) memcpy(dest, src, size)
 #define MoveMemory(dest, src, size) memmove(dest, src, size)
