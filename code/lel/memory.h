@@ -86,62 +86,6 @@ API void  CALL FreeHeapMemory(struct memory_heap*, void* Ptr);
 API void* CALL AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size);
 API struct string CALL HeapAllocateString(struct memory_heap* Heap, struct string Str);
 
-/* Helper functions */
-
-#ifndef CopyMemory
-INLINE void CopyMemory(void* Dest, const void* Src, usize Size){
-	const u8* SrcByte = (u8*)Src;
-	u8* DestByte = (u8*)Dest;
-
-	while(Size){
-		*DestByte = *SrcByte;
-		++DestByte;
-		++SrcByte;
-		--Size;
-	}
-}
-#endif
-
-#ifndef MoveMemory
-INLINE void MoveMemory(void* Dest, const void* Src, usize Size){
-	if(Dest == Src || Size == 0)
-		return;
-
-	if((u8*)Dest >= (u8*)Src + Size || Dest > Src){
-		CopyMemory(Dest, Src, Size);
-	}else{
-		while(Size){
-			--Size;
-			((u8*)Dest)[Size] = ((u8*)Src)[Size];
-		}
-	}
-}
-#endif
-
-#ifndef ZeroMemory
-INLINE void ZeroMemory(void* Dest, usize Size){
-	u8* DestByte = (u8*)Dest;
-
-	while(Size){
-		*DestByte = 0;
-		++DestByte;
-		--Size;
-	}
-}
-#endif
-
-#ifndef FillMemory
-INLINE void FillMemory(void* Dest, usize Size, u8 Fill){
-	u8* DestByte = (u8*)Dest;
-
-	while(Size){
-		*DestByte = Fill;
-		++DestByte;
-		--Size;
-	}
-}
-#endif
-
 END_API
 
 #endif /* LEL_MEMORY_INCLUDED */

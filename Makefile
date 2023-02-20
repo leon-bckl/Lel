@@ -1,14 +1,16 @@
 BUILD_DIR ?= ./build
+TMP_DIR ?= $(BUILD_DIR)/.tmp
 MODULE_DIR ?= $(BUILD_DIR)/Modules
+LEL_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+CODE_DIR := $(LEL_DIR)/code
+MISC_DIR := $(LEL_DIR)/misc
 
 # Build type (debug or release)
 BUILD_TYPE ?= debug
 
 ifneq ($(BUILD_TYPE),debug)
-  BUILD_TYPE := release
+	BUILD_TYPE := release
 endif
-
-$(info build type: $(BUILD_TYPE))
 
 # Common compiler flags for all configurations
 CFLAGS := -g -Wall -Wextra -pedantic -fvisibility=hidden
@@ -18,62 +20,65 @@ HOST := $(shell uname -s)
 
 # Platform detection
 ifeq ($(HOST),Darwin)
-  CC := clang
-  CFLAGS += -fobjc-arc
-  TARGET ?= macos
-  MODULE_EXT = .dylib
+	CFLAGS += -fobjc-arc
+	TARGET ?= macos
+	MODULE_EXT = .dylib
 
-  ifeq ($(TARGET),ios)
-    $(error iOS is not supported yet)
-  else ifneq ($(TARGET),macos)
+	ifeq ($(TARGET),ios)
+		$(error iOS is not supported yet)
+	else ifneq ($(TARGET),macos)
 		$(error unsupported target platform: "$(TARGET)")
-  endif
+	endif
 else ifeq ($(HOST),Linux)
-  CC := gcc
-  CFLAGS += -fPIC
-  TARGET ?= linux
-  MODULE_EXT = .so
+	CFLAGS += -fPIC
+	TARGET ?= linux
+	MODULE_EXT = .so
 
-  ifneq ($(TARGET),linux)
+	ifneq ($(TARGET),linux)
 		$(error Unsupported target platform: "$(TARGET)")
-  endif
+	endif
 else
-  $(error Unsupported host platform: "$(SYSTEM)")
+	$(error Unsupported host platform: "$(HOST)")
 endif
 
-$(info using $(CC))
+$(info build type: $(BUILD_TYPE))
+$(info target platform: $(TARGET))
 
 ifeq ($(BUILD_TYPE),release)
-  CFLAGS += -O3 -DNDEBUG
+	CFLAGS += -O3 -DNDEBUG
+
+	ifeq ($(TARGET),macos)
+		CFLAGS += -arch x86_64 -arch arm64
+	endif
 else
-  CFLAGS += -O0 -DDEBUG=1 -fno-omit-frame-pointer -fsanitize=undefined -fsanitize=address
+	CFLAGS += -O0 -DDEBUG=1 -fno-omit-frame-pointer -fsanitize=undefined -fsanitize=address
 endif
 
 MODULE_CFLAGS := $(CFLAGS)
 
 # Source files
-CODE_DIR := ./code
 SRCS := $(shell find $(CODE_DIR) -name '*.h' -or -name '*.c' -or -name '*.m')
 LAUNCHER_NAME ?= Lel
 
 # Targets
 LAUNCHER := $(BUILD_DIR)/$(LAUNCHER_NAME)
-TESTAPP := $(MODULE_DIR)/app$(MODULE_EXT)
+TESTAPP := $(MODULE_DIR)/app_default$(MODULE_EXT)
 METAL_RENDERER := $(MODULE_DIR)/render_metal$(MODULE_EXT)
 ALL_DEPS := $(LAUNCHER) $(TESTAPP)
 MODULES := $(TESTAPP) $(METAL_RENDERER)
 
 ifeq ($(TARGET),macos)
-  LAUNCHER_SRC = $(CODE_DIR)/launcher_macos.m
-  LAUNCHER_CFLAGS += -framework Cocoa -framework Carbon -ldl
-  APP_BUNDLE := $(BUILD_DIR)/$(LAUNCHER_NAME).app
-  ALL_DEPS += $(APP_BUNDLE)
-  MODULE_CFLAGS += -bundle
-  ALL_DEPS += $(METAL_RENDERER)
+	LAUNCHER_SRC = $(CODE_DIR)/launcher_macos.m $(CODE_DIR)/lel/string.c $(CODE_DIR)/lel/platform.c
+	LAUNCHER_CFLAGS += -framework Cocoa -framework Carbon -framework GameController -ldl
+	APP_BUNDLE := $(BUILD_DIR)/$(LAUNCHER_NAME).app
+	ALL_DEPS += $(APP_BUNDLE) $(METAL_RENDERER)
+	MODULE_CFLAGS += -bundle
 else ifeq ($(TARGET),linux)
-  LAUNCHER_SRC = $(CODE_DIR)/launcher_linux.m
-  MODULE_CFLAGS += --shared
+	LAUNCHER_SRC = $(CODE_DIR)/launcher_linux.c
+	MODULE_CFLAGS += --shared
 endif
+
+APP_ICON ?= $(MISC_DIR)/launcher_res/Lel.icns
 
 ALL_DEPS += $(MODULES)
 
@@ -83,23 +88,27 @@ ALL_DEPS += $(MODULES)
 all: $(ALL_DEPS)
 
 $(LAUNCHER): $(SRCS)
+	echo creating $@
 	mkdir -p $(BUILD_DIR)
 	$(CC) $(LAUNCHER_SRC) $(CFLAGS) $(LAUNCHER_CFLAGS) -o $@
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
-$(APP_BUNDLE): $(LAUNCHER) ./misc/launcher_res/Info.plist $(MODULES)
-	cp ./misc/launcher_res/Info.plist $(BUILD_DIR)
-	./misc/patch_plist.sh -a $(LAUNCHER_NAME) -d "Lel Launcher" -e $(LAUNCHER_NAME) -i Lel -v "0.1.0" "$(BUILD_DIR)/Info.plist"
+$(APP_BUNDLE): $(LAUNCHER) $(MISC_DIR)/launcher_res/Info.plist $(MODULES)
+	echo creating $@
+	cp $(MISC_DIR)/launcher_res/Info.plist $(BUILD_DIR)
+	$(MISC_DIR)/patch_plist.sh -a $(LAUNCHER_NAME) -d "Lel Launcher" -e $(LAUNCHER_NAME) -i $(basename $(notdir $(APP_ICON))) -v "0.1.0" "$(BUILD_DIR)/Info.plist"
 	install_name_tool -add_rpath @executable_path/../../Frameworks $(LAUNCHER)
-	./misc/create_bundle.sh -b APP -i $(BUILD_DIR)/Info.plist -e $(LAUNCHER) -e $(LAUNCHER).dSYM "$(BUILD_DIR)/$(LAUNCHER_NAME)" -p $(MODULE_DIR)
+	$(MISC_DIR)/create_bundle.sh -b APP -i $(BUILD_DIR)/Info.plist -e $(LAUNCHER) -e $(LAUNCHER).dSYM -r $(APP_ICON) -p $(MODULE_DIR) "$(BUILD_DIR)/$(LAUNCHER_NAME)"
 	rm $(BUILD_DIR)/Info.plist
 
-$(TESTAPP):
+$(TESTAPP): $(CODE_DIR)/app_test.c
+	echo creating $@
 	mkdir -p $(MODULE_DIR)
 	$(CC) $(CODE_DIR)/app_test.c $(MODULE_CFLAGS) -o $@
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
-$(METAL_RENDERER):
+$(METAL_RENDERER): $(CODE_DIR)/render_metal.m
+	echo creating $@
 	mkdir -p $(MODULE_DIR)
 	$(CC) $(CODE_DIR)/render_metal.m $(MODULE_CFLAGS) -o $@ -framework Metal -framework QuartzCore
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi

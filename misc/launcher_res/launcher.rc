@@ -11,7 +11,7 @@ BEGIN
 			VALUE "OriginalFilename", "Launcher.exe"
 			VALUE "ProductVersion", "0.1.0-alpha"
 			VALUE "FileDescription", "Lel Launcher"
-			VALUE "LegalCopyright", "© 2019-2022 Leon Buckel"
+			VALUE "LegalCopyright", "© 2019-2023 Leon Buckel"
 		END
 	END
 	BLOCK "VarFileInfo"

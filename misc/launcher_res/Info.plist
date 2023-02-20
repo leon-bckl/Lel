@@ -27,7 +27,7 @@
 	<key>CFBundleVersion</key>
 	<string>${VERSION}.${BUILD}</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>Lel Launcher ${VERSION}${VERSION_SUFFIX} © 2019-2022 Leon Buckel</string>
+	<string>Lel Launcher ${VERSION}${VERSION_SUFFIX} © 2019-2023 Leon Buckel</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

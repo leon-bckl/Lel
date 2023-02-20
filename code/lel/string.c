@@ -1,5 +1,4 @@
 #include "string.h"
-#include "memory.h"
 
 /*
  * Helpers
@@ -27,7 +26,7 @@ static inline b32 DigitValueForBase(u8 C, u32 Base, u32* Value){
  * String interface
  */
 
-b32  CALL IsDigitForBase(u8 C, u32 Base){
+b32 CALL IsDigitForBase(u8 C, u32 Base){
 	if(C >= '0' && C <= '9')
 		return (u32)(C - '0') < Base;
 
@@ -679,6 +678,8 @@ struct string CALL ConcatenatePaths(struct string P1, struct string P2, struct s
 	if(P1.Length > 0 && !IsPathSeparator(P1.Data[P1.Length - 1]) && (P2.Length == 0 || !IsPathSeparator(P2.Data[0]))){
 		Result = ConcatenateStrings(P1, STR("/"), Buffer);
 		Result = ConcatenateStrings(Result, P2, Buffer);
+	}else if(P1.Length > 0 && P2.Length > 0 && IsPathSeparator(P1.Data[P1.Length - 1]) && IsPathSeparator(P2.Data[0])){
+		Result = ConcatenateStrings(P1, StringRight(P2, P2.Length - 1), Buffer);
 	}else{
 		Result = ConcatenateStrings(P1, P2, Buffer);
 	}

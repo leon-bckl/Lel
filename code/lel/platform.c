@@ -1,7 +1,4 @@
 #include "platform.h"
-
-#include "json.h"
-#include "memory.h"
 #include "string.h"
 
 b32 CALL PlatformIsAbsolutePath(struct string Path){
