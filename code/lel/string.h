@@ -131,6 +131,7 @@ struct utf8_char{
 API struct utf8_char CALL CodePointToUtf8(u32 CodePoint);
 API u32              CALL Utf8ToCodePoint(const u8* Char);
 API u32              CALL Utf8StringLength(struct string Str);
+API b32              CALL IsValidUtf8(struct string Str);
 
 /*
  * String buffer

@@ -118,7 +118,7 @@ i32 CALL CompareStrings(struct string S1, struct string S2){
 	if(Result == 0){
 		if(S1.Length > S2.Length)
 			Result = 1;
-		else if(S1.Length > S2.Length)
+		else if(S1.Length < S2.Length)
 			Result = -1;
 	}
 
@@ -149,7 +149,7 @@ i32 CALL CompareStringsCaseInsensitive(struct string S1, struct string S2){
 	if(Result == 0){
 		if(S1.Length > S2.Length)
 			Result = 1;
-		else if(S1.Length > S2.Length)
+		else if(S1.Length < S2.Length)
 			Result = -1;
 	}
 
@@ -1056,6 +1056,45 @@ u32 CALL Utf8StringLength(struct string Str){
 		++Len;
 
 	return Len;
+}
+
+b32 CALL IsValidUtf8(struct string Str){
+	for(usize i = 0; i < Str.Length; ++i){
+		u8 c = Str.Data[i];
+
+		if((c & 0xF8) == 0xF0){
+			if(Str.Length - i < 4)
+				return false;
+
+			if((Str.Data[i + 1] & 0x80) != 0x80)
+				return false;
+
+			if((Str.Data[i + 2] & 0x80) != 0x80)
+				return false;
+
+			if((Str.Data[i + 3] & 0x80) != 0x80)
+				return false;
+		}else if((c & 0xF0) == 0xE0){
+			if(Str.Length - i < 3)
+				return false;
+
+			if((Str.Data[i + 1] & 0x80) != 0x80)
+				return false;
+
+			if((Str.Data[i + 1] & 0x80) != 0x80)
+				return false;
+		}else if((c & 0xE0) == 0xC0){
+			if(Str.Length - i < 2)
+				return false;
+
+			if((Str.Data[i + 1] & 0x80) != 0x80)
+				return false;
+		}else if(c >= 128){
+			return false;
+		}
+	}
+
+	return true;
 }
 
 u8* CALL StringBufferPushChars(struct string_buffer* Buffer, usize Size){
