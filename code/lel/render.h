@@ -5,11 +5,18 @@
 
 BEGIN_API
 
+struct ALIGN_TYPE(4) rgba_color{
+	u8 R;
+	u8 G;
+	u8 B;
+	u8 A;
+};
+
+STATIC_ASSERT(sizeof(struct rgba_color) == sizeof(u32), RgbaColorSize);
+
 /*
  * Render resources
  */
-
-typedef u64 render_handle;
 
 #define INVALID_RENDER_HANDLE 0
 

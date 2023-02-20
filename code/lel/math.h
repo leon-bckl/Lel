@@ -10,6 +10,28 @@ BEGIN_API
 #define TWO_PI  6.283185307179586
 #define INV_PI  0.318309886183791
 
+struct vec2{
+	f32 X;
+	f32 Y;
+};
+
+struct vec3{
+	f32 X;
+	f32 Y;
+	f32 Z;
+};
+
+struct vec4{
+	f32 X;
+	f32 Y;
+	f32 Z;
+	f32 W;
+};
+
+struct mat4{
+	f32 M[4][4];
+};
+
 API f32 CALL Vec2Length(struct vec2 V);
 API f32 CALL Vec3Length(struct vec3 V);
 

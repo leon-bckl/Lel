@@ -26,6 +26,30 @@ INLINE b32 IsAlphanumeric(u8 C){ return IsAlpha(C) || IsDigit(C); }
 API b32 CALL IsDigitForBase(u8 C, u32 Base);
 
 /*
+ * String buffer
+ */
+
+struct string_buffer{
+	u8*   Data;
+	usize Size;
+	usize Used;
+
+#ifdef __cplusplus
+	static string_buffer Create(u8* Data, usize Size){
+		string_buffer Result = {Data, Size, 0};
+
+		return Result;
+	}
+#endif
+};
+
+#ifdef __cplusplus
+	#define STR_BUFFER(buf) string_buffer::Create(buf, sizeof(buf))
+#else
+	#define STR_BUFFER(buf) (struct string_buffer){buf, sizeof(buf), 0}
+#endif
+
+/*
  * String
  */
 
@@ -130,8 +154,8 @@ struct utf8_char{
 
 API struct utf8_char CALL CodePointToUtf8(u32 CodePoint);
 API u32              CALL Utf8ToCodePoint(const u8* Char);
+API b32              CALL IsValidUtf8(const u8* Data, usize Length);
 API u32              CALL Utf8StringLength(struct string Str);
-API b32              CALL IsValidUtf8(struct string Str);
 
 /*
  * String buffer

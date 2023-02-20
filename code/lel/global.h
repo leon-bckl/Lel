@@ -319,67 +319,7 @@ struct string{
 	#define STR(str) (struct string){(const u8*)(str), sizeof(str) - 1}
 #endif
 
-struct string_buffer{
-	u8*   Data;
-	usize Size;
-	usize Used;
-
-#ifdef __cplusplus
-	static string_buffer Create(u8* Data, usize Size){
-		string_buffer Result = {Data, Size, 0};
-
-		return Result;
-	}
-#endif
-};
-
-#ifdef __cplusplus
-	#define STR_BUFFER(buf) string_buffer::Create(buf, sizeof(buf))
-#else
-	#define STR_BUFFER(buf) (struct string_buffer){buf, sizeof(buf), 0}
-#endif
-
-struct vec2{
-	f32 X;
-	f32 Y;
-};
-
-struct vec3{
-	f32 X;
-	f32 Y;
-	f32 Z;
-};
-
-struct vec4{
-	f32 X;
-	f32 Y;
-	f32 Z;
-	f32 W;
-};
-
-struct mat4{
-	f32 M[4][4];
-};
-
-struct ALIGN_TYPE(4) rgba_color{
-	u8 R;
-	u8 G;
-	u8 B;
-	u8 A;
-};
-
 typedef void(CDECL*void_func)(void);
-
-struct date_time{
-	u16 DayOfWeek; /* Sunday = 0 */
-	u16 Year;
-	u16 Month;
-	u16 Day;
-	u16 Hour;
-	u16 Minute;
-	u16 Second;
-	u16 Millisecond;
-};
 
 /* Misc */
 

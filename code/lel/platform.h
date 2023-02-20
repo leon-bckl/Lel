@@ -113,7 +113,18 @@ typedef PLATFORM_USER_MESSAGE(platform_user_message);
 #define PLATFORM_SLEEP(name) void CALL name(u32 Milliseconds)
 typedef PLATFORM_SLEEP(platform_sleep);
 
-#define PLATFORM_GET_TIME(name) void CALL name(struct date_time* DateTime)
+struct platform_date_time{
+	u16 DayOfWeek; /* Sunday = 0 */
+	u16 Year;
+	u16 Month;
+	u16 Day;
+	u16 Hour;
+	u16 Minute;
+	u16 Second;
+	u16 Millisecond;
+};
+
+#define PLATFORM_GET_TIME(name) void CALL name(struct platform_date_time* DateTime)
 typedef PLATFORM_GET_TIME(platform_get_time);
 
 typedef void* platform_thread_handle;

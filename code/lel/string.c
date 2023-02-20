@@ -1049,45 +1049,36 @@ u32 CALL Utf8ToCodePoint(const u8* Char){
 	return Result;
 }
 
-u32 CALL Utf8StringLength(struct string Str){
-	u32 Len = 0;
-
-	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
-		++Len;
-
-	return Len;
-}
-
-b32 CALL IsValidUtf8(struct string Str){
-	for(usize i = 0; i < Str.Length; ++i){
-		u8 c = Str.Data[i];
+b32 CALL IsValidUtf8(const u8* Data, usize Length){
+	for(usize i = 0; i < Length; ++i){
+		u8 c = Data[i];
 
 		if((c & 0xF8) == 0xF0){
-			if(Str.Length - i < 4)
+			if(Length - i < 4)
 				return false;
 
-			if((Str.Data[i + 1] & 0x80) != 0x80)
+			if((Data[i + 1] & 0x80) != 0x80)
 				return false;
 
-			if((Str.Data[i + 2] & 0x80) != 0x80)
+			if((Data[i + 2] & 0x80) != 0x80)
 				return false;
 
-			if((Str.Data[i + 3] & 0x80) != 0x80)
+			if((Data[i + 3] & 0x80) != 0x80)
 				return false;
 		}else if((c & 0xF0) == 0xE0){
-			if(Str.Length - i < 3)
+			if(Length - i < 3)
 				return false;
 
-			if((Str.Data[i + 1] & 0x80) != 0x80)
+			if((Data[i + 1] & 0x80) != 0x80)
 				return false;
 
-			if((Str.Data[i + 1] & 0x80) != 0x80)
+			if((Data[i + 1] & 0x80) != 0x80)
 				return false;
 		}else if((c & 0xE0) == 0xC0){
-			if(Str.Length - i < 2)
+			if(Length - i < 2)
 				return false;
 
-			if((Str.Data[i + 1] & 0x80) != 0x80)
+			if((Data[i + 1] & 0x80) != 0x80)
 				return false;
 		}else if(c >= 128){
 			return false;
@@ -1095,6 +1086,15 @@ b32 CALL IsValidUtf8(struct string Str){
 	}
 
 	return true;
+}
+
+u32 CALL Utf8StringLength(struct string Str){
+	u32 Len = 0;
+
+	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
+		++Len;
+
+	return Len;
 }
 
 u8* CALL StringBufferPushChars(struct string_buffer* Buffer, usize Size){
