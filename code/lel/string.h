@@ -9,7 +9,8 @@ BEGIN_API
  * NOTE:
  *   - All strings are utf-8
  *   - Anything called 'case insensitive' only works correctly in the Latin-1 range
- *   - Functions that take a string_buffer will always push their result into it even if it is a constant
+ *   - Functions that take a string_buffer will always push their result into it so multiple calls can be used to concatenate the resulting strings
+ *   - The ConcatenateStrings and ConcantenatePaths functions check if the first string is the most recently pushed and reuse it which allows for memory efficient chained concatenation
  */
 
 /*

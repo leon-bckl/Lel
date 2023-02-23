@@ -105,22 +105,6 @@
 	#define VARARGS_CALL
 #endif
 
-#ifdef __cplusplus
-	#define EXTERN extern "C"
-	#define BEGIN_API extern "C"{
-	#define END_API }
-	#ifndef INLINE
-		#define INLINE inline
-	#endif
-#else
-	#define EXTERN extern
-	#define BEGIN_API
-	#define END_API
-	#ifndef INLINE
-		#define INLINE static inline
-	#endif
-#endif
-
 #if COMPILER_MSVC
 	#ifdef __cplusplus
 		#define FORCE_INLINE __forceinline
@@ -141,8 +125,25 @@
 	#pragma GCC diagnostic ignored "-Wgnu-folding-constant"
 #endif
 
-#ifdef _MSC_VER
-	#define _CRT_SECURE_NO_WARNINGS
+#if COMPILER_MSVC && defined(NO_CRT)
+	/* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
+	void* CDECL memset(void* Dest, int Fill, usize Size);
+	void* CDECL memcpy(void* Dest, const void* Src, usize Size);
+	void* CDECL memmove(void* Dest, const void* Src, usize Size);
+	#pragma intrinsic(memset,memcpy,memmove)
+
+	#ifndef CopyMemory
+		#define CopyMemory(dest, src, size) memcpy(dest, src, size)
+	#endif
+	#ifndef MoveMemory
+		#define MoveMemory(dest, src, size) memmove(dest, src, size)
+	#endif
+	#ifndef ZeroMemory
+		#define ZeroMemory(dest, size) memset(dest, 0, size)
+	#endif
+	#ifndef FillMemory
+		#define FillMemory(dest, size, fill) memset(dest, fill, size)
+	#endif
 #endif
 
 #if COMPILER_CLANG || COMPILER_GCC
@@ -157,6 +158,22 @@
 		_Pragma("warning(push, 0)")
 	#define END_IGNORE_WARNINGS \
 		_Pragma("warning pop")
+#endif
+
+#ifdef __cplusplus
+	#define EXTERN extern "C"
+	#define BEGIN_API extern "C"{
+	#define END_API }
+	#ifndef INLINE
+		#define INLINE inline
+	#endif
+#else
+	#define EXTERN extern
+	#define BEGIN_API
+	#define END_API
+	#ifndef INLINE
+		#define INLINE static inline
+	#endif
 #endif
 
 /* Static assert */
@@ -380,21 +397,8 @@ typedef void(CDECL*void_func)(void);
 	#endif
 #endif
 
-/* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
-#if COMPILER_MSVC && defined(NO_CRT)
-void* CDECL memset(void* Dest, int Fill, usize Size);
-void* CDECL memcpy(void* Dest, const void* Src, usize Size);
-void* CDECL memmove(void* Dest, const void* Src, usize Size);
-#pragma intrinsic(memset,memcpy,memmove)
-
-#define CopyMemory(dest, src, size) memcpy(dest, src, size)
-#define MoveMemory(dest, src, size) memmove(dest, src, size)
-#define ZeroMemory(dest, size) memset(dest, 0, size)
-#define FillMemory(dest, size, fill) memset(dest, fill, size)
-#endif
-
 #ifndef CopyMemory
-INLINE void CopyMemory(void* Dest, const void* Src, usize Size){
+INLINE void CopyMemoryImpl(void* Dest, const void* Src, usize Size){
 	const u8* SrcByte = (u8*)Src;
 	u8* DestByte = (u8*)Dest;
 
@@ -405,10 +409,11 @@ INLINE void CopyMemory(void* Dest, const void* Src, usize Size){
 		--Size;
 	}
 }
+#define CopyMemory CopyMemoryImpl
 #endif
 
 #ifndef MoveMemory
-INLINE void MoveMemory(void* Dest, const void* Src, usize Size){
+INLINE void MoveMemoryImpl(void* Dest, const void* Src, usize Size){
 	if(Dest == Src || Size == 0)
 		return;
 
@@ -421,10 +426,11 @@ INLINE void MoveMemory(void* Dest, const void* Src, usize Size){
 		}
 	}
 }
+#define MoveMemory MoveMemoryImpl
 #endif
 
 #ifndef ZeroMemory
-INLINE void ZeroMemory(void* Dest, usize Size){
+INLINE void ZeroMemoryImpl(void* Dest, usize Size){
 	u8* DestByte = (u8*)Dest;
 
 	while(Size){
@@ -433,10 +439,11 @@ INLINE void ZeroMemory(void* Dest, usize Size){
 		--Size;
 	}
 }
+#define ZeroMemory ZeroMemoryImpl
 #endif
 
 #ifndef FillMemory
-INLINE void FillMemory(void* Dest, usize Size, u8 Fill){
+INLINE void FillMemoryImpl(void* Dest, usize Size, u8 Fill){
 	u8* DestByte = (u8*)Dest;
 
 	while(Size){
@@ -445,6 +452,7 @@ INLINE void FillMemory(void* Dest, usize Size, u8 Fill){
 		--Size;
 	}
 }
+#define FillMemory FillMemoryImpl
 #endif
 
 #endif /* LEL_GLOBAL_INCLUDED */
