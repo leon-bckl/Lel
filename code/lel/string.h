@@ -34,34 +34,34 @@ struct string_buffer{
 	u8*   Data;
 	usize Size;
 	usize Used;
-
-#ifdef __cplusplus
-	static string_buffer Create(u8* Data, usize Size){
-		string_buffer Result = {Data, Size, 0};
-
-		return Result;
-	}
-#endif
 };
 
+INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
+	struct string_buffer Result;
+
+	Result.Data = (u8*)Data;
+	Result.Size = Size;
+	Result.Used = 0;
+
+	return Result;
+}
+
 #ifdef __cplusplus
-	#define STR_BUFFER(buf) string_buffer::Create(buf, sizeof(buf))
+	#define STR_BUFFER(buf) MakeStringBuffer(buf, sizeof(buf))
 #else
 	#define STR_BUFFER(buf) (struct string_buffer){buf, sizeof(buf), 0}
 #endif
 
 /*
- * String
+ * String buffer
  */
 
-INLINE struct string MakeString(const u8* Data, usize Size){
-	struct string Result;
+API u8*           CALL StringBufferPushChars(struct string_buffer* Buffer, usize Size);
+API struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string Str);
 
-	Result.Data = Data;
-	Result.Length = Size;
-
-	return Result;
-}
+/*
+ * String
+ */
 
 API usize         CALL CStringLength(const char* Str);
 API struct string CALL StringFromCString(const char* CStr);
@@ -138,6 +138,25 @@ API struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buff
  * UTF-8
  */
 
+/* Invisible codepoints */
+
+#define CODEPOINT_ZERO_WIDTH_SPACE                0x0000200B
+#define CODEPOINT_ZERO_WIDTH_JOINER               0x0000200D
+#define CODEPOINT_FIRST_VARIATION_SELECTOR        0x0000FE00
+#define CODEPOINT_LAST_VARIATION_SELECTOR         0x0000FE0F
+#define CODEPOINT_FIRST_COMBINING_DIACTRICAL_MARK 0x00000300
+#define CODEPOINT_LAST_COMBINING_DIACTRICAL_MARK  0x0000036F
+#define CODEPOINT_FIRST_COMBINING_HALF_MARK       0x0000FE20
+#define CODEPOINT_LAST_COMBINING_HALF_MARK        0x0000FE2F
+
+INLINE b32 IsInvisibleCodePoint(u32 C){
+	return C == CODEPOINT_ZERO_WIDTH_SPACE ||
+	       C == CODEPOINT_ZERO_WIDTH_JOINER ||
+	       (C >= CODEPOINT_FIRST_VARIATION_SELECTOR && C <= CODEPOINT_LAST_VARIATION_SELECTOR) ||
+	       (C >= CODEPOINT_FIRST_COMBINING_DIACTRICAL_MARK && C <= CODEPOINT_LAST_COMBINING_DIACTRICAL_MARK) ||
+	       (C >= CODEPOINT_FIRST_COMBINING_HALF_MARK && C <= CODEPOINT_LAST_COMBINING_HALF_MARK);
+}
+
 INLINE u32 Utf8CharSize(u8 c){
 	if((c & 0xF8) == 0xF0)
 		return 4;
@@ -157,23 +176,6 @@ API struct utf8_char CALL CodePointToUtf8(u32 CodePoint);
 API u32              CALL Utf8ToCodePoint(const u8* Char);
 API b32              CALL IsValidUtf8(const u8* Data, usize Length);
 API u32              CALL Utf8StringLength(struct string Str);
-
-/*
- * String buffer
- */
-
-INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
-	struct string_buffer Result;
-
-	Result.Data = (u8*)Data;
-	Result.Size = Size;
-	Result.Used = 0;
-
-	return Result;
-}
-
-API u8*           CALL StringBufferPushChars(struct string_buffer* Buffer, usize Size);
-API struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string Str);
 
 END_API
 

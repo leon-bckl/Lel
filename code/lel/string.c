@@ -26,6 +26,45 @@ static inline b32 DigitValueForBase(u8 C, u32 Base, u32* Value){
  * String interface
  */
 
+u8* CALL StringBufferPushChars(struct string_buffer* Buffer, usize Size){
+	u8* Result = NULL;
+
+	if(Buffer->Size - Buffer->Used >= Size){
+		Result = Buffer->Data + Buffer->Used;
+		Buffer->Used += Size;
+	}
+
+	return Result;
+}
+
+struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string Str){
+	usize PushSize = Buffer->Size - Buffer->Used;
+
+	PushSize = MIN(Str.Length, PushSize);
+
+	if(PushSize > 0){
+		// Make sure the buffer does not end with a partial utf-8 character
+		// This assumes the input is valid utf-8
+
+		if((Str.Data[PushSize - 1] & 0xC0) == 0x80){
+			u32 NumBytes = 1;
+
+			while(NumBytes <= PushSize && (Str.Data[PushSize - NumBytes] & 0xC0) == 0x80)
+				++NumBytes;
+
+			if(NumBytes <= PushSize && Utf8CharSize(Str.Data[PushSize - NumBytes]) != NumBytes)
+				PushSize -= NumBytes;
+		}else if(Utf8CharSize(Str.Data[PushSize - 1]) > 1){
+			--PushSize;
+		}
+
+		CopyMemory(Buffer->Data + Buffer->Used, Str.Data, PushSize);
+		Buffer->Used += PushSize;
+	}
+
+	return MakeString(Buffer->Data + Buffer->Used - PushSize, PushSize);
+}
+
 b32 CALL IsDigitForBase(u8 C, u32 Base){
 	if(C >= '0' && C <= '9')
 		return (u32)(C - '0') < Base;
@@ -1090,41 +1129,16 @@ b32 CALL IsValidUtf8(const u8* Data, usize Length){
 
 u32 CALL Utf8StringLength(struct string Str){
 	u32 Len = 0;
+	b32 HaveZeroWidthJoiner = false;
 
-	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
-		++Len;
+	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
+		u32 CodePoint = Utf8ToCodePoint(Str.Data + i);
+
+		if(!IsInvisibleCodePoint(CodePoint) && !HaveZeroWidthJoiner)
+				++Len;
+
+		HaveZeroWidthJoiner = CodePoint == CODEPOINT_ZERO_WIDTH_JOINER;
+	}
 
 	return Len;
-}
-
-u8* CALL StringBufferPushChars(struct string_buffer* Buffer, usize Size){
-	u8* Result = NULL;
-
-	if(Buffer->Size - Buffer->Used >= Size){
-		Result = Buffer->Data + Buffer->Used;
-		Buffer->Used += Size;
-	}
-
-	return Result;
-}
-
-struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string Str){
-	usize PushSize = Buffer->Size - Buffer->Used;
-
-	PushSize = MIN(Str.Length, PushSize);
-
-	if(PushSize > 0){
-		// Make sure the buffer does not end with a partial utf8 character
-		if((Str.Data[PushSize - 1] & 0xC0) == 0x80 || Utf8CharSize(Str.Data[PushSize - 1]) > 1){
-			while(PushSize > 0 && (Str.Data[PushSize] & 0xC0) == 0x80){
-				ASSERT(PushSize > 0);
-				--PushSize;
-			}
-		}
-
-		CopyMemory(Buffer->Data + Buffer->Used, Str.Data, PushSize);
-		Buffer->Used += PushSize;
-	}
-
-	return MakeString(Buffer->Data + Buffer->Used - PushSize, PushSize);
 }

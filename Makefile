@@ -101,13 +101,13 @@ $(APP_BUNDLE): $(LAUNCHER) $(MISC_DIR)/launcher_res/Info.plist $(MODULES)
 	$(MISC_DIR)/create_bundle.sh -b APP -i $(BUILD_DIR)/Info.plist -e $(LAUNCHER) -e $(LAUNCHER).dSYM -r $(APP_ICON) -p $(MODULE_DIR) "$(BUILD_DIR)/$(LAUNCHER_NAME)"
 	rm $(BUILD_DIR)/Info.plist
 
-$(TESTAPP): $(CODE_DIR)/app_test.c
+$(TESTAPP): $(CODE_DIR)/app_test.c $(SRCS)
 	echo creating $@
 	mkdir -p $(MODULE_DIR)
 	$(CC) $(CODE_DIR)/app_test.c $(MODULE_CFLAGS) -o $@
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
-$(METAL_RENDERER): $(CODE_DIR)/render_metal.m
+$(METAL_RENDERER): $(CODE_DIR)/render_metal.m $(SRCS)
 	echo creating $@
 	mkdir -p $(MODULE_DIR)
 	$(CC) $(CODE_DIR)/render_metal.m $(MODULE_CFLAGS) -o $@ -framework Metal -framework QuartzCore

@@ -307,28 +307,29 @@ typedef u32 b32;
 
 /* Common Types */
 
+typedef void(CDECL*void_func)(void);
+
 struct string{
 	const u8* Data;
 	usize     Length;
-
-#ifdef __cplusplus
-	static string Create(const u8* Data, usize Length){
-		string Result = {Data, Length};
-
-		return Result;
-	}
-#endif
 };
 
-#define EXPAND_STRING(str) (int)(str).Length, (str).Data
+INLINE struct string MakeString(const u8* Data, usize Size){
+	struct string Result;
+
+	Result.Data = Data;
+	Result.Length = Size;
+
+	return Result;
+}
 
 #ifdef __cplusplus
-	#define STR(str) string::Create(reinterpret_cast<const u8*>(str), sizeof(str) - 1)
+	#define STR(str) MakeString(reinterpret_cast<const u8*>(str), sizeof(str) - 1)
 #else
 	#define STR(str) (struct string){(const u8*)(str), sizeof(str) - 1}
 #endif
 
-typedef void(CDECL*void_func)(void);
+#define EXPAND_STRING(str) (int)(str).Length, (str).Data
 
 /* Misc */
 
