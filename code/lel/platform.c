@@ -43,14 +43,6 @@ b32 PlatformIsSaveRelativePath(struct string Path){
 	return true;
 }
 
-void CALL PlatformInitFileInfo(struct platform_file_info* FileInfo, enum_platform_directory Directory, struct string RelativePath){
-	FileInfo->Directory = Directory;
-	FileInfo->Path = RelativePath;
-	FileInfo->IsDirectory = false;
-	FileInfo->Size = 0;
-	FileInfo->LastModified = 0;
-}
-
 struct delete_directory_content_data{
 	const struct platform_interface* Platform;
 	b32                              Success;
@@ -87,6 +79,7 @@ b32 CALL PlatformDeleteFileOrDirectory(const struct platform_interface* Platform
 }
 
 b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, enum_platform_directory SrcDir, struct string SrcPath, enum_platform_directory DstDir, struct string DstPath){
+	ASSERT(!"IMPLEMENTATION UNFINISHED");
 	struct platform_file_info SrcFileInfo;
 	struct platform_file_info DstFileInfo;
 
@@ -95,8 +88,6 @@ b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, 
 
 	if(Platform->FindFile(DstDir, DstPath, &DstFileInfo))
 		return false;
-
-	PlatformInitFileInfo(&DstFileInfo, DstDir, DstPath);
 
 	if(SrcFileInfo.IsDirectory){
 		return false;

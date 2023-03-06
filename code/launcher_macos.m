@@ -262,50 +262,48 @@ static PLATFORM_REAL_PATH(MacOSRealPath){
 
 static PLATFORM_OPEN_FILE(MacOSOpenFile){
 	char TempPath[MAX_PATH_LENGTH];
+	struct platform_file_handle Handle = {0};
 
-	if(!PlatformIsSaveRelativePath(Path))
-		return false;
+	if(PlatformIsSaveRelativePath(Path)){
+		if(AssemblePath(Directory, Path, TempPath, ARRAY_COUNT(TempPath))){
+			int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
 
-	b32 Success = false;
+			if(Mode == PlatformFile_WriteTruncate)
+				Flags |= O_TRUNC;
 
-	if(AssemblePath(Directory, Path, TempPath, ARRAY_COUNT(TempPath))){
-		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
+			int FileHandle = open(TempPath, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
 
-		if(Mode == PlatformFile_WriteTruncate)
-			Flags |= O_TRUNC;
+			if(FileHandle >= 0){
+				Handle.PlatformHandle = (void*)(iptr)FileHandle;
+				Handle.IsValid = true;
 
-		int FileHandle = open(TempPath, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
-
-		if(FileHandle >= 0){
-			*Handle = (platform_file_handle)(iptr)FileHandle;
-			Success = true;
-
-			if(Mode == PlatformFile_WriteAppend)
-				lseek(FileHandle, 0, SEEK_END);
+				if(Mode == PlatformFile_WriteAppend)
+					lseek(FileHandle, 0, SEEK_END);
+			}
 		}
 	}
 
-	return Success;
+	return Handle;
 }
 
 static PLATFORM_CLOSE_FILE(MacOSCloseFile){
-	close((int)(iptr)File);
+	close((int)(iptr)File->PlatformHandle);
 }
 
 static PLATFORM_READ_FILE(MacOSReadFile){
-	return read((int)(iptr)File, Buffer, Size) == (ssize_t)Size;
+	return read((int)(iptr)File->PlatformHandle, Buffer, Size) == (ssize_t)Size;
 }
 
 static PLATFORM_WRITE_FILE(MacOSWriteFile){
-	return write((int)(iptr)File, Data, Size) == (ssize_t)Size;
+	return write((int)(iptr)File->PlatformHandle, Data, Size) == (ssize_t)Size;
 }
 
 static PLATFORM_FILE_POS(MacOSFilePos){
-	return lseek((int)(iptr)File, 0, SEEK_CUR);
+	return lseek((int)(iptr)File->PlatformHandle, 0, SEEK_CUR);
 }
 
 static PLATFORM_SET_FILE_POS(MacOSSetFilePos){
-	return lseek((int)(iptr)File, (off_t)Pos, SEEK_SET) >= 0;
+	return lseek((int)(iptr)File->PlatformHandle, (off_t)Pos, SEEK_SET) >= 0;
 }
 
 static PLATFORM_COPY_FILE(MacOSCopyFile){

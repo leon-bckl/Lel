@@ -62,24 +62,27 @@ ENUM(platform_file_open_mode, u32){
 	PlatformFile_WriteAppend
 };
 
-typedef void* platform_file_handle;
+struct platform_file_handle{
+	void* PlatformHandle;
+	b32   IsValid;
+};
 
-#define PLATFORM_OPEN_FILE(name) b32 CALL name(platform_file_handle* Handle, enum_platform_directory Directory, struct string Path, enum_platform_file_open_mode Mode)
+#define PLATFORM_OPEN_FILE(name) struct platform_file_handle CALL name(enum_platform_directory Directory, struct string Path, enum_platform_file_open_mode Mode)
 typedef PLATFORM_OPEN_FILE(platform_open_file);
 
-#define PLATFORM_CLOSE_FILE(name) void CALL name(platform_file_handle File)
+#define PLATFORM_CLOSE_FILE(name) void CALL name(struct platform_file_handle* File)
 typedef PLATFORM_CLOSE_FILE(platform_close_file);
 
-#define PLATFORM_READ_FILE(name) b32 CALL name(platform_file_handle File, void* Buffer, u64 Size)
+#define PLATFORM_READ_FILE(name) b32 CALL name(struct platform_file_handle* File, void* Buffer, u64 Size)
 typedef PLATFORM_READ_FILE(platform_read_file);
 
-#define PLATFORM_WRITE_FILE(name) b32 CALL name(platform_file_handle File, const void* Data, u64 Size)
+#define PLATFORM_WRITE_FILE(name) b32 CALL name(struct platform_file_handle* File, const void* Data, u64 Size)
 typedef PLATFORM_WRITE_FILE(platform_write_file);
 
-#define PLATFORM_FILE_POS(name) u64 CALL name(platform_file_handle File)
+#define PLATFORM_FILE_POS(name) u64 CALL name(struct platform_file_handle* File)
 typedef PLATFORM_FILE_POS(platform_file_pos);
 
-#define PLATFORM_SET_FILE_POS(name) b32 CALL name(platform_file_handle File, u64 Pos)
+#define PLATFORM_SET_FILE_POS(name) b32 CALL name(struct platform_file_handle* File, u64 Pos)
 typedef PLATFORM_SET_FILE_POS(platform_set_file_pos);
 
 #define PLATFORM_COPY_FILE(name) b32 CALL name(enum_platform_directory SrcDir, struct string SrcPath, enum_platform_directory DstDir, struct string DstPath)
@@ -190,7 +193,6 @@ struct platform_interface{
 
 API b32  CALL PlatformIsAbsolutePath(struct string Path);
 API b32  CALL PlatformIsSaveRelativePath(struct string Path);
-API void CALL PlatformInitFileInfo(struct platform_file_info* FileInfo, enum_platform_directory Directory, struct string RelativePath);
 API b32  CALL PlatformDeleteFileOrDirectory(const struct platform_interface* Platform, enum_platform_directory Directory, struct string Path);
 API b32  CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, enum_platform_directory SrcDir, struct string SrcPath, enum_platform_directory DstDir, struct string DstPath);
 

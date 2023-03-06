@@ -580,39 +580,38 @@ static PLATFORM_REAL_PATH(Win32RealPath){
 
 static PLATFORM_OPEN_FILE(Win32OpenFile){
 	wchar_t PathBuffer[MAX_PATH_LENGTH];
+	struct platform_file_handle Handle = {0};
 
-	if(!PlatformIsSaveRelativePath(Path))
-		return false;
+	if(PlatformIsSaveRelativePath(Path)){
+		if(AssemblePath(Directory, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
+			DWORD Access;
+			DWORD Create;
 
-	if(AssemblePath(Directory, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
-		DWORD Access;
-		DWORD Create;
+			if(Mode == PlatformFile_Read){
+				Access = GENERIC_READ;
+				Create = OPEN_EXISTING;
+			}else{
+				Access = GENERIC_WRITE;
+				Create = CREATE_ALWAYS;
+			}
 
-		if(Mode == PlatformFile_Read){
-			Access = GENERIC_READ;
-			Create = OPEN_EXISTING;
-		}else{
-			Access = GENERIC_WRITE;
-			Create = CREATE_ALWAYS;
-		}
+			HANDLE FileHandle = CreateFileW(PathBuffer, Access, FILE_SHARE_READ, NULL, Create, FILE_ATTRIBUTE_NORMAL, NULL);
 
-		HANDLE FileHandle = CreateFileW(PathBuffer, Access, FILE_SHARE_READ, NULL, Create, FILE_ATTRIBUTE_NORMAL, NULL);
+			if(FileHandle != INVALID_HANDLE_VALUE){
+				if(Mode == PlatformFile_WriteAppend)
+					SetFilePointerEx(FileHandle, (LARGE_INTEGER){0}, NULL, FILE_END);
 
-		if(FileHandle != INVALID_HANDLE_VALUE){
-			if(Mode == PlatformFile_WriteAppend)
-				SetFilePointerEx(FileHandle, (LARGE_INTEGER){0}, NULL, FILE_END);
-
-			*Handle = (platform_file_handle)FileHandle;
-
-			return true;
+				Handle.PlatformHandle = FileHandle;
+				Handle.IsValid = true;
+			}
 		}
 	}
 
-	return false;
+	return Handle;
 }
 
 static PLATFORM_CLOSE_FILE(Win32CloseFile){
-	CloseHandle((HANDLE)File);
+	CloseHandle((HANDLE)File->PlatformHandle);
 }
 
 static PLATFORM_READ_FILE(Win32ReadFile){
@@ -623,7 +622,7 @@ static PLATFORM_READ_FILE(Win32ReadFile){
 
 		Size -= ReadSize;
 
-		if(!ReadFile((HANDLE)File, Buffer, ReadSize, &NumRead, NULL))
+		if(!ReadFile((HANDLE)File->PlatformHandle, Buffer, ReadSize, &NumRead, NULL))
 			return false;
 
 		Buffer = (u8*)Buffer + ReadSize;
@@ -640,7 +639,7 @@ static PLATFORM_WRITE_FILE(Win32WriteFile){
 
 		Size -= WriteSize;
 
-		if(!WriteFile((HANDLE)File, Data, WriteSize, &NumWritten, NULL))
+		if(!WriteFile((HANDLE)File->PlatformHandle, Data, WriteSize, &NumWritten, NULL))
 			return false;
 
 		Data = (u8*)Data + WriteSize;
@@ -652,7 +651,7 @@ static PLATFORM_WRITE_FILE(Win32WriteFile){
 static PLATFORM_FILE_POS(Win32FilePos){
 	LARGE_INTEGER Pos;
 
-	SetFilePointerEx((HANDLE)File, (LARGE_INTEGER){0}, &Pos, FILE_CURRENT);
+	SetFilePointerEx((HANDLE)File->PlatformHandle, (LARGE_INTEGER){0}, &Pos, FILE_CURRENT);
 
 	return (usize)Pos.QuadPart;
 }
@@ -662,7 +661,7 @@ static PLATFORM_SET_FILE_POS(Win32SetFilePos){
 
 	NewPos.QuadPart = (LONGLONG)Pos;
 
-	return SetFilePointerEx((HANDLE)File, NewPos, NULL, FILE_BEGIN) != 0;
+	return SetFilePointerEx((HANDLE)File->PlatformHandle, NewPos, NULL, FILE_BEGIN) != 0;
 }
 
 static PLATFORM_COPY_FILE(Win32CopyFile){

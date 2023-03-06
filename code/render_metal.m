@@ -91,7 +91,6 @@
 
 static RENDERER_STARTUP(MetalStartup){
 	ASSERT(PlatformWindow);
-	ASSERT(Memory);
 
 	if(!Memory){
 		if(Error)
