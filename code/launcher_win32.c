@@ -580,7 +580,7 @@ static PLATFORM_REAL_PATH(Win32RealPath){
 
 static PLATFORM_OPEN_FILE(Win32OpenFile){
 	wchar_t PathBuffer[MAX_PATH_LENGTH];
-	struct platform_file_handle Handle = {0};
+	struct platform_file_handle File = {0};
 
 	if(PlatformIsSaveRelativePath(Path)){
 		if(AssemblePath(Directory, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
@@ -601,20 +601,26 @@ static PLATFORM_OPEN_FILE(Win32OpenFile){
 				if(Mode == PlatformFile_WriteAppend)
 					SetFilePointerEx(FileHandle, (LARGE_INTEGER){0}, NULL, FILE_END);
 
-				Handle.PlatformHandle = FileHandle;
-				Handle.IsValid = true;
+				File.PlatformHandle = FileHandle;
+				File.IsValid = true;
 			}
 		}
 	}
 
-	return Handle;
+	return File;
 }
 
 static PLATFORM_CLOSE_FILE(Win32CloseFile){
-	CloseHandle((HANDLE)File->PlatformHandle);
+	if(File->IsValid){
+		CloseHandle((HANDLE)File->PlatformHandle);
+		File->IsValid = false;
+	}
 }
 
 static PLATFORM_READ_FILE(Win32ReadFile){
+	if(!File->IsValid)
+		return false;
+
 	DWORD NumRead;
 
 	do{
@@ -632,6 +638,9 @@ static PLATFORM_READ_FILE(Win32ReadFile){
 }
 
 static PLATFORM_WRITE_FILE(Win32WriteFile){
+	if(!File->IsValid)
+		return false;
+
 	DWORD NumWritten;
 
 	do{
@@ -649,6 +658,9 @@ static PLATFORM_WRITE_FILE(Win32WriteFile){
 }
 
 static PLATFORM_FILE_POS(Win32FilePos){
+	if(!File->IsValid)
+		return false;
+
 	LARGE_INTEGER Pos;
 
 	SetFilePointerEx((HANDLE)File->PlatformHandle, (LARGE_INTEGER){0}, &Pos, FILE_CURRENT);
@@ -657,6 +669,9 @@ static PLATFORM_FILE_POS(Win32FilePos){
 }
 
 static PLATFORM_SET_FILE_POS(Win32SetFilePos){
+	if(!File->IsValid)
+		return false;
+
 	LARGE_INTEGER NewPos = {0};
 
 	NewPos.QuadPart = (LONGLONG)Pos;
