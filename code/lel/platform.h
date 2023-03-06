@@ -24,8 +24,7 @@ ENUM(platform_directory, u32){
 struct platform_file_info{
 	enum_platform_directory Directory;
 	b32                     IsDirectory;
-	struct string           Prefix;
-	struct string           Name;
+	struct string           Path;
 	u64                     Size;
 	u64                     LastModified; /* The actual value doesn't matter, only that it changes when the file is modified */
 };
@@ -42,19 +41,19 @@ typedef PLATFORM_DECOMMIT_MEMORY(platform_decommit_memory);
 #define PLATFORM_FREE_MEMORY(name) void CALL name(void* Ptr, usize Size)
 typedef PLATFORM_FREE_MEMORY(platform_free_memory);
 
-#define PLATFORM_CREATE_DIRECTORY(name) b32 CALL name(enum_platform_directory Parent, struct string RelativePath)
+#define PLATFORM_CREATE_DIRECTORY(name) b32 CALL name(enum_platform_directory Parent, struct string Path)
 typedef PLATFORM_CREATE_DIRECTORY(platform_create_directory);
 
-#define PLATFORM_FIND_FILE(name) b32 CALL name(enum_platform_directory Directory, struct string RelativePath, struct platform_file_info* Out)
+#define PLATFORM_FIND_FILE(name) b32 CALL name(enum_platform_directory Directory, struct string Path, struct platform_file_info* Out)
 typedef PLATFORM_FIND_FILE(platform_find_file);
 
-#define PLATFORM_FILE_INFO_CALLBACK(name) b32 CALL name(struct platform_file_info* FileInfo, void* UserData)
+#define PLATFORM_FILE_INFO_CALLBACK(name) b32 CALL name(const struct platform_file_info* FileInfo, void* UserData)
 typedef PLATFORM_FILE_INFO_CALLBACK(platform_file_info_callback);
 
 #define PLATFORM_FIND_MATCHING_FILES(name) void CALL name(enum_platform_directory Directory, struct string Prefix, struct string Pattern, platform_file_info_callback Callback, void* UserData)
 typedef PLATFORM_FIND_MATCHING_FILES(platform_find_matching_files);
 
-#define PLATFORM_REAL_PATH(name) struct string CALL name(struct platform_file_info* FileInfo, struct string_buffer* Buffer)
+#define PLATFORM_REAL_PATH(name) struct string CALL name(enum_platform_directory Directory, struct string Path, struct string_buffer* Buffer)
 typedef PLATFORM_REAL_PATH(platform_real_path);
 
 ENUM(platform_file_open_mode, u32){
@@ -65,7 +64,7 @@ ENUM(platform_file_open_mode, u32){
 
 typedef void* platform_file_handle;
 
-#define PLATFORM_OPEN_FILE(name) b32 CALL name(platform_file_handle* Handle, struct platform_file_info* Info, enum_platform_file_open_mode Mode) /* Must set size of file info when mode == Read */
+#define PLATFORM_OPEN_FILE(name) b32 CALL name(platform_file_handle* Handle, enum_platform_directory Directory, struct string Path, enum_platform_file_open_mode Mode)
 typedef PLATFORM_OPEN_FILE(platform_open_file);
 
 #define PLATFORM_CLOSE_FILE(name) void CALL name(platform_file_handle File)
@@ -83,10 +82,10 @@ typedef PLATFORM_FILE_POS(platform_file_pos);
 #define PLATFORM_SET_FILE_POS(name) b32 CALL name(platform_file_handle File, u64 Pos)
 typedef PLATFORM_SET_FILE_POS(platform_set_file_pos);
 
-#define PLATFORM_COPY_FILE(name) b32 CALL name(struct platform_file_info* Info, enum_platform_directory DestDir, struct string DestPrefix, struct string DestName)
+#define PLATFORM_COPY_FILE(name) b32 CALL name(enum_platform_directory SrcDir, struct string SrcPath, enum_platform_directory DstDir, struct string DstPath)
 typedef PLATFORM_COPY_FILE(platform_copy_file);
 
-#define PLATFORM_DELETE_FILE(name) b32 CALL name(struct platform_file_info* Info)
+#define PLATFORM_DELETE_FILE(name) b32 CALL name(enum_platform_directory Directory, struct string Path)
 typedef PLATFORM_DELETE_FILE(platform_delete_file);
 
 #define PLATFORM_NANOSECONDS(name) u64 CALL name(void)
@@ -149,8 +148,8 @@ typedef PLATFORM_LOCK_MUTEX(platform_lock_mutex);
 #define PLATFORM_UNLOCK_MUTEX(name) void CALL name(platform_mutex_handle Mutex)
 typedef PLATFORM_UNLOCK_MUTEX(platform_unlock_mutex);
 
-#define PLATFORM_SWITCH_RENDERER(name) b32 CALL name(struct render_interface* Renderer, struct string NewRendererName)
-typedef PLATFORM_SWITCH_RENDERER(platform_switch_renderer);
+#define PLATFORM_QUERY_INTERFACE(name) void* CALL name(u64 Id)
+typedef PLATFORM_QUERY_INTERFACE(platform_query_interface);
 
 struct platform_interface{
 	usize                         PageSize;
@@ -182,7 +181,7 @@ struct platform_interface{
 	platform_destroy_mutex*       DestroyMutex;
 	platform_lock_mutex*          LockMutex;
 	platform_unlock_mutex*        UnlockMutex;
-	platform_switch_renderer*     SwitchRenderer;
+	platform_query_interface*     QueryInterface;
 };
 
 /*
@@ -190,8 +189,10 @@ struct platform_interface{
  */
 
 API b32  CALL PlatformIsAbsolutePath(struct string Path);
-API b32  CALL PlatformPathIsAccessible(struct platform_file_info* FileInfo);
+API b32  CALL PlatformIsSaveRelativePath(struct string Path);
 API void CALL PlatformInitFileInfo(struct platform_file_info* FileInfo, enum_platform_directory Directory, struct string RelativePath);
+API b32  CALL PlatformDeleteFileOrDirectory(const struct platform_interface* Platform, enum_platform_directory Directory, struct string Path);
+API b32  CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, enum_platform_directory SrcDir, struct string SrcPath, enum_platform_directory DstDir, struct string DstPath);
 
 END_API
 

@@ -124,7 +124,18 @@ fi
 for i in $BIN; do
 	cp -R $i $BUNDLE_BIN
 
-	if [ $BUNDLE_TYPE = FMWK ]; then
+	if [ $BUNDLE_TYPE = APP ] && file $i | grep -q executable; then
+		if [ $IOS_BUNDLE = NO ]; then
+			RPATH=@executable_path/../../Frameworks
+		else
+			RPATH=@executable_path/Frameworks
+		fi
+
+		# Only add rpath if it doesn't already exist
+		if ! otool -l $i | grep -q $RPATH; then
+			install_name_tool -add_rpath $RPATH $i
+		fi
+	elif [ $BUNDLE_TYPE = FMWK ]; then
 		BASENAME=$(basename $i)
 		ln -sfh Versions/A/$BASENAME $BUNDLE_NAME/$BASENAME
 	fi

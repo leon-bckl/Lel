@@ -45,6 +45,7 @@ struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string 
 	if(PushSize > 0){
 		// Make sure the buffer does not end with a partial utf-8 character
 		// This assumes the input is valid utf-8
+		// FIXME: Should we actually check this or just assert if the buffer is too small?
 
 		if((Str.Data[PushSize - 1] & 0xC0) == 0x80){
 			u32 NumBytes = 1;

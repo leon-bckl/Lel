@@ -10,7 +10,7 @@ BEGIN_API
  * For non-us keyboards Key_name will return the actual name of the key.
  * For instance Key_Y would be 'Z' on a german keyboard.
  * This allows for a single binding being used across different layouts without requiring the user
- * to rebind it.
+ * to rebind it (e.g. wasd will work even for an azerty layout).
  */
 #define KEYS \
 	KEY(Unknown) \
@@ -137,7 +137,7 @@ ENUM(keyboard_key, u32){
 #define KEY(x) Key_ ## x,
 	KEYS
 #undef KEY
-	Key_MAX_VALUE
+	Key_MAX
 };
 
 enum mouse_button{
@@ -146,16 +146,16 @@ enum mouse_button{
 	MouseButton_Middle,
 	MouseButton_Extra1,
 	MouseButton_Extra2,
-	MouseButton_MAX_VALUE
+	MouseButton_MAX
 };
 
 struct input_state{
-	b8   Keys[Key_MAX_VALUE];
-	b8   Buttons[MouseButton_MAX_VALUE];
+	b8   Keys[Key_MAX];
+	b8   Buttons[MouseButton_MAX];
 	u32  MouseX;
 	u32  MouseY;
-	f32  RelMouseX;   /* Platform specific values */
-	f32  RelMouseY;   /* For accurate relative movement within a window use MouseX and MouseY */
+	f32  RelMouseX; /* Platform specific values */
+	f32  RelMouseY; /* For accurate relative movement within a window use MouseX and MouseY */
 	f32  VerticalScroll;
 	u32  CharCount;
 	u8   Chars[32]; /* UTF-8 */

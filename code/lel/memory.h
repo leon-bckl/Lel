@@ -7,14 +7,28 @@ BEGIN_API
 
 struct platform_interface;
 
+/* Allocator */
+
+#define ALLOCATE_MEMORY_FUNC(name) void* CALL name(usize Size, void* UserData)
+typedef ALLOCATE_MEMORY_FUNC(allocate_memory_func);
+
+#define FREE_MEMORY_FUNC(name) void CALL name(void* Ptr, void* UserData)
+typedef FREE_MEMORY_FUNC(free_memory_func);
+
+struct memory_allocator{
+	void*                 UserData;
+	allocate_memory_func* Alloc;
+	free_memory_func*     Free;
+};
+
 /* Arena */
 
-struct memory_block{
-	struct memory_block* Prev;
-	void*                Memory;
-	usize                Size;      /* Total size of the memory block */
-	usize                Committed; /* Size of actually usable memory */
-	usize                Used;      /* Amount of memory that is currently used */
+struct memory_arena_block{
+	struct memory_arena_block* Prev;
+	void*                      Memory;
+	usize                      Size;      /* Total size of the memory block */
+	usize                      Committed; /* Size of actually usable memory */
+	usize                      Used;      /* Amount of memory that is currently used */
 };
 
 ENUM(arena_type, u32){
@@ -24,22 +38,22 @@ ENUM(arena_type, u32){
 };
 
 struct memory_arena{
-	struct platform_interface* Platform;     /* Platform memory allocation for dynamic arenas */
-	struct memory_block        Block;        /* Initial block. Not stored within allocated memory */
-	struct memory_block*       CurrentBlock; /* Current allocated block. NULL if no blocks were allocated past the initial one */
-	enum_arena_type            Type;         /* Type determines how the arena manages it's memory */
+	const struct platform_interface* Platform;     /* Platform memory allocation for dynamic arenas */
+	struct memory_arena_block        Block;        /* Initial block. Not stored within allocated memory */
+	struct memory_arena_block*       CurrentBlock; /* Current allocated block. NULL if no blocks were allocated past the initial one */
+	enum_arena_type                  Type;         /* Type determines how the arena manages it's memory */
 };
 
 API void          CALL InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size);
-API b32           CALL InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, struct platform_interface* Platform);
-API b32           CALL InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform);
+API b32           CALL InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, const struct platform_interface* Platform);
+API b32           CALL InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, const struct platform_interface* Platform);
 API b32           CALL ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment);
 API void          CALL FreeArena(struct memory_arena* Arena);
-API void*         CALL PushMemory(struct memory_arena* Arena, usize Count);
-API void*         CALL PushMemoryAligned(struct memory_arena* Arena, usize Count, u32 Alignment);
-API void*         CALL PushMemoryZeroed(struct memory_arena* Arena, usize Count);
-API void*         CALL PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Count, u32 Alignment);
-API void          CALL PopMemory(struct memory_arena* Arena, usize Count);
+API void*         CALL PushMemory(struct memory_arena* Arena, usize Size);
+API void*         CALL PushMemoryAligned(struct memory_arena* Arena, usize Size, u32 Alignment);
+API void*         CALL PushMemoryZeroed(struct memory_arena* Arena, usize Size);
+API void*         CALL PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Size, u32 Alignment);
+API void          CALL PopMemory(struct memory_arena* Arena, usize Size);
 API struct string CALL PushString(struct memory_arena* Arena, struct string Str);
 #ifndef NO_CRT
 struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* Fmt, ...);
@@ -54,7 +68,7 @@ struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* F
 
 struct temporary_memory{
 	struct memory_arena* Arena;
-	struct memory_block* Block;
+	struct memory_arena_block* Block;
 	usize                Used;
 };
 

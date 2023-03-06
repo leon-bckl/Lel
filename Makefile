@@ -57,28 +57,34 @@ endif
 MODULE_CFLAGS := $(CFLAGS)
 
 # Source files
-SRCS := $(shell find $(CODE_DIR) -name '*.h' -or -name '*.c' -or -name '*.m')
+SRCS := $(MAKEFILE_LIST) $(shell find $(CODE_DIR)/lel -name '*.h' -or -name '*.c' -or -name '*.m')
 LAUNCHER_NAME ?= Lel
 
 # Targets
 LAUNCHER := $(BUILD_DIR)/$(LAUNCHER_NAME)
 TESTAPP := $(MODULE_DIR)/app_default$(MODULE_EXT)
 METAL_RENDERER := $(MODULE_DIR)/render_metal$(MODULE_EXT)
-ALL_DEPS := $(LAUNCHER) $(TESTAPP)
-MODULES := $(TESTAPP) $(METAL_RENDERER)
+ALL_DEPS := $(LAUNCHER)
+MODULES += $(METAL_RENDERER)
+
+ifeq ($(BUILD_TESTAPP),yes)
+	MODULES += $(TESTAPP)
+endif
+
+APP_MODULE_NAME ?= default
 
 ifeq ($(TARGET),macos)
 	LAUNCHER_SRC = $(CODE_DIR)/launcher_macos.m $(CODE_DIR)/lel/string.c $(CODE_DIR)/lel/platform.c
-	LAUNCHER_CFLAGS += -framework Cocoa -framework Carbon -framework GameController -ldl
-	APP_BUNDLE := $(BUILD_DIR)/$(LAUNCHER_NAME).app
-	ALL_DEPS += $(APP_BUNDLE) $(METAL_RENDERER)
+	LAUNCHER_CFLAGS += -framework Cocoa -framework Carbon -framework GameController -ldl -DAPP_MODULE_NAME=$(APP_MODULE_NAME)
+	LAUNCHER_BUNDLE := $(BUILD_DIR)/$(LAUNCHER_NAME).app
+	ALL_DEPS += $(LAUNCHER_BUNDLE) $(METAL_RENDERER)
 	MODULE_CFLAGS += -bundle
 else ifeq ($(TARGET),linux)
 	LAUNCHER_SRC = $(CODE_DIR)/launcher_linux.c
 	MODULE_CFLAGS += --shared
 endif
 
-APP_ICON ?= $(MISC_DIR)/launcher_res/Lel.icns
+LAUNCHER_ICON ?= $(MISC_DIR)/launcher_res/Lel.icns
 
 ALL_DEPS += $(MODULES)
 
@@ -87,32 +93,34 @@ ALL_DEPS += $(MODULES)
 .PHONY: all
 all: $(ALL_DEPS)
 
-$(LAUNCHER): $(SRCS)
+$(LAUNCHER): $(SRCS) $(LAUNCHER_SRC)
 	echo creating $@
 	mkdir -p $(BUILD_DIR)
 	$(CC) $(LAUNCHER_SRC) $(CFLAGS) $(LAUNCHER_CFLAGS) -o $@
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
-$(APP_BUNDLE): $(LAUNCHER) $(MISC_DIR)/launcher_res/Info.plist $(MODULES)
+$(LAUNCHER_BUNDLE): $(LAUNCHER) $(MISC_DIR)/launcher_res/Info.plist $(MODULES)
 	echo creating $@
 	cp $(MISC_DIR)/launcher_res/Info.plist $(BUILD_DIR)
-	$(MISC_DIR)/patch_plist.sh -a $(LAUNCHER_NAME) -d "Lel Launcher" -e $(LAUNCHER_NAME) -i $(basename $(notdir $(APP_ICON))) -v "0.1.0" "$(BUILD_DIR)/Info.plist"
-	install_name_tool -add_rpath @executable_path/../../Frameworks $(LAUNCHER)
-	$(MISC_DIR)/create_bundle.sh -b APP -i $(BUILD_DIR)/Info.plist -e $(LAUNCHER) -e $(LAUNCHER).dSYM -r $(APP_ICON) -p $(MODULE_DIR) "$(BUILD_DIR)/$(LAUNCHER_NAME)"
+	$(MISC_DIR)/patch_plist.sh -a $(LAUNCHER_NAME) -d "Lel Launcher" -e $(LAUNCHER_NAME) -i $(basename $(notdir $(LAUNCHER_ICON))) -v "0.1.0" "$(BUILD_DIR)/Info.plist"
+	$(MISC_DIR)/create_bundle.sh -b APP -i $(BUILD_DIR)/Info.plist -e $(LAUNCHER) -e $(LAUNCHER).dSYM -r $(LAUNCHER_ICON) -p $(MODULE_DIR) "$(BUILD_DIR)/$(LAUNCHER_NAME)"
 	rm $(BUILD_DIR)/Info.plist
 
 $(TESTAPP): $(CODE_DIR)/app_test.c $(SRCS)
 	echo creating $@
-	mkdir -p $(MODULE_DIR)
+	mkdir -p $(dir $@)
+	rm -rf $(dir $@)/$(basename $@).dSYM
 	$(CC) $(CODE_DIR)/app_test.c $(MODULE_CFLAGS) -o $@
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
 $(METAL_RENDERER): $(CODE_DIR)/render_metal.m $(SRCS)
 	echo creating $@
-	mkdir -p $(MODULE_DIR)
+	mkdir -p $(dir $@)
+	rm -rf $(dir $@)/$(basename $@).dSYM
 	$(CC) $(CODE_DIR)/render_metal.m $(MODULE_CFLAGS) -o $@ -framework Metal -framework QuartzCore
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
 .PHONY: clean
 clean:
+	echo cleaning build directory
 	rm -rf $(BUILD_DIR)

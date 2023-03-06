@@ -5,17 +5,18 @@
 
 BEGIN_API
 
+struct memory_arena;
 struct platform_interface;
 struct application_interface;
 struct render_interface;
 struct input_state;
 
 struct app_platform_info{
-	struct platform_interface* Interface;
-	u32                        ArgCount;
-	char**                     Args;
-	u32                        RendererCount;
-	struct string              Renderers[8];
+	const struct platform_interface* Interface;
+	u32                              ArgCount;
+	char**                           Args;
+	u32                              RendererCount;
+	struct string                    Renderers[8]; /* Avilable renderers to let the app chose one if there are multiple */
 };
 
 ENUM(application_type, u32){
@@ -25,6 +26,7 @@ ENUM(application_type, u32){
 
 struct app_startup_info{
 	enum_application_type AppType;
+	struct memory_arena*  RendererMemory; /* The app owns this arena but only the renderer should allocate from it */
 	/* The following values are optional and might be ignored by the platform layer */
 	struct string         WindowTitle;
 	u32                   WindowWidth;
@@ -33,7 +35,7 @@ struct app_startup_info{
 	u32                   RendererIndex; /* Index into app_platform_info::renderers */
 };
 
-#define APPLICATION_STARTUP(name) b32 CALL name(struct application_interface* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo)
+#define APPLICATION_STARTUP(name) b32 CALL name(struct application_interface* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo, struct string* Error)
 typedef APPLICATION_STARTUP(application_startup);
 
 #define APPLICATION_SHUTDOWN(name) void CALL name(struct application_interface* App)

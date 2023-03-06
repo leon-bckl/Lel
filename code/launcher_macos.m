@@ -15,75 +15,95 @@
 #import <copyfile.h>
 #import <sys/mman.h>
 #import <sys/stat.h>
+#import <sys/sysctl.h>
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
+#import <GameController/GameController.h>
 
 // Globals
 
-static struct platform_interface MacOSPlatform;
+static struct platform_interface g_MacOSPlatform;
 
-static char                      BaseDirectoryBuffer[MAX_PATH_LENGTH];
-struct string                    BaseDirectory;
-static char                      UserDirectoryBuffer[MAX_PATH_LENGTH];
-struct string                    UserDirectory;
-static char                      SaveDirectoryBuffer[MAX_PATH_LENGTH];
-struct string                    SaveDirectory;
-static char                      TempDirectoryBuffer[MAX_PATH_LENGTH];
-struct string                    TempDirectory;
-static char                      CurrDirectoryBuffer[MAX_PATH_LENGTH];
-struct string                    CurrDirectory;
+static char                      g_BaseDirectoryBuffer[MAX_PATH_LENGTH];
+struct string                    g_BaseDirectory;
+static char                      g_UserDirectoryBuffer[MAX_PATH_LENGTH];
+struct string                    g_UserDirectory;
+static char                      g_SaveDirectoryBuffer[MAX_PATH_LENGTH];
+struct string                    g_SaveDirectory;
+static char                      g_TempDirectoryBuffer[MAX_PATH_LENGTH];
+struct string                    g_TempDirectory;
+static char                      g_CurrDirectoryBuffer[MAX_PATH_LENGTH];
+struct string                    g_CurrDirectory;
 
-static volatile sig_atomic_t     Interrupted = false;
-static b32                       ErrorMessageBox = true;
+static volatile sig_atomic_t     g_Interrupted = false;
+static b32                       g_ErrorMessageBox = true;
+
+static const struct string g_ModuleTmpPath = STR("Lel/TmpModules/");
+static const struct string g_ModuleExt = STR(".dylib");
 
 // Helpers
 
 #if DEBUG || defined(DEBUG_OUTPUT)
-	#define DEBUG_NSLOG(...) NSLog(__VA_ARGS__)
+	#define DEBUG_NSLOG(...) NSLog(@__VA_ARGS__)
 #else
 	#define DEBUG_NSLOG(...)
 #endif
 
-static b32 AssemblePath(enum_platform_directory Directory, struct string Prefix, struct string FileName, char* Buffer, usize BufferSize, usize* OutPrefixOffset){
+static b32 AssemblePath(enum_platform_directory Directory, struct string Path, char* Buffer, usize BufferSize){
 	struct string BasePath;
 
 	switch(Directory){
 	case PlatformDirectory_None:
-		BasePath = STR("");
+		BasePath = STR("/");
 		break;
 	case PlatformDirectory_Base:
-		BasePath = BaseDirectory;
+		BasePath = g_BaseDirectory;
 		break;
 	case PlatformDirectory_User:
-		BasePath = UserDirectory;
+		BasePath = g_UserDirectory;
 		break;
 	case PlatformDirectory_Save:
-		BasePath = SaveDirectory;
+		BasePath = g_SaveDirectory;
 		break;
 	case PlatformDirectory_Temp:
-		BasePath = TempDirectory;
+		BasePath = g_TempDirectory;
 		break;
 	case PlatformDirectory_Curr:
-		BasePath = CurrDirectory;
+		BasePath = g_CurrDirectory;
+		break;
 	default:
 		ASSERT(!"Invalid directory");
 	}
 
-	if(BufferSize <= BasePath.Length + Prefix.Length + FileName.Length + 2){
-		DEBUG_NSLOG(@"AssemblePath: Buffer not large enough");
+	if(BufferSize <= BasePath.Length + Path.Length + 2){
+		ASSERT(!"Path too long");
+		DEBUG_NSLOG("AssemblePath: Buffer not large enough");
 		return false;
 	}
 
-	if(OutPrefixOffset)
-		*OutPrefixOffset = BasePath.Length;
-
 	struct string_buffer StringBuffer = MakeStringBuffer(Buffer, BufferSize);
-	struct string Path = ConcatenatePaths(BasePath, Prefix, &StringBuffer);
+	struct string AssembledPath = ConcatenatePaths(BasePath, Path, &StringBuffer);
 
-	Path = ConcatenatePaths(Path, FileName, &StringBuffer);
-	Buffer[Path.Length] = '\0';
+	Buffer[AssembledPath.Length] = '\0';
 
 	return true;
+}
+
+static b32 IsDebuggerPresent(){
+	int mib[4];
+	struct kinfo_proc info;
+	size_t size;
+
+	mib[0] = CTL_KERN;
+	mib[1] = KERN_PROC;
+	mib[2] = KERN_PROC_PID;
+	mib[3] = getpid();
+
+	size = sizeof(info);
+	if(sysctl(mib, sizeof(mib) / sizeof(*mib), &info, &size, NULL, 0) == -1)
+		return false;
+
+	return (info.kp_proc.p_flag & P_TRACED) != 0;
 }
 
 /*
@@ -119,12 +139,12 @@ static PLATFORM_FREE_MEMORY(MacOSFreeMemory){
 }
 
 static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory){
-	char Path[MAX_PATH_LENGTH];
+	char PathBuffer[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Parent, RelativePath, STR(""), Path, ARRAY_COUNT(Path), NULL))
+	if(!AssemblePath(Parent, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
 		return false;
 
-	for(char* c = *Path == '/' ? Path + 1 : Path; *c; ++c){
+	for(char* c = *PathBuffer == '/' ? PathBuffer + 1 : PathBuffer; *c; ++c){
 		while(*c && *c != '/')
 			++c;
 
@@ -132,8 +152,8 @@ static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory){
 
 		*c = '\0';
 
-		if(access(Path, F_OK) != 0){
-			if(mkdir(Path, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH))
+		if(access(PathBuffer, F_OK) != 0){
+			if(mkdir(PathBuffer, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH))
 				return false;
 		}
 
@@ -144,22 +164,16 @@ static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory){
 }
 
 static PLATFORM_FIND_FILE(MacOSFindFile){
-	char                      Path[MAX_PATH_LENGTH];
-	struct platform_file_info FileInfo;
+	char                      PathBuffer[MAX_PATH_LENGTH];
 
-	FileInfo.Directory = Directory;
-	FileInfo.Prefix = RelativePath;
-	FileInfo.Name = STR("");
-
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, STR(""), RelativePath, Path, ARRAY_COUNT(Path), NULL))
+	if(!PlatformIsSaveRelativePath(Path) || !AssemblePath(Directory, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
 		return false;
 
 	struct stat sb;
 
-	if(stat(Path, &sb) == 0){
+	if(stat(PathBuffer, &sb) == 0){
 		Out->Directory = Directory;
-		Out->Prefix = PathWithoutFileName(RelativePath);
-		Out->Name = FileNameFromPath(RelativePath);
+		Out->Path = Path;
 		Out->IsDirectory = S_ISDIR(sb.st_mode);
 		Out->Size = sb.st_size;
 		Out->LastModified = sb.st_mtime;
@@ -171,60 +185,50 @@ static PLATFORM_FIND_FILE(MacOSFindFile){
 }
 
 static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
-	char   TempPath[MAX_PATH_LENGTH];
-	struct platform_file_info FileInfo;
+	char TempPath[MAX_PATH_LENGTH];
 
-	FileInfo.Directory = Directory;
-	FileInfo.Prefix = Prefix;
-	FileInfo.Name = Pattern;
-
-	usize PrefixOffset;
-
-	if(!PlatformPathIsAccessible(&FileInfo) || !AssemblePath(Directory, Prefix, PathWithoutFileName(Pattern), TempPath, ARRAY_COUNT(TempPath), &PrefixOffset))
+	if(!PlatformIsSaveRelativePath(Prefix) || !AssemblePath(Directory, Prefix, TempPath, ARRAY_COUNT(TempPath)))
 		return;
-
-	usize DirPathLen = CStringLength(TempPath);
-
-	struct string FileNamePattern = FileNameFromPath(Pattern);
-	char          PatternBuffer[128];
-
-	if(FileNamePattern.Length >= ARRAY_COUNT(PatternBuffer) - 1)
-		return;
-
-	CopyMemory(PatternBuffer, FileNamePattern.Data, FileNamePattern.Length);
-	PatternBuffer[FileNamePattern.Length] = '\0';
 
 	DIR* Dir = opendir(TempPath);
 
 	if(!Dir)
 		return;
 
-	FileInfo.Prefix = MakeString((u8*)TempPath + PrefixOffset, DirPathLen - PrefixOffset - PathWithoutFileName(Pattern).Length);
+	usize DirPathLen = CStringLength(TempPath);
+	char PatternBuffer[128];
+
+	if(Pattern.Length >= ARRAY_COUNT(PatternBuffer))
+		return;
+
+	CopyMemory(PatternBuffer, Pattern.Data, Pattern.Length);
+	PatternBuffer[Pattern.Length] = '\0';
 
 	for(struct dirent* Entry = readdir(Dir); Entry; Entry = readdir(Dir)){
-		if((Entry->d_name[0] == '.' && Entry->d_name[1] == '\0') || (Entry->d_name[0] == '.' && Entry->d_name[1] == '.' && Entry->d_name[2] == '\0'))
-			continue;
+		if(Entry->d_name[0] == '.'){
+			if(Entry->d_name[1] == '\0' || (Entry->d_name[1] == '.' && Entry->d_name[2] == '\0'))
+				continue;
+		}
 
 		if(fnmatch(PatternBuffer, Entry->d_name, FNM_CASEFOLD) != 0)
 			continue;
 
-		TempPath[DirPathLen] = '\0';
+		struct string FileName = StringFromCString(Entry->d_name);
 
-		struct string EntryName = StringFromCString(Entry->d_name);
-
-		if(DirPathLen + EntryName.Length >= ARRAY_COUNT(TempPath))
+		if(DirPathLen + FileName.Length >= ARRAY_COUNT(TempPath))
 			continue;
 
-		CopyMemory(TempPath + DirPathLen, EntryName.Data, EntryName.Length);
-		TempPath[DirPathLen + EntryName.Length] = '\0';
+		CopyMemory(TempPath + DirPathLen, FileName.Data, FileName.Length);
+		TempPath[DirPathLen + FileName.Length] = '\0';
 
 		struct stat sb;
 
 		if(stat(TempPath, &sb) != 0)
 			continue;
 
+		struct platform_file_info FileInfo;
 		FileInfo.Directory = Directory;
-		FileInfo.Name = EntryName;
+		FileInfo.Path = MakeString((u8*)TempPath, DirPathLen + FileName.Length);
 		FileInfo.IsDirectory = S_ISDIR(sb.st_mode);
 		FileInfo.Size = sb.st_size;
 		FileInfo.LastModified = sb.st_mtime;
@@ -240,7 +244,7 @@ static PLATFORM_REAL_PATH(MacOSRealPath){
 	char TempPath[MAX_PATH_LENGTH];
 	struct string Result = {0};
 
-	if(AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, TempPath, sizeof(TempPath), NULL)){
+	if(AssemblePath(Directory, Path, TempPath, sizeof(TempPath))){
 		char* RealPath = realpath(TempPath, NULL);
 
 		if(RealPath){
@@ -257,37 +261,27 @@ static PLATFORM_REAL_PATH(MacOSRealPath){
 }
 
 static PLATFORM_OPEN_FILE(MacOSOpenFile){
-	char Path[MAX_PATH_LENGTH];
+	char TempPath[MAX_PATH_LENGTH];
 
-	if(!PlatformPathIsAccessible(Info))
+	if(!PlatformIsSaveRelativePath(Path))
 		return false;
 
 	b32 Success = false;
 
-	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path), NULL)){
+	if(AssemblePath(Directory, Path, TempPath, ARRAY_COUNT(TempPath))){
 		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
 
 		if(Mode == PlatformFile_WriteTruncate)
 			Flags |= O_TRUNC;
 
-		int FileHandle = open(Path, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
+		int FileHandle = open(TempPath, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
 
 		if(FileHandle >= 0){
 			*Handle = (platform_file_handle)(iptr)FileHandle;
 			Success = true;
 
-			if(Mode == PlatformFile_WriteAppend){
+			if(Mode == PlatformFile_WriteAppend)
 				lseek(FileHandle, 0, SEEK_END);
-			}else if(Mode == PlatformFile_Read){
-				struct stat sb;
-
-				if(fstat(FileHandle, &sb) == 0){
-					Info->Size = sb.st_size;
-				}else{
-					close(FileHandle);
-					Success = false;
-				}
-			}
 		}
 	}
 
@@ -315,25 +309,25 @@ static PLATFORM_SET_FILE_POS(MacOSSetFilePos){
 }
 
 static PLATFORM_COPY_FILE(MacOSCopyFile){
-	char SrcPath[MAX_PATH_LENGTH];
-	char DstPath[MAX_PATH_LENGTH];
+	char SrcPathBuffer[MAX_PATH_LENGTH];
+	char DstPathBuffer[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, SrcPath, ARRAY_COUNT(SrcPath), NULL))
+	if(!AssemblePath(SrcDir, SrcPath, SrcPathBuffer, ARRAY_COUNT(SrcPathBuffer)))
 		return false;
 
-	if(!AssemblePath(DestDir, DestPrefix, DestName, DstPath, ARRAY_COUNT(DstPath), NULL))
+	if(!AssemblePath(DstDir, DstPath, DstPathBuffer, ARRAY_COUNT(DstPathBuffer)))
 		return false;
 
-	return copyfile(SrcPath, DstPath, NULL, COPYFILE_ALL) == 0;
+	return copyfile(SrcPathBuffer, DstPathBuffer, NULL, COPYFILE_ALL) == 0;
 }
 
 static PLATFORM_DELETE_FILE(MacOSDeleteFile){
-	char Path[MAX_PATH_LENGTH];
+	char PathBuffer[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path), NULL))
+	if(!AssemblePath(Directory, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
 		return false;
 
-	return remove(Path) == 0;
+	return remove(PathBuffer) == 0;
 }
 
 static PLATFORM_NANOSECONDS(MacOSNanoseconds){
@@ -354,9 +348,9 @@ static PLATFORM_USER_MESSAGE(MacOSUserMessage){
 			"Fatal Error"
 		};
 
-		DEBUG_NSLOG(@"%s: %@", MsgTypeStr[Type], MsgStr);
+		DEBUG_NSLOG("%s: %@", MsgTypeStr[Type], MsgStr);
 
-		if(ErrorMessageBox){
+		if(g_ErrorMessageBox){
 			NSAlert* Alert = [NSAlert new];
 
 			switch(Type){
@@ -390,8 +384,8 @@ static PLATFORM_SLEEP(MacOSSleep){
 	TimeSpec.tv_nsec = Nanoseconds % 1000000000l;
 	TimeSpec.tv_sec = (Nanoseconds - TimeSpec.tv_nsec) / 1000000000l;
 
-	if(nanosleep(&TimeSpec, 0) == -1)
-		Interrupted = true;
+	if(nanosleep(&TimeSpec, 0) == -1 && !IsDebuggerPresent())
+		g_Interrupted = true;
 }
 
 static PLATFORM_GET_TIME(MacOSGetLocalTime){
@@ -473,76 +467,81 @@ static PLATFORM_UNLOCK_MUTEX(MacOSUnlockMutex){
 	pthread_mutex_unlock((pthread_mutex_t*)Mutex);
 }
 
-static PLATFORM_SWITCH_RENDERER(MacOSSwitchRenderer){
-	UNUSED(Renderer);
-	UNUSED(NewRendererName);
+static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface){
+	UNUSED(Id);
 
-	return false;
+	return NULL;
 }
-
-// Custom view
-
-@interface RenderView : NSView{
-	@public struct render_interface* Renderer;
-}
-@end
-
-@implementation RenderView : NSView
-- (id)initWithWindow:(NSWindow*)Window andRenderer:(struct render_interface*)InRenderer {
-	NSRect WindowContentRect = [[Window contentView] frame];
-
-	self = [super initWithFrame:WindowContentRect];
-
-	if(self){
-		self->Renderer = InRenderer;
-		Window.contentView = self;
-	}
-
-	return self;
-}
-
-- (void)drawRect:(NSRect)dirtyRect {
-	UNUSED(dirtyRect);
-	CGSize Size = self.bounds.size;
-
-	if(Size.width > 0 && Size.height > 0)
-		Renderer->Present(Renderer);
-}
-@end
 
 // Windowing
 
 @interface MacOSWindow : NSWindow<NSWindowDelegate>{
 	@public struct application_interface* Application;
-	@public struct render_interface*      Renderer;
+	@public struct input_state*           InputState;
 }
 @end
 
 @implementation MacOSWindow : NSWindow
 
-- (id)initWithApp:(struct application_interface*)App width:(u32)Width height:(u32)Height {
+- (id)initWithApp:(struct application_interface*)App input:(struct input_state*)Input width:(u32)Width height:(u32)Height {
 	if(Width == 0 || Height == 0){
 		Width = 800;
 		Height = 600;
 	}
 
 	self = [super initWithContentRect:NSMakeRect(0, 0, Width, Height)
-		          styleMask:NSWindowStyleMaskTitled |
-		                    NSWindowStyleMaskClosable |
-		                    NSWindowStyleMaskMiniaturizable |
-		                    NSWindowStyleMaskResizable
-		          backing:NSBackingStoreBuffered
-		          defer:NO];
+		            styleMask:NSWindowStyleMaskTitled |
+		                      NSWindowStyleMaskClosable |
+		                      NSWindowStyleMaskMiniaturizable |
+		                      NSWindowStyleMaskResizable
+		            backing:NSBackingStoreBuffered
+		            defer:NO];
 
 	if(!self){
 		NSLog(@"Failed to create NSWindow");
 		ASSERT(false);
+		return nil;
 	}
 
 	self->Application = App;
+	self->InputState = Input;
 	self.delegate = self;
 
+	if(self->InputState){
+		NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+
+		[nc addObserver:self selector:@selector(controllerDidConnect:) name:GCControllerDidConnectNotification object:nil];
+		[nc addObserver:self selector:@selector(controllerDidDisconnect:) name:GCControllerDidDisconnectNotification object:nil];
+
+		// TODO: Figure out where/if to call the remove observer function
+		/* NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+
+		[nc removeObserver:self name:GCControllerDidConnectNotification object:nil];
+		[nc removeObserver:self name:GCControllerDidDisconnectNotification object:nil]; */
+	}
+
 	return self;
+}
+
+- (void)controllerDidConnect:(NSNotification*)notification  {
+	GCController* Controller = notification.object;
+	DEBUG_NSLOG("Controller connected: %@", Controller.vendorName);
+	GCExtendedGamepad* Gamepad = Controller.extendedGamepad;
+	Controller.playerIndex = GCControllerPlayerIndex1;
+
+	if(Gamepad){
+		Gamepad.valueChangedHandler = ^(GCExtendedGamepad * _Nonnull gamepad, GCControllerElement * _Nonnull element){
+			UNUSED(gamepad);
+			UNUSED(element);
+			NSLog(@"TEST");
+		};
+	}
+}
+
+- (void)controllerDidDisconnect:(NSNotification*)notification {
+	GCController* Controller = notification.object;
+	UNUSED(Controller);
+	DEBUG_NSLOG("Controller disconnected %@", Controller.vendorName);
 }
 
 - (void)windowDidResize:(NSNotification*)notification {
@@ -729,32 +728,32 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 			// The flags used to check the left/right modifier key state can be found in IOKit/hidsystem/IOLLEvent.h
 			switch(Key){
 			case Key_LeftShift:
-				Input->Keys[Key_LeftShift] = (ModFlags & 0x2) != 0;
+				Input->Keys[Key_LeftShift] = (ModFlags & NX_DEVICELSHIFTKEYMASK) != 0;
 				break;
 			case Key_RightShift:
-				Input->Keys[Key_RightShift] = (ModFlags & 0x4) != 0;
+				Input->Keys[Key_RightShift] = (ModFlags & NX_DEVICERSHIFTKEYMASK) != 0;
 				break;
 			case Key_LeftControl:
-				Input->Keys[Key_LeftControl] = (ModFlags & 0x1) != 0;
+				Input->Keys[Key_LeftControl] = (ModFlags & NX_DEVICELCTLKEYMASK) != 0;
 				break;
 			case Key_RightControl:
-				Input->Keys[Key_RightControl] = (ModFlags & (1 << 13)) != 0;
+				Input->Keys[Key_RightControl] = (ModFlags & NX_DEVICERCTLKEYMASK) != 0;
 				break;
 			case Key_LeftAlt:
-				Input->Keys[Key_LeftAlt] = (ModFlags & (1 << 5)) != 0;
+				Input->Keys[Key_LeftAlt] = (ModFlags & NX_DEVICELALTKEYMASK) != 0;
 				break;
 			case Key_RightAlt:
-				Input->Keys[Key_RightAlt] = (ModFlags & (1 << 6)) != 0;
+				Input->Keys[Key_RightAlt] = (ModFlags & NX_DEVICERALTKEYMASK) != 0;
 				break;
 			case Key_LeftCommand:
-				Input->Keys[Key_LeftCommand] = (ModFlags & (1 << 3)) != 0;
+				Input->Keys[Key_LeftCommand] = (ModFlags & NX_DEVICELCMDKEYMASK) != 0;
 				break;
 			case Key_RightCommand:
-				Input->Keys[Key_RightCommand] = (ModFlags & (1 << 4)) != 0;
+				Input->Keys[Key_RightCommand] = (ModFlags & NX_DEVICERCMDKEYMASK) != 0;
 				break;
 			case Key_CapsLock:
 				// NOTE: CapsLock works like a toggle key here
-				Input->Keys[Key_CapsLock] = (ModFlags & (1 << 16)) != 0;
+				Input->Keys[Key_CapsLock] = (ModFlags & NX_ALPHASHIFTMASK) != 0;
 				break;
 			default:
 				break;
@@ -838,14 +837,15 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 	}
 }
 
-static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 Maximize, b32 AlwaysOnTop, struct application_interface* App, struct render_interface* Renderer){
+static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 Maximize, b32 AlwaysOnTop, struct application_interface* App, struct input_state* Input){
 	@autoreleasepool{
-		DEBUG_NSLOG(@"Creating window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
+		DEBUG_NSLOG("Creating window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
-		MacOSWindow* Window = [[MacOSWindow alloc] initWithApp:App width:Width height:Height];
+		MacOSWindow* Window = [[MacOSWindow alloc] initWithApp:App input:Input width:Width height:Height];
 
 		[Window cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
 		[Window setTitle:[[NSString alloc] initWithBytes:Title.Data length:Title.Length encoding:NSUTF8StringEncoding]];
+		[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
 		[NSApp activateIgnoringOtherApps:YES]; // Cause window to appear in foreground
 		[Window makeKeyAndOrderFront:nil];
 		[Window setCollectionBehavior:NSWindowCollectionBehaviorFullScreenPrimary]; // Enable full screen button
@@ -856,22 +856,13 @@ static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 He
 		if(Maximize)
 			[Window setFrame:[[NSScreen mainScreen] visibleFrame] display:YES];
 
-		if(Renderer)
-			Window.contentView = [[RenderView alloc] initWithWindow:Window andRenderer:Renderer];
-
 		// Catching case when user quits app by right-clicking the dock icon
 		[[NSAppleEventManager sharedAppleEventManager] setEventHandler:Window
-													   andSelector:@selector(handleQuitEvent:withReplyEvent:)
-													   forEventClass:kCoreEventClass
-													   andEventID:kAEQuitApplication];
+		                                               andSelector:@selector(handleQuitEvent:withReplyEvent:)
+		                                               forEventClass:kCoreEventClass
+		                                               andEventID:kAEQuitApplication];
 
 		return Window;
-	}
-}
-
-static void MacOSDestroyWindow(NSWindow* Window){
-	@autoreleasepool{
-		[Window close];
 	}
 }
 
@@ -883,97 +874,100 @@ static b32 InitializeMacOSPlatformLayer(){
 	// Initialize platform interface
 
 	@autoreleasepool{
+		g_ErrorMessageBox = [NSBundle mainBundle] && [[NSBundle mainBundle] bundleIdentifier];
+
 		NSProcessInfo* ProcessInfo = [NSProcessInfo processInfo];
 
-		MacOSPlatform.ProcessorCount = ProcessInfo.activeProcessorCount;
-		MacOSPlatform.PhysicalMemory = ProcessInfo.physicalMemory;
-	}
+		g_MacOSPlatform.ProcessorCount    = ProcessInfo.activeProcessorCount;
+		g_MacOSPlatform.PhysicalMemory    = ProcessInfo.physicalMemory;
+		g_MacOSPlatform.PageSize          = getpagesize();
+		g_MacOSPlatform.ReserveMemory     = MacOSReserveMemory;
+		g_MacOSPlatform.CommitMemory      = MacOSCommitMemory;
+		g_MacOSPlatform.DecommitMemory    = MacOSDecommitMemory;
+		g_MacOSPlatform.FreeMemory        = MacOSFreeMemory;
+		g_MacOSPlatform.CreateDirectory   = MacOSCreateDirectory;
+		g_MacOSPlatform.FindFile          = MacOSFindFile;
+		g_MacOSPlatform.FindMatchingFiles = MacOSFindMatchingFiles;
+		g_MacOSPlatform.RealPath          = MacOSRealPath;
+		g_MacOSPlatform.OpenFile          = MacOSOpenFile;
+		g_MacOSPlatform.CloseFile         = MacOSCloseFile;
+		g_MacOSPlatform.ReadFile          = MacOSReadFile;
+		g_MacOSPlatform.WriteFile         = MacOSWriteFile;
+		g_MacOSPlatform.FilePos           = MacOSFilePos;
+		g_MacOSPlatform.SetFilePos        = MacOSSetFilePos;
+		g_MacOSPlatform.CopyFile          = MacOSCopyFile;
+		g_MacOSPlatform.DeleteFile        = MacOSDeleteFile;
+		g_MacOSPlatform.Nanoseconds       = MacOSNanoseconds;
+		g_MacOSPlatform.ConsoleMessage    = MacOSConsoleMessage;
+		g_MacOSPlatform.UserMessage       = MacOSUserMessage;
+		g_MacOSPlatform.Sleep             = MacOSSleep;
+		g_MacOSPlatform.GetLocalTime      = MacOSGetLocalTime;
+		g_MacOSPlatform.CreateThread      = MacOSCreateThread;
+		g_MacOSPlatform.CreateMutex       = MacOSCreateMutex;
+		g_MacOSPlatform.DestroyMutex      = MacOSDestroyMutex;
+		g_MacOSPlatform.LockMutex         = MacOSLockMutex;
+		g_MacOSPlatform.UnlockMutex       = MacOSUnlockMutex;
+		g_MacOSPlatform.QueryInterface    = MacOSQueryInterface;
 
-	MacOSPlatform.PageSize          = getpagesize();
-	MacOSPlatform.ReserveMemory     = MacOSReserveMemory;
-	MacOSPlatform.CommitMemory      = MacOSCommitMemory;
-	MacOSPlatform.DecommitMemory    = MacOSDecommitMemory;
-	MacOSPlatform.FreeMemory        = MacOSFreeMemory;
-	MacOSPlatform.CreateDirectory   = MacOSCreateDirectory;
-	MacOSPlatform.FindFile          = MacOSFindFile;
-	MacOSPlatform.FindMatchingFiles = MacOSFindMatchingFiles;
-	MacOSPlatform.RealPath          = MacOSRealPath;
-	MacOSPlatform.OpenFile          = MacOSOpenFile;
-	MacOSPlatform.CloseFile         = MacOSCloseFile;
-	MacOSPlatform.ReadFile          = MacOSReadFile;
-	MacOSPlatform.WriteFile         = MacOSWriteFile;
-	MacOSPlatform.FilePos           = MacOSFilePos;
-	MacOSPlatform.SetFilePos        = MacOSSetFilePos;
-	MacOSPlatform.CopyFile          = MacOSCopyFile;
-	MacOSPlatform.DeleteFile        = MacOSDeleteFile;
-	MacOSPlatform.Nanoseconds       = MacOSNanoseconds;
-	MacOSPlatform.ConsoleMessage    = MacOSConsoleMessage;
-	MacOSPlatform.UserMessage       = MacOSUserMessage;
-	MacOSPlatform.Sleep             = MacOSSleep;
-	MacOSPlatform.GetLocalTime      = MacOSGetLocalTime;
-	MacOSPlatform.CreateThread      = MacOSCreateThread;
-	MacOSPlatform.CreateMutex       = MacOSCreateMutex;
-	MacOSPlatform.DestroyMutex      = MacOSDestroyMutex;
-	MacOSPlatform.LockMutex         = MacOSLockMutex;
-	MacOSPlatform.UnlockMutex       = MacOSUnlockMutex;
-	MacOSPlatform.SwitchRenderer    = MacOSSwitchRenderer;
-
-	// Initialize directories
-
-	@autoreleasepool{
 		// Initialize data and current working directory
 
-		struct string ResourcesDir = StringFromCString([[[NSBundle mainBundle] resourcePath] UTF8String]);
+		NSBundle* Bundle = [NSBundle mainBundle];
+		struct string  ResourcesDir;
 
-		if(ResourcesDir.Length >= ARRAY_COUNT(BaseDirectoryBuffer) - 2)
+		if(Bundle && [Bundle bundleIdentifier])
+			ResourcesDir = StringFromCString([[[NSBundle mainBundle] resourcePath] UTF8String]);
+		else
+			ResourcesDir = PathWithoutFileName(StringFromCString([[ProcessInfo arguments][0] UTF8String]));
+
+		if(ResourcesDir.Length >= ARRAY_COUNT(g_BaseDirectoryBuffer) - 2)
 			return false;
 
-		CopyMemory(BaseDirectoryBuffer, ResourcesDir.Data, ResourcesDir.Length);
-		BaseDirectory = StringFromCString(BaseDirectoryBuffer);
+		CopyMemory(g_BaseDirectoryBuffer, ResourcesDir.Data, ResourcesDir.Length);
+		g_BaseDirectory = StringFromCString(g_BaseDirectoryBuffer);
 
-		if(BaseDirectory.Data[BaseDirectory.Length - 1] != '/')
-			BaseDirectoryBuffer[BaseDirectory.Length++] = '/';
+		if(g_BaseDirectory.Data[g_BaseDirectory.Length - 1] != '/')
+			g_BaseDirectoryBuffer[g_BaseDirectory.Length++] = '/';
 
 		NSString* ApplicationSupportNSString = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES) lastObject];
 		struct string ApplicationSupportDir = StringFromCString([ApplicationSupportNSString UTF8String]);
 
-		if(ApplicationSupportDir.Length >= ARRAY_COUNT(UserDirectoryBuffer) - 1)
+		if(ApplicationSupportDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 1)
 			return false;
 
-		CopyMemory(UserDirectoryBuffer, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
-		UserDirectory = StringFromCString(UserDirectoryBuffer);
+		CopyMemory(g_UserDirectoryBuffer, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
+		g_UserDirectory = StringFromCString(g_UserDirectoryBuffer);
 
-		if(UserDirectory.Data[UserDirectory.Length - 1] != '/')
-			UserDirectoryBuffer[UserDirectory.Length++] = '/';
+		if(g_UserDirectory.Data[g_UserDirectory.Length - 1] != '/')
+			g_UserDirectoryBuffer[g_UserDirectory.Length++] = '/';
 
-		CopyMemory(SaveDirectoryBuffer, UserDirectoryBuffer, ARRAY_COUNT(UserDirectoryBuffer));
-		SaveDirectory = StringFromCString(SaveDirectoryBuffer);
+		CopyMemory(g_SaveDirectoryBuffer, g_UserDirectoryBuffer, ARRAY_COUNT(g_UserDirectoryBuffer));
+		g_SaveDirectory = StringFromCString(g_SaveDirectoryBuffer);
 
 		NSString* TempDirNSString = NSTemporaryDirectory();
 		struct string TempDir = StringFromCString([TempDirNSString UTF8String]);
 
-		if(TempDir.Length >= ARRAY_COUNT(UserDirectoryBuffer) - 1)
+		if(TempDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 1)
 			return false;
 
-		CopyMemory(TempDirectoryBuffer, TempDir.Data, TempDir.Length);
-		TempDirectory = StringFromCString(TempDirectoryBuffer);
+		CopyMemory(g_TempDirectoryBuffer, TempDir.Data, TempDir.Length);
+		g_TempDirectory = StringFromCString(g_TempDirectoryBuffer);
 
-		if(TempDirectory.Data[TempDirectory.Length - 1] != '/')
-			TempDirectoryBuffer[TempDirectory.Length++] = '/';
+		if(g_TempDirectory.Data[g_TempDirectory.Length - 1] != '/')
+			g_TempDirectoryBuffer[g_TempDirectory.Length++] = '/';
 
-		if(!getcwd(CurrDirectoryBuffer, ARRAY_COUNT(CurrDirectoryBuffer) - 1))
+		if(!getcwd(g_CurrDirectoryBuffer, ARRAY_COUNT(g_CurrDirectoryBuffer) - 1))
 			return false;
 
-		CurrDirectory = StringFromCString(CurrDirectoryBuffer);
+		g_CurrDirectory = StringFromCString(g_CurrDirectoryBuffer);
 
-		if(CurrDirectory.Data[CurrDirectory.Length - 1] != '/')
-			CurrDirectoryBuffer[CurrDirectory.Length++] = '/';
+		if(g_CurrDirectory.Data[g_CurrDirectory.Length - 1] != '/')
+			g_CurrDirectoryBuffer[g_CurrDirectory.Length++] = '/';
 
-		DEBUG_NSLOG(@"Base directory: %.*s", EXPAND_STRING(BaseDirectory));
-		DEBUG_NSLOG(@"User directory: %.*s", EXPAND_STRING(UserDirectory));
-		DEBUG_NSLOG(@"Save directory: %.*s", EXPAND_STRING(SaveDirectory));
-		DEBUG_NSLOG(@"Temp directory: %.*s", EXPAND_STRING(TempDirectory));
-		DEBUG_NSLOG(@"Curr directory: %.*s", EXPAND_STRING(CurrDirectory));
+		DEBUG_NSLOG("Base directory: %.*s", EXPAND_STRING(g_BaseDirectory));
+		DEBUG_NSLOG("User directory: %.*s", EXPAND_STRING(g_UserDirectory));
+		DEBUG_NSLOG("Save directory: %.*s", EXPAND_STRING(g_SaveDirectory));
+		DEBUG_NSLOG("Temp directory: %.*s", EXPAND_STRING(g_TempDirectory));
+		DEBUG_NSLOG("Curr directory: %.*s", EXPAND_STRING(g_CurrDirectory));
 	}
 
 	return true;
@@ -986,42 +980,59 @@ struct module_info{
 };
 
 #ifndef STATIC_BUILD
-static b32 ReloadModule(struct module_info* Module){
+// TODO: Rewrite this mess
+static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePrefix){
 	@autoreleasepool{
 		b32 Result = false;
-		u8 ModulePathBufferData[MAX_PATH_LENGTH];
+		u8 ModulePathBufferData[MAX_PATH_LENGTH * 2];
 		struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
-		struct platform_file_info FileInfo;
-		struct string ModulePath = ConcatenatePaths(StringFromCString([[[NSBundle mainBundle] builtInPlugInsPath] UTF8String]), STR("Modules"), &ModulePathBuffer);
+		NSBundle* Bundle = [NSBundle mainBundle];
+		struct string ModulePath;
 
-		ModulePath = ConcatenatePaths(ModulePath, Module->Name, &ModulePathBuffer);
+		if(Bundle && [Bundle bundleIdentifier])
+			ModulePath = StringFromCString([[[NSBundle mainBundle] builtInPlugInsPath] UTF8String]);
+		else
+			ModulePath = PathWithoutFileName(StringFromCString([[[NSProcessInfo processInfo] arguments][0] UTF8String]));
+
+		ModulePath = ConcatenatePaths(ModulePath, STR("Modules"), &ModulePathBuffer);
+
+		if(ModuleNamePrefix.Length > 0 && !StringStartsWithCaseInsensitive(Module->Name, ModuleNamePrefix)){
+			ModulePath = ConcatenatePaths(ModulePath, ModuleNamePrefix, &ModulePathBuffer);
+			ModulePath = ConcatenateStrings(ModulePath, Module->Name, &ModulePathBuffer);
+		}else{
+			ModulePath = ConcatenatePaths(ModulePath, Module->Name, &ModulePathBuffer);
+		}
+
+		if(!StringEndsWithCaseInsensitive(ModulePath, g_ModuleExt))
+			ModulePath = ConcatenateStrings(ModulePath, g_ModuleExt, &ModulePathBuffer);
+
+		struct platform_file_info FileInfo;
 
 		if(MacOSFindFile(PlatformDirectory_None, ModulePath, &FileInfo)){
 			if(Module->LastModified != FileInfo.LastModified || !Module->Handle){
 				u8 TempFileNameBufferData[64];
 				struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
 				struct string TempFileNameBase = U64ToString(MacOSNanoseconds(), 10, &TempFileNameBuffer);
-				struct string TempFileName = ConcatenateStrings(TempFileNameBase, STR(".dylib"), &TempFileNameBuffer);
-				struct string DestPath = STR("Lel/TmpModules/");
+				struct string TempFileName = ConcatenateStrings(TempFileNameBase, g_ModuleExt, &TempFileNameBuffer);
+				struct string TempModulePath = ConcatenatePaths(g_ModuleTmpPath, TempFileName, &ModulePathBuffer);
 
-				if(MacOSCreateDirectory(PlatformDirectory_Temp, DestPath) && MacOSCopyFile(&FileInfo, PlatformDirectory_Temp, DestPath, TempFileName)){
+				if(MacOSCreateDirectory(PlatformDirectory_Temp, g_ModuleTmpPath) && MacOSCopyFile(FileInfo.Directory, FileInfo.Path, PlatformDirectory_Temp, TempModulePath)){
 					// NOTE: We don't actually call dlclose(Module->Handle) because there might still be active pointers to strings or functions
 
-					char ModulePath[MAX_PATH_LENGTH];
+					char Buffer[MAX_PATH_LENGTH];
 
-					if(AssemblePath(PlatformDirectory_Temp, DestPath, TempFileName, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
-					//if(AssemblePath(PlatformDirectory_None, FileInfo.Prefix, FileInfo.Name, ModulePath, ARRAY_COUNT(ModulePath), NULL)){
-						Module->Handle = dlopen(ModulePath, RTLD_LAZY);
-						DEBUG_NSLOG(@"Loaded module %.*s (%p) - error: %s", EXPAND_STRING(Module->Name), Module->Handle, dlerror());
+					if(AssemblePath(PlatformDirectory_Temp, TempModulePath, Buffer, ARRAY_COUNT(Buffer))){
+						Module->Handle = dlopen(Buffer, RTLD_LAZY);
+						DEBUG_NSLOG("Loaded module %.*s (%p) - error: %s", EXPAND_STRING(ModulePath), Module->Handle, dlerror());
 						Module->LastModified = FileInfo.LastModified;
 						Result = Module->Handle != NULL;
 					}
 				}else{
-					DEBUG_NSLOG(@"Failed to copy module file to temporary location (%.*s -> %.*s)", EXPAND_STRING(FileInfo.Name), EXPAND_STRING(TempFileName));
+					DEBUG_NSLOG("Failed to copy module file to temporary location (%.*s -> %.*s)", EXPAND_STRING(FileInfo.Path), EXPAND_STRING(TempFileName));
 				}
 			}
 		}else{
-			DEBUG_NSLOG(@"Unable to find module '%.*s' at %.*s", EXPAND_STRING(FileNameWithoutExtension(Module->Name)), EXPAND_STRING(ModulePath));
+			DEBUG_NSLOG("Unable to find module '%.*s' at %.*s", EXPAND_STRING(FileNameWithoutExtension(Module->Name)), EXPAND_STRING(ModulePath));
 		}
 
 		return Result;
@@ -1033,19 +1044,24 @@ static b32 ReloadModule(struct module_info* Module){
 void InitializeApplicationInterface(struct application_interface* Interface);
 #endif
 
-static void ReloadAppModule(struct module_info* Module, struct application_interface* Interface){
+static b32 ReloadAppModule(struct module_info* Module, struct application_interface* Interface){
 #ifndef STATIC_BUILD
-	if(ReloadModule(Module)){
+	if(ReloadModule(Module, STR("app_"))){
 		initialize_application_interface* InitInterface = (initialize_application_interface*)dlsym(Module->Handle, "InitializeApplicationInterface");
 
 		if(!InitInterface)
 			MacOSUserMessage(PlatformMessage_FatalError, STR("InitializeApplicationInterface not found in app module"));
 
 		InitInterface(Interface);
+
+		return true;
 	}
+
+	return false;
 #else
 	UNUSED(Module);
 	InitializeApplicationInterface(Interface);
+	return true;
 #endif
 }
 
@@ -1053,34 +1069,32 @@ static void ReloadAppModule(struct module_info* Module, struct application_inter
 void InitializeRenderInterface(struct render_interface* Renderer);
 #endif
 
-static void ReloadRenderModule(struct module_info* Module, struct render_interface* Renderer){
+static b32 ReloadRenderModule(struct module_info* Module, struct render_interface* Renderer){
 #ifndef STATIC_BUILD
-	if(ReloadModule(Module)){
+	if(ReloadModule(Module, STR("render_"))){
 		initialize_render_interface* InitInterface = (initialize_render_interface*)dlsym(Module->Handle, "InitializeRenderInterface");
 
 		if(!InitInterface)
 			MacOSUserMessage(PlatformMessage_FatalError, STR("InitializeRenderInterface not found in app module"));
 
 		InitInterface(Renderer);
+
+		return true;
 	}
+
+	return false;
 #else
 	UNUSED(Module);
 	InitializeRenderInterface(Renderer);
-#endif
-}
-
-static PLATFORM_FILE_INFO_CALLBACK(CleanModulesCallback){
-	UNUSED(UserData);
-	MacOSDeleteFile(FileInfo);
-
 	return true;
+#endif
 }
 
 // Entry point
 
 static void SignalHandler(int Signal){
 	UNUSED(Signal);
-	Interrupted = true;
+	g_Interrupted = true;
 }
 
 int main(int argc, char** argv){
@@ -1090,19 +1104,62 @@ int main(int argc, char** argv){
 		return 1;
 	}
 
-	struct app_platform_info PlatformInfo = {&MacOSPlatform, (u32)argc, argv, 1, {STR("metal")}};
+#ifndef APP_MODULE_NAME
+	#define APP_MODULE_NAME default
+#endif
+	struct string AppModuleName = STR(STRINGIFY(APP_MODULE_NAME));
+
+#ifndef RENDERER_MODULE_NAME
+	#define RENDERER_MODULE_NAME metal
+#endif
+	struct string RendererModuleName = STR(STRINGIFY(RENDERER_MODULE_NAME));
+
+	for(int i = 1; i < argc; ++i){
+		struct string Arg = StringFromCString(argv[i]);
+		struct string AppArg = STR("--app=");
+		struct string RendererArg = STR("--renderer=");
+		b32 FoundArg = false;
+
+		if(StringStartsWithCaseInsensitive(Arg, AppArg)){
+			AppModuleName = Substring(Arg, AppArg.Length, Arg.Length - AppArg.Length);
+			FoundArg = true;
+		}
+
+		if(StringStartsWithCaseInsensitive(Arg, RendererArg)){
+			RendererModuleName = Substring(Arg, RendererArg.Length, Arg.Length - RendererArg.Length);
+			FoundArg = true;
+		}
+
+		if(FoundArg){
+			argv[i] = argv[0];
+			--i;
+			--argc;
+			++argv;
+		}else{
+			break;
+		}
+	}
+
+	struct app_platform_info PlatformInfo = {&g_MacOSPlatform, (u32)argc, argv, 1, {STR("metal")}};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
 	struct application_interface App = {0};
-	struct module_info AppModule = {.Name = STR("app.dylib")};
+	struct module_info AppModule = {.Name = AppModuleName};
 
-	ReloadAppModule(&AppModule, &App);
+	if(!ReloadAppModule(&AppModule, &App)){
+		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to load app"));
 
-	b32 AppStartedUp = App.Startup(&App, &PlatformInfo, &StartupInfo);
+		return 1;
+	}
 
-	ErrorMessageBox = StartupInfo.AppType == App_GUI;
+	struct string StartupError;
 
-	if(!AppStartedUp)
-		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to initialize app"));
+	if(!App.Startup(&App, &PlatformInfo, &StartupInfo, &StartupError)){
+		MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError: STR("Failed to initialize app"));
+
+		return 1;
+	}
+
+	g_ErrorMessageBox = StartupInfo.AppType == App_GUI;
 
 	if(StartupInfo.AppType == App_GUI){
 		signal(SIGINT, SignalHandler);
@@ -1110,13 +1167,18 @@ int main(int argc, char** argv){
 
 		struct input_state Input = {0};
 		struct render_interface Renderer = {0};
-		struct module_info RenderModule = {.Name = STR("render_metal.dylib")};
-		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Renderer);
+		struct module_info RenderModule = {.Name = RendererModuleName};
 
-		ReloadRenderModule(&RenderModule, &Renderer);
+		if(!ReloadRenderModule(&RenderModule, &Renderer)){
+			MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to load renderer"));
 
-		if(!Renderer.Startup(&Renderer, (__bridge void*)MainWindow, &MacOSPlatform)){
-			MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to initialize renderer"));
+			return 1;
+		}
+
+		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Input);
+
+		if(!RendererStartup(&Renderer, (__bridge void*)MainWindow, StartupInfo.RendererMemory, &StartupError)){
+			MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 
 			return 1;
 		}
@@ -1137,36 +1199,19 @@ int main(int argc, char** argv){
 				}
 			}
 
-			b32 Render = Renderer.BeginFrame(&Renderer);
-
-			if(Interrupted){
-				DEBUG_NSLOG(@"Interrupted");
+			if(g_Interrupted){
+				DEBUG_NSLOG("Interrupted");
 				App.State = AppState_ExitRequested;
-				Interrupted = false;
+				g_Interrupted = false;
 			}
 
-			App.UpdateAndRender(&App, &Input, Render ? &Renderer : NULL);
-
+			App.UpdateAndRender(&App, &Input, &Renderer);
 			Input.CharCount = 0;
-
-			if(Render){
-				Renderer.Present(&Renderer);
-				Renderer.EndFrame(&Renderer);
-			}
 		}
 
-		Renderer.Shutdown(&Renderer);
-		MacOSDestroyWindow(MainWindow);
+		RendererShutdown(&Renderer);
 		MainWindow = nil;
 	}
 
-	App.Shutdown(&App);
-	MacOSFindMatchingFiles(PlatformDirectory_Temp, STR("Lel/TmpModules/"), STR("*.dylib"), CleanModulesCallback, NULL);
+	PlatformDeleteFileOrDirectory(&g_MacOSPlatform, PlatformDirectory_Temp, g_ModuleTmpPath);
 }
-
-#ifdef STATIC_BUILD
-#include "lel/build.c"
-#else
-#include "lel/string.c"
-#include "lel/platform.c"
-#endif

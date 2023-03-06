@@ -10,7 +10,7 @@
 #define CACHE_LINE_SIZE 64
 #define MIN_ALLOCATION_SIZE 128
 
-STATIC_ASSERT(sizeof(struct memory_block) <= CACHE_LINE_SIZE, MemoryBlockSize);
+STATIC_ASSERT(sizeof(struct memory_arena_block) <= CACHE_LINE_SIZE, MemoryBlockSize);
 
 #if COMPILER_MSVC
 #pragma warning(push)
@@ -96,11 +96,11 @@ static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Head
 }
 
 // Allocates a new memory block of the given size. If Block is NULL the block itself is also allocated
-static struct memory_block* AllocateBlock(usize Size, b32 Commit, struct memory_block* Block, struct platform_interface* Platform){
+static struct memory_arena_block* AllocateBlock(usize Size, b32 Commit, struct memory_arena_block* Block, const struct platform_interface* Platform){
 	ASSERT(IS_POW2(Platform->PageSize));
 
 	if(!Block)
-		Size += sizeof(struct memory_block); // Need some extra space to store the block itself
+		Size += sizeof(struct memory_arena_block); // Need some extra space to store the block itself
 
 	usize BlockSize = ALIGN_POW2(Size, Platform->PageSize);
 	void* Mem = Platform->ReserveMemory(BlockSize);
@@ -113,13 +113,13 @@ static struct memory_block* AllocateBlock(usize Size, b32 Commit, struct memory_
 	if(Commit)
 		CommittedSize = BlockSize;
 	else if(!Block) // We still need to commit enough memory to store the block itself
-		CommittedSize = ALIGN_POW2(sizeof(struct memory_block), Platform->PageSize);
+		CommittedSize = ALIGN_POW2(sizeof(struct memory_arena_block), Platform->PageSize);
 
 	Platform->CommitMemory(Mem, CommittedSize);
 
 	if(!Block){
 		Block = Mem;
-		UsedSize = ALIGN_POW2(sizeof(struct memory_block), CACHE_LINE_SIZE);
+		UsedSize = ALIGN_POW2(sizeof(struct memory_arena_block), CACHE_LINE_SIZE);
 	}
 
 	Block->Prev = NULL;
@@ -131,7 +131,7 @@ static struct memory_block* AllocateBlock(usize Size, b32 Commit, struct memory_
 	return Block;
 }
 
-static inline struct memory_block* GetArenaCurrentBlock(struct memory_arena* Arena){
+static inline struct memory_arena_block* GetArenaCurrentBlock(struct memory_arena* Arena){
 	return Arena->CurrentBlock ? Arena->CurrentBlock : &Arena->Block;
 }
 
@@ -140,7 +140,8 @@ static inline struct memory_block* GetArenaCurrentBlock(struct memory_arena* Are
  */
 
 void CALL InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size){
-	ASSERT(Size > sizeof(struct memory_block));
+	ASSERT(Mem);
+	ASSERT(Size > sizeof(struct memory_arena_block));
 
 	Arena->Platform = NULL;
 	Arena->Block.Prev = NULL;
@@ -152,14 +153,14 @@ void CALL InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Siz
 	Arena->Type = Arena_Static;
 }
 
-b32 CALL InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, struct platform_interface* Platform){
+b32 CALL InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, const struct platform_interface* Platform){
 	Arena->Platform = Platform;
 	Arena->CurrentBlock = NULL;
 	Arena->Type = Arena_Dynamic;
 	return AllocateBlock(InitialBlockSize, true, &Arena->Block, Platform) != NULL;
 }
 
-b32 CALL InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, struct platform_interface* Platform){
+b32 CALL InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, const struct platform_interface* Platform){
 	Arena->Platform = Platform;
 	Arena->CurrentBlock = NULL;
 	Arena->Type = Arena_DynamicCommit;
@@ -169,12 +170,12 @@ b32 CALL InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSiz
 b32 CALL ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment){
 	ASSERT(IS_POW2(Alignment));
 
-	struct memory_block* Block = GetArenaCurrentBlock(Arena);
+	struct memory_arena_block* Block = GetArenaCurrentBlock(Arena);
 
 	if(Arena->Type == Arena_Dynamic){
 		usize BlockSize = Block->Size;
 
-		if(Size + sizeof(struct memory_block) > BlockSize)
+		if(Size + sizeof(struct memory_arena_block) > BlockSize)
 			BlockSize = ALIGN_POW2(Size, Arena->Platform->PageSize) * 2;
 
 		Block = AllocateBlock(BlockSize, true, NULL, Arena->Platform);
@@ -200,10 +201,10 @@ b32 CALL ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment){
 
 void CALL FreeArena(struct memory_arena* Arena){
 	if(Arena->Type != Arena_Static){
-		struct memory_block* Block = Arena->CurrentBlock;
+		struct memory_arena_block* Block = Arena->CurrentBlock;
 
 		while(Block){
-			struct memory_block* Temp = Block->Prev;
+			struct memory_arena_block* Temp = Block->Prev;
 
 			Arena->Platform->FreeMemory(Block, Block->Size);
 			Block = Temp;
@@ -213,11 +214,11 @@ void CALL FreeArena(struct memory_arena* Arena){
 	}
 }
 
-void* CALL PushMemory(struct memory_arena* Arena, usize Count){
-	struct memory_block* Block = GetArenaCurrentBlock(Arena);
+void* CALL PushMemory(struct memory_arena* Arena, usize Size){
+	struct memory_arena_block* Block = GetArenaCurrentBlock(Arena);
 
-	if(Block->Committed - Block->Used < Count){
-		if(!ExpandArena(Arena, Count, 1))
+	if(Block->Committed - Block->Used < Size){
+		if(!ExpandArena(Arena, Size, 1))
 			return NULL;
 
 		Block = GetArenaCurrentBlock(Arena);
@@ -225,22 +226,22 @@ void* CALL PushMemory(struct memory_arena* Arena, usize Count){
 
 	void* Result = (u8*)Block->Memory + Block->Used;
 
-	Block->Used += Count;
+	Block->Used += Size;
 
 	return Result;
 }
 
-void* CALL PushMemoryAligned(struct memory_arena* Arena, usize Count, u32 Alignment){
+void* CALL PushMemoryAligned(struct memory_arena* Arena, usize Size, u32 Alignment){
 	ASSERT(IS_POW2(Alignment));
 
-	struct memory_block* Block = GetArenaCurrentBlock(Arena);
+	struct memory_arena_block* Block = GetArenaCurrentBlock(Arena);
 	u8* Ptr = (u8*)Block->Memory + Block->Used;
 	usize AlignmentOffset = ALIGN_POW2((uptr)Ptr, (uptr)Alignment) - (uptr)Ptr;
 
-	Count += AlignmentOffset;
+	Size += AlignmentOffset;
 
-	if(Block->Committed - Block->Used < Count){
-		if(!ExpandArena(Arena, Count, Alignment))
+	if(Block->Committed - Block->Used < Size){
+		if(!ExpandArena(Arena, Size, Alignment))
 			return NULL;
 
 		Block = GetArenaCurrentBlock(Arena);
@@ -250,33 +251,33 @@ void* CALL PushMemoryAligned(struct memory_arena* Arena, usize Count, u32 Alignm
 
 	void* Result = (u8*)Block->Memory + Block->Used + AlignmentOffset;
 
-	Block->Used += Count;
+	Block->Used += Size;
 
 	ASSERT(((uptr)Result & ((uptr)Alignment - 1)) == 0);
 
 	return Result;
 }
 
-void* CALL PushMemoryZeroed(struct memory_arena* Arena, usize Count){
-	void* Result = PushMemory(Arena, Count);
+void* CALL PushMemoryZeroed(struct memory_arena* Arena, usize Size){
+	void* Result = PushMemory(Arena, Size);
 
 	if(Result)
-		ZeroMemory(Result, Count);
+		ZeroMemory(Result, Size);
 
 	return Result;
 }
 
-void* CALL PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Count, u32 Alignment){
-	void* Result = PushMemoryAligned(Arena, Count, Alignment);
+void* CALL PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Size, u32 Alignment){
+	void* Result = PushMemoryAligned(Arena, Size, Alignment);
 
 	if(Result)
-		ZeroMemory(Result, Count);
+		ZeroMemory(Result, Size);
 
 	return Result;
 }
 
 void CALL PopMemory(struct memory_arena* Arena, usize Count){
-	struct memory_block* Block = GetArenaCurrentBlock(Arena);
+	struct memory_arena_block* Block = GetArenaCurrentBlock(Arena);
 
 	// Popping more than the previous push is allowed but won't necessarily give back all of the memory if a new block was created
 	Block->Used -= MIN(Block->Used, Count);
@@ -307,7 +308,7 @@ struct string CALL PushString(struct memory_arena* Arena, struct string Str){
 #ifndef NO_CRT
 struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* Fmt, ...){
 	va_list Ap;
-	struct memory_block* Block = GetArenaCurrentBlock(Arena);
+	struct memory_arena_block* Block = GetArenaCurrentBlock(Arena);
 	usize MaxLen = Block->Committed - Block->Used;
 	u8* Buffer = (u8*)Block->Memory + Block->Used;
 	int Len;
@@ -352,10 +353,10 @@ void CALL EndTemporaryMemory(struct temporary_memory* TempMem){
 	if(!TempMem->Arena)
 		return;
 
-	struct memory_block* Block = TempMem->Arena->CurrentBlock;
+	struct memory_arena_block* Block = TempMem->Arena->CurrentBlock;
 
 	while(Block){
-		struct memory_block* Tmp = Block->Prev;
+		struct memory_arena_block* Tmp = Block->Prev;
 
 		TempMem->Arena->Platform->FreeMemory(Block, Block->Size);
 		Block = Tmp;
@@ -422,7 +423,7 @@ void* CALL AllocateHeapMemory(struct memory_heap* Heap, usize Size){
 		if(!Header)
 			return NULL;
 
-		struct memory_block* Block = GetArenaCurrentBlock(Heap->Arena);
+		struct memory_arena_block* Block = GetArenaCurrentBlock(Heap->Arena);
 
 		// FIXME: Should the block really just take all of the available space in the arena?
 		Block->Used = Block->Committed;

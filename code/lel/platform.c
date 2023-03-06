@@ -12,18 +12,12 @@ b32 CALL PlatformIsAbsolutePath(struct string Path){
 #endif
 }
 
-static int CheckRelativePath(struct string Path){
-	int Level = 0; // Incremented when path advances (A/B) and decremented when path goes backwards (A/..)
-	int MinLevel = 0;
+b32 PlatformIsSaveRelativePath(struct string Path){
+	i32 Level = 0; // Incremented when path advances (A/B) and decremented when path goes backwards (A/..)
 
 	while(Path.Length > 0){
 		// Skip initial path separators
-		while(Path.Length > 0 &&
-			  (Path.Data[0] == '/'
-#if PLATFORM_WINDOWS
-			  || Path.Data[0] == '\\'
-#endif
-			  )){
+		while(Path.Length > 0 && IsPathSeparator(Path.Data[0])){
 			++Path.Data;
 			--Path.Length;
 		}
@@ -31,12 +25,7 @@ static int CheckRelativePath(struct string Path){
 		struct string Segment = MakeString(Path.Data, 0);
 
 		// Find next segment
-		while(Path.Length > 0 &&
-			  (Path.Data[0] != '/'
-#if PLATFORM_WINDOWS
-			  && Path.Data[0] != '\\'
-#endif
-			  )){
+		while(Path.Length > 0 && !IsPathSeparator(Path.Data[0])){
 			++Segment.Length;
 			++Path.Data;
 			--Path.Length;
@@ -47,33 +36,71 @@ static int CheckRelativePath(struct string Path){
 		else if(Segment.Length > 0 && (Segment.Length != 1 && Segment.Data[0] != '.'))
 			++Level;
 
-		MinLevel = MIN(MinLevel, Level);
+		if(Level < 0)
+			return false;
 	}
 
-	return MinLevel < 0 ? MinLevel : Level;
-}
-
-b32 CALL PlatformPathIsAccessible(struct platform_file_info* FileInfo){
-	// This is a platform-specific absolute path or the current working directory that can point anywhere and thus is always valid.
-	if(FileInfo->Directory == PlatformDirectory_None || FileInfo->Directory == PlatformDirectory_Curr)
-		return true;
-
-	int PrefixLevel = CheckRelativePath(FileInfo->Prefix);
-	int NameLevel   = CheckRelativePath(FileInfo->Name);
-
-	if(PrefixLevel < 0) // Prefix is never allowed to go higher than base path
-		return false;
-
-	// Name ideally shouldn't contain any path separators but it might happen.
-	// It is allowed to go back into the prefix which is checked by adding the values and checking if the result is not negative.
-	return PrefixLevel + NameLevel >= 0;
+	return true;
 }
 
 void CALL PlatformInitFileInfo(struct platform_file_info* FileInfo, enum_platform_directory Directory, struct string RelativePath){
 	FileInfo->Directory = Directory;
-	FileInfo->Prefix = PathWithoutFileName(RelativePath);
-	FileInfo->Name = FileNameFromPath(RelativePath);
+	FileInfo->Path = RelativePath;
 	FileInfo->IsDirectory = false;
 	FileInfo->Size = 0;
 	FileInfo->LastModified = 0;
+}
+
+struct delete_directory_content_data{
+	const struct platform_interface* Platform;
+	b32                              Success;
+};
+
+static PLATFORM_FILE_INFO_CALLBACK(PlatformDeleteDirectoryContent){
+	struct delete_directory_content_data* Data = UserData;
+
+	if(FileInfo->IsDirectory)
+		PlatformDeleteFileOrDirectory(Data->Platform, FileInfo->Directory, FileInfo->Path);
+
+	Data->Success &= Data->Platform->DeleteFile(FileInfo->Directory, FileInfo->Path);
+
+	return true;
+}
+
+b32 CALL PlatformDeleteFileOrDirectory(const struct platform_interface* Platform, enum_platform_directory Directory, struct string Path){
+	struct platform_file_info FileInfo;
+
+	if(!Platform->FindFile(Directory, Path, &FileInfo))
+		return false;
+
+	if(FileInfo.IsDirectory){
+		struct delete_directory_content_data Data;
+
+		Data.Platform = Platform;
+		Data.Success = true;
+		Platform->FindMatchingFiles(Directory, Path, STR("*"), PlatformDeleteDirectoryContent, &Data);
+
+		return Data.Success && Platform->DeleteFile(FileInfo.Directory, FileInfo.Path);
+	}
+
+	return Platform->DeleteFile(FileInfo.Directory, FileInfo.Path);
+}
+
+b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, enum_platform_directory SrcDir, struct string SrcPath, enum_platform_directory DstDir, struct string DstPath){
+	struct platform_file_info SrcFileInfo;
+	struct platform_file_info DstFileInfo;
+
+	if(!Platform->FindFile(SrcDir, SrcPath, &SrcFileInfo))
+		return false;
+
+	if(Platform->FindFile(DstDir, DstPath, &DstFileInfo))
+		return false;
+
+	PlatformInitFileInfo(&DstFileInfo, DstDir, DstPath);
+
+	if(SrcFileInfo.IsDirectory){
+		return false;
+	}
+
+	return Platform->CopyFile(SrcFileInfo.Directory, SrcFileInfo.Path, DstFileInfo.Directory, DstFileInfo.Path);
 }

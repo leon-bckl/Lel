@@ -5,6 +5,8 @@
 
 BEGIN_API
 
+struct memory_arena;
+
 struct ALIGN_TYPE(4) rgba_color{
 	u8 R;
 	u8 G;
@@ -25,29 +27,26 @@ ENUM(render_storage_hint, u32){
 	RenderStorage_Dynamic
 };
 
+typedef u64 render_handle;
+
 /* Index buffer */
+
+typedef render_handle index_buffer;
 
 ENUM(index_buffer_type, u32){
 	IndexBuffer_U16,
 	IndexBuffer_U32
 };
 
-struct index_buffer;
-
-#define INDEX_BUFFER_GET_DATA(name) void CDECL name(struct index_buffer* Buffer, void* Dest)
-typedef INDEX_BUFFER_GET_DATA(index_buffer_get_data);
-
-struct index_buffer{
-	render_handle            Handle;
-	enum_render_storage_hint Storage;
-	u32                      Revision;
-	void*                    Data;
-	enum_index_buffer_type   Type;
-	usize                    Size;
-	index_buffer_get_data*   GetData;
+struct index_buffer_desc{
+	enum_index_buffer_type Type;
+	usize                  Size;
 };
 
 /* Vertex buffer */
+
+typedef render_handle vertex_format;
+typedef render_handle vertex_buffer;
 
 ENUM(vertex_component_type, u32){
 	VertexComponent_Position,     /* vec3 */
@@ -66,21 +65,6 @@ ENUM(vertex_component_type, u32){
 
 #define MAX_VERTEX_BUFFERS 8
 
-struct vertex_buffer;
-
-#define VERTEX_BUFFER_GET_DATA(name) void CALL name(struct vertex_buffer* Buffer, void* Dest)
-typedef VERTEX_BUFFER_GET_DATA(vertex_buffer_get_data);
-
-struct vertex_buffer{
-	render_handle            Handle;
-	enum_render_storage_hint Storage;
-	u32                      Revision;
-	u32                      Stride;
-	usize                    Size;
-	void*                    Data;
-	vertex_buffer_get_data*  GetData;
-};
-
 struct vertex_component{
 	enum_vertex_component_type Type;
 	u32                        Offset;
@@ -88,7 +72,6 @@ struct vertex_component{
 };
 
 struct vertex_buffer_desc{
-	render_handle           Handle;
 	u32                     BufferCount;
 	u32                     ComponentCount;
 	struct vertex_component Components[MAX_VERTEX_COMPONENTS];
@@ -101,7 +84,7 @@ struct vertex_buffer_desc{
 struct platform_interface;
 struct render_interface;
 
-#define RENDERER_STARTUP(name) b32 CALL name(struct render_interface* Renderer, void* PlatformWindow, struct platform_interface* Platform)
+#define RENDERER_STARTUP(name) b32 CALL name(struct render_interface* Renderer, void* PlatformWindow, struct memory_arena* Memory, struct string* Error)
 typedef RENDERER_STARTUP(renderer_startup);
 
 #define RENDERER_SHUTDOWN(name) void CALL name(struct render_interface* Renderer)
@@ -116,31 +99,28 @@ typedef RENDERER_END_FRAME(renderer_end_frame);
 #define RENDERER_PRESENT(name) void CALL name(struct render_interface* Renderer)
 typedef RENDERER_PRESENT(renderer_present);
 
-ENUM(fullscreen_mode, u32){
-	Fullscreen_None,
-	Fullscreen_Borderless,
-	Fullscreen_Exclusive
-};
-
-#define RENDERER_GET_FULLSCREEN_MODE(name) enum_fullscreen_mode CALL name(struct render_interface* Renderer)
-typedef RENDERER_GET_FULLSCREEN_MODE(renderer_get_fullscreen_mode);
-
-#define RENDERER_SET_FULLSCREEN_MODE(name) void CALL name(struct render_interface* Renderer, enum_fullscreen_mode Mode)
-typedef RENDERER_SET_FULLSCREEN_MODE(renderer_set_fullscreen_mode);
-
-#define RENDERER_RESOLUTION(name) void CALL name(struct render_interface* Renderer, u32* Width, u32* Height)
-typedef RENDERER_RESOLUTION(renderer_resolution);
-
-#define RENDERER_FLUSH_RESOURCES(name) void CALL name(struct render_interface* Renderer)
-typedef RENDERER_FLUSH_RESOURCES(renderer_flush_resources);
-
 #define RENDERER_CLEAR(name) void CALL name(struct render_interface* Renderer, b32 ClearColor, struct rgba_color Color, b32 ClearDepth, f32 Depth, b32 ClearStencil, u8 Stencil)
 typedef RENDERER_CLEAR(renderer_clear);
 
-#define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct render_interface* Renderer, struct index_buffer* IndexBuffer)
+#define RENDERER_INDEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, index_buffer Id, const struct index_buffer_desc* Desc, void* Data, usize Size)
+typedef RENDERER_INDEX_BUFFER_DATA(renderer_index_buffer_data);
+
+#define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct render_interface* Renderer, index_buffer Id)
 typedef RENDERER_SET_INDEX_BUFFER(renderer_set_index_buffer);
 
-#define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct render_interface* Renderer, struct vertex_buffer_desc* Desc, struct vertex_buffer** VertexBuffers)
+#define RENDERER_DEFINE_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, vertex_format Id, const struct vertex_buffer_desc* Desc)
+typedef RENDERER_DEFINE_VERTEX_FORMAT(renderer_define_vertex_format);
+
+#define RENDERER_SET_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, vertex_format Id)
+typedef RENDERER_SET_VERTEX_FORMAT(renderer_set_vertex_format);
+
+#define RENDERER_VERTEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, vertex_buffer Id, u32 Stride, void* Data, usize Size)
+typedef RENDERER_VERTEX_BUFFER_DATA(renderer_vertex_buffer_data);
+
+#define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct render_interface* Renderer, const vertex_buffer* Ids, u32 Count)
+typedef RENDERER_SET_VERTEX_BUFFERS(renderer_set_vertex_buffers);
+
+#define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct render_interface* Renderer, const vertex_buffer* Ids, u32 Count)
 typedef RENDERER_SET_VERTEX_BUFFERS(renderer_set_vertex_buffers);
 
 ENUM(render_primitive, u32){
@@ -157,46 +137,64 @@ typedef RENDERER_DRAW(renderer_draw);
 #define RENDERER_DRAW_INDEXED(name) void CALL name(struct render_interface* Renderer, enum_render_primitive Primitive, u32 IndexCount)
 typedef RENDERER_DRAW_INDEXED(renderer_draw_indexed);
 
+#define RENDERER_QUERY_INTERFACE(name) void* CALL name(struct render_interface* Renderer, u64 Id)
+typedef RENDERER_QUERY_INTERFACE(renderer_query_interface);
+
+/* Function that is exported from a dll and initializes all fields of a render_interface struct */
+
 #define INITIALIZE_RENDER_INTERFACE(name) void CDECL name(struct render_interface* Renderer)
 typedef INITIALIZE_RENDER_INTERFACE(initialize_render_interface);
 
 struct render_interface{
-	void*                         Data;
-	struct string                 RendererName;
-	renderer_startup*             Startup;
-	renderer_shutdown*            Shutdown;
-	renderer_begin_frame*         BeginFrame;
-	renderer_end_frame*           EndFrame; /* Only called if BeginFrame returns true */
-	renderer_present*             Present;
-	renderer_get_fullscreen_mode* FullscreenMode;
-	renderer_set_fullscreen_mode* SetFullscreenMode;
-	renderer_resolution*          Resolution;
-	renderer_flush_resources*     FlushResources;
-	renderer_clear*               Clear;
-	renderer_set_index_buffer*    SetIndexBuffer;
-	renderer_set_vertex_buffers*  SetVertexBuffers;
-	renderer_draw*                Draw;
-	renderer_draw_indexed*        DrawIndexed;
+	void*                          Data;
+	struct string                  RendererName;
+	renderer_startup*              Startup; /* Called by platform layer */
+	renderer_shutdown*             Shutdown; /* Called by platform layer */
+	renderer_begin_frame*          BeginFrame;
+	renderer_end_frame*            EndFrame; /* Must only be called if BeginFrame returned true */
+	renderer_present*              Present;
+	renderer_clear*                Clear;
+	renderer_index_buffer_data*    IndexBufferData;
+	renderer_set_index_buffer*     SetIndexBuffer;
+	renderer_define_vertex_format* DefineVertexFormat;
+	renderer_set_vertex_format*    SetVertexFormat;
+	renderer_vertex_buffer_data*   VertexBufferData;
+	renderer_set_vertex_buffers*   SetVertexBuffers;
+	renderer_draw*                 Draw;
+	renderer_draw_indexed*         DrawIndexed;
+	renderer_query_interface*      QueryInterface;
 };
 
+#define RendererStartup(renderer, window,  memory, error) \
+	((renderer)->Startup((renderer), (window), (memory), (error)))
+#define RendererShutdown(renderer) \
+	((renderer)->Shutdown((renderer)))
+#define RendererBeginFrame(renderer) \
+	((renderer)->BeginFrame((renderer)))
+#define RendererEndFrame(renderer) \
+	((renderer)->EndFrame((renderer)))
 #define RendererPresent(renderer) \
-	(renderer)->Present(renderer)
-#define RendererGetFullscreenMode(renderer) \
-	(renderer)->FullscreenMode(renderer)
-#define RendererSetFullscreenMode(renderer, mode) \
-	(renderer)->SetFullscreenMode((renderer), (mode))
-#define RendererFlushResources(renderer) \
-	(renderer)->FlushResources(renderer)
+	((renderer)->Present((renderer)))
 #define RendererClear(renderer, clearColor, color, clearDepth, depth, clearStencil, stencil) \
-	(renderer)->Clear((renderer), (clearColor), (color), (clearDepth), (depth), (clearStencil), (stencil))
-#define RendererSetIndexBuffer(renderer, buffer) \
-	(renderer)->SetIndexBuffer((renderer), (buffer))
-#define RendererSetVertexBuffers(renderer, desc, buffers) \
-	(renderer)->SetVertexBuffers((renderer), (desc), (buffers))
+	((renderer)->Clear((renderer), (clearColor), (color), (clearDepth), (depth), (clearStencil), (stencil)))
+#define RendererIndexBufferData(renderer, id, desc, data, size) \
+	((renderer)->IndexBufferData((renderer), (id), (desc), (data), (size)))
+#define RendererSetIndexBuffer(renderer, id) \
+	((renderer)->SetIndexBuffer((renderer), (id)))
+#define RendererDefineVertexFormat(renderer, id, desc) \
+	((renderer)->DefineVertexFormat((renderer), (id), (desc)))
+#define RendererSetVertexFormat(renderer, id) \
+	((renderer)->SetVertexFormat((renderer), (id)))
+#define RendererVertexBufferData(renderer, id, stride, data, size) \
+	((renderer)->VertexBufferData((renderer), (id), (stride), (data), (size)))
+#define RendererSetVertexBuffers(renderer, ids, count) \
+	((renderer)->SetVertexBuffers((renderer), (ids), (count)))
 #define RendererDraw(renderer, primitive, vertexCount) \
-	(renderer)->Draw((renderer), (primitive), (vertexCount))
+	((renderer)->Draw((renderer), (primitive), (vertexCount)))
 #define RendererDrawIndexed(renderer, primitive, indexCount) \
-	(renderer)->DrawIndexed((renderer), (primitive), (indexCount))
+	((renderer)->DrawIndexed((renderer), (primitive), (indexCount)))
+#define RendererQueryInterface(renderer, id) \
+	((renderer)->QueryInterface((renderer), (id)))
 
 END_API
 
