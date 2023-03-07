@@ -526,6 +526,14 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 
 	usize DirPathLen = WideStringLength(TempPath);
 
+	if(TempPath[DirPathLen] != '\\'){
+		if(DirPathLen + 2 >= ARRAY_COUNT(TempPath))
+			return;
+
+		TempPath[DirPathLen++] = '\\';
+		TempPath[DirPathLen] = '\0';
+	}
+
 	if(!ConvertToWindowsPath(Pattern, TempPath + DirPathLen, ARRAY_COUNT(TempPath) - DirPathLen))
 		return;
 

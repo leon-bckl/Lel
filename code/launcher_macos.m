@@ -190,12 +190,22 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 	if(!PlatformIsSaveRelativePath(Prefix) || !AssemblePath(Directory, Prefix, TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
+	usize DirPathLen = CStringLength(TempPath);
+	usize PrefixPathStart = DirPathLen - Prefix.Length;
+
+	if(!IsPathSeparator(TempPath[DirPathLen - 1])){
+		if(DirPathLen + 2 >= ARRAY_COUNT(TempPath))
+			return;
+
+		TempPath[DirPathLen++] = '/';
+		TempPath[DirPathLen] = '\0';
+	}
+
 	DIR* Dir = opendir(TempPath);
 
 	if(!Dir)
 		return;
 
-	usize DirPathLen = CStringLength(TempPath);
 	char PatternBuffer[128];
 
 	if(Pattern.Length >= ARRAY_COUNT(PatternBuffer))
@@ -215,7 +225,7 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 
 		struct string FileName = StringFromCString(Entry->d_name);
 
-		if(DirPathLen + FileName.Length >= ARRAY_COUNT(TempPath))
+		if(DirPathLen + FileName.Length + 1 >= ARRAY_COUNT(TempPath))
 			continue;
 
 		CopyMemory(TempPath + DirPathLen, FileName.Data, FileName.Length);
@@ -228,7 +238,7 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 
 		struct platform_file_info FileInfo;
 		FileInfo.Directory = Directory;
-		FileInfo.Path = MakeString((u8*)TempPath, DirPathLen + FileName.Length);
+		FileInfo.Path = MakeString((u8*)TempPath + PrefixPathStart, DirPathLen - PrefixPathStart + FileName.Length);
 		FileInfo.IsDirectory = S_ISDIR(sb.st_mode);
 		FileInfo.Size = sb.st_size;
 		FileInfo.LastModified = sb.st_mtime;
