@@ -87,6 +87,12 @@ static usize WideStringLength(const wchar_t* Str){
 }
 
 static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, wchar_t* Buffer, DWORD BufferSize){
+	if(Prefix != PlatformDirPrefix_None && !PlatformIsSafeRelativePath(Path)){
+		ASSERT(!"Unsafe relative path");
+		DEBUG_PRINTW(L"AssemblePath: Unsafe relative path -");
+		return false;
+	}
+
 	const wchar_t* BasePath = NULL;
 
 	switch(Prefix){
@@ -501,27 +507,27 @@ static PLATFORM_CREATE_DIRECTORY(Win32CreateDirectory){
 static PLATFORM_FIND_FILE(Win32FindFile){
 	wchar_t PathBuffer[MAX_PATH_LENGTH];
 
-	if(PlatformIsSaveRelativePath(Path) && AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
-		WIN32_FILE_ATTRIBUTE_DATA Attributes;
+	if(!AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
+		return false;
 
-		if(GetFileAttributesExW(PathBuffer, GetFileExInfoStandard, &Attributes)){
-			Out->Prefix = Prefix;
-			Out->Path = Path;
-			Out->Flags = (Attributes.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? FileInfo_Directory : 0;
-			Out->Size = ((u64)Attributes.nFileSizeHigh << 32) | Attributes.nFileSizeLow;
-			Out->LastModified = ((u64)Attributes.ftLastWriteTime.dwHighDateTime << 32) | Attributes.ftLastWriteTime.dwLowDateTime;
+	WIN32_FILE_ATTRIBUTE_DATA Attributes;
 
-			return true;
-		}
-	}
+	if(!GetFileAttributesExW(PathBuffer, GetFileExInfoStandard, &Attributes))
+		return false;
 
-	return false;
+	Out->Prefix = Prefix;
+	Out->Path = Path;
+	Out->Flags = (Attributes.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? FileInfo_Directory : 0;
+	Out->Size = ((u64)Attributes.nFileSizeHigh << 32) | Attributes.nFileSizeLow;
+	Out->LastModified = ((u64)Attributes.ftLastWriteTime.dwHighDateTime << 32) | Attributes.ftLastWriteTime.dwLowDateTime;
+
+	return true;
 }
 
 static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	wchar_t TempPath[MAX_PATH_LENGTH];
 
-	if(!PlatformIsSaveRelativePath(Path) || !AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
+	if(!AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
 	usize DirPathLen = WideStringLength(TempPath);
@@ -590,28 +596,26 @@ static PLATFORM_OPEN_FILE(Win32OpenFile){
 	wchar_t PathBuffer[MAX_PATH_LENGTH];
 	struct platform_file_handle File = {0};
 
-	if(PlatformIsSaveRelativePath(Path)){
-		if(AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
-			DWORD Access;
-			DWORD Create;
+	if(AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
+		DWORD Access;
+		DWORD Create;
 
-			if(Mode == PlatformFile_Read){
-				Access = GENERIC_READ;
-				Create = OPEN_EXISTING;
-			}else{
-				Access = GENERIC_WRITE;
-				Create = CREATE_ALWAYS;
-			}
+		if(Mode == PlatformFile_Read){
+			Access = GENERIC_READ;
+			Create = OPEN_EXISTING;
+		}else{
+			Access = GENERIC_WRITE;
+			Create = CREATE_ALWAYS;
+		}
 
-			HANDLE FileHandle = CreateFileW(PathBuffer, Access, FILE_SHARE_READ, NULL, Create, FILE_ATTRIBUTE_NORMAL, NULL);
+		HANDLE FileHandle = CreateFileW(PathBuffer, Access, FILE_SHARE_READ, NULL, Create, FILE_ATTRIBUTE_NORMAL, NULL);
 
-			if(FileHandle != INVALID_HANDLE_VALUE){
-				if(Mode == PlatformFile_WriteAppend)
-					SetFilePointerEx(FileHandle, (LARGE_INTEGER){0}, NULL, FILE_END);
+		if(FileHandle != INVALID_HANDLE_VALUE){
+			if(Mode == PlatformFile_WriteAppend)
+				SetFilePointerEx(FileHandle, (LARGE_INTEGER){0}, NULL, FILE_END);
 
-				File.PlatformHandle = FileHandle;
-				File.IsValid = true;
-			}
+			File.PlatformHandle = FileHandle;
+			File.IsValid = true;
 		}
 	}
 

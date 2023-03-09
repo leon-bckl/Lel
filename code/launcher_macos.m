@@ -50,6 +50,12 @@ static const struct string g_ModuleExt = STR(".dylib");
 #endif
 
 static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, char* Buffer, usize BufferSize){
+	if(Prefix != PlatformDirPrefix_None && !PlatformIsSafeRelativePath(Path)){
+		ASSERT(!"Unsafe relative path");
+		DEBUG_NSLOG("AssemblePath: Unsafe relative path - %.*s", EXPAND_STRING(Path));
+		return false;
+	}
+
 	struct string BasePath;
 
 	switch(Prefix){
@@ -166,28 +172,27 @@ static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory){
 static PLATFORM_FIND_FILE(MacOSFindFile){
 	char PathBuffer[MAX_PATH_LENGTH];
 
-	if(!PlatformIsSaveRelativePath(Path) || !AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
+	if(!AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
 		return false;
 
 	struct stat sb;
 
-	if(stat(PathBuffer, &sb) == 0){
-		Out->Prefix = Prefix;
-		Out->Path = Path;
-		Out->Flags = S_ISDIR(sb.st_mode) ? FileInfo_Directory : 0;
-		Out->Size = sb.st_size;
-		Out->LastModified = sb.st_mtime;
+	if(stat(PathBuffer, &sb) != 0)
+		return false;
 
-		return true;
-	}
+	Out->Prefix = Prefix;
+	Out->Path = Path;
+	Out->Flags = S_ISDIR(sb.st_mode) ? FileInfo_Directory : 0;
+	Out->Size = sb.st_size;
+	Out->LastModified = sb.st_mtime;
 
-	return false;
+	return true;
 }
 
 static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 	char TempPath[MAX_PATH_LENGTH];
 
-	if(!PlatformIsSaveRelativePath(Path) || !AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
+	if(!AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
 	usize DirPathLen = CStringLength(TempPath);
@@ -274,22 +279,20 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile){
 	char TempPath[MAX_PATH_LENGTH];
 	struct platform_file_handle File = {0};
 
-	if(PlatformIsSaveRelativePath(Path)){
-		if(AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath))){
-			int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
+	if(AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath))){
+		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
 
-			if(Mode == PlatformFile_WriteTruncate)
-				Flags |= O_TRUNC;
+		if(Mode == PlatformFile_WriteTruncate)
+			Flags |= O_TRUNC;
 
-			int FileHandle = open(TempPath, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
+		int FileHandle = open(TempPath, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
 
-			if(FileHandle >= 0){
-				File.PlatformHandle = (void*)(iptr)FileHandle;
-				File.IsValid = true;
+		if(FileHandle >= 0){
+			File.PlatformHandle = (void*)(iptr)FileHandle;
+			File.IsValid = true;
 
-				if(Mode == PlatformFile_WriteAppend)
-					lseek(FileHandle, 0, SEEK_END);
-			}
+			if(Mode == PlatformFile_WriteAppend)
+				lseek(FileHandle, 0, SEEK_END);
 		}
 	}
 
