@@ -8,20 +8,20 @@
 
 // Globals
 
-static struct platform_interface Win32Platform;
+static struct platform_interface g_Win32Platform;
 
-static wchar_t                   BaseDirectory[MAX_PATH];
-static wchar_t                   UserDirectory[MAX_PATH];
-static wchar_t                   SaveDirectory[MAX_PATH];
-static wchar_t                   TempDirectory[MAX_PATH];
-static wchar_t                   CurrDirectory[MAX_PATH];
+static wchar_t                   g_BaseDirectory[MAX_PATH];
+static wchar_t                   g_UserDirectory[MAX_PATH];
+static wchar_t                   g_SaveDirectory[MAX_PATH];
+static wchar_t                   g_TempDirectory[MAX_PATH];
+static wchar_t                   g_CurrDirectory[MAX_PATH];
 
-static HKL                       USKeyboardLayout;
-static enum_keyboard_key         KeysByKeyCode[256]; // Mapping between windows key codes and enum_keyboard_key
+static HKL                       g_USKeyboardLayout;
+static enum_keyboard_key         g_KeysByKeyCode[256]; // Mapping between windows key codes and enum_keyboard_key
 
-static u64                       TimerFrequency;
+static u64                       g_TimerFrequency;
 
-static b32                       Interrupted;
+static b32                       g_InterruptedR;
 
 #define WIN32_FUNC(name, ret, args) static ret(WINAPI*name)args;
 USER32_FUNCS
@@ -86,27 +86,27 @@ static usize WideStringLength(const wchar_t* Str){
 	return Result;
 }
 
-static b32 AssemblePath(enum_platform_directory Directory, struct string Path, wchar_t* Buffer, DWORD BufferSize){
+static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, wchar_t* Buffer, DWORD BufferSize){
 	const wchar_t* BasePath = NULL;
 
-	switch(Directory){
-	case PlatformDirectory_None:
+	switch(Prefix){
+	case PlatformDirPrefix_None:
 		BasePath = L"";
 		break;
-	case PlatformDirectory_Base:
-		BasePath = BaseDirectory;
+	case PlatformDirPrefix_Base:
+		BasePath = g_BaseDirectory;
 		break;
-	case PlatformDirectory_User:
-		BasePath = UserDirectory;
+	case PlatformDirPrefix_User:
+		BasePath = g_UserDirectory;
 		break;
-	case PlatformDirectory_Save:
-		BasePath = SaveDirectory;
+	case PlatformDirPrefix_Save:
+		BasePath = g_SaveDirectory;
 		break;
-	case PlatformDirectory_Temp:
-		BasePath = TempDirectory;
+	case PlatformDirPrefix_Temp:
+		BasePath = g_TempDirectory;
 		break;
-	case PlatformDirectory_Curr:
-		BasePath = CurrDirectory;
+	case PlatformDirPrefix_Curr:
+		BasePath = g_CurrDirectory;
 	}
 
 	DWORD Len = (DWORD)WideStringLength(BasePath);
@@ -138,7 +138,7 @@ static struct window_user_data* GetWindowUserData(HWND Window){
 	return (struct window_user_data*)GetWindowLongPtrW(Window, GWLP_USERDATA);
 }
 
-static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced);
+static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced, b32 AppWasReloaded);
 
 static WINDOW_PROC(WindowProc){
 	struct window_user_data* WindowData = GetWindowUserData(hWnd);
@@ -205,7 +205,7 @@ static WINDOW_PROC(WindowProc){
 							   (KeyCode >= '0' && KeyCode <= '9') ||
 							   (KeyCode >= VK_OEM_1 && KeyCode <= VK_OEM_3) ||
 							   (KeyCode >= VK_OEM_4 && KeyCode <= VK_OEM_8)){
-								UINT k = MapVirtualKeyExW(ScanCode, MAPVK_VSC_TO_VK, USKeyboardLayout);
+								UINT k = MapVirtualKeyExW(ScanCode, MAPVK_VSC_TO_VK, g_USKeyboardLayout);
 
 								if(k != 0)
 									KeyCode = k;
@@ -213,8 +213,8 @@ static WINDOW_PROC(WindowProc){
 						}
 					}
 
-					if(KeyCode < ARRAY_COUNT(KeysByKeyCode))
-						Input->Keys[KeysByKeyCode[KeyCode]] = (Keyboard->Flags & RI_KEY_BREAK) == 0;
+					if(KeyCode < ARRAY_COUNT(g_KeysByKeyCode))
+						Input->Keys[g_KeysByKeyCode[KeyCode]] = (Keyboard->Flags & RI_KEY_BREAK) == 0;
 				}else if(RawInput.header.dwType == RIM_TYPEMOUSE){
 					const RAWMOUSE* Mouse = &RawInput.data.mouse;
 
@@ -330,7 +330,7 @@ static WINDOW_PROC(WindowProc){
 		return 0;
 	case WM_PAINT:
 		if(WindowData)
-			UpdateAndRenderApplication(WindowData->App, WindowData->Input, WindowData->Renderer, false);
+			UpdateAndRenderApplication(WindowData->App, WindowData->Input, WindowData->Renderer, false, false);
 
 		break;
 	case WM_ACTIVATEAPP:
@@ -475,7 +475,7 @@ static PLATFORM_FREE_MEMORY(Win32FreeMemory){
 static PLATFORM_CREATE_DIRECTORY(Win32CreateDirectory){
 	wchar_t PathBuffer[MAX_PATH_LENGTH];
 
-	if(AssemblePath(Parent, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
+	if(AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
 		for(wchar_t* p = PathBuffer; *p; ++p){
 			while(*p && *p != L'/' && *p != L'\\')
 				++p;
@@ -499,15 +499,15 @@ static PLATFORM_CREATE_DIRECTORY(Win32CreateDirectory){
 }
 
 static PLATFORM_FIND_FILE(Win32FindFile){
-	wchar_t                   PathBuffer[MAX_PATH_LENGTH];
+	wchar_t PathBuffer[MAX_PATH_LENGTH];
 
-	if(PlatformIsSaveRelativePath(Path) && AssemblePath(Directory, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
+	if(PlatformIsSaveRelativePath(Path) && AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
 		WIN32_FILE_ATTRIBUTE_DATA Attributes;
 
 		if(GetFileAttributesExW(PathBuffer, GetFileExInfoStandard, &Attributes)){
-			Out->Directory = Directory;
+			Out->Prefix = Prefix;
 			Out->Path = Path;
-			Out->IsDirectory = (Attributes.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+			Out->Flags = (Attributes.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? FileInfo_Directory : 0;
 			Out->Size = ((u64)Attributes.nFileSizeHigh << 32) | Attributes.nFileSizeLow;
 			Out->LastModified = ((u64)Attributes.ftLastWriteTime.dwHighDateTime << 32) | Attributes.ftLastWriteTime.dwLowDateTime;
 
@@ -521,7 +521,7 @@ static PLATFORM_FIND_FILE(Win32FindFile){
 static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	wchar_t TempPath[MAX_PATH_LENGTH];
 
-	if(!PlatformIsSaveRelativePath(Prefix) || !AssemblePath(Directory, Prefix, TempPath, ARRAY_COUNT(TempPath)))
+	if(!PlatformIsSaveRelativePath(Path) || !AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
 	usize DirPathLen = WideStringLength(TempPath);
@@ -543,7 +543,7 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	if(FindHandle != INVALID_HANDLE_VALUE){
 		u8 FilePathBufferData[MAX_PATH_LENGTH];
 		struct string_buffer FilePathBuffer = STR_BUFFER(FilePathBufferData);
-		struct string BasePath = ConcatenatePaths(Prefix, STR(""), &FilePathBuffer);
+		struct string BasePath = ConcatenatePaths(Path, STR(""), &FilePathBuffer);
 
 		do{
 			if((FindData.cFileName[0] == '.' && FindData.cFileName[1] == '\0') || (FindData.cFileName[0] == '.' && FindData.cFileName[1] == '.' && FindData.cFileName[2] == '\0'))
@@ -553,9 +553,9 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 				continue;
 
 			struct platform_file_info FileInfo;
-			FileInfo.Directory = Directory;
+			FileInfo.Prefix = Prefix;
 			FileInfo.Path = MakeString(BasePath.Data, BasePath.Length + CStringLength((const char*)BasePath.Data + BasePath.Length));
-			FileInfo.IsDirectory = (FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+			FileInfo.Flags = (FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? FileInfo_Directory : 0;
 			FileInfo.Size = ((u64)FindData.nFileSizeHigh << 32) | FindData.nFileSizeLow;
 			FileInfo.LastModified = ((u64)FindData.ftLastWriteTime.dwHighDateTime << 32) | FindData.ftLastWriteTime.dwLowDateTime;
 
@@ -571,7 +571,7 @@ static PLATFORM_REAL_PATH(Win32RealPath){
 	wchar_t TempPath[MAX_PATH_LENGTH];
 	struct string Result = {0};
 
-	if(AssemblePath(Directory, Path, TempPath, ARRAY_COUNT(TempPath))){
+	if(AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath))){
 		wchar_t RealPath[MAX_PATH_LENGTH];
 
 		if(GetFullPathNameW(TempPath, ARRAY_COUNT(RealPath), RealPath, NULL)){
@@ -591,7 +591,7 @@ static PLATFORM_OPEN_FILE(Win32OpenFile){
 	struct platform_file_handle File = {0};
 
 	if(PlatformIsSaveRelativePath(Path)){
-		if(AssemblePath(Directory, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
+		if(AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
 			DWORD Access;
 			DWORD Create;
 
@@ -691,10 +691,10 @@ static PLATFORM_COPY_FILE(Win32CopyFile){
 	wchar_t SrcPathBuffer[MAX_PATH_LENGTH];
 	wchar_t DstPathBuffer[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(SrcDir, SrcPath, SrcPathBuffer, ARRAY_COUNT(SrcPathBuffer)))
+	if(!AssemblePath(SrcPrefix, SrcPath, SrcPathBuffer, ARRAY_COUNT(SrcPathBuffer)))
 		return false;
 
-	if(!AssemblePath(DstDir, DstPath, DstPathBuffer, ARRAY_COUNT(DstPathBuffer)))
+	if(!AssemblePath(DstPrefix, DstPath, DstPathBuffer, ARRAY_COUNT(DstPathBuffer)))
 		return false;
 
 	return CopyFileW(SrcPathBuffer, DstPathBuffer, false) != false;
@@ -703,7 +703,7 @@ static PLATFORM_COPY_FILE(Win32CopyFile){
 static PLATFORM_DELETE_FILE(Win32DeleteFile){
 	wchar_t PathBuffer[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(Directory, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
+	if(!AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
 		return false;
 
 	WIN32_FILE_ATTRIBUTE_DATA Attributes;
@@ -723,7 +723,7 @@ static PLATFORM_NANOSECONDS(Win32Nanoseconds){
 
 	QueryPerformanceCounter(&Count);
 
-	return (u64)Count.QuadPart * 1000000000ULL / TimerFrequency;
+	return (u64)Count.QuadPart * 1000000000ULL / g_TimerFrequency;
 }
 
 static PLATFORM_CONSOLE_MESSAGE(Win32ConsoleMessage){
@@ -851,7 +851,7 @@ static b32 InitializeWin32PlatformLayer(void){
 	LARGE_INTEGER Freq;
 
 	QueryPerformanceFrequency(&Freq);
-	TimerFrequency = (u64)Freq.QuadPart;
+	g_TimerFrequency = (u64)Freq.QuadPart;
 
 	SYSTEM_INFO SystemInfo;
 	MEMORYSTATUSEX MemoryStatus;
@@ -863,46 +863,46 @@ static b32 InitializeWin32PlatformLayer(void){
 
 	// Initialize functions
 
-	Win32Platform.PageSize          = SystemInfo.dwPageSize;
-	Win32Platform.PhysicalMemory    = MemoryStatus.ullTotalPhys;
-	Win32Platform.ProcessorCount    = SystemInfo.dwNumberOfProcessors;
-	Win32Platform.ReserveMemory     = Win32ReserveMemory;
-	Win32Platform.CommitMemory      = Win32CommitMemory;
-	Win32Platform.DecommitMemory    = Win32DecommitMemory;
-	Win32Platform.FreeMemory        = Win32FreeMemory;
-	Win32Platform.CreateDirectory   = Win32CreateDirectory;
-	Win32Platform.FindFile          = Win32FindFile;
-	Win32Platform.FindMatchingFiles = Win32FindMatchingFiles;
-	Win32Platform.RealPath          = Win32RealPath;
-	Win32Platform.OpenFile          = Win32OpenFile;
-	Win32Platform.CloseFile         = Win32CloseFile;
-	Win32Platform.ReadFile          = Win32ReadFile;
-	Win32Platform.WriteFile         = Win32WriteFile;
-	Win32Platform.FilePos           = Win32FilePos;
-	Win32Platform.SetFilePos        = Win32SetFilePos;
-	Win32Platform.CopyFile          = Win32CopyFile;
-	Win32Platform.DeleteFile        = Win32DeleteFile;
-	Win32Platform.Nanoseconds       = Win32Nanoseconds;
-	Win32Platform.ConsoleMessage    = Win32ConsoleMessage;
-	Win32Platform.UserMessage       = Win32UserMessage;
-	Win32Platform.Sleep             = Win32Sleep;
-	Win32Platform.GetLocalTime      = Win32GetLocalTime;
-	Win32Platform.CreateMutex       = Win32CreateMutex;
-	Win32Platform.DestroyMutex      = Win32DestroyMutex;
-	Win32Platform.LockMutex         = Win32LockMutex;
-	Win32Platform.UnlockMutex       = Win32UnlockMutex;
-	Win32Platform.SwitchRenderer    = Win32SwitchRenderer;
+	g_Win32Platform.PageSize          = SystemInfo.dwPageSize;
+	g_Win32Platform.PhysicalMemory    = MemoryStatus.ullTotalPhys;
+	g_Win32Platform.ProcessorCount    = SystemInfo.dwNumberOfProcessors;
+	g_Win32Platform.ReserveMemory     = Win32ReserveMemory;
+	g_Win32Platform.CommitMemory      = Win32CommitMemory;
+	g_Win32Platform.DecommitMemory    = Win32DecommitMemory;
+	g_Win32Platform.FreeMemory        = Win32FreeMemory;
+	g_Win32Platform.CreateDirectory   = Win32CreateDirectory;
+	g_Win32Platform.FindFile          = Win32FindFile;
+	g_Win32Platform.FindMatchingFiles = Win32FindMatchingFiles;
+	g_Win32Platform.RealPath          = Win32RealPath;
+	g_Win32Platform.OpenFile          = Win32OpenFile;
+	g_Win32Platform.CloseFile         = Win32CloseFile;
+	g_Win32Platform.ReadFile          = Win32ReadFile;
+	g_Win32Platform.WriteFile         = Win32WriteFile;
+	g_Win32Platform.FilePos           = Win32FilePos;
+	g_Win32Platform.SetFilePos        = Win32SetFilePos;
+	g_Win32Platform.CopyFile          = Win32CopyFile;
+	g_Win32Platform.DeleteFile        = Win32DeleteFile;
+	g_Win32Platform.Nanoseconds       = Win32Nanoseconds;
+	g_Win32Platform.ConsoleMessage    = Win32ConsoleMessage;
+	g_Win32Platform.UserMessage       = Win32UserMessage;
+	g_Win32Platform.Sleep             = Win32Sleep;
+	g_Win32Platform.GetLocalTime      = Win32GetLocalTime;
+	g_Win32Platform.CreateMutex       = Win32CreateMutex;
+	g_Win32Platform.DestroyMutex      = Win32DestroyMutex;
+	g_Win32Platform.LockMutex         = Win32LockMutex;
+	g_Win32Platform.UnlockMutex       = Win32UnlockMutex;
+	g_Win32Platform.SwitchRenderer    = Win32SwitchRenderer;
 
 	// Initialize data and current working directory
 
-	DWORD ModuleNameLength = GetModuleFileNameW(NULL, BaseDirectory, ARRAY_COUNT(BaseDirectory));
+	DWORD ModuleNameLength = GetModuleFileNameW(NULL, g_BaseDirectory, ARRAY_COUNT(g_BaseDirectory));
 
 	if(ModuleNameLength == 0)
 		return false;
 
 	for(DWORD i = ModuleNameLength - 1; i > 0; --i){
-		if(BaseDirectory[i] == L'\\'){
-			BaseDirectory[i + 1] = L'\0';
+		if(g_BaseDirectory[i] == L'\\'){
+			g_BaseDirectory[i + 1] = L'\0';
 			break;
 		}
 	}
@@ -954,13 +954,13 @@ static b32 InitializeWin32PlatformLayer(void){
 
 	PathLength = WideStringLength(TempPath);
 
-	if(PathLength >= ARRAY_COUNT(UserDirectory) - 2)
+	if(PathLength >= ARRAY_COUNT(g_UserDirectory) - 2)
 		return false;
 
-	CopyMemory(UserDirectory, TempPath, PathLength * sizeof(wchar_t));
+	CopyMemory(g_UserDirectory, TempPath, PathLength * sizeof(wchar_t));
 
-	if(UserDirectory[PathLength] != L'\\')
-		UserDirectory[PathLength++] = L'\\';
+	if(g_UserDirectory[PathLength] != L'\\')
+		g_UserDirectory[PathLength++] = L'\\';
 
 	if(TempPath != PathBuffer){
 		ASSERT(CoTaskMemFree);
@@ -980,13 +980,13 @@ static b32 InitializeWin32PlatformLayer(void){
 
 	PathLength = WideStringLength(TempPath);
 
-	if(PathLength >= ARRAY_COUNT(SaveDirectory) - 2)
+	if(PathLength >= ARRAY_COUNT(g_SaveDirectory) - 2)
 		return false;
 
-	CopyMemory(SaveDirectory, TempPath, PathLength * sizeof(wchar_t));
+	CopyMemory(g_SaveDirectory, TempPath, PathLength * sizeof(wchar_t));
 
-	if(SaveDirectory[PathLength] != L'\\')
-		SaveDirectory[PathLength++] = L'\\';
+	if(g_SaveDirectory[PathLength] != L'\\')
+		g_SaveDirectory[PathLength++] = L'\\';
 
 	if(TempPath != PathBuffer){
 		ASSERT(CoTaskMemFree);
@@ -998,21 +998,21 @@ static b32 InitializeWin32PlatformLayer(void){
 	if(Ole32)
 		FreeLibrary(Ole32);
 
-	DWORD TempLen = GetTempPathW(ARRAY_COUNT(TempDirectory), TempDirectory);
+	DWORD TempLen = GetTempPathW(ARRAY_COUNT(g_TempDirectory), g_TempDirectory);
 
-	if(TempLen >= ARRAY_COUNT(TempDirectory) - 2)
+	if(TempLen >= ARRAY_COUNT(g_TempDirectory) - 2)
 		return false;
 
-	if(TempDirectory[TempLen] != L'\\')
-		TempDirectory[TempLen] = L'\\';
+	if(g_TempDirectory[TempLen] != L'\\')
+		g_TempDirectory[TempLen] = L'\\';
 
-	DWORD CwdLen = GetCurrentDirectoryW(ARRAY_COUNT(CurrDirectory), CurrDirectory);
+	DWORD CwdLen = GetCurrentDirectoryW(ARRAY_COUNT(g_CurrDirectory), g_CurrDirectory);
 
-	if(CwdLen == 0 || CwdLen >= ARRAY_COUNT(CurrDirectory) - 1)
+	if(CwdLen == 0 || CwdLen >= ARRAY_COUNT(g_CurrDirectory) - 1)
 		return false;
 
-	if(CurrDirectory[CwdLen] != L'\\')
-		CurrDirectory[CwdLen] = L'\\';
+	if(g_CurrDirectory[CwdLen] != L'\\')
+		g_CurrDirectory[CwdLen] = L'\\';
 
 	DEBUG_PRINTW(L"Data directory: ");
 	DEBUG_PRINTW(BaseDirectory);
@@ -1047,7 +1047,7 @@ static void LoadUser32Functions(void){
 
 	HKL UserKeyboardLayout = GetKeyboardLayout(0);
 
-	USKeyboardLayout = LoadKeyboardLayoutW(L"00000409", KLF_NOTELLSHELL);
+	g_USKeyboardLayout = LoadKeyboardLayoutW(L"00000409", KLF_NOTELLSHELL);
 
 	ActivateKeyboardLayout(UserKeyboardLayout, 0);
 
@@ -1187,8 +1187,8 @@ static b32 ReloadModule(struct module_info* Module){
 	b32 Result = false;
 	struct platform_file_info FileInfo;
 
-	if(!Win32FindFile(PlatformDirectory_Base, STR("tmp.lock"), &FileInfo)){
-		if(Win32FindFile(PlatformDirectory_Base, Module->Name, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
+	if(!Win32FindFile(PlatformDirPrefix_Base, STR("tmp.lock"), &FileInfo)){
+		if(Win32FindFile(PlatformDirPrefix_Base, Module->Name, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
 			// NOTE: We don't actually call FreeLibrary(Module->Handle) because there might still be active pointers to strings or functions
 
 			u8 TempFileNameBufferData[32];
@@ -1200,11 +1200,11 @@ static b32 ReloadModule(struct module_info* Module){
 			struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
 			struct string ModulePath = ConcatenatePaths(DstPath, TempFileName, &ModulePathBuffer);
 
-			Win32CreateDirectory(PlatformDirectory_Temp, DstPath);
-			if(Win32CopyFile(FileInfo.Directory, FileInfo.Path, PlatformDirectory_Temp, ModulePath)){
+			Win32CreateDirectory(PlatformDirPrefix_Temp, DstPath);
+			if(Win32CopyFile(FileInfo.Prefix, FileInfo.Path, PlatformDirPrefix_Temp, ModulePath)){
 				wchar_t DllPathBuffer[MAX_PATH];
 
-				if(AssemblePath(PlatformDirectory_Temp, ModulePath, DllPathBuffer, ARRAY_COUNT(DllPathBuffer))){
+				if(AssemblePath(PlatformDirPrefix_Temp, ModulePath, DllPathBuffer, ARRAY_COUNT(DllPathBuffer))){
 					Module->Handle = LoadLibraryW(DllPathBuffer);
 					Module->LastModified = FileInfo.LastModified;
 					Result = Module->Handle != NULL;
@@ -1249,7 +1249,7 @@ static void ReloadRenderModule(struct module_info* RenderModule, struct render_i
 
 static BOOL WINAPI SignalHandler(DWORD Signal){
 	UNUSED(Signal);
-	Interrupted = true;
+	g_InterruptedR = true;
 
 	return true;
 }
@@ -1257,15 +1257,15 @@ static BOOL WINAPI SignalHandler(DWORD Signal){
 static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
 	UNUSED(UserData);
 
-	if(!Win32DeleteFile(FileInfo->Directory, FileInfo->Path)){
+	if(!Win32DeleteFile(FileInfo->Prefix, FileInfo->Path)){
 		wchar_t Path[MAX_PATH_LENGTH];
 
-		if(AssemblePath(FileInfo->Directory, FileInfo->Path, Path, ARRAY_COUNT(Path))){
+		if(AssemblePath(FileInfo->Prefix, FileInfo->Path, Path, ARRAY_COUNT(Path))){
 			HMODULE Handle = GetModuleHandleW(Path);
 
 			if(Handle){
 				FreeLibrary(Handle);
-				Win32DeleteFile(FileInfo->Directory, FileInfo->Path);
+				Win32DeleteFile(FileInfo->Prefix, FileInfo->Path);
 			}
 		}
 	}
@@ -1275,16 +1275,16 @@ static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
 
 // Entry point
 
-static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced){
+static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced, b32 AppWasReloaded){
 	if(ExitForced){
 		App->State = AppState_ExitForced;
-	}else if(Interrupted){
+	}else if(g_InterruptedR){
 		DEBUG_PRINTA("Interrupted");
 		App->State = AppState_ExitRequested;
-		Interrupted = false;
+		g_InterruptedR = false;
 	}
 
-	App->UpdateAndRender(App, Input, Renderer);
+	App->UpdateAndRender(App, Input, Renderer, AppWasReloaded);
 
 	// UpdateAndRender might change the state back to running but if ExitForced we always want to quit no matter what
 	if(ExitForced)
@@ -1344,7 +1344,7 @@ int main(int argc, char** argv){
 		Win32UserMessage(PlatformMessage_FatalError, STR("Failed to initialize win32 platform layer"));
 
 	struct application_interface App = {0};
-	struct app_platform_info PlatformInfo = {&Win32Platform, (u32)argc, argv, 3, {STR("d3d11"), STR("opengl"), STR("lelgfx")}};
+	struct app_platform_info PlatformInfo = {&g_Win32Platform, (u32)argc, argv, 3, {STR("d3d11"), STR("opengl"), STR("lelgfx")}};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
 	struct module_info AppModule = {.Name = STR("app.dll")};
 
@@ -1373,7 +1373,7 @@ int main(int argc, char** argv){
 			Win32UserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 
 		while(App.State == AppState_Running){
-			ReloadAppModule(&AppModule, &App);
+			b32 AppWasReloaded = ReloadAppModule(&AppModule, &App);
 			ReloadRenderModule(&RenderModule, &Renderer);
 
 			MSG Msg;
@@ -1391,7 +1391,7 @@ int main(int argc, char** argv){
 				}
 			}
 
-			UpdateAndRenderApplication(&App, &Input, &Renderer, ExitForced);
+			UpdateAndRenderApplication(&App, &Input, &Renderer, ExitForced, AppWasReloaded);
 
 			if(ExitForced)
 				break;
@@ -1404,7 +1404,7 @@ int main(int argc, char** argv){
 	App.Shutdown(&App);
 
 	// Clean temporary dlls
-	Win32FindMatchingFiles(PlatformDirectory_Temp, STR("Lel/TmpModules/"), STR("*.dll"), CleanDllsCallback, NULL);
+	Win32FindMatchingFiles(PlatformDirPrefix_Temp, STR("Lel/TmpModules/"), STR("*.dll"), CleanDllsCallback, NULL);
 	ExitProcess((UINT)App.ExitCode);
 }
 

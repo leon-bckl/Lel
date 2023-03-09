@@ -54,6 +54,7 @@ static APPLICATION_STARTUP(TestAppStartup){
 }
 
 static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
+	UNUSED(WasReloaded);
 	struct test_app* TestApp = App->Data;
 
 	if(Input->Keys[Key_Escape])

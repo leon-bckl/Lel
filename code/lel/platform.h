@@ -12,23 +12,6 @@ struct render_interface;
  * Platform interface
  */
 
-ENUM(platform_directory, u32){
-	PlatformDirectory_Curr, /* Current working directory */
-	PlatformDirectory_Base, /* Usually the directory of the main executable */
-	PlatformDirectory_User, /* e.g. AppData/Local on Windows or Library/Application Support on macOS */
-	PlatformDirectory_Save, /* %USERPROFILE%/Saved Games on Windows. For other platforms probably a subdirectory of User */
-	PlatformDirectory_Temp, /* A location where to put temporary files */
-	PlatformDirectory_None  /* No directory prefix, but instead a platform specific full path (e.g. C:\... or /usr/... */
-};
-
-struct platform_file_info{
-	enum_platform_directory Directory;
-	b32                     IsDirectory;
-	struct string           Path;
-	u64                     Size;
-	u64                     LastModified; /* The actual value doesn't matter, only that it changes when the file is modified */
-};
-
 #define PLATFORM_RESERVE_MEMORY(name) void* CALL name(usize Size)
 typedef PLATFORM_RESERVE_MEMORY(platform_reserve_memory);
 
@@ -41,19 +24,40 @@ typedef PLATFORM_DECOMMIT_MEMORY(platform_decommit_memory);
 #define PLATFORM_FREE_MEMORY(name) void CALL name(void* Ptr, usize Size)
 typedef PLATFORM_FREE_MEMORY(platform_free_memory);
 
-#define PLATFORM_CREATE_DIRECTORY(name) b32 CALL name(enum_platform_directory Parent, struct string Path)
+ENUM(platform_dir_prefix, u32){
+	PlatformDirPrefix_Curr, /* Current working directory */
+	PlatformDirPrefix_Base, /* Usually the directory of the main executable */
+	PlatformDirPrefix_User, /* e.g. AppData/Local on Windows or Library/Application Support on macOS */
+	PlatformDirPrefix_Save, /* %USERPROFILE%/Saved Games on Windows. For other platforms probably a subdirectory of User */
+	PlatformDirPrefix_Temp, /* A location where to put temporary files */
+	PlatformDirPrefix_None  /* No directory prefix but instead a platform specific full path (e.g. C:\... or /usr/... */
+};
+
+#define PLATFORM_CREATE_DIRECTORY(name) b32 CALL name(enum_platform_dir_prefix Prefix, struct string Path)
 typedef PLATFORM_CREATE_DIRECTORY(platform_create_directory);
 
-#define PLATFORM_FIND_FILE(name) b32 CALL name(enum_platform_directory Directory, struct string Path, struct platform_file_info* Out)
+ENUM(platform_file_info_flags, u32){
+	FileInfo_Directory = 0x1
+};
+
+struct platform_file_info{
+	enum_platform_dir_prefix Prefix;
+	u32                      Flags;
+	struct string            Path;
+	u64                      Size;
+	u64                      LastModified; /* The actual value doesn't matter, only that it changes when the file is modified */
+};
+
+#define PLATFORM_FIND_FILE(name) b32 CALL name(enum_platform_dir_prefix Prefix, struct string Path, struct platform_file_info* Out)
 typedef PLATFORM_FIND_FILE(platform_find_file);
 
 #define PLATFORM_FILE_INFO_CALLBACK(name) b32 CALL name(const struct platform_file_info* FileInfo, void* UserData)
 typedef PLATFORM_FILE_INFO_CALLBACK(platform_file_info_callback);
 
-#define PLATFORM_FIND_MATCHING_FILES(name) void CALL name(enum_platform_directory Directory, struct string Prefix, struct string Pattern, platform_file_info_callback Callback, void* UserData)
+#define PLATFORM_FIND_MATCHING_FILES(name) void CALL name(enum_platform_dir_prefix Prefix, struct string Path, struct string Pattern, platform_file_info_callback Callback, void* UserData)
 typedef PLATFORM_FIND_MATCHING_FILES(platform_find_matching_files);
 
-#define PLATFORM_REAL_PATH(name) struct string CALL name(enum_platform_directory Directory, struct string Path, struct string_buffer* Buffer)
+#define PLATFORM_REAL_PATH(name) struct string CALL name(enum_platform_dir_prefix Prefix, struct string Path, struct string_buffer* Buffer)
 typedef PLATFORM_REAL_PATH(platform_real_path);
 
 ENUM(platform_file_open_mode, u32){
@@ -67,7 +71,7 @@ struct platform_file_handle{
 	b32   IsValid;
 };
 
-#define PLATFORM_OPEN_FILE(name) struct platform_file_handle CALL name(enum_platform_directory Directory, struct string Path, enum_platform_file_open_mode Mode)
+#define PLATFORM_OPEN_FILE(name) struct platform_file_handle CALL name(enum_platform_dir_prefix Prefix, struct string Path, enum_platform_file_open_mode Mode)
 typedef PLATFORM_OPEN_FILE(platform_open_file);
 
 #define PLATFORM_CLOSE_FILE(name) void CALL name(struct platform_file_handle* File)
@@ -85,10 +89,10 @@ typedef PLATFORM_FILE_POS(platform_file_pos);
 #define PLATFORM_SET_FILE_POS(name) b32 CALL name(struct platform_file_handle* File, u64 Pos)
 typedef PLATFORM_SET_FILE_POS(platform_set_file_pos);
 
-#define PLATFORM_COPY_FILE(name) b32 CALL name(enum_platform_directory SrcDir, struct string SrcPath, enum_platform_directory DstDir, struct string DstPath)
+#define PLATFORM_COPY_FILE(name) b32 CALL name(enum_platform_dir_prefix SrcPrefix, struct string SrcPath, enum_platform_dir_prefix DstPrefix, struct string DstPath)
 typedef PLATFORM_COPY_FILE(platform_copy_file);
 
-#define PLATFORM_DELETE_FILE(name) b32 CALL name(enum_platform_directory Directory, struct string Path)
+#define PLATFORM_DELETE_FILE(name) b32 CALL name(enum_platform_dir_prefix Prefix, struct string Path) /* Must also be able to delete empty directories */
 typedef PLATFORM_DELETE_FILE(platform_delete_file);
 
 #define PLATFORM_NANOSECONDS(name) u64 CALL name(void)
@@ -192,9 +196,16 @@ struct platform_interface{
  */
 
 API b32  CALL PlatformIsAbsolutePath(struct string Path);
-API b32  CALL PlatformIsSaveRelativePath(struct string Path);
-API b32  CALL PlatformDeleteFileOrDirectory(const struct platform_interface* Platform, enum_platform_directory Directory, struct string Path);
-API b32  CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, enum_platform_directory SrcDir, struct string SrcPath, enum_platform_directory DstDir, struct string DstPath);
+API b32  CALL PlatformIsSaveRelativePath(struct string Path); /* Returns false if the path contains enough '..' to navigate back into the parent directory */
+API b32  CALL PlatformDeleteFileOrDirectory(const struct platform_interface* Platform,
+                                            enum_platform_dir_prefix Prefix,
+                                            struct string Path);
+/* If DstPath ends with a path separator, the file or directory at SrcPath will be copied into the destination. Otherwise it will be renamed */
+API b32  CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform,
+                                          enum_platform_dir_prefix SrcPrefix,
+                                          struct string SrcPath,
+                                          enum_platform_dir_prefix DstPrefix,
+                                          struct string DstPath);
 
 END_API
 

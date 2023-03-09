@@ -41,7 +41,7 @@ typedef APPLICATION_STARTUP(application_startup);
 #define APPLICATION_SHUTDOWN(name) void CALL name(struct application_interface* App)
 typedef APPLICATION_SHUTDOWN(application_shutdown);
 
-#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, const struct input_state* Input, struct render_interface* Renderer)
+#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, const struct input_state* Input, struct render_interface* Renderer, b32 WasReloaded)
 typedef APPLICATION_UPDATE_AND_RENDER(application_update_and_render);
 
 ENUM(application_event, u32){

@@ -33,7 +33,7 @@ b32 PlatformIsSaveRelativePath(struct string Path){
 
 		if(Segment.Length == 2 && Segment.Data[0] == '.' && Segment.Data[1] == '.')
 			--Level;
-		else if(Segment.Length > 0 && (Segment.Length != 1 && Segment.Data[0] != '.'))
+		else if(Segment.Length > 0 && (Segment.Data[0] != '.' || Segment.Length > 1))
 			++Level;
 
 		if(Level < 0)
@@ -51,18 +51,18 @@ struct delete_directory_content_data{
 static PLATFORM_FILE_INFO_CALLBACK(PlatformDeleteDirectoryContent){
 	struct delete_directory_content_data* Data = UserData;
 
-	if(FileInfo->IsDirectory)
-		Data->Platform->FindMatchingFiles(FileInfo->Directory, FileInfo->Path, STR("*"), PlatformDeleteDirectoryContent, Data);
+	if(FileInfo->Flags & FileInfo_Directory)
+		Data->Platform->FindMatchingFiles(FileInfo->Prefix, FileInfo->Path, STR("*"), PlatformDeleteDirectoryContent, Data);
 
-	Data->Success &= Data->Platform->DeleteFile(FileInfo->Directory, FileInfo->Path);
+	Data->Success &= Data->Platform->DeleteFile(FileInfo->Prefix, FileInfo->Path);
 
 	return true;
 }
 
-b32 CALL PlatformDeleteFileOrDirectory(const struct platform_interface* Platform, enum_platform_directory Directory, struct string Path){
+b32 CALL PlatformDeleteFileOrDirectory(const struct platform_interface* Platform, enum_platform_dir_prefix Prefix, struct string Path){
 	struct platform_file_info FileInfo;
 
-	if(!Platform->FindFile(Directory, Path, &FileInfo))
+	if(!Platform->FindFile(Prefix, Path, &FileInfo))
 		return true;
 
 	struct delete_directory_content_data Data;
@@ -78,7 +78,7 @@ struct copy_directory_content_data{
 	const struct platform_interface* Platform;
 	b32                              Success;
 	b32                              CreatedDir;
-	enum_platform_directory          DstDir;
+	enum_platform_dir_prefix         DstPrefix;
 	u32                              DstPathLength;
 	u8                               DstPathBuffer[MAX_PATH_LENGTH];
 };
@@ -102,21 +102,21 @@ static PLATFORM_FILE_INFO_CALLBACK(PlatformCopyDirectoryContent){
 		Data->DstPathLength += FileName.Length;
 	}
 
-	if(FileInfo->IsDirectory){
+	if(FileInfo->Flags & FileInfo_Directory){
 		Data->DstPathBuffer[Data->DstPathLength] = '/';
 		++Data->DstPathLength;
-		Data->CreatedDir = Data->Platform->CreateDirectory(Data->DstDir, MakeString(Data->DstPathBuffer, Data->DstPathLength));
-		Data->Platform->FindMatchingFiles(FileInfo->Directory, FileInfo->Path, STR("*"), PlatformCopyDirectoryContent, Data);
+		Data->CreatedDir = Data->Platform->CreateDirectory(Data->DstPrefix, MakeString(Data->DstPathBuffer, Data->DstPathLength));
+		Data->Platform->FindMatchingFiles(FileInfo->Prefix, FileInfo->Path, STR("*"), PlatformCopyDirectoryContent, Data);
 		Data->DstPathLength = OldDstPathLength;
 	}else{
 		struct string DstPath = MakeString(Data->DstPathBuffer, Data->DstPathLength);
 
 		if(!Data->CreatedDir){
-			Data->Platform->CreateDirectory(Data->DstDir, PathWithoutFileName(DstPath));
+			Data->Platform->CreateDirectory(Data->DstPrefix, PathWithoutFileName(DstPath));
 			Data->CreatedDir = true;
 		}
 
-		Data->Success &= Data->Platform->CopyFile(FileInfo->Directory, FileInfo->Path, Data->DstDir, DstPath);
+		Data->Success &= Data->Platform->CopyFile(FileInfo->Prefix, FileInfo->Path, Data->DstPrefix, DstPath);
 	}
 
 	Data->DstPathLength = OldDstPathLength;
@@ -124,17 +124,17 @@ static PLATFORM_FILE_INFO_CALLBACK(PlatformCopyDirectoryContent){
 	return true;
 }
 
-b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, enum_platform_directory SrcDir, struct string SrcPath, enum_platform_directory DstDir, struct string DstPath){
+b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, enum_platform_dir_prefix SrcPrefix, struct string SrcPath, enum_platform_dir_prefix DstPrefix, struct string DstPath){
 	struct platform_file_info SrcFileInfo;
 	struct platform_file_info DstFileInfo;
 
-	if(!Platform->FindFile(SrcDir, SrcPath, &SrcFileInfo))
+	if(!Platform->FindFile(SrcPrefix, SrcPath, &SrcFileInfo))
 		return false;
 
-	if(Platform->FindFile(DstDir, DstPath, &DstFileInfo) && !DstFileInfo.IsDirectory)
+	if(Platform->FindFile(DstPrefix, DstPath, &DstFileInfo) && (DstFileInfo.Flags & FileInfo_Directory) == 0)
 		return false;
 
-	if(SrcFileInfo.IsDirectory){
+	if(SrcFileInfo.Flags & FileInfo_Directory){
 		struct copy_directory_content_data Data;
 
 		if(DstPath.Length >= ARRAY_COUNT(Data.DstPathBuffer))
@@ -143,7 +143,7 @@ b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, 
 		Data.Platform = Platform;
 		Data.Success = true;
 		Data.CreatedDir = false;
-		Data.DstDir = DstDir;
+		Data.DstPrefix = DstPrefix;
 		Data.DstPathLength = (u32)DstPath.Length;
 		CopyMemory(Data.DstPathBuffer, DstPath.Data, DstPath.Length);
 
@@ -152,5 +152,5 @@ b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, 
 		return Data.Success;
 	}
 
-	return Platform->CopyFile(SrcFileInfo.Directory, SrcFileInfo.Path, DstFileInfo.Directory, DstFileInfo.Path);
+	return Platform->CopyFile(SrcFileInfo.Prefix, SrcFileInfo.Path, DstFileInfo.Prefix, DstFileInfo.Path);
 }
