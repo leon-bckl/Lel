@@ -93,7 +93,7 @@ typedef RENDERER_INITIALIZE(renderer_initialize);
 #define RENDERER_SHUTDOWN(name) void CALL name(struct render_interface* Renderer)
 typedef RENDERER_SHUTDOWN(renderer_shutdown);
 
-#define RENDERER_BEGIN_FRAME(name) b32 CALL name(struct render_interface* Renderer)
+#define RENDERER_BEGIN_FRAME(name) b32 CALL name(struct render_interface* Renderer, u32 Width, u32 Height, b32 Fullscreen)
 typedef RENDERER_BEGIN_FRAME(renderer_begin_frame);
 
 #define RENDERER_END_FRAME(name) void CALL name(struct render_interface* Renderer)
@@ -153,8 +153,8 @@ struct render_interface{
 	struct string                  RendererName;
 	renderer_initialize*           Initialize; /* Called by platform layer */
 	renderer_shutdown*             Shutdown; /* Called by platform layer */
-	renderer_begin_frame*          BeginFrame;
-	renderer_end_frame*            EndFrame; /* Must only be called if BeginFrame returned true */
+	renderer_begin_frame*          BeginFrame; /* Called by the platform layer */
+	renderer_end_frame*            EndFrame; /* Called by the platform layer only if BeginFrame returned true */
 	renderer_present*              Present;
 	renderer_clear*                Clear;
 	renderer_index_buffer_data*    IndexBufferData;
@@ -172,10 +172,6 @@ struct render_interface{
 	((renderer)->Initialize((renderer), (window), (memory), (memorySize), (error)))
 #define RendererShutdown(renderer) \
 	((renderer)->Shutdown((renderer)))
-#define RendererBeginFrame(renderer) \
-	((renderer)->BeginFrame((renderer)))
-#define RendererEndFrame(renderer) \
-	((renderer)->EndFrame((renderer)))
 #define RendererPresent(renderer) \
 	((renderer)->Present((renderer)))
 #define RendererClear(renderer, clearColor, color, clearDepth, depth, clearStencil, stencil) \

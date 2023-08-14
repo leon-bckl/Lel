@@ -56,6 +56,9 @@ static RENDERER_SHUTDOWN(MetalShutdown){
 }
 
 static RENDERER_BEGIN_FRAME(MetalBeginFrame){
+	UNUSED(Width);
+	UNUSED(Height);
+	UNUSED(Fullscreen);
 	struct metal_renderer* Metal = Renderer->Data;
 	Metal->Drawable = [Metal->Layer nextDrawable];
 

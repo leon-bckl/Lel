@@ -128,32 +128,8 @@ typedef PLATFORM_COPY_FILE(platform_copy_file);
 #define PLATFORM_DELETE_FILE(name) b32 CALL name(enum_platform_dir_prefix Prefix, struct string Path) /* Must also be able to delete empty directories */
 typedef PLATFORM_DELETE_FILE(platform_delete_file);
 
-struct platform_renderer_info{
-	struct string Name;
-	usize         MemoryRequirement;
-	u8            NameBuffer[64];
-};
-
-#define PLATFORM_QUERY_RENDERERS(name) void CALL name(void)
-typedef PLATFORM_QUERY_RENDERERS(platform_query_renderers);
-
-struct render_interface;
-
-struct platform_window{
-	void* Handle;
-	u32   Width;
-	u32   Height;
-};
-
-/*
- * If info is NULL, the platform layer will choose any renderer that fits otherwise it might return false if there's no renderer available which matches the description.
- * The platform layer is not required to support multiple renderer instances at the same time. So this function should only be called if the previous renderer was destroyed.
- */
-#define PLATFORM_CREATE_RENDERER(name) b32 CALL name(const struct platform_renderer_info* Info, struct render_interface* Renderer, void* Memory, usize MemorySize)
-typedef PLATFORM_CREATE_RENDERER(platform_create_renderer);
-
-#define PLATFORM_DESTROY_RENDERER(name) void CALL name(struct render_interface* Renderer)
-typedef PLATFORM_DESTROY_RENDERER(platform_destroy_renderer);
+#define PLATFORM_SET_FULLSCREEN(name) b32 name(b32 Fullscreen) /* Returns whether we're in fullscreen or not */
+typedef PLATFORM_SET_FULLSCREEN(platform_set_fullscreen);
 
 #define PLATFORM_QUERY_INTERFACE(name) void* CALL name(u64 Id)
 typedef PLATFORM_QUERY_INTERFACE(platform_query_interface);
@@ -181,9 +157,8 @@ struct platform_interface{
 	platform_set_file_pos*        SetFilePos;
 	platform_copy_file*           CopyFile;
 	platform_delete_file*         DeleteFile;
+	platform_set_fullscreen*      SetFullscreen;
 	platform_query_interface*     QueryInterface;
-	platform_create_renderer*     CreateRenderer;
-	platform_destroy_renderer*    DestroyRenderer;
 };
 
 /*

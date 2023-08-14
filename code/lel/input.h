@@ -44,6 +44,7 @@ INLINE b32 ButtonIsRepeat(struct button_state Button){
  * to rebind it (e.g. wasd will work even for an azerty layout).
  */
 #define KEYS \
+	KEY(Unknown) \
 	KEY(Escape) \
 	KEY(Backspace) \
 	KEY(Tab) \
@@ -187,6 +188,7 @@ struct keyboard_state{
 /* Mouse */
 
 #define MOUSE_BUTTONS \
+	MOUSE_BUTTON(Unknown) \
 	MOUSE_BUTTON(Left) \
 	MOUSE_BUTTON(Right) \
 	MOUSE_BUTTON(Middle) \
@@ -212,6 +214,7 @@ struct mouse_state{
 /* Gamepad */
 
 #define GAMEPAD_BUTTONS \
+	GAMEPAD_BUTTON(Unknown) \
 	GAMEPAD_BUTTON(A) \
 	GAMEPAD_BUTTON(B) \
 	GAMEPAD_BUTTON(X) \

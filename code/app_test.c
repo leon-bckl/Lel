@@ -12,6 +12,7 @@
 struct test_app{
 	const struct platform_interface* Platform;
 	struct input_state               PrevInput;
+	b32                              Fullscreen;
 };
 
 static APPLICATION_STARTUP(TestAppStartup){
@@ -48,10 +49,15 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 	UNUSED(WasReloaded);
 	struct test_app* TestApp = App->Data;
 
-	if(KeyWasPressed(Input->Keyboard.Keys[Key_Escape]))
+	if(KeyWasPressed(Input->Keyboard.Keys[Key_Escape])){
 		App->State = AppState_ExitRequested;
+		puts("EXIT REQUESTED!!!");
+	}
 
-	if(Renderer && RendererBeginFrame(Renderer)){
+	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11]) && !KeyIsRepeat(Input->Keyboard.Keys[Key_F11]))
+		TestApp->Fullscreen = TestApp->Platform->SetFullscreen(!TestApp->Fullscreen);
+
+	if(Renderer){
 		struct rgba_color ClearColor;
 
 		ClearColor.R = 64;
@@ -61,7 +67,6 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 
 		RendererClear(Renderer, true, ClearColor, true, 1.0f, false, 0);
 		RendererPresent(Renderer);
-		RendererEndFrame(Renderer);
 	}
 
 	CopyMemory(&TestApp->PrevInput, Input, sizeof(struct input_state));

@@ -37,6 +37,8 @@ static struct string             g_CurrDirectory;
 static volatile sig_atomic_t     g_Interrupted = false;
 static b32                       g_ErrorMessageBox = true;
 
+static NSWindow*                 g_MainWindow;
+
 // Helpers
 
 #if DEBUG || defined(DEBUG_OUTPUT)
@@ -415,6 +417,19 @@ static PLATFORM_DELETE_FILE(MacOSDeleteFile){
 	return remove(PathBuffer) == 0;
 }
 
+static PLATFORM_SET_FULLSCREEN(MacOSSetFullscreen){
+	if(g_MainWindow){
+		const b32 IsFullscreen = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
+
+		if(IsFullscreen != Fullscreen)
+			[g_MainWindow toggleFullScreen:nil];
+
+		return (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
+	}
+
+	return false;
+}
+
 static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface){
 	UNUSED(Id);
 
@@ -669,6 +684,7 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 - (BOOL)windowShouldClose:(NSWindow*)sender {
 	UNUSED(sender);
 
+	DEBUG_NSLOG("windowShouldClose()");
 	Application->State = AppState_ExitRequested;
 
 	return false;
@@ -678,6 +694,7 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 	UNUSED(event);
 	UNUSED(replyEvent);
 
+	DEBUG_NSLOG("handleQuitEvent()");
 	Application->State = AppState_ExitRequested;
 }
 
@@ -984,32 +1001,31 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 	}
 }
 
-static MacOSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 Maximize, b32 AlwaysOnTop, struct application_interface* App, struct input_state* Input){
+static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 Maximize, b32 AlwaysOnTop, struct application_interface* App, struct input_state* Input){
 	@autoreleasepool{
-		DEBUG_NSLOG("Creating window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
+		ASSERT(!g_MainWindow);
+		DEBUG_NSLOG("Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
-		MacOSWindow* Window = [[MacOSWindow alloc] initWithApp:App input:Input width:Width height:Height];
+		g_MainWindow = [[MacOSWindow alloc] initWithApp:App input:Input width:Width height:Height];
 
-		[Window cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
-		[Window setTitle:[[NSString alloc] initWithBytes:Title.Data length:Title.Length encoding:NSUTF8StringEncoding]];
+		[g_MainWindow cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
+		[g_MainWindow setTitle:[[NSString alloc] initWithBytes:Title.Data length:Title.Length encoding:NSUTF8StringEncoding]];
 		[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
 		[NSApp activateIgnoringOtherApps:YES]; // Cause window to appear in foreground
-		[Window makeKeyAndOrderFront:nil];
-		[Window setCollectionBehavior:NSWindowCollectionBehaviorFullScreenPrimary]; // Enable full screen button
+		[g_MainWindow makeKeyAndOrderFront:nil];
+		[g_MainWindow setCollectionBehavior:NSWindowCollectionBehaviorFullScreenPrimary]; // Enable full screen button
 
 		if(AlwaysOnTop)
-			[Window setLevel:NSFloatingWindowLevel];
+			[g_MainWindow setLevel:NSFloatingWindowLevel];
 
 		if(Maximize)
-			[Window setFrame:[[NSScreen mainScreen] visibleFrame] display:YES];
+			[g_MainWindow setFrame:[[NSScreen mainScreen] visibleFrame] display:YES];
 
 		// Catching case when user quits app by right-clicking the dock icon
-		[[NSAppleEventManager sharedAppleEventManager] setEventHandler:Window
+		[[NSAppleEventManager sharedAppleEventManager] setEventHandler:g_MainWindow
 		                                               andSelector:@selector(handleQuitEvent:withReplyEvent:)
 		                                               forEventClass:kCoreEventClass
 		                                               andEventID:kAEQuitApplication];
-
-		return Window;
 	}
 }
 
@@ -1046,6 +1062,7 @@ static b32 InitializeMacOSPlatformLayer(void){
 		g_MacOSPlatform.SetFilePos        = MacOSSetFilePos;
 		g_MacOSPlatform.CopyFile          = MacOSCopyFile;
 		g_MacOSPlatform.DeleteFile        = MacOSDeleteFile;
+		g_MacOSPlatform.SetFullscreen     = MacOSSetFullscreen;
 		g_MacOSPlatform.QueryInterface    = MacOSQueryInterface;
 
 		// Initialize data and current working directory
@@ -1319,9 +1336,9 @@ int main(int argc, char** argv){
 			return 1;
 		}
 
-		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Input);
+		MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Input);
 
-		if(!RendererInitialize(&Renderer, (__bridge void*)MainWindow, StartupInfo.RendererMemory, StartupInfo.RendererMemorySize, &StartupError)){
+		if(!RendererInitialize(&Renderer, (__bridge void*)g_MainWindow, StartupInfo.RendererMemory, StartupInfo.RendererMemorySize, &StartupError)){
 			MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 			return 1;
 		}
@@ -1351,11 +1368,16 @@ int main(int argc, char** argv){
 				g_Interrupted = false;
 			}
 
-			App.UpdateAndRender(&App, &Input, &Renderer, AppWasReloaded);
+			const b32 SkipRendering = !Renderer.BeginFrame(&Renderer, (u32)g_MainWindow.frame.size.width, (u32)g_MainWindow.frame.size.height, false);
+			App.UpdateAndRender(&App, &Input, SkipRendering ? NULL : &Renderer, AppWasReloaded);
+
+			if(!SkipRendering)
+				Renderer.EndFrame(&Renderer);
 		}
 
+		DEBUG_NSLOG("SHUTDOWN");
 		RendererShutdown(&Renderer);
-		MainWindow = nil;
+		g_MainWindow = nil;
 	}
 
 	return App.ExitCode;
