@@ -418,16 +418,28 @@ static PLATFORM_DELETE_FILE(MacOSDeleteFile){
 }
 
 static PLATFORM_SET_FULLSCREEN(MacOSSetFullscreen){
-	if(g_MainWindow){
-		const b32 IsFullscreen = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
+	if(!g_MainWindow)
+		return false;
 
-		if(IsFullscreen != Fullscreen)
-			[g_MainWindow toggleFullScreen:nil];
+	const b32 OldFullscreenState = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
 
-		return (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
+	if(OldFullscreenState != Fullscreen){
+		DEBUG_NSLOG("Toggling fullscreen");
+		[g_MainWindow toggleFullScreen:nil];
+
+		const b32 NewFullscreenState = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
+
+#if DEBUG || defined(DEBUG_OUTPUT)
+		if(NewFullscreenState != OldFullscreenState)
+			DEBUG_NSLOG("Switched fullscreen state to %s", Fullscreen ? "true" : "false");
+		else
+			DEBUG_NSLOG("Failed to switch fullscreen state to %s", Fullscreen ? "true" : "false");
+#endif
+
+		return NewFullscreenState;
 	}
 
-	return false;
+	return OldFullscreenState;
 }
 
 static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface){
