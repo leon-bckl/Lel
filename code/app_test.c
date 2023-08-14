@@ -49,10 +49,8 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 	UNUSED(WasReloaded);
 	struct test_app* TestApp = App->Data;
 
-	if(KeyWasPressed(Input->Keyboard.Keys[Key_Escape])){
+	if(KeyWasPressed(Input->Keyboard.Keys[Key_Escape]))
 		App->State = AppState_ExitRequested;
-		puts("EXIT REQUESTED!!!");
-	}
 
 	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11]) && !KeyIsRepeat(Input->Keyboard.Keys[Key_F11]))
 		TestApp->Fullscreen = TestApp->Platform->SetFullscreen(!TestApp->Fullscreen);
