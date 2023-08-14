@@ -4,6 +4,7 @@
 #include "lel/render.h"
 #include "lel/input.h"
 #include "lel/string.h"
+#include <stdio.h>
 
 #define PERSISTENT_MEMORY MEGABYTES(64)
 #define RENDERER_MEMORY MEGABYTES(32)
@@ -11,44 +12,34 @@
 struct test_app{
 	const struct platform_interface* Platform;
 	struct input_state               PrevInput;
-	struct memory_arena              PersistentMemory;
-	struct memory_arena              RendererMemory;
 };
 
 static APPLICATION_STARTUP(TestAppStartup){
+	UNUSED(App);
+	UNUSED(StartupInfo);
+	UNUSED(Platform);
+	UNUSED(Memory);
+	UNUSED(MemorySize);
+	UNUSED(Error);
+
+	if(MemorySize < PERSISTENT_MEMORY + RENDERER_MEMORY){
+		if(Error)
+			*Error = STR("Insufficient memory");
+
+		return false;
+	}
+
 	StartupInfo->AppType = PLATFORM_LINUX ? App_Console : App_GUI;
 	StartupInfo->WindowTitle = STR("Test App");
-	App->State = AppState_Running;
-	App->WaitEvents = true;
-	App->Data = (void*)Platform->Interface;
+	Platform->Interface->CommitMemory(Memory, PERSISTENT_MEMORY + RENDERER_MEMORY);
+	StartupInfo->RendererMemory = (u8*)Memory + PERSISTENT_MEMORY;
+	StartupInfo->RendererMemorySize = RENDERER_MEMORY;
 
-	struct memory_arena PersistentMemory;
+	App->Data = Memory;
+	Platform->Interface->CommitMemory(Memory, sizeof(struct test_app));
+	struct test_app* TestApp = App->Data;
 
-	if(!InitializeDynamicCommitArena(&PersistentMemory, PERSISTENT_MEMORY, Platform->Interface)){
-		if(Error)
-			*Error = STR("Unable to initialize memory");
-
-		return false;
-	}
-
-	void* Mem = PushMemory(&PersistentMemory, RENDERER_MEMORY);
-	struct test_app* AppData = PUSH_TYPE(&PersistentMemory, struct test_app);
-
-	if(!Mem || !AppData){
-		FreeArena(&PersistentMemory);
-
-		if(Error)
-			*Error = STR("Unable to allocate memory");
-
-		return false;
-	}
-
-	InitializeStaticArena(&AppData->RendererMemory, Mem, RENDERER_MEMORY);
-
-	AppData->PersistentMemory = PersistentMemory;
-	AppData->Platform = Platform->Interface;
-	App->Data = AppData;
-	StartupInfo->RendererMemory = &AppData->PersistentMemory;
+	TestApp->Platform = Platform->Interface;
 
 	return true;
 }
@@ -57,7 +48,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 	UNUSED(WasReloaded);
 	struct test_app* TestApp = App->Data;
 
-	if(Input->Keys[Key_Escape])
+	if(KeyWasPressed(Input->Keyboard.Keys[Key_Escape]))
 		App->State = AppState_ExitRequested;
 
 	if(Renderer && RendererBeginFrame(Renderer)){
@@ -79,8 +70,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 
 static APPLICATION_SHUTDOWN(TestAppShutdown){
 	struct test_app* TestApp = (struct test_app*)App->Data;
-
-	FreeArena(&TestApp->PersistentMemory);
+	UNUSED(TestApp);
 	App->Data = NULL;
 }
 

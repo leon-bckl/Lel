@@ -9,6 +9,7 @@
 // Globals
 
 static struct platform_interface g_Win32Platform;
+static usize                     g_AllocationGranularity;
 
 static wchar_t                   g_BaseDirectory[MAX_PATH];
 static wchar_t                   g_UserDirectory[MAX_PATH];
@@ -461,21 +462,108 @@ static HWND CreateWindow(struct string Title, u32 Width, u32 Height, b32 Maximiz
  * Win32 platform interface
  */
 
-static PLATFORM_RESERVE_MEMORY(Win32ReserveMemory){
-	return VirtualAlloc(NULL, Size, MEM_RESERVE, PAGE_NOACCESS);
-}
-
 static PLATFORM_COMMIT_MEMORY(Win32CommitMemory){
-	VirtualAlloc(Ptr, Size, MEM_COMMIT, PAGE_READWRITE);
+	return VirtualAlloc(Memory, Size, MEM_COMMIT, PAGE_READWRITE) != NULL;
 }
 
 static PLATFORM_DECOMMIT_MEMORY(Win32DecommitMemory){
-	VirtualFree(Ptr, Size, MEM_DECOMMIT);
+	VirtualFree(Memory, Size, MEM_DECOMMIT);
 }
 
-static PLATFORM_FREE_MEMORY(Win32FreeMemory){
-	UNUSED(Size);
-	VirtualFree(Ptr, 0, MEM_RELEASE);
+static PLATFORM_NANOSECONDS(Win32Nanoseconds){
+	LARGE_INTEGER Count;
+
+	QueryPerformanceCounter(&Count);
+
+	return (u64)Count.QuadPart * 1000000000ULL / g_TimerFrequency;
+}
+
+static PLATFORM_GET_TIME(Win32GetLocalTime){
+	SYSTEMTIME SystemTime;
+
+	GetLocalTime(&SystemTime);
+
+	DateTime->DayOfWeek   = SystemTime.wDayOfWeek;
+	DateTime->Year        = SystemTime.wYear;
+	DateTime->Month       = SystemTime.wMonth;
+	DateTime->Day         = SystemTime.wDay;
+	DateTime->Hour        = SystemTime.wHour;
+	DateTime->Minute      = SystemTime.wMinute;
+	DateTime->Second      = SystemTime.wSecond;
+	DateTime->Millisecond = SystemTime.wMilliseconds;
+}
+
+static PLATFORM_SLEEP(Win32Sleep){
+	Sleep(Milliseconds);
+}
+
+static PLATFORM_CONSOLE_MESSAGE(Win32ConsoleMessage){
+	HANDLE OutHandle = GetStdHandle(Type == PlatformConsole_Stdout ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE);
+	DWORD Mode;
+	BOOL RedirectedToFile = !GetConsoleMode(OutHandle, &Mode);
+
+	if(RedirectedToFile){
+		WriteFile(OutHandle, Message.Data, (DWORD)Message.Length, NULL, NULL);
+	}else{
+		wchar_t MsgW[4096];
+		usize BufferSize = ARRAY_COUNT(MsgW);
+
+		while(Message.Length > 0){
+			usize TempLen = MIN(Message.Length, BufferSize);
+
+			// Make sure the buffer does not end with a partial utf8 character
+			if((Message.Data[TempLen - 1] & 0xC0) == 0x80 || Utf8CharSize(Message.Data[TempLen - 1]) > 1){
+				while(TempLen > 0 && (Message.Data[TempLen] & 0xC0) == 0x80)
+					--TempLen;
+			}
+
+			int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Message.Data, (int)Message.Length, MsgW, ARRAY_COUNT(MsgW));
+
+			if(MsgLen > 0)
+				WriteConsoleW(OutHandle, MsgW, MsgLen, NULL, NULL);
+
+			Message.Length -= TempLen;
+			Message.Data += TempLen;
+		}
+	}
+}
+
+static PLATFORM_USER_MESSAGE(Win32UserMessage){
+	wchar_t MsgW[1024];
+	int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Message.Data, (int)Message.Length, MsgW, ARRAY_COUNT(MsgW) - 1);
+
+	MsgW[MsgLen] = L'\0';
+
+	DEBUG_PRINTW(MsgW);
+	DEBUG_PRINTW(L"\n");
+
+	if(MessageBoxW){
+		UINT MessageBoxType = MB_OK;
+
+		switch(Type){
+		case PlatformMessage_Warning:
+			MessageBoxType |= MB_ICONWARNING;
+			break;
+		case PlatformMessage_Error:
+		case PlatformMessage_FatalError:
+			MessageBoxType |= MB_ICONERROR;
+			break;
+		default:
+			MessageBoxType |= MB_ICONINFORMATION;
+		}
+
+		const wchar_t* MsgTypeStr[] = {
+			L"Info",
+			L"Warning",
+			L"Error",
+			L"Fatal Error"
+		};
+
+		MessageBoxW(NULL, MsgW, MsgTypeStr[Type], MessageBoxType);
+	}
+
+	if(Type == PlatformMessage_FatalError)
+		ExitProcess(1);
 }
 
 static PLATFORM_CREATE_DIRECTORY(Win32CreateDirectory){
@@ -722,129 +810,6 @@ static PLATFORM_DELETE_FILE(Win32DeleteFile){
 	return false;
 }
 
-static PLATFORM_NANOSECONDS(Win32Nanoseconds){
-	LARGE_INTEGER Count;
-
-	QueryPerformanceCounter(&Count);
-
-	return (u64)Count.QuadPart * 1000000000ULL / g_TimerFrequency;
-}
-
-static PLATFORM_CONSOLE_MESSAGE(Win32ConsoleMessage){
-	HANDLE OutHandle = GetStdHandle(Type == PlatformConsole_Stdout ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE);
-	DWORD Mode;
-	BOOL RedirectedToFile = !GetConsoleMode(OutHandle, &Mode);
-
-	if(RedirectedToFile){
-		WriteFile(OutHandle, Message.Data, (DWORD)Message.Length, NULL, NULL);
-	}else{
-		wchar_t MsgW[4096];
-		usize BufferSize = ARRAY_COUNT(MsgW);
-
-		while(Message.Length > 0){
-			usize TempLen = MIN(Message.Length, BufferSize);
-
-			// Make sure the buffer does not end with a partial utf8 character
-			if((Message.Data[TempLen - 1] & 0xC0) == 0x80 || Utf8CharSize(Message.Data[TempLen - 1]) > 1){
-				while(TempLen > 0 && (Message.Data[TempLen] & 0xC0) == 0x80)
-					--TempLen;
-			}
-
-			int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Message.Data, (int)Message.Length, MsgW, ARRAY_COUNT(MsgW));
-
-			if(MsgLen > 0)
-				WriteConsoleW(OutHandle, MsgW, MsgLen, NULL, NULL);
-
-			Message.Length -= TempLen;
-			Message.Data += TempLen;
-		}
-	}
-}
-
-static PLATFORM_USER_MESSAGE(Win32UserMessage){
-	wchar_t MsgW[1024];
-	int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Message.Data, (int)Message.Length, MsgW, ARRAY_COUNT(MsgW) - 1);
-
-	MsgW[MsgLen] = L'\0';
-
-	DEBUG_PRINTW(MsgW);
-	DEBUG_PRINTW(L"\n");
-
-	if(MessageBoxW){
-		UINT MessageBoxType = MB_OK;
-
-		switch(Type){
-		case PlatformMessage_Warning:
-			MessageBoxType |= MB_ICONWARNING;
-			break;
-		case PlatformMessage_Error:
-		case PlatformMessage_FatalError:
-			MessageBoxType |= MB_ICONERROR;
-			break;
-		default:
-			MessageBoxType |= MB_ICONINFORMATION;
-		}
-
-		const wchar_t* MsgTypeStr[] = {
-			L"Info",
-			L"Warning",
-			L"Error",
-			L"Fatal Error"
-		};
-
-		MessageBoxW(NULL, MsgW, MsgTypeStr[Type], MessageBoxType);
-	}
-
-	if(Type == PlatformMessage_FatalError)
-		ExitProcess(1);
-}
-
-static PLATFORM_SLEEP(Win32Sleep){
-	Sleep(Milliseconds);
-}
-
-static PLATFORM_GET_TIME(Win32GetLocalTime){
-	SYSTEMTIME SystemTime;
-
-	GetLocalTime(&SystemTime);
-
-	DateTime->DayOfWeek   = SystemTime.wDayOfWeek;
-	DateTime->Year        = SystemTime.wYear;
-	DateTime->Month       = SystemTime.wMonth;
-	DateTime->Day         = SystemTime.wDay;
-	DateTime->Hour        = SystemTime.wHour;
-	DateTime->Minute      = SystemTime.wMinute;
-	DateTime->Second      = SystemTime.wSecond;
-	DateTime->Millisecond = SystemTime.wMilliseconds;
-}
-
-static PLATFORM_CREATE_MUTEX(Win32CreateMutex){
-	HANDLE Mutex = CreateMutexW(NULL, false, NULL);
-
-	*Handle = (platform_mutex_handle)Mutex;
-
-	return Mutex != NULL;
-}
-
-static PLATFORM_DESTROY_MUTEX(Win32DestroyMutex){
-	CloseHandle((HANDLE)Mutex);
-}
-
-static PLATFORM_LOCK_MUTEX(Win32LockMutex){
-	WaitForSingleObject((HANDLE)Mutex, INFINITE);
-}
-
-static PLATFORM_UNLOCK_MUTEX(Win32UnlockMutex){
-	ReleaseMutex((HANDLE)Mutex);
-}
-
-static PLATFORM_SWITCH_RENDERER(Win32SwitchRenderer){
-	UNUSED(Renderer);
-	UNUSED(NewRendererName);
-
-	return false;
-}
-
 /*
  * Initialization
  */
@@ -865,15 +830,17 @@ static b32 InitializeWin32PlatformLayer(void){
 	GetSystemInfo(&SystemInfo);
 	GlobalMemoryStatusEx(&MemoryStatus);
 
+	g_AllocationGranularity = SystemInfo.dwAllocationGranularity;
+
 	// Initialize functions
 
-	g_Win32Platform.PageSize          = SystemInfo.dwPageSize;
-	g_Win32Platform.PhysicalMemory    = MemoryStatus.ullTotalPhys;
-	g_Win32Platform.ProcessorCount    = SystemInfo.dwNumberOfProcessors;
-	g_Win32Platform.ReserveMemory     = Win32ReserveMemory;
 	g_Win32Platform.CommitMemory      = Win32CommitMemory;
 	g_Win32Platform.DecommitMemory    = Win32DecommitMemory;
-	g_Win32Platform.FreeMemory        = Win32FreeMemory;
+	g_Win32Platform.Nanoseconds       = Win32Nanoseconds;
+	g_Win32Platform.GetLocalTime      = Win32GetLocalTime;
+	g_Win32Platform.Sleep             = Win32Sleep;
+	g_Win32Platform.ConsoleMessage    = Win32ConsoleMessage;
+	g_Win32Platform.UserMessage       = Win32UserMessage;
 	g_Win32Platform.CreateDirectory   = Win32CreateDirectory;
 	g_Win32Platform.FindFile          = Win32FindFile;
 	g_Win32Platform.FindMatchingFiles = Win32FindMatchingFiles;
@@ -886,16 +853,6 @@ static b32 InitializeWin32PlatformLayer(void){
 	g_Win32Platform.SetFilePos        = Win32SetFilePos;
 	g_Win32Platform.CopyFile          = Win32CopyFile;
 	g_Win32Platform.DeleteFile        = Win32DeleteFile;
-	g_Win32Platform.Nanoseconds       = Win32Nanoseconds;
-	g_Win32Platform.ConsoleMessage    = Win32ConsoleMessage;
-	g_Win32Platform.UserMessage       = Win32UserMessage;
-	g_Win32Platform.Sleep             = Win32Sleep;
-	g_Win32Platform.GetLocalTime      = Win32GetLocalTime;
-	g_Win32Platform.CreateMutex       = Win32CreateMutex;
-	g_Win32Platform.DestroyMutex      = Win32DestroyMutex;
-	g_Win32Platform.LockMutex         = Win32LockMutex;
-	g_Win32Platform.UnlockMutex       = Win32UnlockMutex;
-	g_Win32Platform.SwitchRenderer    = Win32SwitchRenderer;
 
 	// Initialize data and current working directory
 

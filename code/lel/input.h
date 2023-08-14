@@ -5,6 +5,37 @@
 
 BEGIN_API
 
+struct button_state{
+	b8 IsPressed;
+	u8 TransitionCount; /* Sum of presses and releases since the last update */
+};
+
+/* Checks whether the button was pressed at any time since the last update */
+INLINE b32 ButtonWasPressed(struct button_state Button){
+	return (Button.IsPressed && Button.TransitionCount >= 1) ||
+	       (!Button.IsPressed && Button.TransitionCount >= 2);
+}
+
+/* Checks whether the button was released at any time since the last update */
+INLINE b32 ButtonWasReleased(struct button_state Button){
+	return (Button.IsPressed && Button.TransitionCount >= 2) ||
+	       (!Button.IsPressed && Button.TransitionCount >= 1);
+}
+
+INLINE u32 ButtonPressCount(struct button_state Button){
+	return (Button.TransitionCount + ((Button.TransitionCount & 0x1) == Button.IsPressed)) / 2;
+}
+
+INLINE u32 ButtonReleaseCount(struct button_state Button){
+	return (Button.TransitionCount + ((Button.TransitionCount & 0x1) != Button.IsPressed)) / 2;
+}
+
+INLINE b32 ButtonIsRepeat(struct button_state Button){
+	return Button.IsPressed && Button.TransitionCount == 0;
+}
+
+/* Keyboard */
+
 /*
  * Keyboard Keys according to their physical location on the standard us layout.
  * For non-us keyboards Key_name will return the actual name of the key.
@@ -13,7 +44,6 @@ BEGIN_API
  * to rebind it (e.g. wasd will work even for an azerty layout).
  */
 #define KEYS \
-	KEY(Unknown) \
 	KEY(Escape) \
 	KEY(Backspace) \
 	KEY(Tab) \
@@ -140,26 +170,125 @@ ENUM(keyboard_key, u32){
 	Key_MAX
 };
 
-enum mouse_button{
-	MouseButton_Left,
-	MouseButton_Right,
-	MouseButton_Middle,
-	MouseButton_Extra1,
-	MouseButton_Extra2,
+#define MAX_INPUT_CODEPOINTS 32
+
+struct keyboard_state{
+	struct button_state Keys[Key_MAX];
+	u32                 CodepointCount;
+	u32                 Codepoints[MAX_INPUT_CODEPOINTS];
+};
+
+#define KeyWasPressed   ButtonWasPressed
+#define KeyWasReleased  ButtonWasReleased
+#define KeyPressCount   ButtonPressCount
+#define KeyReleaseCount ButtonReleaseCount
+#define KeyIsRepeat     ButtonIsRepeat
+
+/* Mouse */
+
+#define MOUSE_BUTTONS \
+	MOUSE_BUTTON(Left) \
+	MOUSE_BUTTON(Right) \
+	MOUSE_BUTTON(Middle) \
+	MOUSE_BUTTON(Extra1) \
+	MOUSE_BUTTON(Extra2)
+
+ENUM(mouse_button, u32){
+#define MOUSE_BUTTON(x) MouseButton_ ## x,
+	MOUSE_BUTTONS
+#undef MOUSE_BUTTON
 	MouseButton_MAX
 };
 
-struct input_state{
-	b8   Keys[Key_MAX];
-	b8   Buttons[MouseButton_MAX];
-	u32  MouseX;
-	u32  MouseY;
-	f32  RelMouseX; /* Platform specific values */
-	f32  RelMouseY; /* For accurate relative movement within a window use MouseX and MouseY */
-	f32  VerticalScroll;
-	u32  CharCount;
-	u8   Chars[32]; /* UTF-8 */
+struct mouse_state{
+	u32                 XPos;
+	u32                 YPos;
+	f32                 RelYPos;
+	f32                 RelXPos;
+	f32                 VerticalScroll;
+	struct button_state Buttons[MouseButton_MAX];
 };
+
+/* Gamepad */
+
+#define GAMEPAD_BUTTONS \
+	GAMEPAD_BUTTON(A) \
+	GAMEPAD_BUTTON(B) \
+	GAMEPAD_BUTTON(X) \
+	GAMEPAD_BUTTON(Y) \
+	GAMEPAD_BUTTON(DpadUp) \
+	GAMEPAD_BUTTON(DpadDown) \
+	GAMEPAD_BUTTON(DpadLeft) \
+	GAMEPAD_BUTTON(DpadRight) \
+	GAMEPAD_BUTTON(LeftShoulder) \
+	GAMEPAD_BUTTON(RightShoulder) \
+	GAMEPAD_BUTTON(LeftTrigger) \
+	GAMEPAD_BUTTON(RightTrigger) \
+	GAMEPAD_BUTTON(LeftStickUp) \
+	GAMEPAD_BUTTON(LeftStickDown) \
+	GAMEPAD_BUTTON(LeftStickLeft) \
+	GAMEPAD_BUTTON(LeftStickRight) \
+	GAMEPAD_BUTTON(LeftStick) \
+	GAMEPAD_BUTTON(RightStickUp) \
+	GAMEPAD_BUTTON(RightStickDown) \
+	GAMEPAD_BUTTON(RightStickLeft) \
+	GAMEPAD_BUTTON(RightStickRight) \
+	GAMEPAD_BUTTON(RightStick) \
+	GAMEPAD_BUTTON(Options) \
+	GAMEPAD_BUTTON(Menu) \
+	GAMEPAD_BUTTON(Home)
+
+/* The button names refer to their respective physical locations on an X-Box controller */
+ENUM(gamepad_button, u32){
+#define GAMEPAD_BUTTON(x) GamepadButton_ ## x,
+	GAMEPAD_BUTTONS
+#undef GAMEPAD_BUTTON
+	GamepadButton_MAX
+};
+
+struct gamepad_state{
+	b32                 IsActive;
+	f32                 DPadXAxis;
+	f32                 DPadYAxis;
+	f32                 LeftTrigger;
+	f32                 RightTrigger;
+	f32                 RightStickXAxis;
+	f32                 RightStickYAxis;
+	f32                 LeftStickXAxis;
+	f32                 LeftStickYAxis;
+	struct button_state Buttons[GamepadButton_MAX];
+};
+
+/* Combined input */
+
+#define MAX_GAMEPADS 4
+
+struct input_state{
+	struct keyboard_state Keyboard;
+	struct mouse_state    Mouse;
+	struct gamepad_state  Gamepads[MAX_GAMEPADS];
+};
+
+INLINE void InputStateNewFrame(struct input_state* Input){
+	for(u32 i = 0; i < Key_MAX; ++i)
+		Input->Keyboard.Keys[i].TransitionCount = 0;
+
+	Input->Keyboard.CodepointCount = 0;
+
+	for(u32 i = 0; i < MouseButton_MAX; ++i)
+		Input->Mouse.Buttons[i].TransitionCount = 0;
+
+	Input->Mouse.RelXPos = 0.0f;
+	Input->Mouse.RelYPos = 0.0f;
+	Input->Mouse.VerticalScroll = 0.0f;
+
+	for(u32 i = 0; i < MAX_GAMEPADS; ++i){
+		if(Input->Gamepads[i].IsActive){
+			for(u32 b = 0; b < GamepadButton_MAX; ++b)
+				Input->Gamepads[i].Buttons[b].TransitionCount = 0;
+		}
+	}
+}
 
 END_API
 

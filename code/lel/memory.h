@@ -5,59 +5,84 @@
 
 BEGIN_API
 
-struct platform_interface;
-
-/* Allocator */
-
-#define ALLOCATE_MEMORY_FUNC(name) void* CALL name(usize Size, void* UserData)
-typedef ALLOCATE_MEMORY_FUNC(allocate_memory_func);
-
-#define FREE_MEMORY_FUNC(name) void CALL name(void* Ptr, void* UserData)
-typedef FREE_MEMORY_FUNC(free_memory_func);
-
-struct memory_allocator{
-	void*                 UserData;
-	allocate_memory_func* Alloc;
-	free_memory_func*     Free;
-};
-
 /* Arena */
 
-struct memory_arena_block{
-	struct memory_arena_block* Prev;
-	void*                      Memory;
-	usize                      Size;      /* Total size of the memory block */
-	usize                      Committed; /* Size of actually usable memory */
-	usize                      Used;      /* Amount of memory that is currently used */
-};
-
-ENUM(arena_type, u32){
-	Arena_Static,       /* Fixed size memory block that does not grow */
-	Arena_Dynamic,      /* A new memory block will be allocated if the current one is not enough for an allocation */
-	Arena_DynamicCommit /* A Fixed size memory block is reserved and parts of it are committed as needed */
-};
-
 struct memory_arena{
-	const struct platform_interface* Platform;     /* Platform memory allocation for dynamic arenas */
-	struct memory_arena_block        Block;        /* Initial block. Not stored within allocated memory */
-	struct memory_arena_block*       CurrentBlock; /* Current allocated block. NULL if no blocks were allocated past the initial one */
-	enum_arena_type                  Type;         /* Type determines how the arena manages it's memory */
+	void* Memory;
+	usize Size;
+	usize Used;
 };
 
-API void          CALL InitializeStaticArena(struct memory_arena* Arena, void* Mem, usize Size);
-API b32           CALL InitializeDynamicArena(struct memory_arena* Arena, usize InitialBlockSize, const struct platform_interface* Platform);
-API b32           CALL InitializeDynamicCommitArena(struct memory_arena* Arena, usize TotalSize, const struct platform_interface* Platform);
-API b32           CALL ExpandArena(struct memory_arena* Arena, usize Size, u32 Alignment);
-API void          CALL FreeArena(struct memory_arena* Arena);
-API void*         CALL PushMemory(struct memory_arena* Arena, usize Size);
-API void*         CALL PushMemoryAligned(struct memory_arena* Arena, usize Size, u32 Alignment);
-API void*         CALL PushMemoryZeroed(struct memory_arena* Arena, usize Size);
-API void*         CALL PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Size, u32 Alignment);
-API void          CALL PopMemory(struct memory_arena* Arena, usize Size);
-API struct string CALL PushString(struct memory_arena* Arena, struct string Str);
-#ifndef NO_CRT
-struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* Fmt, ...);
-#endif
+INLINE void CALL InitializeArena(struct memory_arena* Arena, void* Mem, usize Size){
+	ASSERT(Mem || Size == 0);
+	Arena->Memory = Mem;
+	Arena->Size = Size;
+	Arena->Used = 0;
+}
+
+INLINE void* CALL PushMemory(struct memory_arena* Arena, usize Size){
+	if(Arena->Size - Arena->Used < Size)
+		return NULL;
+
+	void* Result = (u8*)Arena->Memory + Arena->Used;
+	Arena->Used += Size;
+
+	return Result;
+}
+
+INLINE void* CALL PushMemoryAligned(struct memory_arena* Arena, usize Size, u32 Alignment){
+	ASSERT(IS_POW2(Alignment));
+	u8* Ptr = (u8*)Arena->Memory + Arena->Used;
+	usize AlignmentOffset = ALIGN_POW2((uptr)Ptr, (uptr)Alignment) - (uptr)Ptr;
+	Size += AlignmentOffset;
+
+	if(Arena->Size - Arena->Used < Size)
+		return NULL;
+
+	void* Result = (u8*)Arena->Memory + Arena->Used + AlignmentOffset;
+	Arena->Used += Size;
+	ASSERT(((uptr)Result & ((uptr)Alignment - 1)) == 0);
+
+	return Result;
+}
+
+INLINE void* CALL PushMemoryZeroed(struct memory_arena* Arena, usize Size){
+	void* Result = PushMemory(Arena, Size);
+
+	if(Result)
+		ZeroMemory(Result, Size);
+
+	return Result;
+}
+
+INLINE void* CALL PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Size, u32 Alignment){
+	void* Result = PushMemoryAligned(Arena, Size, Alignment);
+
+	if(Result)
+		ZeroMemory(Result, Size);
+
+	return Result;
+}
+
+INLINE void CALL PopMemory(struct memory_arena* Arena, usize Size){
+	Arena->Used -= Size;
+}
+
+INLINE struct string CALL PushString(struct memory_arena* Arena, struct string Str){
+	u8* Buffer = (u8*)PushMemory(Arena, Str.Length);
+	struct string Result;
+
+	if(Buffer){
+		CopyMemory(Buffer, Str.Data, Str.Length);
+		Result.Data = Buffer;
+		Result.Length = Str.Length;
+	}else{
+		Result.Data = NULL;
+		Result.Length = 0;
+	}
+
+	return Result;
+}
 
 #define PUSH_TYPE(arena, type)                (type*)PushMemoryAligned((arena), sizeof(type), ALIGNOF(type))
 #define PUSH_TYPE_ZEROED(arena, type)         (type*)PushMemoryAlignedZeroed((arena), sizeof(type), ALIGNOF(type))
@@ -68,13 +93,25 @@ struct string VARARGS_CALL PushStringf(struct memory_arena* Arena, const char* F
 
 struct temporary_memory{
 	struct memory_arena* Arena;
-	struct memory_arena_block* Block;
 	usize                Used;
 };
 
-API void CALL BeginTemporaryMemory(struct temporary_memory* TempMem, struct memory_arena* Arena);
-API void CALL EndTemporaryMemory(struct temporary_memory* TempMem);
-API void CALL KeepTemporaryMemory(struct temporary_memory* TempMem);
+INLINE void CALL BeginTemporaryMemory(struct temporary_memory* TempMem, struct memory_arena* Arena){
+	TempMem->Arena = Arena;
+	TempMem->Used = Arena->Used;
+}
+
+INLINE void CALL EndTemporaryMemory(struct temporary_memory* TempMem){
+	if(!TempMem->Arena)
+		return;
+
+	TempMem->Arena->Used = TempMem->Used;
+}
+
+INLINE void CALL KeepTemporaryMemory(struct temporary_memory* TempMem){
+	TempMem->Arena = NULL;
+	TempMem->Used = 0;
+}
 
 /* Heap Allocator */
 

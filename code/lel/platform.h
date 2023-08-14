@@ -1,5 +1,5 @@
-#ifndef LEL_PLATFORM_LAYER_INCLUDED
-#define LEL_PLATFORM_LAYER_INCLUDED
+#ifndef LEL_PLATFORM_INCLUDED
+#define LEL_PLATFORM_INCLUDED
 
 #include "global.h"
 
@@ -12,25 +12,58 @@ struct render_interface;
  * Platform interface
  */
 
-#define PLATFORM_RESERVE_MEMORY(name) void* CALL name(usize Size)
-typedef PLATFORM_RESERVE_MEMORY(platform_reserve_memory);
-
-#define PLATFORM_COMMIT_MEMORY(name) void CALL name(void* Ptr, usize Size)
+#define PLATFORM_COMMIT_MEMORY(name) b32 CALL name(void* Memory, usize Size)
 typedef PLATFORM_COMMIT_MEMORY(platform_commit_memory);
 
-#define PLATFORM_DECOMMIT_MEMORY(name) void CALL name(void* Ptr, usize Size)
+#define PLATFORM_DECOMMIT_MEMORY(name) void CALL name(void* Memory, usize Size)
 typedef PLATFORM_DECOMMIT_MEMORY(platform_decommit_memory);
 
-#define PLATFORM_FREE_MEMORY(name) void CALL name(void* Ptr, usize Size)
-typedef PLATFORM_FREE_MEMORY(platform_free_memory);
+ENUM(platform_console_out, u32){
+	PlatformConsole_Stdout,
+	PlatformConsole_Stderr
+};
+
+#define PLATFORM_CONSOLE_MESSAGE(name) void CALL name(enum_platform_console_out Type, struct string Message)
+typedef PLATFORM_CONSOLE_MESSAGE(platform_console_message);
+
+ENUM(platform_message_type, u32){
+	PlatformMessage_Info,
+	PlatformMessage_Warning,
+	PlatformMessage_Error,
+	PlatformMessage_FatalError /* Platform layer will terminate the application if it receives a message of this type */
+};
+
+#define PLATFORM_USER_MESSAGE(name) void CALL name(enum_platform_message_type Type, struct string Message)
+typedef PLATFORM_USER_MESSAGE(platform_user_message);
+
+#define PLATFORM_SLEEP(name) void CALL name(u32 Milliseconds)
+typedef PLATFORM_SLEEP(platform_sleep);
+
+#define PLATFORM_NANOSECONDS(name) u64 CALL name(void)
+typedef PLATFORM_NANOSECONDS(platform_nanoseconds);
+
+struct platform_date_time{
+	u16 DayOfWeek; /* Sunday = 0 */
+	u16 Year;
+	u16 Month;
+	u16 Day;
+	u16 Hour;
+	u16 Minute;
+	u16 Second;
+	u16 Millisecond;
+};
+
+#define PLATFORM_GET_TIME(name) void CALL name(struct platform_date_time* DateTime)
+typedef PLATFORM_GET_TIME(platform_get_time);
+
 
 ENUM(platform_dir_prefix, u32){
 	PlatformDirPrefix_Curr, /* Current working directory */
-	PlatformDirPrefix_Base, /* Usually the directory of the main executable */
+	PlatformDirPrefix_Base, /* Usually the directory of the main executable. Should be considered read-only */
 	PlatformDirPrefix_User, /* e.g. AppData/Local on Windows or Library/Application Support on macOS */
 	PlatformDirPrefix_Save, /* %USERPROFILE%/Saved Games on Windows. For other platforms probably a subdirectory of User */
 	PlatformDirPrefix_Temp, /* A location where to put temporary files */
-	PlatformDirPrefix_None  /* No directory prefix but instead a platform specific full path (e.g. C:\... or /usr/... */
+	PlatformDirPrefix_None  /* No directory prefix. Used for platform specific full paths (e.g. C:\... or /usr/... */
 };
 
 #define PLATFORM_CREATE_DIRECTORY(name) b32 CALL name(enum_platform_dir_prefix Prefix, struct string Path)
@@ -95,77 +128,47 @@ typedef PLATFORM_COPY_FILE(platform_copy_file);
 #define PLATFORM_DELETE_FILE(name) b32 CALL name(enum_platform_dir_prefix Prefix, struct string Path) /* Must also be able to delete empty directories */
 typedef PLATFORM_DELETE_FILE(platform_delete_file);
 
-#define PLATFORM_NANOSECONDS(name) u64 CALL name(void)
-typedef PLATFORM_NANOSECONDS(platform_nanoseconds);
-
-ENUM(platform_console_out, u32){
-	PlatformConsole_Stdout,
-	PlatformConsole_Stderr
+struct platform_renderer_info{
+	struct string Name;
+	usize         MemoryRequirement;
+	u8            NameBuffer[64];
 };
 
-#define PLATFORM_CONSOLE_MESSAGE(name) void CALL name(enum_platform_console_out Type, struct string Message)
-typedef PLATFORM_CONSOLE_MESSAGE(platform_console_message);
+#define PLATFORM_QUERY_RENDERERS(name) void CALL name(void)
+typedef PLATFORM_QUERY_RENDERERS(platform_query_renderers);
 
-ENUM(platform_message_type, u32){
-	PlatformMessage_Info,
-	PlatformMessage_Warning,
-	PlatformMessage_Error,
-	PlatformMessage_FatalError /* Platform layer will terminate the application if it receives a message of this type */
+struct render_interface;
+
+struct platform_window{
+	void* Handle;
+	u32   Width;
+	u32   Height;
 };
 
-#define PLATFORM_USER_MESSAGE(name) void CALL name(enum_platform_message_type Type, struct string Message)
-typedef PLATFORM_USER_MESSAGE(platform_user_message);
+/*
+ * If info is NULL, the platform layer will choose any renderer that fits otherwise it might return false if there's no renderer available which matches the description.
+ * The platform layer is not required to support multiple renderer instances at the same time. So this function should only be called if the previous renderer was destroyed.
+ */
+#define PLATFORM_CREATE_RENDERER(name) b32 CALL name(const struct platform_renderer_info* Info, struct render_interface* Renderer, void* Memory, usize MemorySize)
+typedef PLATFORM_CREATE_RENDERER(platform_create_renderer);
 
-#define PLATFORM_SLEEP(name) void CALL name(u32 Milliseconds)
-typedef PLATFORM_SLEEP(platform_sleep);
-
-struct platform_date_time{
-	u16 DayOfWeek; /* Sunday = 0 */
-	u16 Year;
-	u16 Month;
-	u16 Day;
-	u16 Hour;
-	u16 Minute;
-	u16 Second;
-	u16 Millisecond;
-};
-
-#define PLATFORM_GET_TIME(name) void CALL name(struct platform_date_time* DateTime)
-typedef PLATFORM_GET_TIME(platform_get_time);
-
-typedef void* platform_thread_handle;
-
-#define PLATFORM_THREAD_PROC(name) void CALL name(void* Data)
-typedef PLATFORM_THREAD_PROC(platform_thread_proc);
-
-#define PLATFORM_CREATE_THREAD(name) b32 CALL name(platform_thread_handle* Handle, platform_thread_proc* Proc, void* Data)
-typedef PLATFORM_CREATE_THREAD(platform_create_thread);
-
-typedef void* platform_mutex_handle;
-
-#define PLATFORM_CREATE_MUTEX(name) b32 CALL name(platform_mutex_handle* Handle)
-typedef PLATFORM_CREATE_MUTEX(platform_create_mutex);
-
-#define PLATFORM_DESTROY_MUTEX(name) void CALL name(platform_mutex_handle Mutex)
-typedef PLATFORM_DESTROY_MUTEX(platform_destroy_mutex);
-
-#define PLATFORM_LOCK_MUTEX(name) void CALL name(platform_mutex_handle Mutex)
-typedef PLATFORM_LOCK_MUTEX(platform_lock_mutex);
-
-#define PLATFORM_UNLOCK_MUTEX(name) void CALL name(platform_mutex_handle Mutex)
-typedef PLATFORM_UNLOCK_MUTEX(platform_unlock_mutex);
+#define PLATFORM_DESTROY_RENDERER(name) void CALL name(struct render_interface* Renderer)
+typedef PLATFORM_DESTROY_RENDERER(platform_destroy_renderer);
 
 #define PLATFORM_QUERY_INTERFACE(name) void* CALL name(u64 Id)
 typedef PLATFORM_QUERY_INTERFACE(platform_query_interface);
 
 struct platform_interface{
-	usize                         PageSize;
-	u64                           PhysicalMemory;
 	u32                           ProcessorCount;
-	platform_reserve_memory*      ReserveMemory;
+	usize                         PhysicalMemory;
+	usize                         PageSize;
 	platform_commit_memory*       CommitMemory;
 	platform_decommit_memory*     DecommitMemory;
-	platform_free_memory*         FreeMemory;
+	platform_nanoseconds*         Nanoseconds;
+	platform_get_time*            GetLocalTime;
+	platform_sleep*               Sleep;
+	platform_console_message*     ConsoleMessage;
+	platform_user_message*        UserMessage;
 	platform_create_directory*    CreateDirectory;
 	platform_find_file*           FindFile;
 	platform_find_matching_files* FindMatchingFiles;
@@ -178,17 +181,9 @@ struct platform_interface{
 	platform_set_file_pos*        SetFilePos;
 	platform_copy_file*           CopyFile;
 	platform_delete_file*         DeleteFile;
-	platform_nanoseconds*         Nanoseconds;
-	platform_console_message*     ConsoleMessage;
-	platform_user_message*        UserMessage;
-	platform_sleep*               Sleep;
-	platform_get_time*            GetLocalTime;
-	platform_create_thread*       CreateThread;
-	platform_create_mutex*        CreateMutex;
-	platform_destroy_mutex*       DestroyMutex;
-	platform_lock_mutex*          LockMutex;
-	platform_unlock_mutex*        UnlockMutex;
 	platform_query_interface*     QueryInterface;
+	platform_create_renderer*     CreateRenderer;
+	platform_destroy_renderer*    DestroyRenderer;
 };
 
 /*
@@ -209,4 +204,4 @@ API b32  CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platf
 
 END_API
 
-#endif /* LEL_PLATFORM_LAYER_INCLUDED */
+#endif /* LEL_PLATFORM_INCLUDED */

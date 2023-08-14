@@ -5,7 +5,10 @@
 
 BEGIN_API
 
-struct memory_arena;
+struct renderer_descriptor{
+	struct string Name;
+	usize         MemoryRequirement;
+};
 
 struct ALIGN_TYPE(4) rgba_color{
 	u8 R;
@@ -84,8 +87,8 @@ struct vertex_buffer_desc{
 struct platform_interface;
 struct render_interface;
 
-#define RENDERER_STARTUP(name) b32 CALL name(struct render_interface* Renderer, void* PlatformWindow, struct memory_arena* Memory, struct string* Error)
-typedef RENDERER_STARTUP(renderer_startup);
+#define RENDERER_INITIALIZE(name) b32 CALL name(struct render_interface* Renderer, void* PlatformWindow, void* Memory, usize MemorySize, struct string* Error)
+typedef RENDERER_INITIALIZE(renderer_initialize);
 
 #define RENDERER_SHUTDOWN(name) void CALL name(struct render_interface* Renderer)
 typedef RENDERER_SHUTDOWN(renderer_shutdown);
@@ -148,7 +151,7 @@ typedef INITIALIZE_RENDER_INTERFACE(initialize_render_interface);
 struct render_interface{
 	void*                          Data;
 	struct string                  RendererName;
-	renderer_startup*              Startup; /* Called by platform layer */
+	renderer_initialize*           Initialize; /* Called by platform layer */
 	renderer_shutdown*             Shutdown; /* Called by platform layer */
 	renderer_begin_frame*          BeginFrame;
 	renderer_end_frame*            EndFrame; /* Must only be called if BeginFrame returned true */
@@ -165,8 +168,8 @@ struct render_interface{
 	renderer_query_interface*      QueryInterface;
 };
 
-#define RendererStartup(renderer, window,  memory, error) \
-	((renderer)->Startup((renderer), (window), (memory), (error)))
+#define RendererInitialize(renderer, window, memory, memorySize, error) \
+	((renderer)->Initialize((renderer), (window), (memory), (memorySize), (error)))
 #define RendererShutdown(renderer) \
 	((renderer)->Shutdown((renderer)))
 #define RendererBeginFrame(renderer) \

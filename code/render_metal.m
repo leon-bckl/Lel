@@ -1,141 +1,86 @@
 #import "lel/render.h"
 
-#import "lel/memory.h"
-#import "lel/platform.h"
-#import "lel/string.c"
 #import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 
-@interface MetalRenderer : NSObject
-
-@end
-
-@implementation MetalRenderer{
-	struct memory_arena* arena;
-	NSView* view;
-	CAMetalLayer* layer;
-	id<MTLDevice> device;
-	id<MTLCommandQueue> commandQueue;
+struct metal_renderer{
+	NSView* View;
+	CAMetalLayer* Layer;
+	id<MTLDevice> Device;
+	id<MTLCommandQueue> CommandQueue;
 	// Per frame
-	MTLRenderPassDescriptor* renderPassDescriptor;
-	id<MTLCommandBuffer> commandBuffer;
-	id<CAMetalDrawable> drawable;
-	id<MTLRenderCommandEncoder> renderCommandEncoder;
-}
+	MTLRenderPassDescriptor* RenderPassDescriptor;
+	id<MTLCommandBuffer> CommandBuffer;
+	id<CAMetalDrawable> Drawable;
+	id<MTLRenderCommandEncoder> RenderCommandEncoder;
+};
 
-- (instancetype)initWithWindow:(NSWindow*)window andMemory:(struct memory_arena*)memory {
-	ASSERT(window);
-
-	self = [super init];
-
-	if(!self)
-		return nil;
-
-	self->arena = memory;
-	self->view = window.contentView;
-	self->device = MTLCreateSystemDefaultDevice();
-	self->layer = [CAMetalLayer new];
-	self->layer.frame = window.contentView.frame;
-	self->layer.device = self->device;
-	self->layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
-	self->view.layer = self->layer;
-	self->view.wantsLayer = YES;
-	self->commandQueue = [self->device newCommandQueue];
-
-	return self;
-}
-
-- (void)dealloc {
-	if(self->view.layer == self->layer)
-		self->view.layer = nil;
-}
-
-- (void)shutdown {
-
-}
-
-- (b32)beginFrame {
-	self->drawable = [self->layer nextDrawable];
-
-	if(!self->drawable)
-		return false;
-
-	self->commandBuffer = self->commandQueue.commandBuffer;
-	self->renderPassDescriptor = [MTLRenderPassDescriptor new];
-	self->renderPassDescriptor.colorAttachments[0].texture = self->drawable.texture;
-	self->renderPassDescriptor.colorAttachments[0].loadAction = MTLLoadActionDontCare;
-	self->renderPassDescriptor.colorAttachments[0].storeAction = MTLStoreActionStore;
-	self->renderCommandEncoder = [self->commandBuffer renderCommandEncoderWithDescriptor:self->renderPassDescriptor];
-
-	return true;
-}
-
-- (void)endFrame {
-	[self->renderCommandEncoder endEncoding];
-	[self->commandBuffer commit];
-}
-
-- (void)present {
-	[self->commandBuffer presentDrawable:self->drawable];
-}
-
-- (void)clearColor:(struct rgba_color)Color {
-	[self->renderCommandEncoder endEncoding];
-	self->renderPassDescriptor.colorAttachments[0].loadAction = MTLLoadActionClear;
-	self->renderPassDescriptor.colorAttachments[0].storeAction = MTLStoreActionStore;
-	self->renderPassDescriptor.colorAttachments[0].clearColor = MTLClearColorMake(Color.R / 255.0, Color.G / 255.0, Color.B / 255.0, Color.A / 255.0);
-	self->renderCommandEncoder = [self->commandBuffer renderCommandEncoderWithDescriptor:self->renderPassDescriptor];
-}
-@end
-
-static RENDERER_STARTUP(MetalStartup){
-	ASSERT(PlatformWindow);
-
-	if(!Memory){
+static RENDERER_INITIALIZE(MetalInitialize){
+	if(MemorySize < sizeof(struct metal_renderer)){
 		if(Error)
-			*Error = STR("Metal renderer was initialized without usable memory");
+			*Error = STR("Unable to create metal renderer due to insufficient memory");
 
 		return false;
 	}
 
 	NSWindow* Window = (__bridge NSWindow*)PlatformWindow;
-	MetalRenderer* Metal = [[MetalRenderer alloc] initWithWindow:Window andMemory:Memory];
+	ASSERT(Window);
+	struct metal_renderer* Metal = Memory;
 
-	if(!Metal){
-		if(Error)
-			*Error = STR("Unable to create metal renderer");
-
-		return false;
-	}
-
-	Renderer->Data = (__bridge_retained void*)Metal;
+	Metal->View = Window.contentView;
+	Metal->Device = MTLCreateSystemDefaultDevice();
+	Metal->Layer = [CAMetalLayer new];
+	Metal->Layer.frame = Window.contentView.frame;
+	Metal->Layer.device = Metal->Device;
+	Metal->Layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+	Metal->View.layer = Metal->Layer;
+	Metal->View.wantsLayer = YES;
+	Metal->CommandQueue = [Metal->Device newCommandQueue];
+	Renderer->Data = Metal;
 
 	return true;
 }
 
 static RENDERER_SHUTDOWN(MetalShutdown){
-		MetalRenderer* Metal = (__bridge_transfer MetalRenderer*)Renderer->Data;
-		[Metal shutdown];
-		Metal = nil;
-		Renderer->Data = NULL;
+	struct metal_renderer* Metal = Renderer->Data;
+	Metal->View = nil;
+	Metal->Layer = nil;
+	Metal->Device = nil;
+	Metal->CommandQueue = nil;
+	Metal->RenderPassDescriptor = nil;
+	Metal->CommandBuffer = nil;
+	Metal->Drawable = nil;
+	Metal->RenderCommandEncoder = nil;
+	Renderer->Data = NULL;
 }
 
 static RENDERER_BEGIN_FRAME(MetalBeginFrame){
-	MetalRenderer* Metal = (__bridge MetalRenderer*)Renderer->Data;
-	return [Metal beginFrame];
+	struct metal_renderer* Metal = Renderer->Data;
+	Metal->Drawable = [Metal->Layer nextDrawable];
+
+	if(!Metal->Drawable)
+		return false;
+
+	Metal->CommandBuffer = Metal->CommandQueue.commandBuffer;
+	Metal->RenderPassDescriptor = [MTLRenderPassDescriptor new];
+	Metal->RenderPassDescriptor.colorAttachments[0].texture = Metal->Drawable.texture;
+	Metal->RenderPassDescriptor.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+	Metal->RenderPassDescriptor.colorAttachments[0].storeAction = MTLStoreActionStore;
+	Metal->RenderCommandEncoder = [Metal->CommandBuffer renderCommandEncoderWithDescriptor:Metal->RenderPassDescriptor];
+
+	return true;
 }
 
-BEGIN_IGNORE_WARNINGS
-
 static RENDERER_END_FRAME(MetalEndFrame){
-	MetalRenderer* Metal = (__bridge MetalRenderer*)Renderer->Data;
-	[Metal endFrame];
+	struct metal_renderer* Metal = Renderer->Data;
+	[Metal->RenderCommandEncoder endEncoding];
+	[Metal->CommandBuffer commit];
 }
 
 static RENDERER_PRESENT(MetalPresent){
-	MetalRenderer* Metal = (__bridge MetalRenderer*)Renderer->Data;
-	[Metal present];
+	struct metal_renderer* Metal = Renderer->Data;
+	[Metal->CommandBuffer presentDrawable:Metal->Drawable];
 }
 
 static RENDERER_CLEAR(MetalClear){
@@ -144,9 +89,18 @@ static RENDERER_CLEAR(MetalClear){
 	UNUSED(Depth);
 	UNUSED(ClearStencil);
 	UNUSED(Stencil);
-	MetalRenderer* Metal = (__bridge MetalRenderer*)Renderer->Data;
-	[Metal clearColor:Color];
+
+	if(ClearColor){
+		struct metal_renderer* Metal = Renderer->Data;
+		[Metal->RenderCommandEncoder endEncoding];
+		Metal->RenderPassDescriptor.colorAttachments[0].loadAction = MTLLoadActionClear;
+		Metal->RenderPassDescriptor.colorAttachments[0].storeAction = MTLStoreActionStore;
+		Metal->RenderPassDescriptor.colorAttachments[0].clearColor = MTLClearColorMake(Color.R / 255.0, Color.G / 255.0, Color.B / 255.0, Color.A / 255.0);
+		Metal->RenderCommandEncoder = [Metal->CommandBuffer renderCommandEncoderWithDescriptor:Metal->RenderPassDescriptor];
+	}
 }
+
+BEGIN_IGNORE_WARNINGS
 
 static RENDERER_INDEX_BUFFER_DATA(MetalIndexBufferData){
 
@@ -190,7 +144,7 @@ static RENDERER_QUERY_INTERFACE(MetalQueryInterface){
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
 	Renderer->RendererName       = STR("Metal");
-	Renderer->Startup            = MetalStartup;
+	Renderer->Initialize         = MetalInitialize;
 	Renderer->Shutdown           = MetalShutdown;
 	Renderer->BeginFrame         = MetalBeginFrame;
 	Renderer->EndFrame           = MetalEndFrame;
