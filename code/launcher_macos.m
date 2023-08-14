@@ -1343,7 +1343,7 @@ int main(int argc, char** argv){
 			return 1;
 		}
 
-		DEBUG_NSLOG("Enter main loop");
+		DEBUG_NSLOG("Entering main loop");
 
 		while(App.State == AppState_Running){
 			b32 AppWasReloaded = false;
@@ -1377,7 +1377,7 @@ int main(int argc, char** argv){
 				Renderer.EndFrame(&Renderer);
 		}
 
-		DEBUG_NSLOG("Exit main loop");
+		DEBUG_NSLOG("Exiting main loop");
 		RendererShutdown(&Renderer);
 		g_MainWindow = nil;
 	}

@@ -52,7 +52,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 	if(KeyWasPressed(Input->Keyboard.Keys[Key_Escape]))
 		App->State = AppState_ExitRequested;
 
-	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11]) && !KeyIsRepeat(Input->Keyboard.Keys[Key_F11]))
+	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11]))
 		TestApp->Fullscreen = TestApp->Platform->SetFullscreen(!TestApp->Fullscreen);
 
 	if(Renderer){
