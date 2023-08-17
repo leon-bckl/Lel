@@ -503,6 +503,19 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 	return self;
 }
 
+- (void)accessibilitySetSize:(NSSize)newSize {
+	CGSize cgSize = newSize;
+	NSRect newFrame = NSMakeRect(0, 0, cgSize.width, cgSize.height);
+	[self setFrame:newFrame display:YES];
+}
+
+- (void)accessibilitySetPosition:(NSPoint)newPosition {
+	CGPoint cgPosition = newPosition;
+	NSRect currentFrame = self.frame;
+	NSRect newFrame = NSMakeRect(cgPosition.x, cgPosition.y, currentFrame.size.width, currentFrame.size.height);
+	[self setFrame:newFrame display:YES];
+}
+
 - (void)controllerDidConnect:(NSNotification*)notification {
 	GCController* Controller = notification.object;
 	DEBUG_NSLOG("Controller connected: %@", Controller.vendorName);
@@ -1023,10 +1036,9 @@ static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b3
 
 		[g_MainWindow cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
 		[g_MainWindow setTitle:[[NSString alloc] initWithBytes:Title.Data length:Title.Length encoding:NSUTF8StringEncoding]];
-		[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-		[NSApp activateIgnoringOtherApps:YES]; // Cause window to appear in foreground
-		[g_MainWindow makeKeyAndOrderFront:nil];
 		[g_MainWindow setCollectionBehavior:NSWindowCollectionBehaviorFullScreenPrimary]; // Enable full screen button
+		[g_MainWindow makeKeyAndOrderFront:nil];
+		[g_MainWindow makeMainWindow];
 
 		if(AlwaysOnTop)
 			[g_MainWindow setLevel:NSFloatingWindowLevel];
@@ -1050,6 +1062,9 @@ static b32 InitializeMacOSPlatformLayer(void){
 	// Initialize platform interface
 
 	@autoreleasepool{
+		[NSApplication sharedApplication];
+		[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+
 		// If we're an app bundle, we're a GUI app and display user messages using a message box (might be overridden if the app reports itself as a console app in it's Startup function)
 		g_ErrorMessageBox = [NSBundle mainBundle] && [[NSBundle mainBundle] bundleIdentifier];
 
@@ -1137,6 +1152,9 @@ static b32 InitializeMacOSPlatformLayer(void){
 		DEBUG_NSLOG("Save directory: %.*s", EXPAND_STRING(g_SaveDirectory));
 		DEBUG_NSLOG("Temp directory: %.*s", EXPAND_STRING(g_TempDirectory));
 		DEBUG_NSLOG("Curr directory: %.*s", EXPAND_STRING(g_CurrDirectory));
+
+		[NSApp finishLaunching];
+		[NSApp activateIgnoringOtherApps:YES];
 	}
 
 	return true;
