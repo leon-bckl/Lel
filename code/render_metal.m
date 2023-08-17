@@ -3,6 +3,7 @@
 #import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import "lel/platform.h"
 
 struct metal_renderer{
 	NSView* View;
@@ -27,6 +28,8 @@ static RENDERER_INITIALIZE(MetalInitialize){
 	NSWindow* Window = (__bridge NSWindow*)PlatformWindow;
 	ASSERT(Window);
 	struct metal_renderer* Metal = Memory;
+
+	Platform->CommitMemory(Metal, sizeof(*Metal));
 
 	Metal->View = Window.contentView;
 	Metal->Device = MTLCreateSystemDefaultDevice();
@@ -56,9 +59,9 @@ static RENDERER_SHUTDOWN(MetalShutdown){
 }
 
 static RENDERER_BEGIN_FRAME(MetalBeginFrame){
-	UNUSED(Width);
-	UNUSED(Height);
-	UNUSED(Fullscreen);
+	if(Width == 0 || Height == 0)
+		return false;
+
 	struct metal_renderer* Metal = Renderer->Data;
 	Metal->Drawable = [Metal->Layer nextDrawable];
 

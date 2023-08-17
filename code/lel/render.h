@@ -5,11 +5,6 @@
 
 BEGIN_API
 
-struct renderer_descriptor{
-	struct string Name;
-	usize         MemoryRequirement;
-};
-
 struct ALIGN_TYPE(4) rgba_color{
 	u8 R;
 	u8 G;
@@ -87,13 +82,13 @@ struct vertex_buffer_desc{
 struct platform_interface;
 struct render_interface;
 
-#define RENDERER_INITIALIZE(name) b32 CALL name(struct render_interface* Renderer, void* PlatformWindow, void* Memory, usize MemorySize, struct string* Error)
+#define RENDERER_INITIALIZE(name) b32 CALL name(struct render_interface* Renderer, void* PlatformWindow, void* Memory, usize MemorySize, struct platform_interface* Platform, struct string* Error)
 typedef RENDERER_INITIALIZE(renderer_initialize);
 
 #define RENDERER_SHUTDOWN(name) void CALL name(struct render_interface* Renderer)
 typedef RENDERER_SHUTDOWN(renderer_shutdown);
 
-#define RENDERER_BEGIN_FRAME(name) b32 CALL name(struct render_interface* Renderer, u32 Width, u32 Height, b32 Fullscreen)
+#define RENDERER_BEGIN_FRAME(name) b32 CALL name(struct render_interface* Renderer, u32 Width, u32 Height)
 typedef RENDERER_BEGIN_FRAME(renderer_begin_frame);
 
 #define RENDERER_END_FRAME(name) void CALL name(struct render_interface* Renderer)
@@ -127,11 +122,11 @@ typedef RENDERER_SET_VERTEX_BUFFERS(renderer_set_vertex_buffers);
 typedef RENDERER_SET_VERTEX_BUFFERS(renderer_set_vertex_buffers);
 
 ENUM(render_primitive, u32){
-	Render_Points,
-	Render_Lines,
-	Render_LineStrip,
-	Render_Triangles,
-	Render_TriangleStrip
+	RenderPrimitive_Points,
+	RenderPrimitive_Lines,
+	RenderPrimitive_LineStrip,
+	RenderPrimitive_Triangles,
+	RenderPrimitive_TriangleStrip
 };
 
 #define RENDERER_DRAW(name) void CALL name(struct render_interface* Renderer, enum_render_primitive Primitive, u32 VertexCount)
@@ -168,10 +163,6 @@ struct render_interface{
 	renderer_query_interface*      QueryInterface;
 };
 
-#define RendererInitialize(renderer, window, memory, memorySize, error) \
-	((renderer)->Initialize((renderer), (window), (memory), (memorySize), (error)))
-#define RendererShutdown(renderer) \
-	((renderer)->Shutdown((renderer)))
 #define RendererPresent(renderer) \
 	((renderer)->Present((renderer)))
 #define RendererClear(renderer, clearColor, color, clearDepth, depth, clearStencil, stencil) \

@@ -7,7 +7,6 @@
 #include <stdio.h>
 
 #define PERSISTENT_MEMORY MEGABYTES(64)
-#define RENDERER_MEMORY MEGABYTES(32)
 
 struct test_app{
 	const struct platform_interface* Platform;
@@ -16,14 +15,7 @@ struct test_app{
 };
 
 static APPLICATION_STARTUP(TestAppStartup){
-	UNUSED(App);
-	UNUSED(StartupInfo);
-	UNUSED(Platform);
-	UNUSED(Memory);
-	UNUSED(MemorySize);
-	UNUSED(Error);
-
-	if(MemorySize < PERSISTENT_MEMORY + RENDERER_MEMORY){
+	if(MemorySize < PERSISTENT_MEMORY){
 		if(Error)
 			*Error = STR("Insufficient memory");
 
@@ -32,9 +24,9 @@ static APPLICATION_STARTUP(TestAppStartup){
 
 	StartupInfo->AppType = PLATFORM_LINUX ? App_Console : App_GUI;
 	StartupInfo->WindowTitle = STR("Test App");
-	Platform->Interface->CommitMemory(Memory, PERSISTENT_MEMORY + RENDERER_MEMORY);
+	Platform->Interface->CommitMemory(Memory, PERSISTENT_MEMORY);
 	StartupInfo->RendererMemory = (u8*)Memory + PERSISTENT_MEMORY;
-	StartupInfo->RendererMemorySize = RENDERER_MEMORY;
+	StartupInfo->RendererMemorySize = MemorySize - PERSISTENT_MEMORY;
 
 	App->Data = Memory;
 	Platform->Interface->CommitMemory(Memory, sizeof(struct test_app));
@@ -55,6 +47,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11]))
 		TestApp->Fullscreen = TestApp->Platform->SetFullscreen(!TestApp->Fullscreen);
 
+	struct render_interface* Renderer = RenderInfo->Renderer;
 	if(Renderer){
 		struct rgba_color ClearColor;
 

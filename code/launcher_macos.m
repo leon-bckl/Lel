@@ -689,24 +689,25 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 	DEBUG_NSLOG("Controller disconnected %@", Controller.vendorName);
 }
 
-- (void)windowDidResize:(NSNotification*)notification {
-	UNUSED(notification);
-}
-
 - (BOOL)windowShouldClose:(NSWindow*)sender {
 	UNUSED(sender);
 
-	DEBUG_NSLOG("windowShouldClose()");
+	DEBUG_NSLOG("Exit requested by attempting to close window");
 	Application->State = AppState_ExitRequested;
 
 	return false;
+}
+
+- (void)windowDidResize:(NSNotification *)notification {
+	UNUSED(notification);
+	// TODO: Call UpdateAndRenderApplication here to update while the window is being resized
 }
 
 - (void)handleQuitEvent:(NSAppleEventDescriptor*)event withReplyEvent:(NSAppleEventDescriptor*)replyEvent {
 	UNUSED(event);
 	UNUSED(replyEvent);
 
-	DEBUG_NSLOG("handleQuitEvent()");
+	DEBUG_NSLOG("Exit requested via quit event");
 	Application->State = AppState_ExitRequested;
 }
 
@@ -1350,7 +1351,7 @@ int main(int argc, char** argv){
 
 		MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Input);
 
-		if(!RendererInitialize(&Renderer, (__bridge void*)g_MainWindow, StartupInfo.RendererMemory, StartupInfo.RendererMemorySize, &StartupError)){
+		if(!Renderer.Initialize(&Renderer, (__bridge void*)g_MainWindow, StartupInfo.RendererMemory, StartupInfo.RendererMemorySize, &g_MacOSPlatform, &StartupError)){
 			MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 			return 1;
 		}
@@ -1382,15 +1383,25 @@ int main(int argc, char** argv){
 				g_Interrupted = false;
 			}
 
-			const b32 SkipRendering = !Renderer.BeginFrame(&Renderer, (u32)g_MainWindow.frame.size.width, (u32)g_MainWindow.frame.size.height, false);
-			App.UpdateAndRender(&App, &Input, SkipRendering ? NULL : &Renderer, AppWasReloaded);
+			const NSRect WindowRect = g_MainWindow.contentView.frame;
+			const f32 ScaleFactor = (f32)g_MainWindow.backingScaleFactor;
+			const b32 SkipRendering = !Renderer.BeginFrame(&Renderer, (u32)(WindowRect.size.width * ScaleFactor), (u32)(WindowRect.size.height * ScaleFactor));
+
+			struct app_render_info RenderInfo;
+
+			RenderInfo.Renderer = SkipRendering ? NULL : &Renderer;
+			RenderInfo.Width = (u32)WindowRect.size.width;
+			RenderInfo.Height = (u32)WindowRect.size.height;
+			RenderInfo.ScaleFactor = ScaleFactor;
+
+			App.UpdateAndRender(&App, &Input, &RenderInfo, AppWasReloaded);
 
 			if(!SkipRendering)
 				Renderer.EndFrame(&Renderer);
 		}
 
 		DEBUG_NSLOG("Exiting main loop");
-		RendererShutdown(&Renderer);
+		Renderer.Shutdown(&Renderer);
 		g_MainWindow = nil;
 	}
 

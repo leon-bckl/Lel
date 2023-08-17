@@ -7,7 +7,7 @@ BEGIN_API
 
 struct platform_interface;
 struct application_interface;
-struct render_interface;
+struct render_info;
 struct input_state;
 
 ENUM(application_type, u32){
@@ -18,7 +18,7 @@ ENUM(application_type, u32){
 struct app_startup_info{
 	enum_application_type AppType;
 	void*                 RendererMemory; /* Memory the application is giving the renderer (does not need to be committed) */
-	usize                 RendererMemorySize;
+	usize                 RendererMemorySize; /* The app should take the memory it needs and give all that remains to the renderer */
 	/* The following are optional and may be ignored by the platform layer */
 	struct string         Renderer;
 	struct string         WindowTitle;
@@ -33,13 +33,20 @@ struct app_platform_info{
 	u32                              ArgCount;
 };
 
+struct app_render_info{
+	struct render_interface* Renderer; /* Might be null if we're not rendering this frame */
+	u32                      Width;
+	u32                      Height;
+	f32                      ScaleFactor;
+};
+
 #define APPLICATION_STARTUP(name) b32 CALL name(struct application_interface* App, struct app_startup_info* StartupInfo, const struct app_platform_info* Platform, void* Memory, usize MemorySize, struct string* Error)
 typedef APPLICATION_STARTUP(application_startup);
 
 #define APPLICATION_SHUTDOWN(name) void CALL name(struct application_interface* App)
 typedef APPLICATION_SHUTDOWN(application_shutdown);
 
-#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, const struct input_state* Input, struct render_interface* Renderer, b32 WasReloaded)
+#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, const struct input_state* Input, const struct app_render_info* RenderInfo, b32 WasReloaded)
 typedef APPLICATION_UPDATE_AND_RENDER(application_update_and_render);
 
 ENUM(application_event, u32){
