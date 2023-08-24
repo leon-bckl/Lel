@@ -115,11 +115,19 @@ static b32 IsDebuggerPresent(void){
  */
 
 static PLATFORM_COMMIT_MEMORY(MacOSCommitMemory){
-	return mprotect(Memory, Size, PROT_READ | PROT_WRITE) != -1;
+	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOSPlatform.PageSize);
+	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
+	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOSPlatform.PageSize);
+
+	return mprotect(PageAlignedMemory, PageAlignedSize, PROT_READ | PROT_WRITE) != -1;
 }
 
 static PLATFORM_DECOMMIT_MEMORY(MacOSDecommitMemory){
-	mprotect(Memory, Size, PROT_NONE);
+	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOSPlatform.PageSize);
+	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
+	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOSPlatform.PageSize);
+
+	mprotect(PageAlignedMemory, PageAlignedSize, PROT_NONE);
 }
 
 static PLATFORM_NANOSECONDS(MacOSNanoseconds){
@@ -417,29 +425,30 @@ static PLATFORM_DELETE_FILE(MacOSDeleteFile){
 	return remove(PathBuffer) == 0;
 }
 
+static PLATFORM_IS_FULLSCREEN(MacOSIsFullscreen){
+	return g_MainWindow && ((g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0);
+}
+
 static PLATFORM_SET_FULLSCREEN(MacOSSetFullscreen){
-	if(!g_MainWindow)
-		return false;
+	if(g_MainWindow){
+		const b32 OldFullscreenState = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
 
-	const b32 OldFullscreenState = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
+		if(OldFullscreenState != Fullscreen){
+			DEBUG_NSLOG("Toggling fullscreen");
+			[g_MainWindow toggleFullScreen:nil];
 
-	if(OldFullscreenState != Fullscreen){
-		DEBUG_NSLOG("Toggling fullscreen");
-		[g_MainWindow toggleFullScreen:nil];
-
-		const b32 NewFullscreenState = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
+			const b32 NewFullscreenState = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
+			UNUSED(NewFullscreenState);
 
 #if DEBUG || defined(DEBUG_OUTPUT)
-		if(NewFullscreenState != OldFullscreenState)
-			DEBUG_NSLOG("Switched fullscreen state to %s", Fullscreen ? "true" : "false");
-		else
-			DEBUG_NSLOG("Failed to switch fullscreen state to %s", Fullscreen ? "true" : "false");
+			if(NewFullscreenState != OldFullscreenState)
+				DEBUG_NSLOG("Switched fullscreen state to %s", Fullscreen ? "true" : "false");
+			else
+				DEBUG_NSLOG("Failed to switch fullscreen state to %s", Fullscreen ? "true" : "false");
 #endif
 
-		return NewFullscreenState;
+		}
 	}
-
-	return OldFullscreenState;
 }
 
 static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface){
@@ -1035,6 +1044,7 @@ static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b3
 		g_MainWindow = [[MacOSWindow alloc] initWithApp:App input:Input width:Width height:Height];
 
 		[g_MainWindow cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
+		[g_MainWindow setMinSize: NSMakeSize(64, 64)];
 		[g_MainWindow setTitle:[[NSString alloc] initWithBytes:Title.Data length:Title.Length encoding:NSUTF8StringEncoding]];
 		[g_MainWindow setCollectionBehavior:NSWindowCollectionBehaviorFullScreenPrimary]; // Enable full screen button
 		[g_MainWindow makeKeyAndOrderFront:nil];
@@ -1062,9 +1072,6 @@ static b32 InitializeMacOSPlatformLayer(void){
 	// Initialize platform interface
 
 	@autoreleasepool{
-		[NSApplication sharedApplication];
-		[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-
 		// If we're an app bundle, we're a GUI app and display user messages using a message box (might be overridden if the app reports itself as a console app in it's Startup function)
 		g_ErrorMessageBox = [NSBundle mainBundle] && [[NSBundle mainBundle] bundleIdentifier];
 
@@ -1090,6 +1097,7 @@ static b32 InitializeMacOSPlatformLayer(void){
 		g_MacOSPlatform.SetFilePos        = MacOSSetFilePos;
 		g_MacOSPlatform.CopyFile          = MacOSCopyFile;
 		g_MacOSPlatform.DeleteFile        = MacOSDeleteFile;
+		g_MacOSPlatform.IsFullscreen      = MacOSIsFullscreen;
 		g_MacOSPlatform.SetFullscreen     = MacOSSetFullscreen;
 		g_MacOSPlatform.QueryInterface    = MacOSQueryInterface;
 
@@ -1152,9 +1160,6 @@ static b32 InitializeMacOSPlatformLayer(void){
 		DEBUG_NSLOG("Save directory: %.*s", EXPAND_STRING(g_SaveDirectory));
 		DEBUG_NSLOG("Temp directory: %.*s", EXPAND_STRING(g_TempDirectory));
 		DEBUG_NSLOG("Curr directory: %.*s", EXPAND_STRING(g_CurrDirectory));
-
-		[NSApp finishLaunching];
-		[NSApp activateIgnoringOtherApps:YES];
 	}
 
 	return true;
@@ -1332,13 +1337,15 @@ int main(int argc, char** argv){
 	// Allocate application memory
 
 	ASSERT(g_MacOSPlatform.PhysicalMemory > 0);
-	usize AppMemorySize = g_MacOSPlatform.PhysicalMemory;
-	void* AppMemory = mmap(NULL, AppMemorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	usize MemorySize = g_MacOSPlatform.PhysicalMemory;
+	void* Memory = mmap(NULL, MemorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
-	if(AppMemory == MAP_FAILED){
+	if(Memory == MAP_FAILED){
 		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to reserve memory"));
 		return 1;
 	}
+
+	DEBUG_NSLOG("Total reserved memory: %.2f mb", MemorySize / (f32)MEGABYTES(1));
 
 	// Initialize application
 
@@ -1346,14 +1353,26 @@ int main(int argc, char** argv){
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
 	struct app_platform_info PlatformInfo = {&g_MacOSPlatform, argv, (u32)argc};
 
-	if(!App.Startup(&App, &StartupInfo, &PlatformInfo, AppMemory, AppMemorySize, &StartupError)){
-		MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError: STR("Failed to initialize app"));
+	if(!App.Startup(&App, &StartupInfo, &PlatformInfo, Memory, MemorySize, &StartupError)){
+		MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize app"));
 		return 1;
 	}
+
+	usize AppMemorySize = ALIGN_UP(StartupInfo.MemoryBudget, g_MacOSPlatform.PageSize);
+
+	if(AppMemorySize >= MemorySize){
+		MacOSUserMessage(PlatformMessage_FatalError, STR("Application requested more than the available memory"));
+		return 1;
+	}
+
+	DEBUG_NSLOG("Memory reserved for app: %.2f mb", AppMemorySize / (f32)MEGABYTES(1));
 
 	// Run main loop with message pump for GUI apps
 
 	if(StartupInfo.AppType == App_GUI){
+		[NSApplication sharedApplication];
+		[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+
 		g_ErrorMessageBox = true;
 		signal(SIGINT, SignalHandler);
 		signal(SIGTERM, SignalHandler);
@@ -1367,9 +1386,17 @@ int main(int argc, char** argv){
 			return 1;
 		}
 
+		[NSApp finishLaunching];
+		[NSApp activateIgnoringOtherApps:YES];
+
 		MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Input);
 
-		if(!Renderer.Initialize(&Renderer, (__bridge void*)g_MainWindow, StartupInfo.RendererMemory, StartupInfo.RendererMemorySize, &g_MacOSPlatform, &StartupError)){
+		void* RendererMemory = (u8*)Memory + AppMemorySize;
+		usize RendererMemorySize = MemorySize - AppMemorySize;
+
+		DEBUG_NSLOG("Memory reserved for renderer: %.2f mb", RendererMemorySize / (f32)MEGABYTES(1));
+
+		if(!Renderer.Initialize(&Renderer, (__bridge void*)g_MainWindow, RendererMemory, RendererMemorySize, &g_MacOSPlatform, &StartupError)){
 			MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 			return 1;
 		}
@@ -1381,7 +1408,6 @@ int main(int argc, char** argv){
 
 #if !defined(STATIC_BUILD) && !defined(SHIPPING_BUILD)
 			AppWasReloaded = ReloadAppModule(&AppModule, &App);
-			ReloadRenderModule(&RenderModule, &Renderer);
 #endif
 
 			InputStateNewFrame(&Input);
@@ -1403,7 +1429,7 @@ int main(int argc, char** argv){
 
 			const NSRect WindowRect = g_MainWindow.contentView.frame;
 			const f32 ScaleFactor = (f32)g_MainWindow.backingScaleFactor;
-			const b32 SkipRendering = !Renderer.BeginFrame(&Renderer, (u32)(WindowRect.size.width * ScaleFactor), (u32)(WindowRect.size.height * ScaleFactor));
+			const b32 SkipRendering = !Renderer.BeginFrame(&Renderer, (u32)WindowRect.size.width, (u32)WindowRect.size.height, ScaleFactor);
 
 			struct app_render_info RenderInfo;
 

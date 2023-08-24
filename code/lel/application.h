@@ -17,8 +17,7 @@ ENUM(application_type, u32){
 
 struct app_startup_info{
 	enum_application_type AppType;
-	void*                 RendererMemory; /* Memory the application is giving the renderer (does not need to be committed) */
-	usize                 RendererMemorySize; /* The app should take the memory it needs and give all that remains to the renderer */
+	usize                 MemoryBudget; /* The amount of memory the applications takes from the given block (What remains is given to the renderer by the platform layer) */
 	/* The following are optional and may be ignored by the platform layer */
 	struct string         Renderer;
 	struct string         WindowTitle;

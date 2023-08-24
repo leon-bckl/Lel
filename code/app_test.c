@@ -4,14 +4,11 @@
 #include "lel/render.h"
 #include "lel/input.h"
 #include "lel/string.h"
-#include <stdio.h>
 
 #define PERSISTENT_MEMORY MEGABYTES(64)
 
 struct test_app{
 	const struct platform_interface* Platform;
-	struct input_state               PrevInput;
-	b32                              Fullscreen;
 };
 
 static APPLICATION_STARTUP(TestAppStartup){
@@ -24,12 +21,18 @@ static APPLICATION_STARTUP(TestAppStartup){
 
 	StartupInfo->AppType = PLATFORM_LINUX ? App_Console : App_GUI;
 	StartupInfo->WindowTitle = STR("Test App");
+	StartupInfo->MemoryBudget = PERSISTENT_MEMORY;
 	Platform->Interface->CommitMemory(Memory, PERSISTENT_MEMORY);
-	StartupInfo->RendererMemory = (u8*)Memory + PERSISTENT_MEMORY;
-	StartupInfo->RendererMemorySize = MemorySize - PERSISTENT_MEMORY;
 
 	App->Data = Memory;
-	Platform->Interface->CommitMemory(Memory, sizeof(struct test_app));
+
+	if(!Platform->Interface->CommitMemory(Memory, sizeof(struct test_app))){
+		if(Error)
+			*Error = STR("Failed to commit memory");
+
+		return false;
+	}
+
 	struct test_app* TestApp = App->Data;
 
 	TestApp->Platform = Platform->Interface;
@@ -45,7 +48,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 		App->State = AppState_ExitRequested;
 
 	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11]))
-		TestApp->Fullscreen = TestApp->Platform->SetFullscreen(!TestApp->Fullscreen);
+		TestApp->Platform->SetFullscreen(!TestApp->Platform->IsFullscreen());
 
 	struct render_interface* Renderer = RenderInfo->Renderer;
 	if(Renderer){
@@ -57,10 +60,47 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 		ClearColor.A = 255;
 
 		RendererClear(Renderer, true, ClearColor, true, 1.0f, false, 0);
+
+		static b32 RenderResourcesCreated = false;
+
+		if(!RenderResourcesCreated){
+			struct vertex{
+				f32 X, Y, Z;
+				struct rgba_color Color;
+			};
+
+			struct vertex_buffer_desc Desc;
+
+			Desc.BufferCount = 1;
+			Desc.Stride = sizeof(struct vertex);
+			Desc.ComponentCount = 2;
+			Desc.Components[0].Type = VertexComponent_Position;
+			Desc.Components[0].Offset = 0;
+			Desc.Components[0].BufferIndex = 0;
+			Desc.Components[1].Type = VertexComponent_Color;
+			Desc.Components[1].Offset = OFFSETOF(struct vertex, Color);
+			Desc.Components[1].BufferIndex = 0;
+
+			RendererDefineVertexFormat(Renderer, 0, &Desc);
+
+			struct vertex Vertices[] = {
+				{0.5f, -0.5f, 1.0f, {0, 0, 255, 255}},
+				{0.0f,  0.5f, 0.0f, {0, 255, 0, 255}},
+				{-0.5f, -0.5f, 0.0f, {255, 0, 0, 255}}
+			};
+
+			RendererVertexBufferData(Renderer, 1, Vertices, sizeof(Vertices));
+
+			RenderResourcesCreated = true;
+		}
+
+		RendererSetVertexFormat(Renderer, 0);
+		const render_resource_id BufferId = 1;
+		RendererSetVertexBuffers(Renderer, &BufferId, 1);
+		RendererDraw(Renderer, RenderPrimitive_Triangles, 3);
 		RendererPresent(Renderer);
 	}
 
-	CopyMemory(&TestApp->PrevInput, Input, sizeof(struct input_state));
 	TestApp->Platform->Sleep(32);
 }
 
@@ -89,4 +129,3 @@ EXPORT INITIALIZE_APPLICATION_INTERFACE(InitializeApplicationInterface){
 #include "lel/crt.c"
 #endif
 #endif
-

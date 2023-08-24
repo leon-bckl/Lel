@@ -5,52 +5,236 @@
 #import <QuartzCore/CAMetalLayer.h>
 #import "lel/platform.h"
 
+#if DEBUG || defined(DEBUG_OUTPUT)
+	#define DEBUG_NSLOG(...) NSLog(@__VA_ARGS__)
+#else
+	#define DEBUG_NSLOG(...)
+#endif
+
+ENUM(metal_resource_type, u16){
+	MetalResource_Invalid,
+	MetalResource_VertexFormat,
+	MetalResource_VertexBuffer
+};
+
+typedef u16 resource_index;
+
+#define COMMON_RESOURCE_DATA \
+	struct{ \
+		enum_metal_resource_type Type; \
+		resource_index           Next; \
+		render_resource_id       Id; \
+	}
+
+union metal_resource{
+	COMMON_RESOURCE_DATA;
+
+	struct{
+		COMMON_RESOURCE_DATA ResourceData;
+		MTLVertexDescriptor* Descriptor;
+	} VertexFormat;
+
+	struct{
+		COMMON_RESOURCE_DATA ResourceData;
+		id<MTLBuffer>        Buffer;
+	} VertexBuffer;
+};
+
+#define RESOURCE_LOOKUP_SIZE 2048
+
 struct metal_renderer{
+	const struct platform_interface* Platform;
 	NSView* View;
 	CAMetalLayer* Layer;
 	id<MTLDevice> Device;
 	id<MTLCommandQueue> CommandQueue;
+	id<MTLLibrary> Library;
 	// Per frame
 	MTLRenderPassDescriptor* RenderPassDescriptor;
 	id<MTLCommandBuffer> CommandBuffer;
 	id<CAMetalDrawable> Drawable;
 	id<MTLRenderCommandEncoder> RenderCommandEncoder;
+
+	usize                 MemorySize;
+	usize                 UsedMemory;
+	resource_index        ResourceLookup[RESOURCE_LOOKUP_SIZE];
+	resource_index        FirstFreeResource;
+	union metal_resource* Resources;
+	u32                   ResourceCount;
 };
 
-static RENDERER_INITIALIZE(MetalInitialize){
-	if(MemorySize < sizeof(struct metal_renderer)){
-		if(Error)
-			*Error = STR("Unable to create metal renderer due to insufficient memory");
+static union metal_resource* GetMetalResource(struct metal_renderer* Metal, render_resource_id Id){
+	const u32 LookupIndex = (resource_index)(Id & (RESOURCE_LOOKUP_SIZE - 1));
 
-		return false;
+	for(resource_index Index = Metal->ResourceLookup[LookupIndex]; Index != 0; Index = Metal->Resources[Index].Next){
+		if(Metal->Resources[Index].Id == Id)
+			return &Metal->Resources[Index];
 	}
 
-	NSWindow* Window = (__bridge NSWindow*)PlatformWindow;
-	ASSERT(Window);
-	struct metal_renderer* Metal = Memory;
+	return NULL;
+}
 
-	Platform->CommitMemory(Metal, sizeof(*Metal));
+#define RESOURCE_ALLOC_COUNT 100
 
-	Metal->View = Window.contentView;
-	Metal->Device = MTLCreateSystemDefaultDevice();
-	Metal->Layer = [CAMetalLayer new];
-	Metal->Layer.frame = Window.contentView.frame;
-	Metal->Layer.device = Metal->Device;
-	Metal->Layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
-	Metal->View.layer = Metal->Layer;
-	Metal->View.wantsLayer = YES;
-	Metal->CommandQueue = [Metal->Device newCommandQueue];
-	Renderer->Data = Metal;
+static void InitializeResources(union metal_resource* Resources, u32 Count, resource_index FirstIndex){
+	for(u32 i = 0; i < Count; ++i){
+		Resources[i].Type = MetalResource_Invalid;
+		Resources[i].Next = (resource_index)(FirstIndex + 1 + i);
+	}
 
-	return true;
+	Resources[Count - 1].Next = 0;
+}
+
+static union metal_resource* CreateMetalResource(struct metal_renderer* Metal, enum_metal_resource_type Type, render_resource_id Id){
+	ASSERT(!GetMetalResource(Metal, Id));
+
+	if(Metal->FirstFreeResource == 0){
+		union metal_resource* FirstNewResource = Metal->Resources + Metal->ResourceCount;
+		const usize CommitSize = RESOURCE_ALLOC_COUNT * sizeof(union metal_resource);
+
+		DEBUG_NSLOG("Committing %.2f kb of resource memory", CommitSize / (f32)KILOBYTES(1));
+
+		if(Metal->UsedMemory + CommitSize > Metal->MemorySize || !Metal->Platform->CommitMemory(FirstNewResource, CommitSize)){
+			DEBUG_NSLOG("Failed to commit resource memory");
+			return NULL;
+		}
+
+		Metal->UsedMemory += CommitSize;
+		InitializeResources(FirstNewResource, RESOURCE_ALLOC_COUNT, Metal->ResourceCount);
+		Metal->FirstFreeResource = Metal->ResourceCount == 0 ? 1 : Metal->ResourceCount;
+		Metal->ResourceCount += RESOURCE_ALLOC_COUNT;
+	}
+
+	ASSERT(Metal->FirstFreeResource > 0);
+
+	const resource_index ResourceIndex = Metal->FirstFreeResource;
+	const u32 LookupIndex = (resource_index)(Id & (RESOURCE_LOOKUP_SIZE - 1));
+	union metal_resource* Resource = &Metal->Resources[ResourceIndex];
+
+	Metal->FirstFreeResource = Resource->Next;
+	Resource->Type = Type;
+	Resource->Next = Metal->ResourceLookup[ResourceIndex];
+	Resource->Id = Id;
+	Metal->ResourceLookup[LookupIndex] = ResourceIndex;
+
+	return Resource;
+}
+
+static void FreeMetalResource(struct metal_renderer* Metal, render_resource_id Id){
+	const u32 LookupIndex = (resource_index)(Id & (RESOURCE_LOOKUP_SIZE - 1));
+	union metal_resource* Resource = NULL;
+
+	for(resource_index* Index = &Metal->ResourceLookup[LookupIndex]; *Index != 0; Index = &Metal->Resources[*Index].Next){
+		if(Metal->Resources[*Index].Id == Id){
+			Resource = &Metal->Resources[*Index];
+			*Index = Resource->Next;
+			break;
+		}
+	}
+
+	if(!Resource)
+		return;
+
+	switch(Resource->Type){
+	case MetalResource_VertexFormat:
+		Resource->VertexFormat.Descriptor = nil;
+		break;
+	case MetalResource_VertexBuffer:
+		Resource->VertexBuffer.Buffer = nil;
+		break;
+	default:
+		DEBUG_NSLOG("Invalid resource type");
+		ASSERT(!"Invalid resource type");
+	}
+
+	Resource->Type = MetalResource_Invalid;
+	Resource->Next = Metal->FirstFreeResource;
+	Metal->FirstFreeResource = ((uptr)Resource - (uptr)Metal->Resources) / sizeof(union metal_resource);
+}
+
+static RENDERER_INITIALIZE(MetalInitialize){
+	@autoreleasepool{
+		if(MemorySize < sizeof(struct metal_renderer)){
+			if(Error)
+				*Error = STR("Unable to create metal renderer due to insufficient memory");
+
+			return false;
+		}
+
+		NSWindow* Window = (__bridge NSWindow*)PlatformWindow;
+		ASSERT(Window);
+		struct metal_renderer* Metal = Memory;
+
+		if(!Platform->CommitMemory(Metal, sizeof(*Metal))){
+			if(Error)
+				*Error = STR("Failed to commit memory");
+
+			return false;
+		}
+
+		Metal->Platform = Platform;
+		Metal->View = Window.contentView;
+		Metal->Device = MTLCreateSystemDefaultDevice();
+		Metal->Layer = [CAMetalLayer new];
+		Metal->Layer.frame = Window.contentView.frame;
+		Metal->Layer.device = Metal->Device;
+		Metal->Layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+		Metal->View.layer = Metal->Layer;
+		Metal->View.wantsLayer = YES;
+		Metal->CommandQueue = [Metal->Device newCommandQueue];
+		Renderer->Data = Metal;
+		Metal->MemorySize = MemorySize;
+
+		usize ResourceArrayOffset = ALIGN_UP(sizeof(*Metal), ALIGNOF(union metal_resource));
+
+		Metal->UsedMemory = ResourceArrayOffset;
+		Metal->Resources = (union metal_resource*)((u8*)Memory + ResourceArrayOffset);
+		Metal->ResourceCount = 0;
+		Metal->FirstFreeResource = 0;
+
+		NSError* ShaderError;
+		NSString* ShaderSource = @"struct vertex_input{\n"
+		                          "\tfloat3 Position [[attribute(0)]];\n"
+		                          "\tuint Color [[attribute(2)]];\n"
+		                          "};\n"
+		                          "struct shader_inout{\n"
+		                          "\tfloat4 Position [[position]];\n"
+		                          "\tfloat4 Color;\n"
+		                          "};\n"
+		                          "vertex shader_inout VertexMain(vertex_input In [[stage_in]]){\n"
+		                          "\tshader_inout Out;\n"
+		                          "\tOut.Position = float4(In.Position.x, In.Position.y, 0.0, 1.0);\n"
+		                          "\tOut.Color = float4((In.Color & 0xFF) / 255.0, ((In.Color >> 8) & 0xFF) / 255.0, ((In.Color >> 16) & 0xFF) / 255.0, ((In.Color >> 24) & 0xFF) / 255.0);\n"
+		                          "\treturn Out;\n"
+		                          "}\n"
+		                          "fragment float4 FragmentMain(shader_inout In [[stage_in]]){\n"
+		                          "\treturn In.Color;\n"
+		                          "}\n"
+		                          "";
+		Metal->Library = [Metal->Device newLibraryWithSource:ShaderSource options:nil error:&ShaderError];
+
+		if(!Metal->Library)
+			NSLog(@"FAILED TO CREATE SHADER LIBRARY: %@", ShaderError.localizedDescription);
+
+		DEBUG_NSLOG("Metal device: %@", Metal->Device.name);
+
+		return true;
+	}
 }
 
 static RENDERER_SHUTDOWN(MetalShutdown){
 	struct metal_renderer* Metal = Renderer->Data;
+
+	for(u32 i = 0; i < RESOURCE_LOOKUP_SIZE; ++i){
+		while(Metal->ResourceLookup[i] != 0)
+			FreeMetalResource(Metal, Metal->Resources[Metal->ResourceLookup[i]].Id);
+	}
+
 	Metal->View = nil;
 	Metal->Layer = nil;
 	Metal->Device = nil;
 	Metal->CommandQueue = nil;
+	Metal->Library = nil;
 	Metal->RenderPassDescriptor = nil;
 	Metal->CommandBuffer = nil;
 	Metal->Drawable = nil;
@@ -59,34 +243,47 @@ static RENDERER_SHUTDOWN(MetalShutdown){
 }
 
 static RENDERER_BEGIN_FRAME(MetalBeginFrame){
-	if(Width == 0 || Height == 0)
-		return false;
+	@autoreleasepool{
+		if(Width == 0 || Height == 0 || ScaleFactor <= 0.0f)
+			return false;
 
-	struct metal_renderer* Metal = Renderer->Data;
-	Metal->Drawable = [Metal->Layer nextDrawable];
+		struct metal_renderer* Metal = Renderer->Data;
 
-	if(!Metal->Drawable)
-		return false;
+		if(Metal->Layer.drawableSize.width != Width || Metal->Layer.drawableSize.height != Height)
+			Metal->Layer.drawableSize = NSMakeSize((f32)Width * ScaleFactor, (f32)Height * ScaleFactor);
 
-	Metal->CommandBuffer = Metal->CommandQueue.commandBuffer;
-	Metal->RenderPassDescriptor = [MTLRenderPassDescriptor new];
-	Metal->RenderPassDescriptor.colorAttachments[0].texture = Metal->Drawable.texture;
-	Metal->RenderPassDescriptor.colorAttachments[0].loadAction = MTLLoadActionDontCare;
-	Metal->RenderPassDescriptor.colorAttachments[0].storeAction = MTLStoreActionStore;
-	Metal->RenderCommandEncoder = [Metal->CommandBuffer renderCommandEncoderWithDescriptor:Metal->RenderPassDescriptor];
+		if(Metal->Layer.contentsScale != ScaleFactor)
+			Metal->Layer.contentsScale = ScaleFactor;
 
-	return true;
+		Metal->Drawable = [Metal->Layer nextDrawable];
+
+		if(!Metal->Drawable)
+			return false;
+
+		Metal->CommandBuffer = Metal->CommandQueue.commandBuffer;
+		Metal->RenderPassDescriptor = [MTLRenderPassDescriptor new];
+		Metal->RenderPassDescriptor.colorAttachments[0].texture = Metal->Drawable.texture;
+		Metal->RenderPassDescriptor.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+		Metal->RenderPassDescriptor.colorAttachments[0].storeAction = MTLStoreActionStore;
+		Metal->RenderCommandEncoder = [Metal->CommandBuffer renderCommandEncoderWithDescriptor:Metal->RenderPassDescriptor];
+
+		return true;
+	}
 }
 
 static RENDERER_END_FRAME(MetalEndFrame){
-	struct metal_renderer* Metal = Renderer->Data;
-	[Metal->RenderCommandEncoder endEncoding];
-	[Metal->CommandBuffer commit];
+	@autoreleasepool{
+		struct metal_renderer* Metal = Renderer->Data;
+		[Metal->RenderCommandEncoder endEncoding];
+		[Metal->CommandBuffer commit];
+	}
 }
 
 static RENDERER_PRESENT(MetalPresent){
-	struct metal_renderer* Metal = Renderer->Data;
-	[Metal->CommandBuffer presentDrawable:Metal->Drawable];
+	@autoreleasepool{
+		struct metal_renderer* Metal = Renderer->Data;
+		[Metal->CommandBuffer presentDrawable:Metal->Drawable];
+	}
 }
 
 static RENDERER_CLEAR(MetalClear){
@@ -96,44 +293,152 @@ static RENDERER_CLEAR(MetalClear){
 	UNUSED(ClearStencil);
 	UNUSED(Stencil);
 
-	if(ClearColor){
-		struct metal_renderer* Metal = Renderer->Data;
-		[Metal->RenderCommandEncoder endEncoding];
-		Metal->RenderPassDescriptor.colorAttachments[0].loadAction = MTLLoadActionClear;
-		Metal->RenderPassDescriptor.colorAttachments[0].storeAction = MTLStoreActionStore;
-		Metal->RenderPassDescriptor.colorAttachments[0].clearColor = MTLClearColorMake(Color.R / 255.0, Color.G / 255.0, Color.B / 255.0, Color.A / 255.0);
-		Metal->RenderCommandEncoder = [Metal->CommandBuffer renderCommandEncoderWithDescriptor:Metal->RenderPassDescriptor];
+	@autoreleasepool{
+		if(ClearColor){
+			struct metal_renderer* Metal = Renderer->Data;
+			[Metal->RenderCommandEncoder endEncoding];
+			Metal->RenderPassDescriptor.colorAttachments[0].loadAction = MTLLoadActionClear;
+			Metal->RenderPassDescriptor.colorAttachments[0].storeAction = MTLStoreActionStore;
+			Metal->RenderPassDescriptor.colorAttachments[0].clearColor = MTLClearColorMake(Color.R / 255.0, Color.G / 255.0, Color.B / 255.0, Color.A / 255.0);
+			Metal->RenderCommandEncoder = [Metal->CommandBuffer renderCommandEncoderWithDescriptor:Metal->RenderPassDescriptor];
+		}
 	}
 }
 
 BEGIN_IGNORE_WARNINGS
 
-static RENDERER_INDEX_BUFFER_DATA(MetalIndexBufferData){
-
-}
-
-static RENDERER_SET_INDEX_BUFFER(MetalSetIndexBuffer){
-
-}
-
 static RENDERER_DEFINE_VERTEX_FORMAT(MetalDefineVertexFormat){
+	@autoreleasepool{
+		struct metal_renderer* Metal = Renderer->Data;
+		union metal_resource* Resource = GetMetalResource(Metal, Id);
 
+		if(Resource){
+			if(Resource->Type != MetalResource_VertexFormat){
+				DEBUG_NSLOG("Id %u does not refer to a vertex format", Id);
+				ASSERT(!"Id does not refer to a vertex format");
+				return false;
+			}
+
+			Resource->VertexFormat.Descriptor = nil;
+		}else{
+			Resource = CreateMetalResource(Metal, MetalResource_VertexFormat, Id);
+
+			if(!Resource)
+				return false;
+		}
+
+		MTLVertexDescriptor* Descriptor = [MTLVertexDescriptor new];
+
+		for(u32 i = 0; i < Desc->ComponentCount; ++i){
+			MTLVertexFormat Format;
+			const enum_vertex_component_type Type = Desc->Components[i].Type;
+
+			switch(Type){
+			case VertexComponent_Position:
+			case VertexComponent_Normal:
+				Format = MTLVertexFormatFloat3;
+				break;
+			case VertexComponent_Color:
+				Format = MTLVertexFormatUInt;
+				break;
+			case VertexComponent_TexCoord2D_0:
+			case VertexComponent_TexCoord2D_1:
+			case VertexComponent_TexCoord2D_2:
+			case VertexComponent_TexCoord2D_3:
+				Format = MTLVertexFormatFloat2;
+				break;
+			case VertexComponent_TexCoord3D_0:
+			case VertexComponent_TexCoord3D_1:
+			case VertexComponent_TexCoord3D_2:
+			case VertexComponent_TexCoord3D_3:
+				Format = MTLVertexFormatFloat3;
+				break;
+			default:
+				DEBUG_NSLOG("Invalid vertex component type: %i", Desc->Components[i].Type);
+				ASSERT(!"Invalid vertex component type");
+				return;
+			}
+
+			Descriptor.attributes[Type].format = Format;
+			Descriptor.attributes[Type].offset = Desc->Components[i].Offset;
+			Descriptor.attributes[Type].bufferIndex = Desc->Components[i].BufferIndex;
+		}
+
+		for(u32 BufferIndex = 0; BufferIndex < Desc->BufferCount; ++BufferIndex){
+			Descriptor.layouts[BufferIndex].stride = Desc->Stride;
+			Descriptor.layouts[BufferIndex].stepRate = 1;
+			Descriptor.layouts[BufferIndex].stepFunction = MTLVertexStepFunctionPerVertex;
+		}
+
+		Resource->VertexFormat.Descriptor = Descriptor;
+
+		return true;
+	}
 }
 
 static RENDERER_SET_VERTEX_FORMAT(MetalSetVertexFormat){
+	@autoreleasepool{
+		struct metal_renderer* Metal = Renderer->Data;
+		MTLRenderPipelineDescriptor* PipelineDesc = [MTLRenderPipelineDescriptor new];
+		PipelineDesc.vertexFunction = [Metal->Library newFunctionWithName:@"VertexMain"];
+		PipelineDesc.fragmentFunction = [Metal->Library newFunctionWithName:@"FragmentMain"];
 
+		union metal_resource* Resource = GetMetalResource(Metal, Id);
+		ASSERT(Resource && Resource->Type == MetalResource_VertexFormat);
+
+		PipelineDesc.vertexDescriptor = Resource->VertexFormat.Descriptor;
+		PipelineDesc.colorAttachments[0].pixelFormat = Metal->Layer.pixelFormat;
+
+		// FIXME: We definitely don't want to create a new pipeline state each time.
+		NSError* Error;
+		id<MTLRenderPipelineState> PipelineState = [Metal->Device newRenderPipelineStateWithDescriptor:PipelineDesc error:&Error];
+
+		if(!PipelineState)
+			NSLog(@"FAILED TO CREATE PIPELINE STATE: %@", Error.localizedDescription);
+
+		[Metal->RenderCommandEncoder setRenderPipelineState:PipelineState];
+	}
 }
 
 static RENDERER_VERTEX_BUFFER_DATA(MetalVertexBufferData){
+	@autoreleasepool{
+		struct metal_renderer* Metal = Renderer->Data;
+		union metal_resource* Resource = GetMetalResource(Metal, Id);
 
+		if(!Resource)
+			Resource = CreateMetalResource(Metal, MetalResource_VertexBuffer, Id);
+
+		ASSERT(Resource->Type == MetalResource_VertexBuffer);
+
+		Resource->VertexBuffer.Buffer = [Metal->Device newBufferWithBytes:Data length:Size options:MTLResourceStorageModePrivate];
+	}
 }
 
 static RENDERER_SET_VERTEX_BUFFERS(MetalSetVertexBuffers){
+	@autoreleasepool{
+		struct metal_renderer* Metal = Renderer->Data;
 
+		for(u32 i = 0; i < Count; ++i){
+			union metal_resource* Resource = GetMetalResource(Metal, Ids[i]);
+
+			if(!Resource || Resource->Type != MetalResource_VertexBuffer){
+				DEBUG_NSLOG("Failed to set vertex buffer with id %u", Ids[i]);
+				ASSERT(!"Invalid vertex buffer id");
+				continue;
+			}
+
+			[Metal->RenderCommandEncoder setVertexBuffer:Resource->VertexBuffer.Buffer offset:0 atIndex:i];
+		}
+	}
 }
 
 static RENDERER_DRAW(MetalDraw){
+	@autoreleasepool{
+		struct metal_renderer* Metal = Renderer->Data;
 
+		if(Primitive == RenderPrimitive_Triangles)
+			[Metal->RenderCommandEncoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:VertexCount];
+	}
 }
 
 static RENDERER_DRAW_INDEXED(MetalDrawIndexed){
@@ -156,9 +461,8 @@ EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
 	Renderer->EndFrame           = MetalEndFrame;
 	Renderer->Present            = MetalPresent;
 	Renderer->Clear              = MetalClear;
-	Renderer->IndexBufferData    = MetalIndexBufferData;
-	Renderer->SetIndexBuffer     = MetalSetIndexBuffer;
 	Renderer->DefineVertexFormat = MetalDefineVertexFormat;
+	Renderer->SetVertexFormat    = MetalSetVertexFormat;
 	Renderer->VertexBufferData   = MetalVertexBufferData;
 	Renderer->SetVertexBuffers   = MetalSetVertexBuffers;
 	Renderer->Draw               = MetalDraw;

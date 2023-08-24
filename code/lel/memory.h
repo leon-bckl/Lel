@@ -33,7 +33,7 @@ INLINE void* CALL PushMemory(struct memory_arena* Arena, usize Size){
 INLINE void* CALL PushMemoryAligned(struct memory_arena* Arena, usize Size, u32 Alignment){
 	ASSERT(IS_POW2(Alignment));
 	u8* Ptr = (u8*)Arena->Memory + Arena->Used;
-	usize AlignmentOffset = ALIGN_POW2((uptr)Ptr, (uptr)Alignment) - (uptr)Ptr;
+	usize AlignmentOffset = ALIGN_POW2_UP((uptr)Ptr, (uptr)Alignment) - (uptr)Ptr;
 	Size += AlignmentOffset;
 
 	if(Arena->Size - Arena->Used < Size)

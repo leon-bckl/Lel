@@ -381,7 +381,11 @@ INLINE struct string MakeString(const u8* Data, usize Size){
 #define MEMBER_SIZE(s, m) sizeof(((s*)NULL)->m)
 
 #define IS_POW2(x) ((x) && !((x) & ((x) - 1)))
-#define ALIGN_POW2(value, alignment) (((value) + (alignment) - 1) & ~((alignment) - 1))
+
+#define ALIGN_POW2_UP(value, alignment) (((value) + (alignment) - 1) & ~((alignment) - 1))
+#define ALIGN_POW2_DOWN(value, alignment) ((value) & ~((alignment) - 1))
+#define ALIGN_UP(value, alignment) ((((value) + ((alignment) - 1)) / (alignment)) * (alignment))
+#define ALIGN_DOWN(value, alignment) (((value) / (alignment)) * (alignment))
 
 #define MAX_PATH_LENGTH 512
 #define INVALID_INDEX (-1)

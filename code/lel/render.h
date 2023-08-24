@@ -15,36 +15,28 @@ struct ALIGN_TYPE(4) rgba_color{
 STATIC_ASSERT(sizeof(struct rgba_color) == sizeof(u32), RgbaColorSize);
 
 /*
- * Render resources
+ * Material
  */
 
-#define INVALID_RENDER_HANDLE 0
+struct render_material{
+	struct rgba_color Color;
+};
+
+/*
+ * Render resources
+ */
 
 ENUM(render_storage_hint, u32){
 	RenderStorage_Static,
 	RenderStorage_Dynamic
 };
 
-typedef u64 render_handle;
-
-/* Index buffer */
-
-typedef render_handle index_buffer;
-
-ENUM(index_buffer_type, u32){
-	IndexBuffer_U16,
-	IndexBuffer_U32
-};
-
-struct index_buffer_desc{
-	enum_index_buffer_type Type;
-	usize                  Size;
-};
+typedef u32 render_resource_id;
 
 /* Vertex buffer */
 
-typedef render_handle vertex_format;
-typedef render_handle vertex_buffer;
+typedef render_resource_id vertex_format_id;
+typedef render_resource_id vertex_buffer_id;
 
 ENUM(vertex_component_type, u32){
 	VertexComponent_Position,     /* vec3 */
@@ -58,7 +50,7 @@ ENUM(vertex_component_type, u32){
 	VertexComponent_TexCoord3D_1,
 	VertexComponent_TexCoord3D_2,
 	VertexComponent_TexCoord3D_3,
-	MAX_VERTEX_COMPONENTS
+	VertexComponent_MAX
 };
 
 #define MAX_VERTEX_BUFFERS 8
@@ -71,8 +63,9 @@ struct vertex_component{
 
 struct vertex_buffer_desc{
 	u32                     BufferCount;
+	u32                     Stride;
 	u32                     ComponentCount;
-	struct vertex_component Components[MAX_VERTEX_COMPONENTS];
+	struct vertex_component Components[VertexComponent_MAX];
 };
 
 /*
@@ -88,7 +81,7 @@ typedef RENDERER_INITIALIZE(renderer_initialize);
 #define RENDERER_SHUTDOWN(name) void CALL name(struct render_interface* Renderer)
 typedef RENDERER_SHUTDOWN(renderer_shutdown);
 
-#define RENDERER_BEGIN_FRAME(name) b32 CALL name(struct render_interface* Renderer, u32 Width, u32 Height)
+#define RENDERER_BEGIN_FRAME(name) b32 CALL name(struct render_interface* Renderer, u32 Width, u32 Height, f32 ScaleFactor)
 typedef RENDERER_BEGIN_FRAME(renderer_begin_frame);
 
 #define RENDERER_END_FRAME(name) void CALL name(struct render_interface* Renderer)
@@ -100,26 +93,20 @@ typedef RENDERER_PRESENT(renderer_present);
 #define RENDERER_CLEAR(name) void CALL name(struct render_interface* Renderer, b32 ClearColor, struct rgba_color Color, b32 ClearDepth, f32 Depth, b32 ClearStencil, u8 Stencil)
 typedef RENDERER_CLEAR(renderer_clear);
 
-#define RENDERER_INDEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, index_buffer Id, const struct index_buffer_desc* Desc, void* Data, usize Size)
-typedef RENDERER_INDEX_BUFFER_DATA(renderer_index_buffer_data);
-
-#define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct render_interface* Renderer, index_buffer Id)
-typedef RENDERER_SET_INDEX_BUFFER(renderer_set_index_buffer);
-
-#define RENDERER_DEFINE_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, vertex_format Id, const struct vertex_buffer_desc* Desc)
+#define RENDERER_DEFINE_VERTEX_FORMAT(name) b32 CALL name(struct render_interface* Renderer, vertex_format_id Id, struct vertex_buffer_desc* Desc)
 typedef RENDERER_DEFINE_VERTEX_FORMAT(renderer_define_vertex_format);
 
-#define RENDERER_SET_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, vertex_format Id)
+#define RENDERER_SET_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, vertex_format_id Id)
 typedef RENDERER_SET_VERTEX_FORMAT(renderer_set_vertex_format);
 
-#define RENDERER_VERTEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, vertex_buffer Id, u32 Stride, void* Data, usize Size)
+#define RENDERER_VERTEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, vertex_buffer_id Id, void* Data, usize Size)
 typedef RENDERER_VERTEX_BUFFER_DATA(renderer_vertex_buffer_data);
 
-#define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct render_interface* Renderer, const vertex_buffer* Ids, u32 Count)
+#define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct render_interface* Renderer, const vertex_buffer_id* Ids, u32 Count)
 typedef RENDERER_SET_VERTEX_BUFFERS(renderer_set_vertex_buffers);
 
-#define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct render_interface* Renderer, const vertex_buffer* Ids, u32 Count)
-typedef RENDERER_SET_VERTEX_BUFFERS(renderer_set_vertex_buffers);
+#define RENDERER_FREE_RESOURCE(name) void CALL name(struct render_interface* Renderer, render_resource_id Id)
+typedef RENDERER_FREE_RESOURCE(renderer_free_resource);
 
 ENUM(render_primitive, u32){
 	RenderPrimitive_Points,
@@ -152,12 +139,11 @@ struct render_interface{
 	renderer_end_frame*            EndFrame; /* Called by the platform layer only if BeginFrame returned true */
 	renderer_present*              Present;
 	renderer_clear*                Clear;
-	renderer_index_buffer_data*    IndexBufferData;
-	renderer_set_index_buffer*     SetIndexBuffer;
 	renderer_define_vertex_format* DefineVertexFormat;
 	renderer_set_vertex_format*    SetVertexFormat;
 	renderer_vertex_buffer_data*   VertexBufferData;
 	renderer_set_vertex_buffers*   SetVertexBuffers;
+	renderer_free_resource*        FreeResource;
 	renderer_draw*                 Draw;
 	renderer_draw_indexed*         DrawIndexed;
 	renderer_query_interface*      QueryInterface;
@@ -175,8 +161,8 @@ struct render_interface{
 	((renderer)->DefineVertexFormat((renderer), (id), (desc)))
 #define RendererSetVertexFormat(renderer, id) \
 	((renderer)->SetVertexFormat((renderer), (id)))
-#define RendererVertexBufferData(renderer, id, stride, data, size) \
-	((renderer)->VertexBufferData((renderer), (id), (stride), (data), (size)))
+#define RendererVertexBufferData(renderer, id, data, size) \
+	((renderer)->VertexBufferData((renderer), (id), (data), (size)))
 #define RendererSetVertexBuffers(renderer, ids, count) \
 	((renderer)->SetVertexBuffers((renderer), (ids), (count)))
 #define RendererDraw(renderer, primitive, vertexCount) \

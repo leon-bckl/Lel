@@ -128,7 +128,10 @@ typedef PLATFORM_COPY_FILE(platform_copy_file);
 #define PLATFORM_DELETE_FILE(name) b32 CALL name(enum_platform_dir_prefix Prefix, struct string Path) /* Must also be able to delete empty directories */
 typedef PLATFORM_DELETE_FILE(platform_delete_file);
 
-#define PLATFORM_SET_FULLSCREEN(name) b32 name(b32 Fullscreen) /* Returns whether we're in fullscreen or not */
+#define PLATFORM_IS_FULLSCREEN(name) b32 name(void)
+typedef PLATFORM_IS_FULLSCREEN(platform_is_fullscreen);
+
+#define PLATFORM_SET_FULLSCREEN(name) void name(b32 Fullscreen)
 typedef PLATFORM_SET_FULLSCREEN(platform_set_fullscreen);
 
 #define PLATFORM_QUERY_INTERFACE(name) void* CALL name(u64 Id)
@@ -157,6 +160,7 @@ struct platform_interface{
 	platform_set_file_pos*        SetFilePos;
 	platform_copy_file*           CopyFile;
 	platform_delete_file*         DeleteFile;
+	platform_is_fullscreen*       IsFullscreen;
 	platform_set_fullscreen*      SetFullscreen;
 	platform_query_interface*     QueryInterface;
 };
