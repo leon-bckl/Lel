@@ -74,7 +74,7 @@ static union metal_resource* GetMetalResource(struct metal_renderer* Metal, rend
 	return NULL;
 }
 
-#define RESOURCE_ALLOC_COUNT 100
+#define RESOURCE_ALLOC_COUNT 256
 
 static void InitializeResources(union metal_resource* Resources, u32 Count, resource_index FirstIndex){
 	for(u32 i = 0; i < Count; ++i){
@@ -263,7 +263,7 @@ static RENDERER_BEGIN_FRAME(MetalBeginFrame){
 		Metal->CommandBuffer = Metal->CommandQueue.commandBuffer;
 		Metal->RenderPassDescriptor = [MTLRenderPassDescriptor new];
 		Metal->RenderPassDescriptor.colorAttachments[0].texture = Metal->Drawable.texture;
-		Metal->RenderPassDescriptor.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+		Metal->RenderPassDescriptor.colorAttachments[0].loadAction = MTLLoadActionLoad;
 		Metal->RenderPassDescriptor.colorAttachments[0].storeAction = MTLStoreActionStore;
 		Metal->RenderCommandEncoder = [Metal->CommandBuffer renderCommandEncoderWithDescriptor:Metal->RenderPassDescriptor];
 
@@ -287,13 +287,12 @@ static RENDERER_PRESENT(MetalPresent){
 }
 
 static RENDERER_CLEAR(MetalClear){
-	UNUSED(ClearColor);
-	UNUSED(ClearDepth);
-	UNUSED(Depth);
-	UNUSED(ClearStencil);
-	UNUSED(Stencil);
-
 	@autoreleasepool{
+		UNUSED(ClearDepth);
+		UNUSED(Depth);
+		UNUSED(ClearStencil);
+		UNUSED(Stencil);
+
 		if(ClearColor){
 			struct metal_renderer* Metal = Renderer->Data;
 			[Metal->RenderCommandEncoder endEncoding];

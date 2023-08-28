@@ -39,6 +39,8 @@ static b32                       g_ErrorMessageBox = true;
 
 static NSWindow*                 g_MainWindow;
 
+static b32                       g_InsideUpdateAndRender = false;
+
 // Helpers
 
 #if DEBUG || defined(DEBUG_OUTPUT)
@@ -459,9 +461,33 @@ static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface){
 
 // Windowing
 
+static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 AppWasReloaded){
+	g_InsideUpdateAndRender = true;
+	const NSRect WindowRect = g_MainWindow.contentView.frame;
+	const f32 ScaleFactor = (f32)g_MainWindow.backingScaleFactor;
+	const b32 SkipRendering = !Renderer->BeginFrame(Renderer, (u32)WindowRect.size.width, (u32)WindowRect.size.height, ScaleFactor);
+
+	struct app_render_info RenderInfo;
+
+	RenderInfo.Renderer = SkipRendering ? NULL : Renderer;
+	RenderInfo.Width = (u32)WindowRect.size.width;
+	RenderInfo.Height = (u32)WindowRect.size.height;
+	RenderInfo.ScaleFactor = ScaleFactor;
+
+	App->UpdateAndRender(App, Input, &RenderInfo, AppWasReloaded);
+
+	if(!SkipRendering)
+		Renderer->EndFrame(Renderer);
+
+	g_InsideUpdateAndRender = false;
+
+	InputStateNewFrame(Input);
+}
+
 @interface MacOSWindow : NSWindow<NSWindowDelegate>{
 	@public struct application_interface* Application;
 	@public struct input_state*           InputState;
+	@public struct render_interface*      Renderer;
 }
 @end
 
@@ -469,7 +495,7 @@ static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface){
 
 GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 
-- (id)initWithApp:(struct application_interface*)App input:(struct input_state*)Input width:(u32)Width height:(u32)Height {
+- (id)initWithApp:(struct application_interface*)App input:(struct input_state*)Input renderer:(struct render_interface*)RenderInterface width:(u32)Width height:(u32)Height {
 	for(u32 i = 0; i < MAX_GAMEPADS; ++i)
 		ConnectedGamepads[i] = nil;
 
@@ -494,20 +520,19 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 
 	self->Application = App;
 	self->InputState = Input;
+	self->Renderer = RenderInterface;
 	self.delegate = self;
 
-	if(self->InputState){
-		NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+	NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
 
-		[nc addObserver:self selector:@selector(controllerDidConnect:) name:GCControllerDidConnectNotification object:nil];
-		[nc addObserver:self selector:@selector(controllerDidDisconnect:) name:GCControllerDidDisconnectNotification object:nil];
+	[nc addObserver:self selector:@selector(controllerDidConnect:) name:GCControllerDidConnectNotification object:nil];
+	[nc addObserver:self selector:@selector(controllerDidDisconnect:) name:GCControllerDidDisconnectNotification object:nil];
 
-		// TODO: Figure out where/if to call the remove observer function
-		/* NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+	// TODO: Figure out where/if to call the remove observer function
+	/* NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
 
-		[nc removeObserver:self name:GCControllerDidConnectNotification object:nil];
-		[nc removeObserver:self name:GCControllerDidDisconnectNotification object:nil]; */
-	}
+	[nc removeObserver:self name:GCControllerDidConnectNotification object:nil];
+	[nc removeObserver:self name:GCControllerDidDisconnectNotification object:nil]; */
 
 	return self;
 }
@@ -709,7 +734,15 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 
 - (void)windowDidResize:(NSNotification *)notification {
 	UNUSED(notification);
-	// TODO: Call UpdateAndRenderApplication here to update while the window is being resized
+
+	static u64 LastUpdateTime = 0;
+	u64 CurrentTime = MacOSNanoseconds();
+
+	// Only update every 32 milliseconds while resizing the window
+	if(!g_InsideUpdateAndRender && (CurrentTime - LastUpdateTime) >= 320000000){
+		UpdateAndRenderApplication(self->Application, self->InputState, self->Renderer, false);
+		LastUpdateTime = CurrentTime;
+	}
 }
 
 - (void)handleQuitEvent:(NSAppleEventDescriptor*)event withReplyEvent:(NSAppleEventDescriptor*)replyEvent {
@@ -1023,12 +1056,12 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 	}
 }
 
-static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 Maximize, b32 AlwaysOnTop, struct application_interface* App, struct input_state* Input){
+static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 Maximize, b32 AlwaysOnTop, struct application_interface* App, struct input_state* Input, struct render_interface* Renderer){
 	@autoreleasepool{
 		ASSERT(!g_MainWindow);
 		DEBUG_NSLOG("Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
-		g_MainWindow = [[MacOSWindow alloc] initWithApp:App input:Input width:Width height:Height];
+		g_MainWindow = [[MacOSWindow alloc] initWithApp:App input:Input renderer:Renderer width:Width height:Height];
 
 		[g_MainWindow cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
 		[g_MainWindow setMinSize: NSMakeSize(64, 64)];
@@ -1376,7 +1409,7 @@ int main(int argc, char** argv){
 		[NSApp finishLaunching];
 		[NSApp activateIgnoringOtherApps:YES];
 
-		MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Input);
+		MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Input, &Renderer);
 
 		void* RendererMemory = (u8*)Memory + AppMemorySize;
 		usize RendererMemorySize = MemorySize - AppMemorySize;
@@ -1412,21 +1445,7 @@ int main(int argc, char** argv){
 				g_Interrupted = false;
 			}
 
-			const NSRect WindowRect = g_MainWindow.contentView.frame;
-			const f32 ScaleFactor = (f32)g_MainWindow.backingScaleFactor;
-			const b32 SkipRendering = !Renderer.BeginFrame(&Renderer, (u32)WindowRect.size.width, (u32)WindowRect.size.height, ScaleFactor);
-
-			struct app_render_info RenderInfo;
-
-			RenderInfo.Renderer = SkipRendering ? NULL : &Renderer;
-			RenderInfo.Width = (u32)WindowRect.size.width;
-			RenderInfo.Height = (u32)WindowRect.size.height;
-			RenderInfo.ScaleFactor = ScaleFactor;
-
-			App.UpdateAndRender(&App, &Input, &RenderInfo, AppWasReloaded);
-
-			if(!SkipRendering)
-				Renderer.EndFrame(&Renderer);
+			UpdateAndRenderApplication(&App, &Input, &Renderer, AppWasReloaded);
 		}
 
 		DEBUG_NSLOG("Exiting main loop");

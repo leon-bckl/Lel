@@ -12,7 +12,7 @@ struct test_app{
 };
 
 static APPLICATION_STARTUP(TestAppStartup){
-	if(MemorySize < PERSISTENT_MEMORY){
+	if(Platform->MemorySize < PERSISTENT_MEMORY){
 		if(Error)
 			*Error = STR("Insufficient memory");
 
@@ -22,11 +22,11 @@ static APPLICATION_STARTUP(TestAppStartup){
 	StartupInfo->AppType = PLATFORM_LINUX ? App_Console : App_GUI;
 	StartupInfo->WindowTitle = STR("Test App");
 	StartupInfo->MemoryBudget = PERSISTENT_MEMORY;
-	Platform->Interface->CommitMemory(Memory, PERSISTENT_MEMORY);
+	Platform->Interface->CommitMemory(Platform->Memory, PERSISTENT_MEMORY);
 
-	App->Data = Memory;
+	App->Data = Platform->Memory;
 
-	if(!Platform->Interface->CommitMemory(Memory, sizeof(struct test_app))){
+	if(!Platform->Interface->CommitMemory(Platform->Memory, sizeof(struct test_app))){
 		if(Error)
 			*Error = STR("Failed to commit memory");
 
