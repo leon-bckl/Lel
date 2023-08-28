@@ -7,7 +7,6 @@ BEGIN_API
 
 struct platform_interface;
 struct application_interface;
-struct render_info;
 struct input_state;
 
 ENUM(application_type, u32){
@@ -30,6 +29,8 @@ struct app_platform_info{
 	const struct platform_interface* Interface;
 	char**                           Args;
 	u32                              ArgCount;
+	void*                            Memory;
+	usize                            MemorySize;
 };
 
 struct app_render_info{
@@ -39,7 +40,7 @@ struct app_render_info{
 	f32                      ScaleFactor;
 };
 
-#define APPLICATION_STARTUP(name) b32 CALL name(struct application_interface* App, struct app_startup_info* StartupInfo, const struct app_platform_info* Platform, void* Memory, usize MemorySize, struct string* Error)
+#define APPLICATION_STARTUP(name) b32 CALL name(struct application_interface* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo, struct string* Error)
 typedef APPLICATION_STARTUP(application_startup);
 
 #define APPLICATION_SHUTDOWN(name) void CALL name(struct application_interface* App)

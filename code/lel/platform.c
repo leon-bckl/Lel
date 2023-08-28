@@ -99,7 +99,7 @@ static PLATFORM_FILE_INFO_CALLBACK(PlatformCopyDirectoryContent){
 	// Rename copied file or directory to destination if destination does not end with '/'
 	if(IsPathSeparator(Data->DstPathBuffer[Data->DstPathLength - 1])){
 		CopyMemory(Data->DstPathBuffer + Data->DstPathLength, FileName.Data, FileName.Length);
-		Data->DstPathLength += FileName.Length;
+		Data->DstPathLength += (u32)FileName.Length;
 	}
 
 	if(FileInfo->Flags & FileInfo_Directory){

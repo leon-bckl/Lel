@@ -125,27 +125,6 @@
 	#pragma GCC diagnostic ignored "-Wgnu-folding-constant"
 #endif
 
-#if COMPILER_MSVC && defined(NO_CRT)
-	/* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
-	void* CDECL memset(void* Dest, int Fill, usize Size);
-	void* CDECL memcpy(void* Dest, const void* Src, usize Size);
-	void* CDECL memmove(void* Dest, const void* Src, usize Size);
-	#pragma intrinsic(memset,memcpy,memmove)
-
-	#ifndef CopyMemory
-		#define CopyMemory(dest, src, size) memcpy(dest, src, size)
-	#endif
-	#ifndef MoveMemory
-		#define MoveMemory(dest, src, size) memmove(dest, src, size)
-	#endif
-	#ifndef ZeroMemory
-		#define ZeroMemory(dest, size) memset(dest, 0, size)
-	#endif
-	#ifndef FillMemory
-		#define FillMemory(dest, size, fill) memset(dest, fill, size)
-	#endif
-#endif
-
 #if COMPILER_CLANG || COMPILER_GCC
 	#define BEGIN_IGNORE_WARNINGS \
 		_Pragma("GCC diagnostic push") \
@@ -401,6 +380,31 @@ INLINE struct string MakeString(const u8* Data, usize Size){
 		#define ASSERT(expr) (void)(0)
 	#endif
 #endif
+
+/* CRT */
+
+#if COMPILER_MSVC
+	/* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
+	void* CDECL memset(void* Dest, int Fill, usize Size);
+	void* CDECL memcpy(void* Dest, const void* Src, usize Size);
+	void* CDECL memmove(void* Dest, const void* Src, usize Size);
+	#pragma intrinsic(memset,memcpy,memmove)
+
+	#ifndef CopyMemory
+		#define CopyMemory(dest, src, size) memcpy(dest, src, size)
+	#endif
+	#ifndef MoveMemory
+		#define MoveMemory(dest, src, size) memmove(dest, src, size)
+	#endif
+	#ifndef ZeroMemory
+		#define ZeroMemory(dest, size) memset(dest, 0, size)
+	#endif
+	#ifndef FillMemory
+		#define FillMemory(dest, size, fill) memset(dest, fill, size)
+	#endif
+#endif
+
+/* Copy, move, zero and fill memory */
 
 #ifndef CopyMemory
 INLINE void CopyMemoryImpl(void* Dest, const void* Src, usize Size){

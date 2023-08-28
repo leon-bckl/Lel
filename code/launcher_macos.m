@@ -512,19 +512,6 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 	return self;
 }
 
-- (void)accessibilitySetSize:(NSSize)newSize {
-	CGSize cgSize = newSize;
-	NSRect newFrame = NSMakeRect(0, 0, cgSize.width, cgSize.height);
-	[self setFrame:newFrame display:YES];
-}
-
-- (void)accessibilitySetPosition:(NSPoint)newPosition {
-	CGPoint cgPosition = newPosition;
-	NSRect currentFrame = self.frame;
-	NSRect newFrame = NSMakeRect(cgPosition.x, cgPosition.y, currentFrame.size.width, currentFrame.size.height);
-	[self setFrame:newFrame display:YES];
-}
-
 - (void)controllerDidConnect:(NSNotification*)notification {
 	GCController* Controller = notification.object;
 	DEBUG_NSLOG("Controller connected: %@", Controller.vendorName);
@@ -1351,9 +1338,9 @@ int main(int argc, char** argv){
 
 	struct string StartupError;
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
-	struct app_platform_info PlatformInfo = {&g_MacOSPlatform, argv, (u32)argc};
+	struct app_platform_info PlatformInfo = {&g_MacOSPlatform, argv, (u32)argc, Memory, MemorySize};
 
-	if(!App.Startup(&App, &StartupInfo, &PlatformInfo, Memory, MemorySize, &StartupError)){
+	if(!App.Startup(&App, &PlatformInfo, &StartupInfo, &StartupError)){
 		MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize app"));
 		return 1;
 	}
@@ -1409,8 +1396,6 @@ int main(int argc, char** argv){
 #if !defined(STATIC_BUILD) && !defined(SHIPPING_BUILD)
 			AppWasReloaded = ReloadAppModule(&AppModule, &App);
 #endif
-
-			InputStateNewFrame(&Input);
 
 			@autoreleasepool{
 				NSEvent* Event;

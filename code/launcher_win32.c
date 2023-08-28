@@ -22,6 +22,8 @@ static enum_keyboard_key         g_KeysByKeyCode[256]; // Mapping between window
 
 static u64                       g_TimerFrequency;
 
+static HWND                      g_MainWindow;
+
 static b32                       g_InterruptedR;
 
 #define WIN32_FUNC(name, ret, args) static ret(WINAPI*name)args;
@@ -44,7 +46,6 @@ struct window_user_data{
 	struct application_interface* App;
 	struct input_state*           Input;
 	struct render_interface*      Renderer;
-	enum_fullscreen_mode          FullscreenMode;
 	b32                           WasMaximized;
 	RECT                          Rect;
 	wchar_t                       LowSurrogate;
@@ -78,8 +79,8 @@ static b32 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD Buffe
 	return false;
 }
 
-static usize WideStringLength(const wchar_t* Str){
-	usize Result = 0;
+static DWORD WideStringLength(const wchar_t* Str){
+	DWORD Result = 0;
 
 	while(*(Str++))
 		++Result;
@@ -149,8 +150,8 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 
 static WINDOW_PROC(WindowProc){
 	struct window_user_data* WindowData = GetWindowUserData(hWnd);
-	struct application_interface* App = WindowData ? WindowData->App : NULL;
-	struct input_state* Input = WindowData ? WindowData->Input : NULL;
+	struct application_interface* App = WindowData->App;
+	struct input_state* Input = WindowData->Input;
 
 	switch(Msg){
 	case WM_INPUT:
@@ -220,42 +221,61 @@ static WINDOW_PROC(WindowProc){
 						}
 					}
 
-					if(KeyCode < ARRAY_COUNT(g_KeysByKeyCode))
-						Input->Keys[g_KeysByKeyCode[KeyCode]] = (Keyboard->Flags & RI_KEY_BREAK) == 0;
+					if(KeyCode < ARRAY_COUNT(g_KeysByKeyCode)){
+						struct button_state* State = &Input->Keyboard.Keys[g_KeysByKeyCode[KeyCode]];
+
+						State->IsPressed = (Keyboard->Flags & RI_KEY_BREAK) == 0;
+						++State->TransitionCount;
+					}
 				}else if(RawInput.header.dwType == RIM_TYPEMOUSE){
 					const RAWMOUSE* Mouse = &RawInput.data.mouse;
 
 					// Buttons
 
-					if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_DOWN)
-						Input->Buttons[MouseButton_Left] = true;
-					else if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_UP)
-						Input->Buttons[MouseButton_Left] = false;
+					if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_DOWN){
+						Input->Mouse.Buttons[MouseButton_Left].IsPressed = true;
+						++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
+					}else if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_UP){
+						Input->Mouse.Buttons[MouseButton_Left].IsPressed = false;
+						++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
+					}
 
-					if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_DOWN)
-						Input->Buttons[MouseButton_Right] = true;
-					else if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_UP)
-						Input->Buttons[MouseButton_Right] = false;
+					if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_DOWN){
+						Input->Mouse.Buttons[MouseButton_Right].IsPressed = true;
+						++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
+					}else if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_UP){
+						Input->Mouse.Buttons[MouseButton_Right].IsPressed = false;
+						++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
+					}
 
-					if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_DOWN)
-						Input->Buttons[MouseButton_Middle] = true;
-					else if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_UP)
-						Input->Buttons[MouseButton_Middle] = false;
+					if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_DOWN){
+						Input->Mouse.Buttons[MouseButton_Middle].IsPressed = true;
+						++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
+					}else if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_UP){
+						Input->Mouse.Buttons[MouseButton_Middle].IsPressed = false;
+						++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
+					}
 
-					if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_DOWN)
-						Input->Buttons[MouseButton_Extra1] = true;
-					else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_UP)
-						Input->Buttons[MouseButton_Extra1] = false;
+					if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_DOWN){
+						Input->Mouse.Buttons[MouseButton_Extra1].IsPressed = true;
+						++Input->Mouse.Buttons[MouseButton_Extra1].TransitionCount;
+					}else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_UP){
+						Input->Mouse.Buttons[MouseButton_Extra1].IsPressed = false;
+						++Input->Mouse.Buttons[MouseButton_Extra1].TransitionCount;
+					}
 
-					if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_DOWN)
-						Input->Buttons[MouseButton_Extra2] = true;
-					else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_UP)
-						Input->Buttons[MouseButton_Extra2] = false;
+					if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_DOWN){
+						Input->Mouse.Buttons[MouseButton_Extra2].IsPressed = true;
+						++Input->Mouse.Buttons[MouseButton_Extra2].TransitionCount;
+					}else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_UP){
+						Input->Mouse.Buttons[MouseButton_Extra2].IsPressed = false;
+						++Input->Mouse.Buttons[MouseButton_Extra2].TransitionCount;
+					}
 
 					// Wheel
 
 					if(Mouse->usButtonFlags & RI_MOUSE_WHEEL)
-						Input->VerticalScroll = (f32)(SHORT)Mouse->usButtonData / (f32)WHEEL_DELTA;
+						Input->Mouse.VerticalScroll = (f32)(SHORT)Mouse->usButtonData / (f32)WHEEL_DELTA;
 
 					// Movement
 
@@ -270,15 +290,15 @@ static WINDOW_PROC(WindowProc){
 						static f32 PrevY = -1.0f;
 
 						if(PrevX >= 0.0f){ // Prevent initial high relative movement
-							Input->RelMouseX = X - PrevX;
-							Input->RelMouseY = Y - PrevY;
+							Input->Mouse.RelXPos= X - PrevX;
+							Input->Mouse.RelYPos = Y - PrevY;
 						}
 
 						PrevX = X;
 						PrevY = Y;
 					}else if(Mouse->lLastX != 0 || Mouse->lLastY != 0){
-						Input->RelMouseX = (f32)Mouse->lLastX;
-						Input->RelMouseY = (f32)Mouse->lLastY;
+						Input->Mouse.RelXPos = (f32)Mouse->lLastX;
+						Input->Mouse.RelYPos = (f32)Mouse->lLastY;
 					}
 				}
 			}
@@ -289,49 +309,29 @@ static WINDOW_PROC(WindowProc){
 		return 0;
 	case WM_MOUSEMOVE:
 		if(App && Input){
-			Input->MouseX = MAX(GET_X_LPARAM(lParam), 0);
-			Input->MouseY = MAX(GET_Y_LPARAM(lParam), 0);
+			Input->Mouse.XPos = MAX(GET_X_LPARAM(lParam), 0);
+			Input->Mouse.YPos = MAX(GET_Y_LPARAM(lParam), 0);
 		}
 
 		return 0;
 	case WM_CHAR:
 		{
-			wchar_t WideChar[2];
-			int     WideCharCount = 0;
+			u32 Codepoint;
+			wchar_t InputChar = LOWORD(wParam);
 
-			if(WindowData){
-				wchar_t InputChar = LOWORD(wParam);
-
-				if(IS_LOW_SURROGATE(InputChar)){
-					WindowData->LowSurrogate = InputChar;
-					InputChar = 0;
-				}else if(IS_HIGH_SURROGATE(InputChar)){
-					if(IS_SURROGATE_PAIR(WindowData->LowSurrogate, InputChar)){
-						WideChar[0] = WindowData->LowSurrogate;
-						WideChar[1] = InputChar;
-						WideCharCount = 2;
-					}
-				}else{
-					WideChar[0] = InputChar;
-					WideCharCount = 1;
-					WindowData->LowSurrogate = 0;
-				}
+			if(IS_LOW_SURROGATE(InputChar)){
+				WindowData->LowSurrogate = InputChar;
+				Codepoint = 0;
+			}else if(IS_HIGH_SURROGATE(InputChar)){
+				WindowData->LowSurrogate = 0;
+				Codepoint = ((WindowData->LowSurrogate & 0x3FF) | (InputChar & 0x3FF)) + 0x10000;
+			}else{
+				WindowData->LowSurrogate = 0;
+				Codepoint = InputChar;
 			}
 
-			if(App && Input && WideCharCount > 0){
-				int BufferSize = (int)sizeof(Input->Chars) - (int)Input->CharCount;
-
-				if(BufferSize > 0){
-					Input->CharCount += WideCharToMultiByte(CP_UTF8,
-					                                        0,
-					                                        WideChar,
-					                                        WideCharCount,
-					                                        (char*)&Input->Chars[Input->CharCount],
-					                                        BufferSize,
-					                                        NULL,
-					                                        NULL);
-				}
-			}
+			if(Codepoint != 0 && Input->Keyboard.CodepointCount < MAX_INPUT_CODEPOINTS)
+				Input->Keyboard.Codepoints[Input->Keyboard.CodepointCount++] = Codepoint;
 		}
 
 		return 0;
@@ -345,33 +345,33 @@ static WINDOW_PROC(WindowProc){
 			if(wParam){ // Gained focus
 				App->OnEvent(WindowData->App, AppEvent_GainedFocus);
 
-				enum_fullscreen_mode Mode = RendererGetFullscreenMode(WindowData->Renderer);
+				/* enum_fullscreen_mode Mode = RendererGetFullscreenMode(WindowData->Renderer); */
 
-				if(Mode != WindowData->FullscreenMode){
-					if(WindowData->WasMaximized){ // Only restore window if it was manually maximized when focus was lost
-						SetWindowPos(hWnd, NULL, WindowData->Rect.left, WindowData->Rect.top, 0, 0, SWP_NOSIZE); // Restore position
-						ShowWindow(hWnd, SW_RESTORE);
-					}
+				/* if(Mode != WindowData->FullscreenMode){ */
+				/* 	if(WindowData->WasMaximized){ // Only restore window if it was manually maximized when focus was lost */
+				/* 		SetWindowPos(hWnd, NULL, WindowData->Rect.left, WindowData->Rect.top, 0, 0, SWP_NOSIZE); // Restore position */
+				/* 		ShowWindow(hWnd, SW_RESTORE); */
+				/* 	} */
 
-					RendererSetFullscreenMode(WindowData->Renderer, WindowData->FullscreenMode);
-				}
+				/* 	RendererSetFullscreenMode(WindowData->Renderer, WindowData->FullscreenMode); */
+				/* } */
 			}else{ // Lost focus
 				App->OnEvent(WindowData->App, AppEvent_LostFocus);
 
-				WindowData->FullscreenMode = RendererGetFullscreenMode(WindowData->Renderer);
+				/* WindowData->FullscreenMode = RendererGetFullscreenMode(WindowData->Renderer); */
 
-				if(WindowData->FullscreenMode == Fullscreen_Exclusive)
-					RendererSetFullscreenMode(WindowData->Renderer, Fullscreen_None);
+				/* if(WindowData->FullscreenMode == Fullscreen_Exclusive) */
+				/* 	RendererSetFullscreenMode(WindowData->Renderer, Fullscreen_None); */
 
-				// Lost focus while in exclusive fullscreen so maximize the window
-				if(!IsZoomed(hWnd) && WindowData->FullscreenMode == Fullscreen_Exclusive){
-					GetWindowRect(hWnd, &WindowData->Rect);
-					SetWindowPos(hWnd, NULL, 0, 0, 0, 0, SWP_NOSIZE); // Move window to screen corner to reduce visual flicker
-					ShowWindow(hWnd, SW_SHOWMAXIMIZED);
-					WindowData->WasMaximized = true;
-				}else{
-					WindowData->WasMaximized = false;
-				}
+				/* // Lost focus while in exclusive fullscreen so maximize the window */
+				/* if(!IsZoomed(hWnd) && WindowData->FullscreenMode == Fullscreen_Exclusive){ */
+				/* 	GetWindowRect(hWnd, &WindowData->Rect); */
+				/* 	SetWindowPos(hWnd, NULL, 0, 0, 0, 0, SWP_NOSIZE); // Move window to screen corner to reduce visual flicker */
+				/* 	ShowWindow(hWnd, SW_SHOWMAXIMIZED); */
+				/* 	WindowData->WasMaximized = true; */
+				/* }else{ */
+				/* 	WindowData->WasMaximized = false; */
+				/* } */
 			}
 		}
 
@@ -618,7 +618,7 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	if(!AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
-	usize DirPathLen = WideStringLength(TempPath);
+	DWORD DirPathLen = WideStringLength(TempPath);
 
 	if(TempPath[DirPathLen] != '\\'){
 		if(DirPathLen + 2 >= ARRAY_COUNT(TempPath))
@@ -643,7 +643,7 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 			if((FindData.cFileName[0] == '.' && FindData.cFileName[1] == '\0') || (FindData.cFileName[0] == '.' && FindData.cFileName[1] == '.' && FindData.cFileName[2] == '\0'))
 				continue;
 
-			if(!WideCharToMultiByte(CP_UTF8, 0, FindData.cFileName, -1, (char*)FilePathBufferData + BasePath.Length, ARRAY_COUNT(FilePathBufferData) - BasePath.Length, NULL, NULL))
+			if(!WideCharToMultiByte(CP_UTF8, 0, FindData.cFileName, -1, (char*)FilePathBufferData + BasePath.Length, (int)(ARRAY_COUNT(FilePathBufferData) - BasePath.Length), NULL, NULL))
 				continue;
 
 			struct platform_file_info FileInfo;
@@ -976,15 +976,15 @@ static b32 InitializeWin32PlatformLayer(void){
 		g_CurrDirectory[CwdLen] = L'\\';
 
 	DEBUG_PRINTW(L"Data directory: ");
-	DEBUG_PRINTW(BaseDirectory);
+	DEBUG_PRINTW(g_BaseDirectory);
 	DEBUG_PRINTW(L"\nUser directory: ");
-	DEBUG_PRINTW(UserDirectory);
+	DEBUG_PRINTW(g_UserDirectory);
 	DEBUG_PRINTW(L"\nSave directory: ");
-	DEBUG_PRINTW(SaveDirectory);
+	DEBUG_PRINTW(g_SaveDirectory);
 	DEBUG_PRINTW(L"\nTemp directory: ");
-	DEBUG_PRINTW(TempDirectory);
+	DEBUG_PRINTW(g_TempDirectory);
 	DEBUG_PRINTW(L"\nCurr directory: ");
-	DEBUG_PRINTW(CurrDirectory);
+	DEBUG_PRINTW(g_CurrDirectory);
 	DEBUG_PRINTW(L"\n");
 
 	return true;
@@ -1015,7 +1015,7 @@ static void LoadUser32Functions(void){
 	// Init key code mapping
 
 #define MAP_KEY(key, KeyCode) \
-		KeysByKeyCode[KeyCode] = Key_ ## key;
+		g_KeysByKeyCode[KeyCode] = Key_ ## key;
 
 	MAP_KEY(Escape, VK_ESCAPE)
 	MAP_KEY(Backspace, VK_BACK)
@@ -1180,7 +1180,9 @@ static b32 ReloadModule(struct module_info* Module){
 	return Result;
 }
 
-static void ReloadAppModule(struct module_info* AppModule, struct application_interface* Interface){
+static b32 ReloadAppModule(struct module_info* AppModule, struct application_interface* Interface){
+	b32 Reloaded = false;
+
 	if(ReloadModule(AppModule)){
 		initialize_application_interface* InitInterface = (initialize_application_interface*)GetProcAddress(AppModule->Handle, "InitializeApplicationInterface");
 
@@ -1188,13 +1190,18 @@ static void ReloadAppModule(struct module_info* AppModule, struct application_in
 			Win32UserMessage(PlatformMessage_FatalError, STR("InitializeApplicationInterface entry point not found in app module"));
 
 		InitInterface(Interface);
+		Reloaded = true;
 	}
 
 	if(!AppModule->Handle)
-		Win32UserMessage(PlatformMessage_FatalError, STR("Unable to load app module"));
+		Win32UserMessage(PlatformMessage_FatalError, STR("Failed to load app module"));
+
+	return Reloaded;
 }
 
-static void ReloadRenderModule(struct module_info* RenderModule, struct render_interface* Renderer){
+static b32 ReloadRenderModule(struct module_info* RenderModule, struct render_interface* Renderer){
+	b32 Reloaded = false;
+
 	if(ReloadModule(RenderModule)){
 		initialize_render_interface* InitInterface = (initialize_render_interface*)GetProcAddress(RenderModule->Handle, "InitializeRenderInterface");
 
@@ -1202,10 +1209,13 @@ static void ReloadRenderModule(struct module_info* RenderModule, struct render_i
 			Win32UserMessage(PlatformMessage_FatalError, STR("InitializeRenderInterface entry point not found in render module"));
 
 		InitInterface(Renderer);
+		Reloaded = true;
 	}
 
 	if(!RenderModule->Handle)
-		Win32UserMessage(PlatformMessage_FatalError, STR("Unable to load render module"));
+		Win32UserMessage(PlatformMessage_FatalError, STR("Failed to load render module"));
+
+	return Reloaded;
 }
 
 static BOOL WINAPI SignalHandler(DWORD Signal){
@@ -1245,13 +1255,28 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 		g_InterruptedR = false;
 	}
 
-	App->UpdateAndRender(App, Input, Renderer, AppWasReloaded);
+	RECT WindowRect;
+	GetWindowRect(g_MainWindow, &WindowRect);
+
+	struct app_render_info RenderInfo;
+	RenderInfo.Width = WindowRect.right - WindowRect.left;
+	RenderInfo.Height = WindowRect.bottom - WindowRect.top;
+	RenderInfo.ScaleFactor = 1.0f;
+
+	const b32 SkipRendering = Renderer->BeginFrame(Renderer, RenderInfo.Width, RenderInfo.Height, RenderInfo.ScaleFactor);
+
+	RenderInfo.Renderer = SkipRendering ? NULL : Renderer;
+
+	App->UpdateAndRender(App, Input, &RenderInfo, AppWasReloaded);
+
+	if(!SkipRendering)
+		Renderer->EndFrame(Renderer);
 
 	// UpdateAndRender might change the state back to running but if ExitForced we always want to quit no matter what
 	if(ExitForced)
 		App->State = AppState_Running;
 
-	Input->CharCount = 0;
+	InputStateNewFrame(Input);
 }
 
 #ifdef NO_CRT
@@ -1305,16 +1330,34 @@ int main(int argc, char** argv){
 		Win32UserMessage(PlatformMessage_FatalError, STR("Failed to initialize win32 platform layer"));
 
 	struct application_interface App = {0};
-	struct app_platform_info PlatformInfo = {&g_Win32Platform, (u32)argc, argv, 3, {STR("d3d11"), STR("opengl"), STR("lelgfx")}};
-	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
 	struct module_info AppModule = {.Name = STR("app.dll")};
 
 	ReloadAppModule(&AppModule, &App);
 
+	usize MemorySize = POINTER_SIZE == 4 ? GIGABYTES(4) : g_Win32Platform.PhysicalMemory;
+	void* Memory = NULL;
+
+	do{
+		Memory = VirtualAlloc(NULL, MemorySize, MEM_RESERVE, PAGE_READWRITE);
+
+		if(Memory)
+			break;
+		else
+			MemorySize = ALIGN_UP(MemorySize - MemorySize / 4, g_AllocationGranularity);
+	}while(MemorySize > 0);
+
+	if(!Memory)
+		Win32UserMessage(PlatformMessage_FatalError, STR("Failed to reserve memory"));
+
 	struct string StartupError;
+	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
+	struct app_platform_info PlatformInfo = {&g_Win32Platform, argv, (u32)argc, Memory, MemorySize};
 
 	if(!App.Startup(&App, &PlatformInfo, &StartupInfo, &StartupError))
 		Win32UserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize app"));
+
+	if(StartupInfo.MemoryBudget > MemorySize)
+		Win32UserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Application requested more than the available memory"));
 
 	if(StartupInfo.AppType == App_GUI){
 #if !DEBUG
@@ -1326,11 +1369,14 @@ int main(int argc, char** argv){
 		struct render_interface Renderer = {0};
 		struct module_info RenderModule = {.Name = STR("render_opengl.dll")};
 		struct window_user_data WindowData = {.App = &App, .Input = &Input, .Renderer = &Renderer};
-		HWND MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
+		g_MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
 
 		ReloadRenderModule(&RenderModule, &Renderer);
 
-		if(!RendererStartup(&Renderer, MainWindow, StartupInfo.RendererMemory, &StartupError))
+		usize RendererMemorySize = MemorySize - ALIGN_UP(StartupInfo.MemoryBudget, g_Win32Platform.PageSize);
+		void* RendererMemory = (u8*)Memory + MemorySize;
+
+		if(!Renderer.Initialize(&Renderer, g_MainWindow, RendererMemory, RendererMemorySize, &g_Win32Platform, &StartupError))
 			Win32UserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 
 		while(App.State == AppState_Running){
@@ -1358,8 +1404,8 @@ int main(int argc, char** argv){
 				break;
 		}
 
-		RendererShutdown(&Renderer);
-		DestroyWindow(MainWindow);
+		Renderer.Shutdown(&Renderer);
+		DestroyWindow(g_MainWindow);
 	}
 
 	App.Shutdown(&App);
