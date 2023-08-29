@@ -32,8 +32,6 @@ USER32_FUNCS
 
 // Helpers
 
-#define WM_WINDOW_CLOSED (WM_USER + 1)
-
 #if DEBUG || defined(DEBUG_OUTPUT)
 	#define DEBUG_PRINTW(msg) OutputDebugStringW(msg)
 	#define DEBUG_PRINTA(msg) OutputDebugStringA(msg)
@@ -54,7 +52,6 @@ struct window_user_data{
 static b32 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD BufferSize){
 	if(Path.Length == 0){
 		*Buffer = L'\0';
-
 		return true;
 	}else if(Path.Length >= BufferSize){
 		DEBUG_PRINTW(L"ConvertToWindowsPath: Buffer size not large enough\n");
@@ -175,7 +172,6 @@ static WINDOW_PROC(WindowProc){
 
 					if(KeyCode == 0xFF){
 						DefWindowProcW(hWnd, Msg, wParam, lParam);
-
 						return 0;
 					}
 
@@ -294,7 +290,7 @@ static WINDOW_PROC(WindowProc){
 						static f32 PrevY = -1.0f;
 
 						if(PrevX >= 0.0f){ // Prevent initial high relative movement
-							Input->Mouse.RelXPos= X - PrevX;
+							Input->Mouse.RelXPos = X - PrevX;
 							Input->Mouse.RelYPos = Y - PrevY;
 						}
 
@@ -340,43 +336,39 @@ static WINDOW_PROC(WindowProc){
 
 		return 0;
 	case WM_PAINT:
-		if(WindowData)
-			UpdateAndRenderApplication(WindowData->App, WindowData->Input, WindowData->Renderer, false, false);
-
+		/* UpdateAndRenderApplication(WindowData->App, WindowData->Input, WindowData->Renderer, false, false); */
 		break;
 	case WM_ACTIVATEAPP:
-		if(WindowData){
-			if(wParam){ // Gained focus
-				App->OnEvent(WindowData->App, AppEvent_GainedFocus);
+		if(wParam){ // Gained focus
+			App->OnEvent(WindowData->App, AppEvent_GainedFocus);
 
-				/* enum_fullscreen_mode Mode = RendererGetFullscreenMode(WindowData->Renderer); */
+			/* enum_fullscreen_mode Mode = RendererGetFullscreenMode(WindowData->Renderer); */
 
-				/* if(Mode != WindowData->FullscreenMode){ */
-				/* 	if(WindowData->WasMaximized){ // Only restore window if it was manually maximized when focus was lost */
-				/* 		SetWindowPos(hWnd, NULL, WindowData->Rect.left, WindowData->Rect.top, 0, 0, SWP_NOSIZE); // Restore position */
-				/* 		ShowWindow(hWnd, SW_RESTORE); */
-				/* 	} */
+			/* if(Mode != WindowData->FullscreenMode){ */
+			/* 	if(WindowData->WasMaximized){ // Only restore window if it was manually maximized when focus was lost */
+			/* 		SetWindowPos(hWnd, NULL, WindowData->Rect.left, WindowData->Rect.top, 0, 0, SWP_NOSIZE); // Restore position */
+			/* 		ShowWindow(hWnd, SW_RESTORE); */
+			/* 	} */
 
-				/* 	RendererSetFullscreenMode(WindowData->Renderer, WindowData->FullscreenMode); */
-				/* } */
-			}else{ // Lost focus
-				App->OnEvent(WindowData->App, AppEvent_LostFocus);
+			/* 	RendererSetFullscreenMode(WindowData->Renderer, WindowData->FullscreenMode); */
+			/* } */
+		}else{ // Lost focus
+			App->OnEvent(WindowData->App, AppEvent_LostFocus);
 
-				/* WindowData->FullscreenMode = RendererGetFullscreenMode(WindowData->Renderer); */
+			/* WindowData->FullscreenMode = RendererGetFullscreenMode(WindowData->Renderer); */
 
-				/* if(WindowData->FullscreenMode == Fullscreen_Exclusive) */
-				/* 	RendererSetFullscreenMode(WindowData->Renderer, Fullscreen_None); */
+			/* if(WindowData->FullscreenMode == Fullscreen_Exclusive) */
+			/* 	RendererSetFullscreenMode(WindowData->Renderer, Fullscreen_None); */
 
-				/* // Lost focus while in exclusive fullscreen so maximize the window */
-				/* if(!IsZoomed(hWnd) && WindowData->FullscreenMode == Fullscreen_Exclusive){ */
-				/* 	GetWindowRect(hWnd, &WindowData->Rect); */
-				/* 	SetWindowPos(hWnd, NULL, 0, 0, 0, 0, SWP_NOSIZE); // Move window to screen corner to reduce visual flicker */
-				/* 	ShowWindow(hWnd, SW_SHOWMAXIMIZED); */
-				/* 	WindowData->WasMaximized = true; */
-				/* }else{ */
-				/* 	WindowData->WasMaximized = false; */
-				/* } */
-			}
+			/* // Lost focus while in exclusive fullscreen so maximize the window */
+			/* if(!IsZoomed(hWnd) && WindowData->FullscreenMode == Fullscreen_Exclusive){ */
+			/* 	GetWindowRect(hWnd, &WindowData->Rect); */
+			/* 	SetWindowPos(hWnd, NULL, 0, 0, 0, 0, SWP_NOSIZE); // Move window to screen corner to reduce visual flicker */
+			/* 	ShowWindow(hWnd, SW_SHOWMAXIMIZED); */
+			/* 	WindowData->WasMaximized = true; */
+			/* }else{ */
+			/* 	WindowData->WasMaximized = false; */
+			/* } */
 		}
 
 		return 0;
@@ -389,7 +381,7 @@ static WINDOW_PROC(WindowProc){
 
 		return 0;
 	case WM_CLOSE:
-		PostMessageW(hWnd, WM_WINDOW_CLOSED, 0, 0);
+		App->State = AppState_ExitRequested;
 		return 0;
 	case WM_DESTROY:
 		return 0;
@@ -884,7 +876,6 @@ static b32 InitializeWin32PlatformLayer(void){
 	}
 
 	HMODULE Shell32 = LoadLibraryW(L"Shell32.dll");
-
 	ASSERT(Shell32);
 
 	typedef HRESULT(WINAPI*sh_get_known_folder_path)(const GUID*, DWORD, HANDLE, wchar_t**);
@@ -1165,8 +1156,6 @@ static b32 ReloadModule(struct module_info* Module){
 
 	if(!Win32FindFile(PlatformDirPrefix_Base, STR("tmp.lock"), &FileInfo)){
 		if(Win32FindFile(PlatformDirPrefix_Base, Module->Name, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle)){
-			// NOTE: We don't actually call FreeLibrary(Module->Handle) because there might still be active pointers to strings or functions
-
 			u8 TempFileNameBufferData[32];
 			struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
 			struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), 10, &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
@@ -1181,6 +1170,9 @@ static b32 ReloadModule(struct module_info* Module){
 				wchar_t DllPathBuffer[MAX_PATH];
 
 				if(AssemblePath(PlatformDirPrefix_Temp, ModulePath, DllPathBuffer, ARRAY_COUNT(DllPathBuffer))){
+					if(Module->Handle)
+						FreeLibrary(Module->Handle);
+
 					Module->Handle = LoadLibraryW(DllPathBuffer);
 					Module->LastModified = FileInfo.LastModified;
 					Result = Module->Handle != NULL;
@@ -1188,6 +1180,8 @@ static b32 ReloadModule(struct module_info* Module){
 					DEBUG_PRINTW(DllPathBuffer);
 					DEBUG_PRINTW(L"\n");
 				}
+			}else{
+				DEBUG_PRINTA("Failed to copy module to temporary location");
 			}
 		}
 	}
@@ -1300,29 +1294,28 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 
 static void MakeArgv(int* argc, char*** argv){
 	HMODULE Shell32 = LoadLibraryW(L"Shell32.dll");
+	ASSERT(Shell32);
 
-	if(Shell32){
-		typedef wchar_t**(WINAPI*command_line_to_argvw)(const wchar_t*, int*);
-		command_line_to_argvw CommandLineToArgvW = (command_line_to_argvw)GetProcAddress(Shell32, "CommandLineToArgvW");
+	typedef wchar_t**(WINAPI*command_line_to_argvw)(const wchar_t*, int*);
+	command_line_to_argvw CommandLineToArgvW = (command_line_to_argvw)GetProcAddress(Shell32, "CommandLineToArgvW");
 
-		if(CommandLineToArgvW){
-			wchar_t** ArgvW = CommandLineToArgvW(GetCommandLineW(), argc);
-			SIZE_T Offset = *argc * sizeof(char*);
-			SIZE_T AllocSize = Offset + LocalSize(ArgvW);
-			void* Buffer = HeapAlloc(GetProcessHeap(), 0, AllocSize);
+	if(CommandLineToArgvW){
+		wchar_t** ArgvW = CommandLineToArgvW(GetCommandLineW(), argc);
+		SIZE_T Offset = *argc * sizeof(char*);
+		SIZE_T AllocSize = Offset + LocalSize(ArgvW);
+		void* Buffer = HeapAlloc(GetProcessHeap(), 0, AllocSize);
 
-			*argv = Buffer; // This is never freed so it stays valid until the process exits
+		*argv = Buffer; // This is never freed so it stays valid until the process exits
 
-			for(int i = 0; i < *argc; ++i){
-				(*argv)[i] = (char*)Buffer + Offset;
-				Offset += WideCharToMultiByte(CP_UTF8, 0, ArgvW[i], -1, (*argv)[i], (int)AllocSize - (int)Offset, NULL, NULL);
-			}
-
-			LocalFree(ArgvW);
+		for(int i = 0; i < *argc; ++i){
+			(*argv)[i] = (char*)Buffer + Offset;
+			Offset += WideCharToMultiByte(CP_UTF8, 0, ArgvW[i], -1, (*argv)[i], (int)AllocSize - (int)Offset, NULL, NULL);
 		}
 
-		FreeLibrary(Shell32);
+		LocalFree(ArgvW);
 	}
+
+	FreeLibrary(Shell32);
 }
 
 #if COMPILER_MSVC
@@ -1332,7 +1325,6 @@ int __main(){
 #endif
 	int argc = 0;
 	char** argv = NULL;
-
 	MakeArgv(&argc, &argv);
 #else
 int main(int argc, char** argv){
@@ -1410,8 +1402,6 @@ int main(int argc, char** argv){
 				if(Msg.message == WM_QUIT){ // Cannot recover from WM_QUIT
 					ExitForced = true;
 					App.State = AppState_ExitForced;
-				}else if(Msg.message == WM_WINDOW_CLOSED){
-					App.State = AppState_ExitRequested;
 				}
 			}
 

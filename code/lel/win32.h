@@ -13,6 +13,14 @@
 extern "C"{
 #endif
 
+#if 0
+	#define DUMMYSTRUCTNAME s
+	#define DUMMYUNIONNAME u
+#else
+	#define DUMMYSTRUCTNAME
+	#define DUMMYUNIONNAME
+#endif
+
 /*
  * Basic types
  */
@@ -121,14 +129,6 @@ typedef struct{
 #define IS_HIGH_SURROGATE(c) ((c) >= HIGH_SURROGATE_START && (c) <= HIGH_SURROGATE_END)
 #define IS_LOW_SURROGATE(c) ((c) >= LOW_SURROGATE_START && (c) <= LOW_SURROGATE_END)
 #define IS_SURROGATE_PAIR(hc,lc) (IS_HIGH_SURROGATE(hc) && IS_LOW_SURROGATE(lc))
-
-#if 0
-	#define DUMMYSTRUCTNAME s
-	#define DUMMYUNIONNAME u
-#else
-	#define DUMMYSTRUCTNAME
-	#define DUMMYUNIONNAME
-#endif
 
 /*
  * Kernel32
