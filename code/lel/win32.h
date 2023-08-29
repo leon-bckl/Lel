@@ -414,11 +414,20 @@ typedef window_proc* WNDPROC;
 #define WM_CLOSE           0x0010
 #define WM_QUIT            0x0012
 #define WM_ACTIVATEAPP     0x001C
+#define WM_GETMINMAXINFO   0x0024
 #define WM_INPUTLANGCHANGE 0x0051
 #define WM_INPUT           0x00FF
 #define WM_CHAR            0x0102
 #define WM_MOUSEMOVE       0x0200
 #define WM_USER            0x0400
+
+typedef struct{
+	POINT ptReserved;
+	POINT ptMaxSize;
+	POINT ptMaxPosition;
+	POINT ptMinTrackSize;
+	POINT ptMaxTrackSize;
+} MINMAXINFO;
 
 #define CS_VREDRAW 0x0001
 #define CS_HREDRAW 0x0002

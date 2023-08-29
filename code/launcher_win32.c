@@ -24,7 +24,7 @@ static u64                       g_TimerFrequency;
 
 static HWND                      g_MainWindow;
 
-static b32                       g_InterruptedR;
+static b32                       g_Interrupted;
 
 #define WIN32_FUNC(name, ret, args) static ret(WINAPI*name)args;
 USER32_FUNCS
@@ -150,6 +150,10 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 
 static WINDOW_PROC(WindowProc){
 	struct window_user_data* WindowData = GetWindowUserData(hWnd);
+
+	if(!WindowData) // This is NULL at startup
+		return DefWindowProcW(hWnd, Msg, wParam, lParam);
+
 	struct application_interface* App = WindowData->App;
 	struct input_state* Input = WindowData->Input;
 
@@ -275,7 +279,7 @@ static WINDOW_PROC(WindowProc){
 					// Wheel
 
 					if(Mouse->usButtonFlags & RI_MOUSE_WHEEL)
-						Input->Mouse.VerticalScroll = (f32)(SHORT)Mouse->usButtonData / (f32)WHEEL_DELTA;
+						Input->Mouse.VerticalScroll += (f32)(SHORT)Mouse->usButtonData / (f32)WHEEL_DELTA;
 
 					// Movement
 
@@ -373,6 +377,14 @@ static WINDOW_PROC(WindowProc){
 				/* 	WindowData->WasMaximized = false; */
 				/* } */
 			}
+		}
+
+		return 0;
+	case WM_GETMINMAXINFO:
+		{
+			MINMAXINFO* MinMaxInfo = (MINMAXINFO*)lParam;
+			MinMaxInfo->ptMinTrackSize.x = 256;
+			MinMaxInfo->ptMinTrackSize.y = 256;
 		}
 
 		return 0;
@@ -834,6 +846,9 @@ static b32 InitializeWin32PlatformLayer(void){
 
 	// Initialize functions
 
+	g_Win32Platform.ProcessorCount    = SystemInfo.dwNumberOfProcessors;
+	g_Win32Platform.PhysicalMemory    = MemoryStatus.ullAvailPhys;
+	g_Win32Platform.PageSize          = SystemInfo.dwPageSize;
 	g_Win32Platform.CommitMemory      = Win32CommitMemory;
 	g_Win32Platform.DecommitMemory    = Win32DecommitMemory;
 	g_Win32Platform.Nanoseconds       = Win32Nanoseconds;
@@ -1220,7 +1235,7 @@ static b32 ReloadRenderModule(struct module_info* RenderModule, struct render_in
 
 static BOOL WINAPI SignalHandler(DWORD Signal){
 	UNUSED(Signal);
-	g_InterruptedR = true;
+	g_Interrupted = true;
 
 	return true;
 }
@@ -1249,10 +1264,10 @@ static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
 static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced, b32 AppWasReloaded){
 	if(ExitForced){
 		App->State = AppState_ExitForced;
-	}else if(g_InterruptedR){
+	}else if(g_Interrupted){
 		DEBUG_PRINTA("Interrupted");
 		App->State = AppState_ExitRequested;
-		g_InterruptedR = false;
+		g_Interrupted = false;
 	}
 
 	RECT WindowRect;
