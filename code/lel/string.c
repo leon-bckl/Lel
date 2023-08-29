@@ -26,7 +26,7 @@ static inline b32 DigitValueForBase(u8 C, u32 Base, u32* Value){
  * String interface
  */
 
-u8* CALL StringBufferPushChars(struct string_buffer* Buffer, usize Size){
+u8* CALL StringBufferPushRaw(struct string_buffer* Buffer, usize Size){
 	u8* Result = NULL;
 
 	if(Buffer->Size - Buffer->Used >= Size){
@@ -376,7 +376,7 @@ struct string CALL EscapeString(struct string Str, struct string_buffer* Buffer)
 
 	BufferSize = MIN(BufferSize, Str.Length);
 
-	u8* Dest = StringBufferPushChars(Buffer, BufferSize);
+	u8* Dest = StringBufferPushRaw(Buffer, BufferSize);
 	usize DestIndex = 0;
 	u32 ExtraChars = 0;
 
@@ -425,7 +425,7 @@ struct string CALL EscapeString(struct string Str, struct string_buffer* Buffer)
 		}
 
 		if(DestIndex + !!Char >= BufferSize){
-			if(ExtraChars == 0 || !StringBufferPushChars(Buffer, ExtraChars))
+			if(ExtraChars == 0 || !StringBufferPushRaw(Buffer, ExtraChars))
 				break; // Ran out of space in the buffer so just return
 
 			BufferSize += ExtraChars;
@@ -451,7 +451,7 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 
 	BufferSize = MIN(BufferSize, Str.Length);
 
-	u8* Dest = StringBufferPushChars(Buffer, BufferSize);
+	u8* Dest = StringBufferPushRaw(Buffer, BufferSize);
 	usize DestIndex = 0;
 
 	for(usize i = 0; i < Str.Length; ++i){
@@ -570,7 +570,7 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 		}
 
 		if(DestIndex + CharSize - 1 >= BufferSize){
-			if(!StringBufferPushChars(Buffer, DestIndex + CharSize - BufferSize))
+			if(!StringBufferPushRaw(Buffer, DestIndex + CharSize - BufferSize))
 				break;
 		}
 
@@ -725,6 +725,52 @@ struct string CALL ConcatenatePaths(struct string P1, struct string P2, struct s
 	}
 
 	return Result;
+}
+
+struct string CALL ValidDirectoryOrFileName(struct string Name, b32 AllowSpaces, struct string_buffer* Buffer){
+	u8* Chars = StringBufferPushRaw(Buffer, Name.Length);
+
+	if(!Chars)
+		return (struct string){0};
+
+	for(u32 i = 0; i < Name.Length; ++i){
+		switch(Name.Data[i]){
+		case ':':
+		case '/':
+		case '\\':
+		case '?':
+		case '\"':
+		case '*':
+		case '|':
+		case '<':
+		case '>':
+		case '+':
+		case ',':
+		case ';':
+		case '=':
+		case '\0':
+			Chars[i] = '_';
+			break;
+		default:
+			if((Name.Data[i] >= 0x01 && Name.Data[i] <= 0x1F) ||
+			   (IsWhitespace(Name.Data[i]) && Name.Data[i] != ' ') ||
+			   (!AllowSpaces && IsWhitespace(Name.Data[i]))){
+				Chars[i] = '_';
+			}else{
+				Chars[i] = Name.Data[i];
+			}
+		}
+	}
+
+	if(Name.Length >= 1){
+		if(IsWhitespace(Name.Data[0]))
+			Chars[0] = '_';
+
+		if(IsWhitespace(Name.Data[Name.Length - 1]) || Name.Data[Name.Length - 1] == '.')
+			Chars[Name.Length - 1] = '_';
+	}
+
+	return MakeString(Chars, Name.Length);
 }
 
 static u64 StringToU64Impl(struct string Str, u32 Base, enum_string_to_number_error* Error, b32 IsSigned){
@@ -980,7 +1026,7 @@ static struct string U64ToStringImpl(u64 Number, u32 Base, struct string_buffer*
 	}
 
 	struct string Result = {0};
-	u8* ResultBuffer = StringBufferPushChars(Buffer, Size);
+	u8* ResultBuffer = StringBufferPushRaw(Buffer, Size);
 
 	if(ResultBuffer){
 		CopyMemory(ResultBuffer, &TempBuffer[ARRAY_COUNT(TempBuffer) - Size], Size);

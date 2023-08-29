@@ -70,6 +70,7 @@ ENUM(application_state, u32){
 };
 
 struct application_interface{
+	struct string                  AppName; /* Used by the platform layer to setup app specific directories */
 	void*                          Data;
 	enum_application_state         State;
 	b32                            WaitEvents;

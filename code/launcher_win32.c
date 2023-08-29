@@ -1379,6 +1379,8 @@ int main(int argc, char** argv){
 		if(!Renderer.Initialize(&Renderer, g_MainWindow, RendererMemory, RendererMemorySize, &g_Win32Platform, &StartupError))
 			Win32UserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 
+		DEBUG_PRINTA("Entering main loop");
+
 		while(App.State == AppState_Running){
 			b32 AppWasReloaded = ReloadAppModule(&AppModule, &App);
 			ReloadRenderModule(&RenderModule, &Renderer);
@@ -1404,10 +1406,12 @@ int main(int argc, char** argv){
 				break;
 		}
 
+		DEBUG_PRINTA("Exiting main loop");
 		Renderer.Shutdown(&Renderer);
 		DestroyWindow(g_MainWindow);
 	}
 
+	DEBUG_PRINTA("Shutting down");
 	App.Shutdown(&App);
 
 	// Clean temporary dlls

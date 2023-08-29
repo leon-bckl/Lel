@@ -56,7 +56,7 @@ INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
  * String buffer
  */
 
-API u8*           CALL StringBufferPushChars(struct string_buffer* Buffer, usize Size);
+API u8*           CALL StringBufferPushRaw(struct string_buffer* Buffer, usize Size);
 API struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string Str);
 
 /*
@@ -115,6 +115,7 @@ API struct string CALL FileNameFromPath(struct string Path);
 API struct string CALL FileNameWithoutExtension(struct string Path);
 API struct string CALL PathWithoutFileName(struct string Path);
 API struct string CALL ConcatenatePaths(struct string P1, struct string P2, struct string_buffer* Buffer);
+API struct string CALL ValidDirectoryOrFileName(struct string Name, b32 AllowSpaces, struct string_buffer* Buffer);
 
 /*
  * Conversion

@@ -97,7 +97,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 		RendererSetVertexFormat(Renderer, 0);
 		const render_resource_id BufferId = 1;
 		RendererSetVertexBuffers(Renderer, &BufferId, 1);
-		RendererDraw(Renderer, RenderPrimitive_Triangles, 3);
+		RendererDraw(Renderer, RenderPrimitive_Triangles, 0, 3);
 		RendererPresent(Renderer);
 	}
 
@@ -116,6 +116,7 @@ static APPLICATION_ON_EVENT(TestAppOnEvent){
 }
 
 EXPORT INITIALIZE_APPLICATION_INTERFACE(InitializeApplicationInterface){
+	Interface->AppName         = STR("Test App");
 	Interface->Startup         = TestAppStartup;
 	Interface->UpdateAndRender = TestAppUpdateAndRender;
 	Interface->Shutdown        = TestAppShutdown;

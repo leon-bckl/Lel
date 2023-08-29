@@ -5,5 +5,5 @@ if has('win32')
 	map <F4> :botright terminal build\\Launcher.exe <CR>
 elseif has('macunix')
 	map <F3> :wa \| make! -s BUILD_TESTAPP=yes \| :cwindow <CR>
-	map <F4> :botright terminal build/Lel.app/Contents/MacOS/Lel <CR>
+	map <F4> :botright terminal build/Lel.app/Contents/MacOS/Lel --console-log<CR>
 endif

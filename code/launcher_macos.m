@@ -15,6 +15,7 @@
 #import <sys/mman.h>
 #import <sys/stat.h>
 #import <sys/sysctl.h>
+#import <mach-o/dyld.h>
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
 #import <GameController/GameController.h>
@@ -36,6 +37,17 @@ static struct string             g_CurrDirectory;
 
 static volatile sig_atomic_t     g_Interrupted = false;
 static b32                       g_ErrorMessageBox = true;
+static b32                       g_ConsoleLogEnabled = false;
+
+#ifndef APP_MODULE_NAME
+	#define APP_MODULE_NAME default
+#endif
+static struct string g_AppModuleName = STR(STRINGIFY(APP_MODULE_NAME));
+
+#ifndef RENDERER_MODULE_NAME
+	#define RENDERER_MODULE_NAME metal
+#endif
+static struct string g_RendererModuleName = STR(STRINGIFY(RENDERER_MODULE_NAME));
 
 static NSWindow*                 g_MainWindow;
 
@@ -43,16 +55,23 @@ static b32                       g_InsideUpdateAndRender = false;
 
 // Helpers
 
-#if DEBUG || defined(DEBUG_OUTPUT)
-	#define DEBUG_NSLOG(...) NSLog(@__VA_ARGS__)
-#else
-	#define DEBUG_NSLOG(...)
-#endif
+static void ConsoleLog(NSString* Fmt, ...){
+	if(!g_ConsoleLogEnabled)
+		return;
+
+	@autoreleasepool{
+		va_list ap;
+		va_start(ap, Fmt);
+		NSString* Str = [[NSString alloc] initWithFormat:Fmt arguments:ap];
+		va_end(ap);
+		NSLog(@"%@", Str);
+	}
+}
 
 static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, char* Buffer, usize BufferSize){
 	if(Prefix != PlatformDirPrefix_None && !PlatformIsSafeRelativePath(Path)){
 		ASSERT(!"Unsafe relative path");
-		DEBUG_NSLOG("AssemblePath: Unsafe relative path - %.*s", EXPAND_STRING(Path));
+		ConsoleLog(@"AssemblePath: Unsafe relative path - %.*s", EXPAND_STRING(Path));
 		return false;
 	}
 
@@ -83,7 +102,7 @@ static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, cha
 
 	if(BufferSize <= BasePath.Length + Path.Length + 2){
 		ASSERT(!"Path too long");
-		DEBUG_NSLOG("AssemblePath: Buffer not large enough");
+		ConsoleLog(@"AssemblePath: Buffer not large enough");
 		return false;
 	}
 
@@ -186,7 +205,7 @@ static PLATFORM_USER_MESSAGE(MacOSUserMessage){
 			"Fatal Error"
 		};
 
-		DEBUG_NSLOG("%s: %@", MsgTypeStr[Type], MsgStr);
+		ConsoleLog(@"%s: %@", MsgTypeStr[Type], MsgStr);
 
 		if(g_ErrorMessageBox){
 			NSAlert* Alert = [NSAlert new];
@@ -436,7 +455,7 @@ static PLATFORM_SET_FULLSCREEN(MacOSSetFullscreen){
 		const b32 OldFullscreenState = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
 
 		if(OldFullscreenState != Fullscreen){
-			DEBUG_NSLOG("Toggling fullscreen");
+			ConsoleLog(@"Toggling fullscreen");
 			[g_MainWindow toggleFullScreen:nil];
 
 			const b32 NewFullscreenState = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
@@ -444,9 +463,9 @@ static PLATFORM_SET_FULLSCREEN(MacOSSetFullscreen){
 
 #if DEBUG || defined(DEBUG_OUTPUT)
 			if(NewFullscreenState != OldFullscreenState)
-				DEBUG_NSLOG("Switched fullscreen state to %s", Fullscreen ? "true" : "false");
+				ConsoleLog(@"Switched fullscreen state to %s", Fullscreen ? "true" : "false");
 			else
-				DEBUG_NSLOG("Failed to switch fullscreen state to %s", Fullscreen ? "true" : "false");
+				ConsoleLog(@"Failed to switch fullscreen state to %s", Fullscreen ? "true" : "false");
 #endif
 
 		}
@@ -539,7 +558,7 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 
 - (void)controllerDidConnect:(NSNotification*)notification {
 	GCController* Controller = notification.object;
-	DEBUG_NSLOG("Controller connected: %@", Controller.vendorName);
+	ConsoleLog(@"Controller connected: %@", Controller.vendorName);
 	GCExtendedGamepad* Gamepad = Controller.extendedGamepad;
 	Controller.playerIndex = GCControllerPlayerIndex1;
 
@@ -555,7 +574,7 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 		}
 
 		if(GamepadIndex >= MAX_GAMEPADS){
-			DEBUG_NSLOG("Cannot use newly connected gamepad because the maximum number (%i) is already connected", MAX_GAMEPADS);
+			ConsoleLog(@"Cannot use newly connected gamepad because the maximum number (%i) is already connected", MAX_GAMEPADS);
 			return;
 		}
 
@@ -699,7 +718,7 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 				Button = GamepadButton_Home;
 				Pressed = !!gamepad.buttonHome.isPressed;
 			}else{
-				DEBUG_NSLOG("Unknown gamepad input");
+				ConsoleLog(@"Unknown gamepad input");
 				return;
 			}
 
@@ -720,13 +739,13 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 		}
 	}
 
-	DEBUG_NSLOG("Controller disconnected %@", Controller.vendorName);
+	ConsoleLog(@"Controller disconnected %@", Controller.vendorName);
 }
 
 - (BOOL)windowShouldClose:(NSWindow*)sender {
 	UNUSED(sender);
 
-	DEBUG_NSLOG("Exit requested by attempting to close window");
+	ConsoleLog(@"Exit requested by attempting to close window");
 	Application->State = AppState_ExitRequested;
 
 	return false;
@@ -749,7 +768,7 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 	UNUSED(event);
 	UNUSED(replyEvent);
 
-	DEBUG_NSLOG("Exit requested via quit event");
+	ConsoleLog(@"Exit requested via quit event");
 	Application->State = AppState_ExitRequested;
 }
 
@@ -1059,7 +1078,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 Maximize, b32 AlwaysOnTop, struct application_interface* App, struct input_state* Input, struct render_interface* Renderer){
 	@autoreleasepool{
 		ASSERT(!g_MainWindow);
-		DEBUG_NSLOG("Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
+		ConsoleLog(@"Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
 		g_MainWindow = [[MacOSWindow alloc] initWithApp:App input:Input renderer:Renderer width:Width height:Height];
 
@@ -1124,29 +1143,60 @@ static b32 InitializeMacOSPlatformLayer(void){
 		// Initialize data and current working directory
 
 		NSBundle* Bundle = [NSBundle mainBundle];
-		struct string  ResourcesDir;
 
-		if(Bundle && [Bundle bundleIdentifier])
-			ResourcesDir = StringFromCString([[[NSBundle mainBundle] resourcePath] UTF8String]);
-		else
-			ResourcesDir = PathWithoutFileName(StringFromCString([[[NSProcessInfo processInfo] arguments][0] UTF8String]));
+		if(Bundle && Bundle.bundleIdentifier){
+			ConsoleLog(@"Getting resources path from bundle");
+			struct string ResourcesDir = StringFromCString(Bundle.resourcePath.UTF8String);
 
-		if(ResourcesDir.Length >= ARRAY_COUNT(g_BaseDirectoryBuffer) - 2)
-			return false;
+			if(ResourcesDir.Length >= ARRAY_COUNT(g_BaseDirectoryBuffer) - 2){
+				ConsoleLog(@"Resource directory path is too long: %.*s", EXPAND_STRING(ResourcesDir));
+				return false;
+			}
 
-		CopyMemory(g_BaseDirectoryBuffer, ResourcesDir.Data, ResourcesDir.Length);
+			CopyMemory(g_BaseDirectoryBuffer, ResourcesDir.Data, ResourcesDir.Length);
+			g_BaseDirectoryBuffer[ResourcesDir.Length] = '\0';
+		}else{
+			ConsoleLog(@"Getting resources path from executable path");
+			uint32_t BufferSize = sizeof(g_BaseDirectoryBuffer);
+
+			if(_NSGetExecutablePath(g_BaseDirectoryBuffer, &BufferSize) < 0){
+				ConsoleLog(@"Path to executable is too long");
+				return false;
+			}
+
+			char* RealPath = realpath(g_BaseDirectoryBuffer, NULL);
+
+			if(RealPath){
+				usize Len = CStringLength(RealPath);
+
+				if(Len >= sizeof(g_BaseDirectoryBuffer) + 2){
+					ConsoleLog(@"Path to executable is too long: %s", RealPath);
+					free(RealPath);
+					return false;
+				}
+
+				struct string ExecutableDir = PathWithoutFileName(StringFromCString(RealPath));
+				CopyMemory(g_BaseDirectoryBuffer, ExecutableDir.Data, ExecutableDir.Length);
+				g_BaseDirectoryBuffer[ExecutableDir.Length] = '\0';
+				free(RealPath);
+			}
+		}
+
 		g_BaseDirectory = StringFromCString(g_BaseDirectoryBuffer);
 
 		if(g_BaseDirectory.Data[g_BaseDirectory.Length - 1] != '/')
 			g_BaseDirectoryBuffer[g_BaseDirectory.Length++] = '/';
 
-		NSString* ApplicationSupportNSString = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES) lastObject];
-		struct string ApplicationSupportDir = StringFromCString([ApplicationSupportNSString UTF8String]);
+		NSString* ApplicationSupportNSString = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).lastObject;
+		struct string ApplicationSupportDir = StringFromCString(ApplicationSupportNSString.UTF8String);
 
-		if(ApplicationSupportDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 1)
+		if(ApplicationSupportDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2){
+			ConsoleLog(@"Application Support directory path is too long: %@", ApplicationSupportNSString);
 			return false;
+		}
 
 		CopyMemory(g_UserDirectoryBuffer, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
+		g_UserDirectoryBuffer[ApplicationSupportDir.Length] = '\0';
 		g_UserDirectory = StringFromCString(g_UserDirectoryBuffer);
 
 		if(g_UserDirectory.Data[g_UserDirectory.Length - 1] != '/')
@@ -1158,29 +1208,67 @@ static b32 InitializeMacOSPlatformLayer(void){
 		NSString* TempDirNSString = NSTemporaryDirectory();
 		struct string TempDir = StringFromCString([TempDirNSString UTF8String]);
 
-		if(TempDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 1)
+		if(TempDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2){
+			ConsoleLog(@"Temp directory path is too long: %@", ApplicationSupportNSString);
 			return false;
+		}
 
 		CopyMemory(g_TempDirectoryBuffer, TempDir.Data, TempDir.Length);
+		g_TempDirectoryBuffer[TempDir.Length] = '\0';
 		g_TempDirectory = StringFromCString(g_TempDirectoryBuffer);
 
 		if(g_TempDirectory.Data[g_TempDirectory.Length - 1] != '/')
 			g_TempDirectoryBuffer[g_TempDirectory.Length++] = '/';
 
-		if(!getcwd(g_CurrDirectoryBuffer, ARRAY_COUNT(g_CurrDirectoryBuffer) - 1))
+		if(!getcwd(g_CurrDirectoryBuffer, ARRAY_COUNT(g_CurrDirectoryBuffer) - 2)){
+			ConsoleLog(@"Current working directory path is too long: %@", ApplicationSupportNSString);
 			return false;
+		}
 
 		g_CurrDirectory = StringFromCString(g_CurrDirectoryBuffer);
 
 		if(g_CurrDirectory.Data[g_CurrDirectory.Length - 1] != '/')
 			g_CurrDirectoryBuffer[g_CurrDirectory.Length++] = '/';
-
-		DEBUG_NSLOG("Base directory: %.*s", EXPAND_STRING(g_BaseDirectory));
-		DEBUG_NSLOG("User directory: %.*s", EXPAND_STRING(g_UserDirectory));
-		DEBUG_NSLOG("Save directory: %.*s", EXPAND_STRING(g_SaveDirectory));
-		DEBUG_NSLOG("Temp directory: %.*s", EXPAND_STRING(g_TempDirectory));
-		DEBUG_NSLOG("Curr directory: %.*s", EXPAND_STRING(g_CurrDirectory));
 	}
+
+	return true;
+}
+
+static b32 SetupAppSpecificPaths(struct string AppName){
+	if(AppName.Length == 0)
+		AppName = STR("DefaultApp");
+
+	if(g_UserDirectory.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer)){
+		ConsoleLog(@"User directory path is too long: %.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName));
+		return false;
+	}
+
+	struct string_buffer TempBuffer = MakeStringBuffer(g_UserDirectoryBuffer, sizeof(g_UserDirectoryBuffer));
+	TempBuffer.Used = g_UserDirectory.Length;
+	g_UserDirectory.Length += ValidDirectoryOrFileName(AppName, true, &TempBuffer).Length;
+	g_UserDirectory.Length += StringBufferPush(&TempBuffer, STR("/")).Length;
+
+	struct string SaveDir = STR("/Saves/");
+
+	if(g_SaveDirectory.Length + SaveDir.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer)){
+		ConsoleLog(@"Save directory path is too long: %.*s%.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName), EXPAND_STRING(SaveDir));
+		return false;
+	}
+
+	TempBuffer = MakeStringBuffer(g_SaveDirectoryBuffer, sizeof(g_SaveDirectoryBuffer));
+	TempBuffer.Used = g_SaveDirectory.Length;
+	g_SaveDirectory.Length += ValidDirectoryOrFileName(AppName, true, &TempBuffer).Length;
+	g_SaveDirectory.Length += StringBufferPush(&TempBuffer, SaveDir).Length;
+
+	if(g_TempDirectory.Length + AppName.Length + 2 >= sizeof(g_TempDirectoryBuffer)){
+		ConsoleLog(@"Temp directory path is too long: %.*s%.*s", EXPAND_STRING(g_TempDirectory), EXPAND_STRING(AppName));
+		return false;
+	}
+
+	TempBuffer = MakeStringBuffer(g_TempDirectoryBuffer, sizeof(g_TempDirectoryBuffer));
+	TempBuffer.Used = g_TempDirectory.Length;
+	g_TempDirectory.Length += ValidDirectoryOrFileName(AppName, false, &TempBuffer).Length;
+	g_TempDirectory.Length += StringBufferPush(&TempBuffer, STR("/")).Length;
 
 	return true;
 }
@@ -1200,9 +1288,9 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 		struct string ModulePath;
 
 		if(Bundle && [Bundle bundleIdentifier])
-			ModulePath = StringFromCString([[[NSBundle mainBundle] builtInPlugInsPath] UTF8String]);
+			ModulePath = StringFromCString(NSBundle.mainBundle.builtInPlugInsPath.UTF8String);
 		else
-			ModulePath = PathWithoutFileName(StringFromCString([[[NSProcessInfo processInfo] arguments][0] UTF8String]));
+			ModulePath = g_BaseDirectory;
 
 		ModulePath = ConcatenatePaths(ModulePath, STR("Modules"), &ModulePathBuffer);
 
@@ -1229,17 +1317,17 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 				Module->LastModified = sb.st_mtime;
 
 				if(Module->Handle){
-					DEBUG_NSLOG("dlclose %.*s (%p)", EXPAND_STRING(ModulePath), Module->Handle);
+					ConsoleLog(@"dlclose %.*s (%p)", EXPAND_STRING(ModulePath), Module->Handle);
 					dlclose(Module->Handle);
 				}
 
 				Module->Handle = dlopen((const char*)ModulePath.Data, RTLD_LAZY);
-				DEBUG_NSLOG("dlopen %.*s (%p) - error: %s", EXPAND_STRING(ModulePath), Module->Handle, dlerror());
+				ConsoleLog(@"dlopen %.*s (%p) - error: %s", EXPAND_STRING(ModulePath), Module->Handle, dlerror());
 
 				return Module->Handle != NULL;
 			}
 		}else{
-			DEBUG_NSLOG("Unable to find module '%.*s' at %.*s", EXPAND_STRING(FileNameWithoutExtension(Module->Name)), EXPAND_STRING(ModulePath));
+			ConsoleLog(@"Unable to find module '%.*s' at %.*s", EXPAND_STRING(FileNameWithoutExtension(Module->Name)), EXPAND_STRING(ModulePath));
 		}
 	}
 
@@ -1304,55 +1392,63 @@ static void SignalHandler(int Signal){
 	g_Interrupted = true;
 }
 
+static void ParseArgs(int* argc, char*** argv){
+	struct string AppArg = STR("--app=");
+	struct string RendererArg = STR("--renderer=");
+	struct string ConsoleLogArg = STR("--console-log");
+
+	for(int i = 1; i < *argc; ++i){
+		struct string Arg = StringFromCString((*argv)[i]);
+		b32 FoundArg = false;
+
+		if(g_AppModuleName.Length == 0 && StringStartsWithCaseInsensitive(Arg, AppArg)){
+			g_AppModuleName = Substring(Arg, AppArg.Length, Arg.Length - AppArg.Length);
+			FoundArg = true;
+		}else if(g_RendererModuleName.Length == 0 && StringStartsWithCaseInsensitive(Arg, RendererArg)){
+			g_RendererModuleName = Substring(Arg, RendererArg.Length, Arg.Length - RendererArg.Length);
+			FoundArg = true;
+		}else if(!g_ConsoleLogEnabled && StringStartsWithCaseInsensitive(Arg, ConsoleLogArg)){
+			g_ConsoleLogEnabled = true;
+			FoundArg = true;
+		}
+
+		if(FoundArg){
+			(*argv)[i] = (*argv)[0];
+			--i;
+			--(*argc);
+			++(*argv);
+		}else{
+			break;
+		}
+	}
+}
+
 int main(int argc, char** argv){
+	ParseArgs(&argc, &argv);
+
 	if(!InitializeMacOSPlatformLayer()){
 		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to initialize application"));
 		return 1;
 	}
 
-#ifndef APP_MODULE_NAME
-	#define APP_MODULE_NAME default
-#endif
-	struct string AppModuleName = STR(STRINGIFY(APP_MODULE_NAME));
-
-#ifndef RENDERER_MODULE_NAME
-	#define RENDERER_MODULE_NAME metal
-#endif
-	struct string RendererModuleName = STR(STRINGIFY(RENDERER_MODULE_NAME));
-
-	for(int i = 1; i < argc; ++i){
-		struct string Arg = StringFromCString(argv[i]);
-		struct string AppArg = STR("--app=");
-		struct string RendererArg = STR("--renderer=");
-		b32 FoundArg = false;
-
-		if(StringStartsWithCaseInsensitive(Arg, AppArg)){
-			AppModuleName = Substring(Arg, AppArg.Length, Arg.Length - AppArg.Length);
-			FoundArg = true;
-		}
-
-		if(StringStartsWithCaseInsensitive(Arg, RendererArg)){
-			RendererModuleName = Substring(Arg, RendererArg.Length, Arg.Length - RendererArg.Length);
-			FoundArg = true;
-		}
-
-		if(FoundArg){
-			argv[i] = argv[0];
-			--i;
-			--argc;
-			++argv;
-		}else{
-			break;
-		}
-	}
-
 	struct application_interface App = {0};
-	struct module_info AppModule = {.Name = AppModuleName};
+	struct module_info AppModule = {.Name = g_AppModuleName};
 
 	if(!ReloadAppModule(&AppModule, &App)){
 		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to load app"));
 		return 1;
 	}
+
+	if(!SetupAppSpecificPaths(App.AppName)){
+		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to set up the application specific paths"));
+		return 1;
+	}
+
+	ConsoleLog(@"Base directory: %.*s", EXPAND_STRING(g_BaseDirectory));
+	ConsoleLog(@"User directory: %.*s", EXPAND_STRING(g_UserDirectory));
+	ConsoleLog(@"Save directory: %.*s", EXPAND_STRING(g_SaveDirectory));
+	ConsoleLog(@"Temp directory: %.*s", EXPAND_STRING(g_TempDirectory));
+	ConsoleLog(@"Curr directory: %.*s", EXPAND_STRING(g_CurrDirectory));
 
 	// Allocate application memory
 
@@ -1365,7 +1461,7 @@ int main(int argc, char** argv){
 		return 1;
 	}
 
-	DEBUG_NSLOG("Total reserved memory: %.2f mb", MemorySize / (f32)MEGABYTES(1));
+	ConsoleLog(@"Total reserved memory: %.2f mb", (f32)MemorySize / MEGABYTES(1));
 
 	// Initialize application
 
@@ -1385,7 +1481,7 @@ int main(int argc, char** argv){
 		return 1;
 	}
 
-	DEBUG_NSLOG("Memory reserved for app: %.2f mb", AppMemorySize / (f32)MEGABYTES(1));
+	ConsoleLog(@"Memory reserved for app: %.2f mb", (f32)AppMemorySize / MEGABYTES(1));
 
 	// Run main loop with message pump for GUI apps
 
@@ -1399,7 +1495,7 @@ int main(int argc, char** argv){
 
 		struct input_state Input = {0};
 		struct render_interface Renderer = {0};
-		struct module_info RenderModule = {.Name = RendererModuleName};
+		struct module_info RenderModule = {.Name = g_RendererModuleName};
 
 		if(!ReloadRenderModule(&RenderModule, &Renderer)){
 			MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to load renderer"));
@@ -1414,14 +1510,14 @@ int main(int argc, char** argv){
 		void* RendererMemory = (u8*)Memory + AppMemorySize;
 		usize RendererMemorySize = MemorySize - AppMemorySize;
 
-		DEBUG_NSLOG("Memory reserved for renderer: %.2f mb", RendererMemorySize / (f32)MEGABYTES(1));
+		ConsoleLog(@"Memory available to renderer: %.2f mb", (f32)RendererMemorySize / MEGABYTES(1));
 
 		if(!Renderer.Initialize(&Renderer, (__bridge void*)g_MainWindow, RendererMemory, RendererMemorySize, &g_MacOSPlatform, &StartupError)){
 			MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 			return 1;
 		}
 
-		DEBUG_NSLOG("Entering main loop");
+		ConsoleLog(@"Entering main loop");
 
 		while(App.State == AppState_Running){
 			b32 AppWasReloaded = false;
@@ -1440,7 +1536,7 @@ int main(int argc, char** argv){
 			}
 
 			if(g_Interrupted){
-				DEBUG_NSLOG("Interrupted");
+				ConsoleLog(@"Interrupted");
 				App.State = AppState_ExitRequested;
 				g_Interrupted = false;
 			}
@@ -1448,10 +1544,13 @@ int main(int argc, char** argv){
 			UpdateAndRenderApplication(&App, &Input, &Renderer, AppWasReloaded);
 		}
 
-		DEBUG_NSLOG("Exiting main loop");
+		ConsoleLog(@"Exiting main loop");
 		Renderer.Shutdown(&Renderer);
 		g_MainWindow = nil;
 	}
+
+	ConsoleLog(@"Shutting down");
+	App.Shutdown(&App);
 
 	return App.ExitCode;
 }

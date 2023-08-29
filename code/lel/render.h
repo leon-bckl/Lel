@@ -18,8 +18,14 @@ STATIC_ASSERT(sizeof(struct rgba_color) == sizeof(u32), RgbaColorSize);
  * Material
  */
 
+ENUM(render_material_color_source, u32){
+	MaterialColorSource_Vertex,
+	MaterialColorSource_Material
+};
+
 struct render_material{
-	struct rgba_color Color;
+	struct rgba_color                 Color;
+	enum_render_material_color_source DiffuseColorSource;
 };
 
 /*
@@ -108,6 +114,9 @@ typedef RENDERER_SET_VERTEX_BUFFERS(renderer_set_vertex_buffers);
 #define RENDERER_FREE_RESOURCE(name) void CALL name(struct render_interface* Renderer, render_resource_id Id)
 typedef RENDERER_FREE_RESOURCE(renderer_free_resource);
 
+#define RENDERER_SET_MATERIAL(name) void CALL name(struct render_interface* Renderer, const struct render_material* Material)
+typedef RENDERER_SET_MATERIAL(renderer_set_material);
+
 ENUM(render_primitive, u32){
 	RenderPrimitive_Points,
 	RenderPrimitive_Lines,
@@ -116,10 +125,10 @@ ENUM(render_primitive, u32){
 	RenderPrimitive_TriangleStrip
 };
 
-#define RENDERER_DRAW(name) void CALL name(struct render_interface* Renderer, enum_render_primitive Primitive, u32 VertexCount)
+#define RENDERER_DRAW(name) void CALL name(struct render_interface* Renderer, enum_render_primitive Primitive, u32 FirstVertex, u32 VertexCount)
 typedef RENDERER_DRAW(renderer_draw);
 
-#define RENDERER_DRAW_INDEXED(name) void CALL name(struct render_interface* Renderer, enum_render_primitive Primitive, u32 IndexCount)
+#define RENDERER_DRAW_INDEXED(name) void CALL name(struct render_interface* Renderer, enum_render_primitive Primitive, u32 FirstVertex, u32 FirstIndex, u32 IndexCount)
 typedef RENDERER_DRAW_INDEXED(renderer_draw_indexed);
 
 #define RENDERER_QUERY_INTERFACE(name) void* CALL name(struct render_interface* Renderer, u64 Id)
@@ -144,6 +153,7 @@ struct render_interface{
 	renderer_vertex_buffer_data*   VertexBufferData;
 	renderer_set_vertex_buffers*   SetVertexBuffers;
 	renderer_free_resource*        FreeResource;
+	renderer_set_material*         SetMaterial;
 	renderer_draw*                 Draw;
 	renderer_draw_indexed*         DrawIndexed;
 	renderer_query_interface*      QueryInterface;
@@ -165,12 +175,33 @@ struct render_interface{
 	((renderer)->VertexBufferData((renderer), (id), (data), (size)))
 #define RendererSetVertexBuffers(renderer, ids, count) \
 	((renderer)->SetVertexBuffers((renderer), (ids), (count)))
-#define RendererDraw(renderer, primitive, vertexCount) \
-	((renderer)->Draw((renderer), (primitive), (vertexCount)))
-#define RendererDrawIndexed(renderer, primitive, indexCount) \
-	((renderer)->DrawIndexed((renderer), (primitive), (indexCount)))
+#define RendererFreeResource(renderer, id) \
+ ((renderer)->FreeResource((renderer), (id)))
+#define RendererSetMaterial(renderer, material) \
+ ((renderer)->SetMaterial((renderer), (material)))
+#define RendererDraw(renderer, primitive, firstVertex, vertexCount) \
+	((renderer)->Draw((renderer), (primitive), (firstVertex), (vertexCount)))
+#define RendererDrawIndexed(renderer, primitive, firstVertex, firstIndex, indexCount) \
+	((renderer)->DrawIndexed((renderer), (primitive), (firstVertex), (firstIndex), (indexCount)))
 #define RendererQueryInterface(renderer, id) \
 	((renderer)->QueryInterface((renderer), (id)))
+
+#define INITIALIZE_RENDER_INTERFACE_FUNCTIONS(prefix) \
+	Renderer->Initialize         = prefix ## Initialize; \
+	Renderer->Shutdown           = prefix ## Shutdown; \
+	Renderer->BeginFrame         = prefix ## BeginFrame; \
+	Renderer->EndFrame           = prefix ## EndFrame; \
+	Renderer->Present            = prefix ## Present; \
+	Renderer->Clear              = prefix ## Clear; \
+	Renderer->DefineVertexFormat = prefix ## DefineVertexFormat; \
+	Renderer->SetVertexFormat    = prefix ## SetVertexFormat; \
+	Renderer->VertexBufferData   = prefix ## VertexBufferData; \
+	Renderer->SetVertexBuffers   = prefix ## SetVertexBuffers; \
+	Renderer->FreeResource       = prefix ## FreeResource; \
+	Renderer->SetMaterial        = prefix ## SetMaterial; \
+	Renderer->Draw               = prefix ## Draw; \
+	Renderer->DrawIndexed        = prefix ## DrawIndexed; \
+	Renderer->QueryInterface     = prefix ## QueryInterface;
 
 END_API
 
