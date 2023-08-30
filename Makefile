@@ -2,7 +2,7 @@ BUILD_DIR ?= ./build
 TMP_DIR ?= $(BUILD_DIR)/.tmp
 MODULE_DIR ?= $(BUILD_DIR)/Modules
 LEL_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
-CODE_DIR := $(LEL_DIR)/code
+SRC_DIR := $(LEL_DIR)/src
 MISC_DIR := $(LEL_DIR)/misc
 
 # Build type (debug or release)
@@ -57,7 +57,7 @@ endif
 MODULE_CFLAGS := $(CFLAGS)
 
 # Source files
-SRCS := $(MAKEFILE_LIST) $(shell find $(CODE_DIR)/lel -name '*.h' -or -name '*.c' -or -name '*.m')
+SRCS := $(MAKEFILE_LIST) $(shell find $(SRC_DIR)/lel -name '*.h' -or -name '*.c' -or -name '*.m')
 LAUNCHER_NAME ?= Lel
 
 # Targets
@@ -74,13 +74,13 @@ endif
 APP_MODULE_NAME ?= default
 
 ifeq ($(TARGET),macos)
-	LAUNCHER_SRC = $(CODE_DIR)/launcher_macos.m $(CODE_DIR)/lel/string.c $(CODE_DIR)/lel/platform.c
+	LAUNCHER_SRC = $(SRC_DIR)/launcher_macos.m $(SRC_DIR)/lel/string.c $(SRC_DIR)/lel/platform.c
 	LAUNCHER_CFLAGS += -framework Cocoa -framework Carbon -framework GameController -ldl -DAPP_MODULE_NAME=$(APP_MODULE_NAME)
 	LAUNCHER_BUNDLE := $(BUILD_DIR)/$(LAUNCHER_NAME).app
 	ALL_DEPS += $(LAUNCHER_BUNDLE) $(METAL_RENDERER)
 	MODULE_CFLAGS += -bundle
 else ifeq ($(TARGET),linux)
-	LAUNCHER_SRC = $(CODE_DIR)/launcher_linux.c
+	LAUNCHER_SRC = $(SRC_DIR)/launcher_linux.c
 	MODULE_CFLAGS += --shared
 endif
 
@@ -106,18 +106,18 @@ $(LAUNCHER_BUNDLE): $(LAUNCHER) $(MISC_DIR)/launcher_res/Info.plist $(MODULES)
 	$(MISC_DIR)/create_bundle.sh -b APP -i $(BUILD_DIR)/Info.plist -e $(LAUNCHER) -e $(LAUNCHER).dSYM -r $(LAUNCHER_ICON) -p $(MODULE_DIR) "$(BUILD_DIR)/$(LAUNCHER_NAME)"
 	rm $(BUILD_DIR)/Info.plist
 
-$(TESTAPP): $(CODE_DIR)/app_test.c $(SRCS)
+$(TESTAPP): $(SRC_DIR)/app_test.c $(SRCS)
 	echo creating $@
 	mkdir -p $(dir $@)
 	rm -rf $(dir $@)/$(basename $@).dSYM
-	$(CC) $(CODE_DIR)/app_test.c $(MODULE_CFLAGS) -o $@
+	$(CC) $(SRC_DIR)/app_test.c $(MODULE_CFLAGS) -o $@
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
-$(METAL_RENDERER): $(CODE_DIR)/render_metal.m $(SRCS)
+$(METAL_RENDERER): $(SRC_DIR)/render_metal.m $(SRCS)
 	echo creating $@
 	mkdir -p $(dir $@)
 	rm -rf $(dir $@)/$(basename $@).dSYM
-	$(CC) $(CODE_DIR)/render_metal.m $(MODULE_CFLAGS) -o $@ -framework Metal -framework QuartzCore
+	$(CC) $(SRC_DIR)/render_metal.m $(MODULE_CFLAGS) -o $@ -framework Metal -framework QuartzCore
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
 .PHONY: clean

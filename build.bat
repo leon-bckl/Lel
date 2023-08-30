@@ -3,7 +3,7 @@
 PUSHD %CD%
 
 set LEL_DIR=%~dp0
-set CODE_DIR=%LEL_DIR%\code
+set SRC_DIR=%LEL_DIR%\src
 
 rem Detect compiler
 
@@ -72,28 +72,28 @@ echo Building %APP_NAME%.exe
 
 rc %RC_FLAGS% /fo "%BUILD_DIR%\Launcher.res.obj" "%LEL_DIR%\misc\launcher_res\launcher.rc"
 
-cl %CL_FLAGS% /Fe:%APP_NAME%.exe "%CODE_DIR%\launcher_win32.c" /link %LINKER_FLAGS% Launcher.res.obj kernel32.lib
+cl %CL_FLAGS% /Fe:%APP_NAME%.exe "%SRC_DIR%\launcher_win32.c" /link %LINKER_FLAGS% Launcher.res.obj kernel32.lib
 
 rem ==================================================================Modules==================================================================
 
 if "%NO_TEST_APP%" == "" (
 	echo Building app.dll
 
-	cl %CL_FLAGS% "/Fe:app.dll"  "%CODE_DIR%\app_test.c" /link /DLL %LINKER_FLAGS% /PDB:app_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:app.dll"  "%SRC_DIR%\app_test.c" /link /DLL %LINKER_FLAGS% /PDB:app_%RANDOM%.pdb
 )
 
 if "%NO_RENDERER%" == "" (
 	echo Building LelGfx.dll
 
-	cl %CL_FLAGS% "/Fe:render_lelgfx.dll" "%CODE_DIR%\render_lelgfx_win32.c" /link /DLL %LINKER_FLAGS% /PDB:render_lelgfx_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:render_lelgfx.dll" "%SRC_DIR%\render_lelgfx_win32.c" /link /DLL %LINKER_FLAGS% /PDB:render_lelgfx_%RANDOM%.pdb
 
 	echo Building render_d3d11.dll
 
-	cl %CL_FLAGS% "/Fe:render_d3d11.dll" "%CODE_DIR%\render_d3d11.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_d3d11_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:render_d3d11.dll" "%SRC_DIR%\render_d3d11.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_d3d11_%RANDOM%.pdb
 
 	echo Building render_opengl.dll
 
-	cl %CL_FLAGS% "/Fe:render_opengl.dll" "%CODE_DIR%\render_opengl.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_opengl_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:render_opengl.dll" "%SRC_DIR%\render_opengl.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_opengl_%RANDOM%.pdb
 )
 
 :cleanup
