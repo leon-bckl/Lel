@@ -542,7 +542,7 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 	self->Renderer = RenderInterface;
 	self.delegate = self;
 
-	NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+	NSNotificationCenter* nc = NSNotificationCenter.defaultCenter;
 
 	[nc addObserver:self selector:@selector(controllerDidConnect:) name:GCControllerDidConnectNotification object:nil];
 	[nc addObserver:self selector:@selector(controllerDidDisconnect:) name:GCControllerDidDisconnectNotification object:nil];
@@ -1083,9 +1083,9 @@ static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b3
 		g_MainWindow = [[MacOSWindow alloc] initWithApp:App input:Input renderer:Renderer width:Width height:Height];
 
 		[g_MainWindow cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
-		[g_MainWindow setMinSize: NSMakeSize(64, 64)];
-		[g_MainWindow setTitle:[[NSString alloc] initWithBytes:Title.Data length:Title.Length encoding:NSUTF8StringEncoding]];
-		[g_MainWindow setCollectionBehavior:NSWindowCollectionBehaviorFullScreenPrimary]; // Enable full screen button
+		g_MainWindow.minSize = NSMakeSize(64, 64);
+		g_MainWindow.title = [[NSString alloc] initWithBytes:Title.Data length:Title.Length encoding:NSUTF8StringEncoding];
+		g_MainWindow.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary; // Enable full screen button
 		[g_MainWindow makeKeyAndOrderFront:nil];
 		[g_MainWindow makeMainWindow];
 
@@ -1093,13 +1093,13 @@ static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b3
 			[g_MainWindow setLevel:NSFloatingWindowLevel];
 
 		if(Maximize)
-			[g_MainWindow setFrame:[[NSScreen mainScreen] visibleFrame] display:YES];
+			[g_MainWindow setFrame:[NSScreen.mainScreen visibleFrame] display:YES];
 
 		// Catching case when user quits app by right-clicking the dock icon
-		[[NSAppleEventManager sharedAppleEventManager] setEventHandler:g_MainWindow
-		                                               andSelector:@selector(handleQuitEvent:withReplyEvent:)
-		                                               forEventClass:kCoreEventClass
-		                                               andEventID:kAEQuitApplication];
+		[NSAppleEventManager.sharedAppleEventManager setEventHandler:g_MainWindow
+		                                             andSelector:@selector(handleQuitEvent:withReplyEvent:)
+		                                             forEventClass:kCoreEventClass
+		                                             andEventID:kAEQuitApplication];
 	}
 }
 
@@ -1112,10 +1112,10 @@ static b32 InitializeMacOSPlatformLayer(void){
 
 	@autoreleasepool{
 		// If we're an app bundle, we're a GUI app and display user messages using a message box (might be overridden if the app reports itself as a console app in it's Startup function)
-		g_ErrorMessageBox = [NSBundle mainBundle] && [[NSBundle mainBundle] bundleIdentifier];
+		g_ErrorMessageBox = NSBundle.mainBundle && NSBundle.mainBundle.bundleIdentifier;
 
-		g_MacOSPlatform.ProcessorCount    = [[NSProcessInfo processInfo] activeProcessorCount];
-		g_MacOSPlatform.PhysicalMemory    = [[NSProcessInfo processInfo] physicalMemory];
+		g_MacOSPlatform.ProcessorCount    = NSProcessInfo.processInfo.activeProcessorCount;
+		g_MacOSPlatform.PhysicalMemory    = NSProcessInfo.processInfo.physicalMemory;
 		g_MacOSPlatform.PageSize          = getpagesize();
 		g_MacOSPlatform.CommitMemory      = MacOSCommitMemory;
 		g_MacOSPlatform.DecommitMemory    = MacOSDecommitMemory;
@@ -1476,7 +1476,7 @@ int main(int argc, char** argv){
 
 	usize AppMemorySize = ALIGN_UP(StartupInfo.MemoryBudget, g_MacOSPlatform.PageSize);
 
-	if(AppMemorySize >= MemorySize){
+	if(AppMemorySize > MemorySize){
 		MacOSUserMessage(PlatformMessage_FatalError, STR("Application requested more than the available memory"));
 		return 1;
 	}
