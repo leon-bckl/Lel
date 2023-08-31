@@ -64,8 +64,9 @@ LAUNCHER_NAME ?= Lel
 LAUNCHER := $(BUILD_DIR)/$(LAUNCHER_NAME)
 TESTAPP := $(MODULE_DIR)/app_default$(MODULE_EXT)
 METAL_RENDERER := $(MODULE_DIR)/render_metal$(MODULE_EXT)
+OPENGL15_RENDERER := $(MODULE_DIR)/render_opengl_1.5$(MODULE_EXT)
 ALL_DEPS := $(LAUNCHER)
-MODULES += $(METAL_RENDERER)
+MODULES += $(METAL_RENDERER) ${OPENGL15_RENDERER}
 
 ifeq ($(BUILD_TESTAPP),yes)
 	MODULES += $(TESTAPP)
@@ -118,6 +119,13 @@ $(METAL_RENDERER): $(SRC_DIR)/render_metal.m $(SRCS)
 	mkdir -p $(dir $@)
 	rm -rf $(dir $@)/$(basename $@).dSYM
 	$(CC) $(SRC_DIR)/render_metal.m $(MODULE_CFLAGS) -o $@ -framework Metal -framework QuartzCore
+	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
+
+$(OPENGL15_RENDERER): $(SRC_DIR)/render_opengl_1.5_macos.m $(SRC_DIR)/render_opengl_1.5.c $(SRCS)
+	echo creating $@
+	mkdir -p $(dir $@)
+	rm -rf $(dir $@)/$(basename $@).dSYM
+	$(CC) $(SRC_DIR)/render_opengl_1.5_macos.m $(MODULE_CFLAGS) -o $@ -framework AppKit -framework OpenGL
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
 .PHONY: clean

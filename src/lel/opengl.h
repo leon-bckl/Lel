@@ -19,21 +19,21 @@
 	#define OPENGL_CALL
 #endif
 
-typedef u32 GLenum;
-typedef u32 GLbitfield;
-typedef u32 GLuint;
-typedef i32 GLint;
-typedef i32 GLsizei;
-typedef b8 GLboolean;
-typedef i8 GLbyte;
-typedef i16 GLshort;
-typedef u8 GLubyte;
-typedef u16 GLushort;
-typedef u32 GLulong;
-typedef f32 GLfloat;
-typedef f32 GLclampf;
-typedef f64 GLdouble;
-typedef f64 GLclampd;
+typedef u32  GLenum;
+typedef u32  GLbitfield;
+typedef u32  GLuint;
+typedef i32  GLint;
+typedef i32  GLsizei;
+typedef b8   GLboolean;
+typedef i8   GLbyte;
+typedef i16  GLshort;
+typedef u8   GLubyte;
+typedef u16  GLushort;
+typedef u32  GLulong;
+typedef f32  GLfloat;
+typedef f32  GLclampf;
+typedef f64  GLdouble;
+typedef f64  GLclampd;
 typedef void GLvoid;
 typedef char GLchar;
 

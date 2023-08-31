@@ -45,7 +45,7 @@ static b32                       g_ConsoleLogEnabled = false;
 static struct string g_AppModuleName = STR(STRINGIFY(APP_MODULE_NAME));
 
 #ifndef RENDERER_MODULE_NAME
-	#define RENDERER_MODULE_NAME metal
+	#define RENDERER_MODULE_NAME opengl_1.5
 #endif
 static struct string g_RendererModuleName = STR(STRINGIFY(RENDERER_MODULE_NAME));
 
@@ -1465,7 +1465,7 @@ int main(int argc, char** argv){
 
 	// Initialize application
 
-	struct string StartupError;
+	struct string StartupError = {0};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
 	struct app_platform_info PlatformInfo = {&g_MacOSPlatform, argv, (u32)argc, Memory, MemorySize};
 
@@ -1511,6 +1511,8 @@ int main(int argc, char** argv){
 		usize RendererMemorySize = MemorySize - AppMemorySize;
 
 		ConsoleLog(@"Memory available to renderer: %.2f mb", (f32)RendererMemorySize / MEGABYTES(1));
+
+		StartupError = (struct string){0};
 
 		if(!Renderer.Initialize(&Renderer, (__bridge void*)g_MainWindow, RendererMemory, RendererMemorySize, &g_MacOSPlatform, &StartupError)){
 			MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));

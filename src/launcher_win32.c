@@ -1356,7 +1356,7 @@ int main(int argc, char** argv){
 	if(!Memory)
 		Win32UserMessage(PlatformMessage_FatalError, STR("Failed to reserve memory"));
 
-	struct string StartupError;
+	struct string StartupError = {0};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
 	struct app_platform_info PlatformInfo = {&g_Win32Platform, argv, (u32)argc, Memory, MemorySize};
 
@@ -1364,7 +1364,7 @@ int main(int argc, char** argv){
 		Win32UserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize app"));
 
 	if(StartupInfo.MemoryBudget > MemorySize)
-		Win32UserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Application requested more than the available memory"));
+		Win32UserMessage(PlatformMessage_FatalError, STR("Application requested more than the available memory"));
 
 	if(StartupInfo.AppType == App_GUI){
 #if !DEBUG
@@ -1382,6 +1382,8 @@ int main(int argc, char** argv){
 
 		usize RendererMemorySize = MemorySize - ALIGN_UP(StartupInfo.MemoryBudget, g_Win32Platform.PageSize);
 		void* RendererMemory = (u8*)Memory + MemorySize;
+
+		StartupError = (struct string){0};
 
 		if(!Renderer.Initialize(&Renderer, g_MainWindow, RendererMemory, RendererMemorySize, &g_Win32Platform, &StartupError))
 			Win32UserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
