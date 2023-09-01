@@ -1,7 +1,5 @@
 #import "render_opengl_1.5.h"
 
-#import "lel/render.h"
-
 #define GL_SILENCE_DEPRECATION
 #import <AppKit/AppKit.h>
 #import <dlfcn.h>
@@ -57,6 +55,16 @@ b32 PlatformInitOpenGL(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 		[Window.contentView addSubview:OpenGL->View];
 		[Context makeCurrentContext];
 
+#define GL_FUNC(name, ret, params) \
+		OpenGL->CONCAT(GL_PREFIX, name) = (ret(OPENGL_CALL*)params)dlsym(OpenGL->OpenGLModuleHandle, STRINGIFY(GL_PREFIX) #name); \
+		if(!OpenGL->gl ## name){ \
+			if(Error) \
+				*Error = STR("Failed to load OpenGL function '" STRINGIFY(GL_PREFIX) #name "'"); \
+			return false; \
+		}
+		ALL_GL_FUNCS
+#undef GL_FUNC
+
 		return true;
 	}
 }
@@ -70,6 +78,25 @@ void PlatformShutdownOpenGL(struct opengl_renderer* OpenGL){
 		[OpenGL->View removeFromSuperview];
 		OpenGL->View = nil;
 		dlclose(OpenGL->OpenGLModuleHandle);
+	}
+}
+
+b32 PlatformBeginFrameOpenGL(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor){
+	@autoreleasepool{
+		UNUSED(ScaleFactor);
+		OpenGL->View.frame = NSMakeRect(0, 0, Width, Height);
+
+		return true;
+	}
+}
+
+void PlatformEndFrameOpenGL(struct opengl_renderer* OpenGL){
+	UNUSED(OpenGL);
+}
+
+void PlatformPresentOpenGL(struct opengl_renderer* OpenGL){
+	@autoreleasepool{
+		[OpenGL->View.openGLContext flushBuffer];
 	}
 }
 

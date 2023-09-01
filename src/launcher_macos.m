@@ -753,15 +753,7 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 
 - (void)windowDidResize:(NSNotification *)notification {
 	UNUSED(notification);
-
-	static u64 LastUpdateTime = 0;
-	u64 CurrentTime = MacOSNanoseconds();
-
-	// Only update every 32 milliseconds while resizing the window
-	if(!g_InsideUpdateAndRender && (CurrentTime - LastUpdateTime) >= 320000000){
-		UpdateAndRenderApplication(self->Application, self->InputState, self->Renderer, false);
-		LastUpdateTime = CurrentTime;
-	}
+	UpdateAndRenderApplication(self->Application, self->InputState, self->Renderer, false);
 }
 
 - (void)handleQuitEvent:(NSAppleEventDescriptor*)event withReplyEvent:(NSAppleEventDescriptor*)replyEvent {

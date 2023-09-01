@@ -178,9 +178,12 @@ typedef unsigned int   u32;
 #if COMPILER_MSVC
 typedef signed __int64   i64;
 typedef unsigned __int64 u64;
-#else
+#elif PLATFORM_WINDOWS
 typedef signed long long   i64;
 typedef unsigned long long u64;
+#else
+typedef signed long   i64;
+typedef unsigned long u64;
 #endif
 
 #if POINTER_SIZE == 4

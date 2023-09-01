@@ -2,7 +2,7 @@
 #define LEL_OPENGL_INCLUDED
 
 /*
- * OpenGL function prototypes for version 4.5 and above
+ * OpenGL function prototypes for version 1.5 or 4.5
  */
 
 #include "global.h"
@@ -109,6 +109,11 @@ typedef iptr GLsizeiptr;
 #define GL_RGBA4                                     0x8056
 #define GL_RGBA8                                     0x8058
 #define GL_TEXTURE_WRAP_R                            0x8072
+#define GL_VERTEX_ARRAY                              0x8074
+#define GL_NORMAL_ARRAY                              0x8075
+#define GL_COLOR_ARRAY                               0x8076
+#define GL_INDEX_ARRAY                               0x8077
+#define GL_TEXTURE_COORD_ARRAY                       0x8078
 #define GL_BGRA                                      0x80E1
 #define GL_CLAMP_TO_EDGE                             0x812F
 #define GL_TEXTURE_MAX_LEVEL                         0x813D
@@ -148,7 +153,16 @@ typedef iptr GLsizeiptr;
 #define GL_TEXTURE_CUBE_MAP_NEGATIVE_Y               0x8518
 #define GL_TEXTURE_CUBE_MAP_POSITIVE_Z               0x8519
 #define GL_TEXTURE_CUBE_MAP_NEGATIVE_Z               0x851A
+#define GL_ARRAY_BUFFER                              0x8892
+#define GL_ELEMENT_ARRAY_BUFFER                      0x8893
+#define GL_STREAM_DRAW                               0x88E0
+#define GL_STATIC_DRAW                               0x88E4
+#define GL_DYNAMIC_DRAW                              0x88E8
 #define GL_DEPTH24_STENCIL8                          0x88F0
+#define GL_DYNAMIC_COPY                              0x88EA
+#define GL_READ_ONLY                                 0x88B8
+#define GL_WRITE_ONLY                                0x88B9
+#define GL_READ_WRITE                                0x88BA
 #define GL_UNIFORM_BUFFER                            0x8A11
 #define GL_FRAGMENT_SHADER                           0x8B30
 #define GL_VERTEX_SHADER                             0x8B31
@@ -259,7 +273,7 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 
 #define GL_PREFIX gl
 
-#define GL_BASE_FUNCS \
+#define GL_COMMON_BASE_FUNCS \
 	GL_FUNC(GetError, GLenum, (void)) \
 	GL_FUNC(Enable, void, (GLenum Cap)) \
 	GL_FUNC(Disable, void, (GLenum Cap)) \
@@ -283,7 +297,20 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 	GL_FUNC(DrawArrays, void, (GLenum Mode, GLint First, GLsizei Count)) \
 	GL_FUNC(DrawElements, void, (GLenum Mode, GLsizei Count, GLenum Type, const void* Indices))
 
-#define GL_FUNCS \
+#define GL_15_BASE_FUNCS \
+	GL_FUNC(EnableClientState, void, (GLenum Cap)) \
+	GL_FUNC(DisableClientState, void, (GLenum Cap)) \
+	GL_FUNC(VertexPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
+	GL_FUNC(ColorPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
+	GL_FUNC(NormalPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
+	GL_FUNC(TexCoordPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
+
+#define GL_15_FUNCS \
+	GL_FUNC(GenBuffers, void, (GLsizei Num, GLuint* Buffers)) \
+	GL_FUNC(BindBuffer, void, (GLenum Target, GLuint Buffer)) \
+	GL_FUNC(BufferData, void, (GLenum Target, GLsizeiptr Size, const GLvoid* Data, GLenum Usage))
+
+#define GL_45_FUNCS \
 	GL_FUNC(GetStringi, const GLubyte*, (GLenum Name, GLint Index)) \
 	GL_FUNC(DebugMessageCallback, void, (opengl_message_callback* Callback, void* UserParam)) \
 	GL_FUNC(ClipControl, void, (GLenum Origin, GLenum Depth)) \
