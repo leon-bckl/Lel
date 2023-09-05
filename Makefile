@@ -2,8 +2,8 @@ BUILD_DIR ?= ./build
 TMP_DIR ?= $(BUILD_DIR)/.tmp
 MODULE_DIR ?= $(BUILD_DIR)/Modules
 LEL_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
-SRC_DIR := $(LEL_DIR)/src
-MISC_DIR := $(LEL_DIR)/misc
+SRC_DIR := $(LEL_DIR)src
+MISC_DIR := $(LEL_DIR)misc
 
 # Build type (debug or release)
 BUILD_TYPE ?= debug
@@ -121,7 +121,7 @@ $(METAL_RENDERER): $(SRC_DIR)/render_metal.m $(SRCS)
 	$(CC) $(SRC_DIR)/render_metal.m $(MODULE_CFLAGS) -o $@ -framework Metal -framework QuartzCore
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
-$(OPENGL15_RENDERER): $(SRC_DIR)/render_opengl_1.5_macos.m $(SRC_DIR)/render_opengl_1.5.c $(SRCS)
+$(OPENGL15_RENDERER): $(SRC_DIR)/render_opengl_1.5.h $(SRC_DIR)/render_opengl_1.5.c $(SRC_DIR)/render_opengl_1.5_macos.m $(SRCS)
 	echo creating $@
 	mkdir -p $(dir $@)
 	rm -rf $(dir $@)/$(basename $@).dSYM

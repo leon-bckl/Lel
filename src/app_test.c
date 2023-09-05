@@ -64,39 +64,41 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 		static b32 RenderResourcesCreated = false;
 
 		if(!RenderResourcesCreated){
-			struct vertex{
-				f32 X, Y, Z;
-				struct rgba_color Color;
-			};
-
 			struct vertex_buffer_desc Desc;
 
-			Desc.BufferCount = 1;
-			Desc.Stride = sizeof(struct vertex);
 			Desc.ComponentCount = 2;
 			Desc.Components[0].Type = VertexComponent_Position;
 			Desc.Components[0].Offset = 0;
+			Desc.Components[0].Stride = 3 * sizeof(f32);
 			Desc.Components[0].BufferIndex = 0;
 			Desc.Components[1].Type = VertexComponent_Color;
-			Desc.Components[1].Offset = OFFSETOF(struct vertex, Color);
-			Desc.Components[1].BufferIndex = 0;
+			Desc.Components[1].Offset = 0;
+			Desc.Components[1].Stride = sizeof(struct rgba_color);
+			Desc.Components[1].BufferIndex = 1;
 
 			RendererDefineVertexFormat(Renderer, 0, &Desc);
 
-			struct vertex Vertices[] = {
-				{0.5f, -0.5f, 1.0f, {0, 0, 255, 255}},
-				{0.0f,  0.5f, 0.0f, {0, 255, 0, 255}},
-				{-0.5f, -0.5f, 0.0f, {255, 0, 0, 255}}
+			f32 Positions[] = {
+				0.5f, -0.5f, 1.0f,
+				0.0f,  0.5f, 0.0f,
+				-0.5f, -0.5f, 0.0f
 			};
 
-			RendererVertexBufferData(Renderer, 1, Vertices, sizeof(Vertices));
+			struct rgba_color Colors[] = {
+				{0, 0, 255, 255},
+				{0, 255, 0, 255},
+				{255, 0, 0, 255}
+			};
+
+			RendererVertexBufferData(Renderer, 1, Positions, sizeof(Positions));
+			RendererVertexBufferData(Renderer, 2, Colors, sizeof(Colors));
 
 			RenderResourcesCreated = true;
 		}
 
 		RendererSetVertexFormat(Renderer, 0);
-		const render_resource_id BufferId = 1;
-		RendererSetVertexBuffers(Renderer, &BufferId, 1);
+		const render_resource_id Buffers[] = {1, 2};
+		RendererSetVertexBuffers(Renderer, Buffers, 2);
 		RendererDraw(Renderer, RenderPrimitive_Triangles, 0, 3);
 		RendererPresent(Renderer);
 	}

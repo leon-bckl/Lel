@@ -45,17 +45,11 @@ typedef render_resource_id vertex_format_id;
 typedef render_resource_id vertex_buffer_id;
 
 ENUM(vertex_component_type, u32){
-	VertexComponent_Position,     /* vec3 */
-	VertexComponent_Normal,       /* vec3 */
-	VertexComponent_Color,        /* rgba_color */
-	VertexComponent_TexCoord2D_0, /* vec2 */
-	VertexComponent_TexCoord2D_1,
-	VertexComponent_TexCoord2D_2,
-	VertexComponent_TexCoord2D_3,
-	VertexComponent_TexCoord3D_0, /* vec3 */
-	VertexComponent_TexCoord3D_1,
-	VertexComponent_TexCoord3D_2,
-	VertexComponent_TexCoord3D_3,
+	VertexComponent_Position,   /* vec3 */
+	VertexComponent_Normal,     /* vec3 */
+	VertexComponent_Color,      /* rgba_color */
+	VertexComponent_TexCoord2D, /* vec2 */
+	VertexComponent_TexCoord3D, /* vec3 */
 	VertexComponent_MAX
 };
 
@@ -64,12 +58,11 @@ ENUM(vertex_component_type, u32){
 struct vertex_component{
 	enum_vertex_component_type Type;
 	u32                        Offset;
+	u32                        Stride;
 	u32                        BufferIndex;
 };
 
 struct vertex_buffer_desc{
-	u32                     BufferCount;
-	u32                     Stride;
 	u32                     ComponentCount;
 	struct vertex_component Components[VertexComponent_MAX];
 };
@@ -99,7 +92,7 @@ typedef RENDERER_PRESENT(renderer_present);
 #define RENDERER_CLEAR(name) void CALL name(struct render_interface* Renderer, b32 ClearColor, struct rgba_color Color, b32 ClearDepth, f32 Depth, b32 ClearStencil, u8 Stencil)
 typedef RENDERER_CLEAR(renderer_clear);
 
-#define RENDERER_DEFINE_VERTEX_FORMAT(name) b32 CALL name(struct render_interface* Renderer, vertex_format_id Id, struct vertex_buffer_desc* Desc)
+#define RENDERER_DEFINE_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, vertex_format_id Id, struct vertex_buffer_desc* Desc)
 typedef RENDERER_DEFINE_VERTEX_FORMAT(renderer_define_vertex_format);
 
 #define RENDERER_SET_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, vertex_format_id Id)

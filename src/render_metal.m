@@ -356,16 +356,10 @@ static RENDERER_DEFINE_VERTEX_FORMAT(MetalDefineVertexFormat){
 			case VertexComponent_Color:
 				Format = MTLVertexFormatUInt;
 				break;
-			case VertexComponent_TexCoord2D_0:
-			case VertexComponent_TexCoord2D_1:
-			case VertexComponent_TexCoord2D_2:
-			case VertexComponent_TexCoord2D_3:
+			case VertexComponent_TexCoord2D:
 				Format = MTLVertexFormatFloat2;
 				break;
-			case VertexComponent_TexCoord3D_0:
-			case VertexComponent_TexCoord3D_1:
-			case VertexComponent_TexCoord3D_2:
-			case VertexComponent_TexCoord3D_3:
+			case VertexComponent_TexCoord3D:
 				Format = MTLVertexFormatFloat3;
 				break;
 			default:
@@ -374,13 +368,11 @@ static RENDERER_DEFINE_VERTEX_FORMAT(MetalDefineVertexFormat){
 				return;
 			}
 
+			u32 BufferIndex = Desc->Components[i].BufferIndex;
 			Descriptor.attributes[Type].format = Format;
 			Descriptor.attributes[Type].offset = Desc->Components[i].Offset;
-			Descriptor.attributes[Type].bufferIndex = Desc->Components[i].BufferIndex;
-		}
-
-		for(u32 BufferIndex = 0; BufferIndex < Desc->BufferCount; ++BufferIndex){
-			Descriptor.layouts[BufferIndex].stride = Desc->Stride;
+			Descriptor.attributes[Type].bufferIndex = BufferIndex;
+			Descriptor.layouts[BufferIndex].stride = Desc->Components[i].Stride;
 			Descriptor.layouts[BufferIndex].stepRate = 1;
 			Descriptor.layouts[BufferIndex].stepFunction = MTLVertexStepFunctionPerVertex;
 		}

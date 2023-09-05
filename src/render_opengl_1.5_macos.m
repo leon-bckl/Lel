@@ -4,8 +4,30 @@
 #import <AppKit/AppKit.h>
 #import <dlfcn.h>
 
+static b32 g_ConsoleLogEnabled = false;
+
+static void ConsoleLog(NSString* Fmt, ...){
+	if(!g_ConsoleLogEnabled)
+		return;
+
+	@autoreleasepool{
+		va_list ap;
+		va_start(ap, Fmt);
+		NSString* Str = [[NSString alloc] initWithFormat:Fmt arguments:ap];
+		va_end(ap);
+		NSLog(@"%@", Str);
+	}
+}
+
 b32 PlatformInitOpenGL(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error){
 	@autoreleasepool{
+		for(NSUInteger i = 0; i < NSProcessInfo.processInfo.arguments.count; ++i){
+			if([NSProcessInfo.processInfo.arguments[i] caseInsensitiveCompare:@"--console-log"] == 0){
+				g_ConsoleLogEnabled = true;
+				break;
+			}
+		}
+
 		OpenGL->OpenGLModuleHandle = dlopen("/System/Library/Frameworks/OpenGL.framework/Versions/Current/OpenGL", RTLD_LAZY);
 
 		if(!OpenGL->OpenGLModuleHandle){
@@ -20,8 +42,11 @@ b32 PlatformInitOpenGL(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 			NSOpenGLPFAOpenGLProfile, NSOpenGLProfileVersionLegacy,
 			NSOpenGLPFAColorSize, 24,
 			NSOpenGLPFAAlphaSize, 8,
+			NSOpenGLPFADepthSize, 24,
+			NSOpenGLPFAStencilSize, 8,
 			NSOpenGLPFADoubleBuffer,
 			NSOpenGLPFAAccelerated,
+			NSOpenGLPFAClosestPolicy,
 			0
 		};
 
@@ -64,6 +89,11 @@ b32 PlatformInitOpenGL(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 		}
 		ALL_GL_FUNCS
 #undef GL_FUNC
+
+		ConsoleLog(@"GL_VENDOR:      %s", OpenGL->glGetString(GL_VENDOR));
+		ConsoleLog(@"GL_RENDERER:    %s", OpenGL->glGetString(GL_RENDERER));
+		ConsoleLog(@"GL_VERSION:     %s", OpenGL->glGetString(GL_VERSION));
+		/* ConsoleLog(@"GL_EXTENSIONS:  %s", OpenGL->glGetString(GL_EXTENSIONS)); */
 
 		return true;
 	}

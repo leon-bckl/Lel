@@ -295,7 +295,9 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 	GL_FUNC(PolygonMode, void, (GLenum Face, GLenum Mode)) \
 	GL_FUNC(PolygonOffset, void, (GLfloat Factor, GLfloat Units)) \
 	GL_FUNC(DrawArrays, void, (GLenum Mode, GLint First, GLsizei Count)) \
-	GL_FUNC(DrawElements, void, (GLenum Mode, GLsizei Count, GLenum Type, const void* Indices))
+	GL_FUNC(DrawElements, void, (GLenum Mode, GLsizei Count, GLenum Type, const void* Indices)) \
+	GL_FUNC(Finish, void, (void)) \
+	GL_FUNC(Flush, void, (void))
 
 #define GL_15_BASE_FUNCS \
 	GL_FUNC(EnableClientState, void, (GLenum Cap)) \
@@ -303,12 +305,13 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 	GL_FUNC(VertexPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
 	GL_FUNC(ColorPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
 	GL_FUNC(NormalPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
-	GL_FUNC(TexCoordPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
+	GL_FUNC(TexCoordPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer))
 
 #define GL_15_FUNCS \
 	GL_FUNC(GenBuffers, void, (GLsizei Num, GLuint* Buffers)) \
 	GL_FUNC(BindBuffer, void, (GLenum Target, GLuint Buffer)) \
-	GL_FUNC(BufferData, void, (GLenum Target, GLsizeiptr Size, const GLvoid* Data, GLenum Usage))
+	GL_FUNC(BufferData, void, (GLenum Target, GLsizeiptr Size, const GLvoid* Data, GLenum Usage)) \
+	GL_FUNC(BufferSubData, void, (GLenum Target, GLintptr Offset, GLsizeiptr Size, const GLvoid* Data))
 
 #define GL_45_FUNCS \
 	GL_FUNC(GetStringi, const GLubyte*, (GLenum Name, GLint Index)) \

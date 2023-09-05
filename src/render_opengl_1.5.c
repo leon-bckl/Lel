@@ -3,43 +3,166 @@
 
 #include "render_opengl_1.5.h"
 
-b32 PlatformInitOpenGL(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error);
-void PlatformShutdownOpenGL(struct opengl_renderer* OpenGL);
-b32 PlatformBeginFrameOpenGL(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor);
-void PlatformEndFrameOpenGL(struct opengl_renderer* OpenGL);
-void PlatformPresentOpenGL(struct opengl_renderer* OpenGL);
+static void* OpenGLPushMem(struct opengl_renderer* OpenGL, usize Size, usize Alignment){
+	ASSERT(IS_POW2(Alignment));
+	void* Result = PushMemoryAligned(&OpenGL->Memory, Size, Alignment);
 
-static RENDERER_INITIALIZE(OpenGLInitialize){
-	UNUSED(MemorySize);
+	if(!Result && OpenGL->Memory.Size < OpenGL->MaxMemory){
+		usize NewMemorySize = ALIGN_UP(OpenGL->Memory.Size, OpenGL->Platform->PageSize);
+		NewMemorySize = MIN(NewMemorySize, OpenGL->MaxMemory);
 
-	struct opengl_renderer* OpenGL = Memory;
-	Platform->CommitMemory(Memory, sizeof(*OpenGL));
-	Renderer->Data = OpenGL;
-
-	b32 Status = PlatformInitOpenGL(OpenGL, PlatformWindow, Error);
-
-	if(Status){
-		OpenGL->glEnableClientState(GL_VERTEX_ARRAY);
-		OpenGL->glEnableClientState(GL_COLOR_ARRAY);
+		if(OpenGL->Platform->CommitMemory((u8*)OpenGL->Memory.Memory + OpenGL->Memory.Size, NewMemorySize - OpenGL->Memory.Size)){
+			OpenGL->Memory.Size = NewMemorySize;
+			Result = PushMemoryAligned(&OpenGL->Memory, Size, Alignment);
+		}else{
+			OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("OpenGL renderer failed to commit memory"));
+		}
 	}
 
-	return Status;
+	if(!Result)
+		OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("OpenGL renderer out of memory"));
+
+	return Result;
+}
+
+#define OPENGL_PUSH_TYPE(opengl, type) \
+	OpenGLPushMem(opengl, sizeof(type), ALIGNOF(type))
+
+#define OPENGL_PUSH_ARRAY(opengl, type, size) \
+	OpenGLPushMem(opengl, sizeof(type) * (size), ALIGNOF(type))
+
+static void OpenGLInitVertexFormat(struct opengl_vertex_format* Format, const struct vertex_buffer_desc* Desc){
+	for(u32 i = 0; i < Desc->ComponentCount; ++i){
+		u32 BufferIndex = Desc->Components[i].BufferIndex;
+
+		Format->ComponentsByBufferIndex[BufferIndex].Offset = Desc->Components[i].Offset;
+		Format->ComponentsByBufferIndex[BufferIndex].Stride = Desc->Components[i].Stride;
+		Format->ComponentsByBufferIndex[BufferIndex].Type = Desc->Components[i].Type;
+	}
+}
+
+static struct opengl_vertex_format* OpenGLGetVertexFormat(struct opengl_renderer* OpenGL, render_resource_id Id){
+	for(struct opengl_vertex_format* V = OpenGL->VertexFormatLookup[Id & (VERTEX_FORMAT_LOOKUP_SIZE - 1)]; V; V = V->Next){
+		if(V->Id == Id)
+			return V;
+	}
+
+	return NULL;
+}
+
+#define VERTEX_FORMAT_POOL_SIZE 16
+
+static struct opengl_vertex_format* OpenGLCreateVertexFormat(struct opengl_renderer* OpenGL, render_resource_id Id, const struct vertex_buffer_desc* Desc){
+	ASSERT(!OpenGLGetVertexFormat(OpenGL, Id));
+
+	if(!OpenGL->FirstFreeVertexFormat){
+		struct opengl_vertex_format* V = OPENGL_PUSH_ARRAY(OpenGL, struct opengl_vertex_format, VERTEX_FORMAT_POOL_SIZE);
+
+		for(u32 i = 0; i < VERTEX_FORMAT_POOL_SIZE - 1; ++i)
+			V[i].Next = &V[i + 1];
+
+		OpenGL->FirstFreeVertexFormat = V;
+	}
+
+	struct opengl_vertex_format* VertexFormat = OpenGL->FirstFreeVertexFormat;
+	OpenGL->FirstFreeVertexFormat = VertexFormat->Next;
+	VertexFormat->Id = Id;
+	u32 LookupIndex = Id & (VERTEX_FORMAT_LOOKUP_SIZE- 1);
+	VertexFormat->Next = OpenGL->VertexFormatLookup[LookupIndex];
+	OpenGL->VertexFormatLookup[LookupIndex] = VertexFormat;
+
+	OpenGLInitVertexFormat(VertexFormat, Desc);
+
+	return VertexFormat;
+}
+
+static struct opengl_resource* OpenGLGetResource(struct opengl_renderer* OpenGL, render_resource_id Id){
+	for(struct opengl_resource* R = OpenGL->ResourceLookup[Id & (RESOURCE_LOOKUP_SIZE - 1)]; R; R = R->Next){
+		if(R->Id == Id)
+			return R;
+	}
+
+	return NULL;
+}
+
+#define RESOURCE_POOL_SIZE 64
+
+static struct opengl_resource* OpenGLCreateResource(struct opengl_renderer* OpenGL, enum_opengl_resource_type Type, render_resource_id Id){
+	ASSERT(!OpenGLGetResource(OpenGL, Id));
+
+	if(!OpenGL->FirstFreeResource){
+		struct opengl_resource* R = OPENGL_PUSH_ARRAY(OpenGL, struct opengl_resource, RESOURCE_POOL_SIZE);
+
+		for(u32 i = 0; i < RESOURCE_POOL_SIZE - 1; ++i)
+			R[i].Next = &R[i + 1];
+
+		OpenGL->FirstFreeResource = R;
+	}
+
+	struct opengl_resource* Resource = OpenGL->FirstFreeResource;
+	OpenGL->FirstFreeResource = Resource->Next;
+	Resource->Type = Type;
+	Resource->Id = Id;
+	u32 LookupIndex = Id & (RESOURCE_LOOKUP_SIZE - 1);
+	Resource->Next = OpenGL->ResourceLookup[LookupIndex];
+	OpenGL->ResourceLookup[LookupIndex] = Resource;
+
+	switch(Type){
+	case OpenGLResource_VertexBuffer:
+		OpenGL->glGenBuffers(1, &Resource->VBO);
+		break;
+	default:
+		ASSERT(!"Invalid resource type");
+		OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Internal error in OpenGL renderer"));
+	}
+
+	return Resource;
+}
+
+/*
+ * Render interface
+ */
+
+static RENDERER_INITIALIZE(OpenGLInitialize){
+	const usize InitialCommit = ALIGN_UP(sizeof(struct opengl_renderer), Platform->PageSize);
+
+	if(InitialCommit > MemorySize){
+		if(Error)
+			*Error = STR("Insufficient memory");
+
+		return false;
+	}
+
+	if(!Platform->CommitMemory(Memory, InitialCommit)){
+		if(Error)
+			*Error = STR("Failed to commit memory");
+
+		return false;
+	}
+
+	struct memory_arena Arena;
+	InitializeArena(&Arena, Memory, InitialCommit);
+	struct opengl_renderer* OpenGL = PUSH_TYPE(&Arena, struct opengl_renderer);
+	ASSERT(OpenGL);
+
+	OpenGL->Platform = Platform;
+	OpenGL->Memory = Arena;
+	OpenGL->MaxMemory = MemorySize;
+	Renderer->Data = OpenGL;
+
+	return PlatformInitOpenGL(OpenGL, PlatformWindow, Error);
 }
 
 static RENDERER_SHUTDOWN(OpenGLShutdown){
-	struct opengl_renderer* OpenGL = Renderer->Data;
-	PlatformShutdownOpenGL(OpenGL);
+	PlatformShutdownOpenGL(Renderer->Data);
 }
 
 static RENDERER_BEGIN_FRAME(OpenGLBeginFrame){
-	struct opengl_renderer* OpenGL = Renderer->Data;
-
-	return PlatformBeginFrameOpenGL(OpenGL, Width, Height, ScaleFactor);
+	return PlatformBeginFrameOpenGL(Renderer->Data, Width, Height, ScaleFactor);
 }
 
 static RENDERER_END_FRAME(OpenGLEndFrame){
-	struct opengl_renderer* OpenGL = Renderer->Data;
-	PlatformEndFrameOpenGL(OpenGL);
+	PlatformEndFrameOpenGL(Renderer->Data);
 }
 
 static RENDERER_PRESENT(OpenGLPresent){
@@ -69,46 +192,58 @@ static RENDERER_CLEAR(OpenGLClear){
 }
 
 static RENDERER_DEFINE_VERTEX_FORMAT(OpenGLDefineVertexFormat){
-	UNUSED(Id);
-
-	if(Desc->BufferCount > 1)
-		return false;
-
 	struct opengl_renderer* OpenGL = Renderer->Data;
+	struct opengl_vertex_format* VertexFormat = OpenGLGetVertexFormat(OpenGL, Id);
 
-	for(u32 i = 0; i < Desc->ComponentCount; ++i){
-		if(Desc->Components[i].Type == VertexComponent_Position)
-			OpenGL->glVertexPointer(3, GL_FLOAT, (GLsizei)Desc->Stride, (void*)(uptr)Desc->Components[i].Offset);
-		else if(Desc->Components[i].Type == VertexComponent_Color)
-			OpenGL->glColorPointer(3, GL_UNSIGNED_BYTE, (GLsizei)Desc->Stride, (void*)(uptr)Desc->Components[i].Offset);
+	if(VertexFormat){
+		ZeroMemory(VertexFormat, sizeof(struct opengl_vertex_format));
+		OpenGLInitVertexFormat(VertexFormat, Desc);
+	}else{
+		VertexFormat = OpenGLCreateVertexFormat(OpenGL, Id, Desc);
 	}
-
-	return true;
 }
 
 static RENDERER_SET_VERTEX_FORMAT(OpenGLSetVertexFormat){
-	UNUSED(Renderer);
-	UNUSED(Id);
+	struct opengl_renderer* OpenGL = Renderer->Data;
+	OpenGL->CurrentVertexFormat = OpenGLGetVertexFormat(OpenGL, Id);
+
+	ASSERT(OpenGL->CurrentVertexFormat);
+
+	if(!OpenGL->CurrentVertexFormat)
+		OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Invalid vertex format id"));
 }
 
 static RENDERER_VERTEX_BUFFER_DATA(OpenGLVertexBufferData){
-	UNUSED(Id);
-
 	struct opengl_renderer* OpenGL = Renderer->Data;
+	struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Id);
 
-	if(OpenGL->VBO == GL_NONE)
-		OpenGL->glGenBuffers(1, &OpenGL->VBO);
+	if(!Resource)
+		Resource = OpenGLCreateResource(OpenGL, OpenGLResource_VertexBuffer, Id);
 
-	OpenGL->glBindBuffer(GL_ARRAY_BUFFER, OpenGL->VBO);
-	OpenGL->glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)Size, Data, GL_DYNAMIC_DRAW);
+	ASSERT(Resource->Type == OpenGLResource_VertexBuffer);
+
+	if(Resource->Type != OpenGLResource_VertexBuffer)
+		OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Invalid vertex buffer id"));
+
+	OpenGL->glBindBuffer(GL_ARRAY_BUFFER, Resource->VBO);
+	OpenGL->glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)Size, Data, GL_DYNAMIC_DRAW); // TODO: Support storage type
 }
 
 static RENDERER_SET_VERTEX_BUFFERS(OpenGLSetVertexBuffers){
-	UNUSED(Ids);
-	UNUSED(Count);
-
 	struct opengl_renderer* OpenGL = Renderer->Data;
-	OpenGL->glBindBuffer(GL_ARRAY_BUFFER, OpenGL->VBO);
+
+	for(u32 i = 0; i < Count; ++i){
+		struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Ids[i]);
+
+		ASSERT(Resource && Resource->Type == OpenGLResource_VertexBuffer);
+
+		if(!Resource || Resource->Type != OpenGLResource_VertexBuffer)
+			OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Invalid vertex buffer id"));
+
+		OpenGL->CurrentVertexBuffers[i] = Resource->VBO;
+	}
+
+	OpenGL->CurrentVertexBufferCount = Count;
 }
 
 static RENDERER_FREE_RESOURCE(OpenGLFreeResource){
@@ -121,8 +256,66 @@ static RENDERER_SET_MATERIAL(OpenGLSetMaterial){
 	UNUSED(Material);
 }
 
+static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
+	ASSERT(OpenGL->CurrentVertexFormat);
+
+	if(!OpenGL->CurrentVertexFormat)
+		OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Cannot render without a vertex format"));
+
+	b8 ClientState[OpenGLClientState_MAX] = {0};
+
+	for(u32 i = 0; i < OpenGL->CurrentVertexBufferCount; ++i){
+		OpenGL->glBindBuffer(GL_ARRAY_BUFFER, OpenGL->CurrentVertexBuffers[i]);
+
+		struct opengl_vertex_format* V = OpenGL->CurrentVertexFormat;
+		void* Offset = (void*)(uptr)V->ComponentsByBufferIndex[i].Offset;
+		GLsizei Stride = (GLsizei)V->ComponentsByBufferIndex[i].Stride;
+
+		switch(V->ComponentsByBufferIndex[i].Type){
+		case VertexComponent_Position:
+			OpenGL->glVertexPointer(3, GL_FLOAT, Stride, Offset);
+			ClientState[OpenGLClientState_VertexArray] = true;
+			break;
+		case VertexComponent_Normal:
+			OpenGL->glNormalPointer(3, GL_FLOAT, Stride, Offset);
+			ClientState[OpenGLClientState_NormalArray] = true;
+			break;
+		case VertexComponent_Color:
+			OpenGL->glColorPointer(4, GL_UNSIGNED_BYTE, Stride, Offset);
+			ClientState[OpenGLClientState_ColorArray] = true;
+			break;
+		case VertexComponent_TexCoord2D:
+			OpenGL->glTexCoordPointer(2, GL_FLOAT, Stride, Offset);
+			ClientState[OpenGLClientState_TexCoordArray] = true;
+			break;
+		case VertexComponent_TexCoord3D:
+			OpenGL->glTexCoordPointer(3, GL_FLOAT, Stride, Offset);
+			ClientState[OpenGLClientState_TexCoordArray] = true;
+			break;
+		default:
+			ASSERT(!"Invalid vertex component");
+			OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Internal error in OpenGL renderer"));
+			break;
+		}
+	}
+
+	for(u32 i = 0; i < OpenGLClientState_MAX; ++i){
+		if(OpenGL->ClientState[i] != ClientState[i]){
+			OpenGL->ClientState[i] = ClientState[i];
+
+			if(ClientState[i])
+				OpenGL->glEnableClientState(OpenGLClientState((enum_opengl_client_state)i));
+			else
+				OpenGL->glDisableClientState(OpenGLClientState((enum_opengl_client_state)i));
+		}
+	}
+}
+
 static RENDERER_DRAW(OpenGLDraw){
 	struct opengl_renderer* OpenGL = Renderer->Data;
+
+	OpenGLCommitRenderState(OpenGL);
+
 	GLenum OpenGLPrimitive;
 
 	switch(Primitive){
@@ -145,9 +338,6 @@ static RENDERER_DRAW(OpenGLDraw){
 		ASSERT(!"Invalid render primitive");
 		return;
 	}
-
-	OpenGL->glVertexPointer(3, GL_FLOAT, 16, (void*)(uptr)0);
-	OpenGL->glColorPointer(3, GL_UNSIGNED_BYTE, 16, (void*)(uptr)12);
 
 	OpenGL->glDrawArrays(OpenGLPrimitive, (GLint)FirstVertex, (GLint)VertexCount);
 }
