@@ -22,7 +22,6 @@ struct app_startup_info{
 	struct string         WindowTitle;
 	u32                   WindowWidth;
 	u32                   WindowHeight;
-	b32                   MaximizeWindow;
 };
 
 struct app_platform_info{
@@ -71,6 +70,8 @@ ENUM(application_state, u32){
 
 ENUM(application_window_state, u32){
 	AppWindow_Normal,
+	AppWindow_Maximized,
+	AppWindow_Minimized,
 	AppWindow_Fullscreen
 };
 

@@ -473,6 +473,14 @@ static void SetAppWindowState(enum_application_window_state State){
 				ConsoleLog(@"Failed to switch fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
 #endif
 		}
+
+		if(State == AppWindow_Maximized){
+			ConsoleLog(@"Maximizing window");
+			[g_MainWindow setFrame:[g_MainWindow.screen visibleFrame] display:YES];
+		}else if(State == AppWindow_Minimized){
+			ConsoleLog(@"Minimizing window");
+			[g_MainWindow miniaturize:nil];
+		}
 	}
 }
 
@@ -1063,7 +1071,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 	}
 }
 
-static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 Maximize, b32 AlwaysOnTop, struct application_interface* App, struct input_state* Input, struct render_interface* Renderer){
+static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 AlwaysOnTop, struct application_interface* App, struct input_state* Input, struct render_interface* Renderer){
 	@autoreleasepool{
 		ASSERT(!g_MainWindow);
 		ConsoleLog(@"Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
@@ -1079,9 +1087,6 @@ static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b3
 
 		if(AlwaysOnTop)
 			[g_MainWindow setLevel:NSFloatingWindowLevel];
-
-		if(Maximize)
-			[g_MainWindow setFrame:[NSScreen.mainScreen visibleFrame] display:YES];
 
 		// Catching case when user quits app by right-clicking the dock icon
 		[NSAppleEventManager.sharedAppleEventManager setEventHandler:g_MainWindow
@@ -1452,7 +1457,7 @@ int main(int argc, char** argv){
 	// Initialize application
 
 	struct string StartupError = {0};
-	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600, .MaximizeWindow = false};
+	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
 	struct app_platform_info PlatformInfo = {&g_MacOSPlatform, argv, (u32)argc, Memory, MemorySize};
 
 	if(!App.Startup(&App, &PlatformInfo, &StartupInfo, &StartupError)){
@@ -1491,7 +1496,7 @@ int main(int argc, char** argv){
 		[NSApp finishLaunching];
 		[NSApp activateIgnoringOtherApps:YES];
 
-		MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, DEBUG, &App, &Input, &Renderer);
+		MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, DEBUG, &App, &Input, &Renderer);
 
 		void* RendererMemory = (u8*)Memory + AppMemorySize;
 		usize RendererMemorySize = MemorySize - AppMemorySize;
@@ -1505,6 +1510,7 @@ int main(int argc, char** argv){
 			return 1;
 		}
 
+		SetAppWindowState(App.WindowState);
 		ConsoleLog(@"Entering main loop");
 
 		while(App.State == AppState_Running){

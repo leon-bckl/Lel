@@ -25,6 +25,7 @@ static APPLICATION_STARTUP(TestAppStartup){
 	Platform->Interface->CommitMemory(Platform->Memory, PERSISTENT_MEMORY);
 
 	App->Data = Platform->Memory;
+	App->WindowState = AppWindow_Maximized;
 
 	if(!Platform->Interface->CommitMemory(Platform->Memory, sizeof(struct test_app))){
 		if(Error)
@@ -48,7 +49,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 		App->State = AppState_ExitRequested;
 
 	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11])){
-		if(App->WindowState == AppWindow_Normal)
+		if(App->WindowState != AppWindow_Fullscreen)
 			App->WindowState = AppWindow_Fullscreen;
 		else
 			App->WindowState = AppWindow_Normal;
