@@ -25,7 +25,6 @@ static APPLICATION_STARTUP(TestAppStartup){
 	Platform->Interface->CommitMemory(Platform->Memory, PERSISTENT_MEMORY);
 
 	App->Data = Platform->Memory;
-	App->WindowState = AppWindow_Maximized;
 
 	if(!Platform->Interface->CommitMemory(Platform->Memory, sizeof(struct test_app))){
 		if(Error)
@@ -71,15 +70,19 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 		if(!RenderResourcesCreated){
 			struct vertex_buffer_desc Desc;
 
-			Desc.ComponentCount = 2;
+			Desc.ComponentCount = 3;
 			Desc.Components[0].Type = VertexComponent_Position;
 			Desc.Components[0].Offset = 0;
 			Desc.Components[0].Stride = 3 * sizeof(f32);
 			Desc.Components[0].BufferIndex = 0;
-			Desc.Components[1].Type = VertexComponent_Color;
+			Desc.Components[1].Type = VertexComponent_TexCoord2D;
 			Desc.Components[1].Offset = 0;
-			Desc.Components[1].Stride = sizeof(struct rgba_color);
+			Desc.Components[1].Stride = 2 * sizeof(f32);
 			Desc.Components[1].BufferIndex = 1;
+			Desc.Components[2].Type = VertexComponent_Color;
+			Desc.Components[2].Offset = 0;
+			Desc.Components[2].Stride = sizeof(struct rgba_color);
+			Desc.Components[2].BufferIndex = 2;
 
 			RendererDefineVertexFormat(Renderer, 0, &Desc);
 
@@ -87,6 +90,12 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 				0.5f, -0.5f, 1.0f,
 				0.0f,  0.5f, 0.0f,
 				-0.5f, -0.5f, 0.0f
+			};
+
+			f32 TexCoords[] = {
+				1.0f, 0.0f,
+				0.5f, 1.0f,
+				0.0f, 0.0f
 			};
 
 			struct rgba_color Colors[] = {
@@ -98,16 +107,26 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 			u16 Indices[] = {0, 1, 2};
 
 			RendererVertexBufferData(Renderer, 1, Positions, sizeof(Positions), RenderStorage_Static);
-			RendererVertexBufferData(Renderer, 2, Colors, sizeof(Colors), RenderStorage_Static);
-			RendererIndexBufferData(Renderer, 3, Indices, sizeof(Indices), RenderStorage_Static);
+			RendererVertexBufferData(Renderer, 2, TexCoords, sizeof(TexCoords), RenderStorage_Static);
+			RendererVertexBufferData(Renderer, 3, Colors, sizeof(Colors), RenderStorage_Static);
+			RendererIndexBufferData(Renderer, 4, Indices, sizeof(Indices), RenderStorage_Static);
+
+			u32 Pixels[] = {
+				0, U32_MAX, 0, U32_MAX,
+				U32_MAX, 0, U32_MAX, 0,
+				0, U32_MAX, 0, U32_MAX,
+				U32_MAX, 0, U32_MAX, 0,
+			};
+
+			RendererTextureData(Renderer, 5, 4, 4, TextureFormat_RGBA8, Pixels);
 
 			RenderResourcesCreated = true;
 		}
 
 		RendererSetVertexFormat(Renderer, 0);
-		const render_resource_id Buffers[] = {1, 2};
-		RendererSetVertexBuffers(Renderer, Buffers, 2);
-		RendererSetIndexBuffer(Renderer, 3, IndexBuffer_U16);
+		const render_resource_id Buffers[] = {1, 2, 3};
+		RendererSetVertexBuffers(Renderer, Buffers, ARRAY_COUNT(Buffers));
+		RendererSetIndexBuffer(Renderer, 4, IndexBuffer_U16);
 		/* RendererDrawIndexed(Renderer, RenderPrimitive_Triangles, 0, 3); */
 		RendererDraw(Renderer, RenderPrimitive_Triangles, 0, 3);
 		RendererPresent(Renderer);

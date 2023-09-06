@@ -34,10 +34,10 @@ static void* OpenGLPushMem(struct opengl_renderer* OpenGL, usize Size, usize Ali
 static void OpenGLInitVertexFormat(struct opengl_vertex_format* Format, const struct vertex_buffer_desc* Desc){
 	for(u32 i = 0; i < Desc->ComponentCount; ++i){
 		u32 BufferIndex = Desc->Components[i].BufferIndex;
-
 		Format->ComponentsByBufferIndex[BufferIndex].Offset = Desc->Components[i].Offset;
 		Format->ComponentsByBufferIndex[BufferIndex].Stride = Desc->Components[i].Stride;
 		Format->ComponentsByBufferIndex[BufferIndex].Type = Desc->Components[i].Type;
+		Format->BufferCount = MAX(Format->BufferCount, BufferIndex + 1);
 	}
 }
 
@@ -113,6 +113,9 @@ static struct opengl_resource* OpenGLCreateResource(struct opengl_renderer* Open
 		break;
 	case OpenGLResource_IndexBuffer:
 		OpenGL->glGenBuffers(1, &Resource->EBO);
+		break;
+	case OpenGLResource_Texture:
+		OpenGL->glGenTextures(1, &Resource->Texture);
 		break;
 	default:
 		ASSERT(!"Invalid resource type");
@@ -266,6 +269,36 @@ static RENDERER_SET_INDEX_BUFFER(OpenGLSetIndexBuffer){
 	OpenGL->CurrentIndexBufferType = Type;
 }
 
+static RENDERER_TEXTURE_DATA(OpenGLTextureData){
+	struct opengl_renderer* OpenGL = Renderer->Data;
+	struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Id);
+
+	if(!Resource)
+		Resource = OpenGLCreateResource(OpenGL, OpenGLResource_Texture, Id);
+
+	ASSERT(Resource->Type == OpenGLResource_Texture);
+
+	GLint InternalFormat;
+	GLenum GLFormat;
+	GLenum GLType;
+
+	if(Format == TextureFormat_RGB8){
+		InternalFormat = GL_RGB8;
+		GLFormat = GL_RGB;
+		GLType = GL_UNSIGNED_BYTE;
+	}else{
+		ASSERT(Format == TextureFormat_RGBA8);
+		InternalFormat = GL_RGBA8;
+		GLFormat = GL_RGBA;
+		GLType = GL_UNSIGNED_BYTE;
+	}
+
+	OpenGL->glBindTexture(GL_TEXTURE_2D, Resource->Texture);
+	OpenGL->glTexImage2D(GL_TEXTURE_2D, 0, InternalFormat, (GLsizei)Width, (GLsizei)Height, 0, GLFormat, GLType, Data);
+	OpenGL->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	OpenGL->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+}
+
 static RENDERER_FREE_RESOURCE(OpenGLFreeResource){
 	UNUSED(Renderer);
 	UNUSED(Id);
@@ -278,10 +311,11 @@ static RENDERER_SET_MATERIAL(OpenGLSetMaterial){
 
 static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 	ASSERT(OpenGL->CurrentVertexFormat);
+	ASSERT(OpenGL->CurrentVertexFormat->BufferCount <= OpenGL->CurrentVertexBufferCount);
 
 	b8 ClientState[OpenGLClientState_MAX] = {0};
 
-	for(u32 i = 0; i < OpenGL->CurrentVertexBufferCount; ++i){
+	for(u32 i = 0; i < OpenGL->CurrentVertexFormat->BufferCount; ++i){
 		OpenGL->glBindBuffer(GL_ARRAY_BUFFER, OpenGL->CurrentVertexBuffers[i]);
 
 		struct opengl_vertex_format* V = OpenGL->CurrentVertexFormat;
@@ -325,6 +359,8 @@ static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 				OpenGL->glDisableClientState(OpenGLClientState((enum_opengl_client_state)i));
 		}
 	}
+
+	OpenGL->glEnable(GL_TEXTURE_2D);
 }
 
 static GLenum OpenGLPrimitive(enum_render_primitive Primitive){

@@ -454,6 +454,10 @@ static RENDERER_SET_INDEX_BUFFER(MetalSetIndexBuffer){
 	UNUSED(Type);
 }
 
+static RENDERER_TEXTURE_DATA(MetalTextureData){
+
+}
+
 static RENDERER_FREE_RESOURCE(MetalFreeResource){
 	@autoreleasepool{
 		struct metal_renderer* Metal = Renderer->Data;

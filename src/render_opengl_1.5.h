@@ -18,6 +18,7 @@ struct platform_interface;
 struct opengl_vertex_format{
 	struct opengl_vertex_format* Next;
 	render_resource_id           Id;
+	u32                          BufferCount;
 	struct{
 		u32                        Offset;
 		u32                        Stride;
@@ -27,7 +28,8 @@ struct opengl_vertex_format{
 
 ENUM(opengl_resource_type, u32){
 	OpenGLResource_VertexBuffer,
-	OpenGLResource_IndexBuffer
+	OpenGLResource_IndexBuffer,
+	OpenGLResource_Texture
 };
 
 struct opengl_resource{
@@ -38,6 +40,7 @@ struct opengl_resource{
 	union{
 		GLuint VBO;
 		GLuint EBO;
+		GLuint Texture;
 	};
 };
 

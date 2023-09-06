@@ -79,6 +79,17 @@ typedef iptr GLsizeiptr;
 #define GL_COLOR                                     0x1800
 #define GL_DEPTH                                     0x1801
 #define GL_STENCIL                                   0x1802
+#define GL_COLOR_INDEX                               0x1900
+#define GL_STENCIL_INDEX                             0x1901
+#define GL_DEPTH_COMPONENT                           0x1902
+#define GL_RED                                       0x1903
+#define GL_GREEN                                     0x1904
+#define GL_BLUE                                      0x1905
+#define GL_ALPHA                                     0x1906
+#define GL_RGB                                       0x1907
+#define GL_RGBA                                      0x1908
+#define GL_LUMINANCE                                 0x1909
+#define GL_LUMINANCE_ALPHA                           0x190A
 #define GL_POINT                                     0x1B00
 #define GL_LINE                                      0x1B01
 #define GL_FILL                                      0x1B02
@@ -305,7 +316,11 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 	GL_FUNC(VertexPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
 	GL_FUNC(ColorPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
 	GL_FUNC(NormalPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
-	GL_FUNC(TexCoordPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer))
+	GL_FUNC(TexCoordPointer, void, (GLint Size, GLenum Type, GLsizei Stride, const GLvoid* Pointer)) \
+	GL_FUNC(GenTextures, void, (GLsizei Num, GLuint* Textures)) \
+	GL_FUNC(BindTexture, void, (GLenum Target, GLuint Texture)) \
+	GL_FUNC(TexParameteri, void, (GLenum Target, GLenum Name, GLint Param)) \
+	GL_FUNC(TexImage2D, void, (GLenum Target, GLint Level, GLint InternalFormat, GLsizei Width, GLsizei Height, GLint Border, GLenum Format, GLenum Type, const GLvoid* Data))
 
 #define GL_15_FUNCS \
 	GL_FUNC(GenBuffers, void, (GLsizei Num, GLuint* Buffers)) \

@@ -39,31 +39,6 @@ ENUM(render_storage_hint, u32){
 
 typedef u32 render_resource_id; /* Must be unique across all resource types */
 
-/* Vertex buffer */
-
-ENUM(vertex_component_type, u32){
-	VertexComponent_Position,   /* vec3 */
-	VertexComponent_Normal,     /* vec3 */
-	VertexComponent_Color,      /* rgba_color */
-	VertexComponent_TexCoord2D, /* vec2 */
-	VertexComponent_TexCoord3D, /* vec3 */
-	VertexComponent_MAX
-};
-
-#define MAX_VERTEX_BUFFERS 8
-
-struct vertex_component{
-	enum_vertex_component_type Type;
-	u32                        Offset;
-	u32                        Stride;
-	u32                        BufferIndex;
-};
-
-struct vertex_buffer_desc{
-	u32                     ComponentCount;
-	struct vertex_component Components[VertexComponent_MAX];
-};
-
 /*
  * Render interface
  */
@@ -89,6 +64,29 @@ typedef RENDERER_PRESENT(renderer_present);
 #define RENDERER_CLEAR(name) void CALL name(struct render_interface* Renderer, b32 ClearColor, struct rgba_color Color, b32 ClearDepth, f32 Depth, b32 ClearStencil, u8 Stencil)
 typedef RENDERER_CLEAR(renderer_clear);
 
+ENUM(vertex_component_type, u32){
+	VertexComponent_Position,   /* vec3 */
+	VertexComponent_Normal,     /* vec3 */
+	VertexComponent_Color,      /* rgba_color */
+	VertexComponent_TexCoord2D, /* vec2 */
+	VertexComponent_TexCoord3D, /* vec3 */
+	VertexComponent_MAX
+};
+
+#define MAX_VERTEX_BUFFERS 8
+
+struct vertex_component{
+	enum_vertex_component_type Type;
+	u32                        Offset;
+	u32                        Stride;
+	u32                        BufferIndex;
+};
+
+struct vertex_buffer_desc{
+	u32                     ComponentCount;
+	struct vertex_component Components[VertexComponent_MAX];
+};
+
 #define RENDERER_DEFINE_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, struct vertex_buffer_desc* Desc)
 typedef RENDERER_DEFINE_VERTEX_FORMAT(renderer_define_vertex_format);
 
@@ -111,6 +109,14 @@ typedef RENDERER_INDEX_BUFFER_DATA(renderer_index_buffer_data);
 
 #define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, enum_render_index_buffer_type Type)
 typedef RENDERER_SET_INDEX_BUFFER(renderer_set_index_buffer);
+
+ENUM(render_texture_format, u32){
+	TextureFormat_RGB8,
+	TextureFormat_RGBA8
+};
+
+#define RENDERER_TEXTURE_DATA(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, u32 Width, u32 Height, enum_render_texture_format Format, void* Data)
+typedef RENDERER_TEXTURE_DATA(renderer_texture_data);
 
 #define RENDERER_FREE_RESOURCE(name) void CALL name(struct render_interface* Renderer, render_resource_id Id)
 typedef RENDERER_FREE_RESOURCE(renderer_free_resource);
@@ -155,6 +161,7 @@ struct render_interface{
 	renderer_set_vertex_buffers*   SetVertexBuffers;
 	renderer_index_buffer_data*    IndexBufferData;
 	renderer_set_index_buffer*     SetIndexBuffer;
+	renderer_texture_data*         TextureData;
 	renderer_free_resource*        FreeResource;
 	renderer_set_material*         SetMaterial;
 	renderer_draw*                 Draw;
@@ -178,6 +185,8 @@ struct render_interface{
  ((renderer)->IndexBufferData((renderer), (id), (data), (size), (storage)))
 #define RendererSetIndexBuffer(renderer, id, type) \
  ((renderer)->SetIndexBuffer((renderer), (id), (type)))
+#define RendererTextureData(renderer, id, width, height, format, data) \
+ ((renderer)->TextureData((renderer), (id), (width), (height), (format), (data)))
 #define RendererFreeResource(renderer, id) \
  ((renderer)->FreeResource((renderer), (id)))
 #define RendererSetMaterial(renderer, material) \
@@ -202,6 +211,7 @@ struct render_interface{
 	Renderer->SetVertexBuffers   = prefix ## SetVertexBuffers; \
 	Renderer->IndexBufferData    = prefix ## IndexBufferData; \
 	Renderer->SetIndexBuffer     = prefix ## SetIndexBuffer; \
+	Renderer->TextureData        = prefix ## TextureData; \
 	Renderer->FreeResource       = prefix ## FreeResource; \
 	Renderer->SetMaterial        = prefix ## SetMaterial; \
 	Renderer->Draw               = prefix ## Draw; \
