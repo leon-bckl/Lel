@@ -37,12 +37,9 @@ ENUM(render_storage_hint, u32){
 	RenderStorage_Dynamic
 };
 
-typedef u32 render_resource_id;
+typedef u32 render_resource_id; /* Must be unique across all resource types */
 
 /* Vertex buffer */
-
-typedef render_resource_id vertex_format_id;
-typedef render_resource_id vertex_buffer_id;
 
 ENUM(vertex_component_type, u32){
 	VertexComponent_Position,   /* vec3 */
@@ -92,17 +89,28 @@ typedef RENDERER_PRESENT(renderer_present);
 #define RENDERER_CLEAR(name) void CALL name(struct render_interface* Renderer, b32 ClearColor, struct rgba_color Color, b32 ClearDepth, f32 Depth, b32 ClearStencil, u8 Stencil)
 typedef RENDERER_CLEAR(renderer_clear);
 
-#define RENDERER_DEFINE_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, vertex_format_id Id, struct vertex_buffer_desc* Desc)
+#define RENDERER_DEFINE_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, struct vertex_buffer_desc* Desc)
 typedef RENDERER_DEFINE_VERTEX_FORMAT(renderer_define_vertex_format);
 
-#define RENDERER_SET_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, vertex_format_id Id)
+#define RENDERER_SET_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, render_resource_id Id)
 typedef RENDERER_SET_VERTEX_FORMAT(renderer_set_vertex_format);
 
-#define RENDERER_VERTEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, vertex_buffer_id Id, void* Data, usize Size)
+#define RENDERER_VERTEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, void* Data, usize Size, enum_render_storage_hint Storage)
 typedef RENDERER_VERTEX_BUFFER_DATA(renderer_vertex_buffer_data);
 
-#define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct render_interface* Renderer, const vertex_buffer_id* Ids, u32 Count)
+#define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct render_interface* Renderer, const render_resource_id* Ids, u32 Count)
 typedef RENDERER_SET_VERTEX_BUFFERS(renderer_set_vertex_buffers);
+
+ENUM(render_index_buffer_type, u32){
+	IndexBuffer_U16,
+	IndexBuffer_U32
+};
+
+#define RENDERER_INDEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, void* Data, usize Size, enum_render_storage_hint Storage)
+typedef RENDERER_INDEX_BUFFER_DATA(renderer_index_buffer_data);
+
+#define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, enum_render_index_buffer_type Type)
+typedef RENDERER_SET_INDEX_BUFFER(renderer_set_index_buffer);
 
 #define RENDERER_FREE_RESOURCE(name) void CALL name(struct render_interface* Renderer, render_resource_id Id)
 typedef RENDERER_FREE_RESOURCE(renderer_free_resource);
@@ -121,7 +129,7 @@ ENUM(render_primitive, u32){
 #define RENDERER_DRAW(name) void CALL name(struct render_interface* Renderer, enum_render_primitive Primitive, u32 FirstVertex, u32 VertexCount)
 typedef RENDERER_DRAW(renderer_draw);
 
-#define RENDERER_DRAW_INDEXED(name) void CALL name(struct render_interface* Renderer, enum_render_primitive Primitive, u32 FirstVertex, u32 FirstIndex, u32 IndexCount)
+#define RENDERER_DRAW_INDEXED(name) void CALL name(struct render_interface* Renderer, enum_render_primitive Primitive, u32 FirstIndex, u32 IndexCount)
 typedef RENDERER_DRAW_INDEXED(renderer_draw_indexed);
 
 #define RENDERER_QUERY_INTERFACE(name) void* CALL name(struct render_interface* Renderer, u64 Id)
@@ -145,6 +153,8 @@ struct render_interface{
 	renderer_set_vertex_format*    SetVertexFormat;
 	renderer_vertex_buffer_data*   VertexBufferData;
 	renderer_set_vertex_buffers*   SetVertexBuffers;
+	renderer_index_buffer_data*    IndexBufferData;
+	renderer_set_index_buffer*     SetIndexBuffer;
 	renderer_free_resource*        FreeResource;
 	renderer_set_material*         SetMaterial;
 	renderer_draw*                 Draw;
@@ -156,26 +166,26 @@ struct render_interface{
 	((renderer)->Present((renderer)))
 #define RendererClear(renderer, clearColor, color, clearDepth, depth, clearStencil, stencil) \
 	((renderer)->Clear((renderer), (clearColor), (color), (clearDepth), (depth), (clearStencil), (stencil)))
-#define RendererIndexBufferData(renderer, id, desc, data, size) \
-	((renderer)->IndexBufferData((renderer), (id), (desc), (data), (size)))
-#define RendererSetIndexBuffer(renderer, id) \
-	((renderer)->SetIndexBuffer((renderer), (id)))
 #define RendererDefineVertexFormat(renderer, id, desc) \
 	((renderer)->DefineVertexFormat((renderer), (id), (desc)))
 #define RendererSetVertexFormat(renderer, id) \
 	((renderer)->SetVertexFormat((renderer), (id)))
-#define RendererVertexBufferData(renderer, id, data, size) \
-	((renderer)->VertexBufferData((renderer), (id), (data), (size)))
+#define RendererVertexBufferData(renderer, id, data, size, storage) \
+	((renderer)->VertexBufferData((renderer), (id), (data), (size), (storage)))
 #define RendererSetVertexBuffers(renderer, ids, count) \
 	((renderer)->SetVertexBuffers((renderer), (ids), (count)))
+#define RendererIndexBufferData(renderer, id, data, size, storage) \
+ ((renderer)->IndexBufferData((renderer), (id), (data), (size), (storage)))
+#define RendererSetIndexBuffer(renderer, id, type) \
+ ((renderer)->SetIndexBuffer((renderer), (id), (type)))
 #define RendererFreeResource(renderer, id) \
  ((renderer)->FreeResource((renderer), (id)))
 #define RendererSetMaterial(renderer, material) \
  ((renderer)->SetMaterial((renderer), (material)))
 #define RendererDraw(renderer, primitive, firstVertex, vertexCount) \
 	((renderer)->Draw((renderer), (primitive), (firstVertex), (vertexCount)))
-#define RendererDrawIndexed(renderer, primitive, firstVertex, firstIndex, indexCount) \
-	((renderer)->DrawIndexed((renderer), (primitive), (firstVertex), (firstIndex), (indexCount)))
+#define RendererDrawIndexed(renderer, primitive, firstIndex, indexCount) \
+	((renderer)->DrawIndexed((renderer), (primitive), (firstIndex), (indexCount)))
 #define RendererQueryInterface(renderer, id) \
 	((renderer)->QueryInterface((renderer), (id)))
 
@@ -190,6 +200,8 @@ struct render_interface{
 	Renderer->SetVertexFormat    = prefix ## SetVertexFormat; \
 	Renderer->VertexBufferData   = prefix ## VertexBufferData; \
 	Renderer->SetVertexBuffers   = prefix ## SetVertexBuffers; \
+	Renderer->IndexBufferData    = prefix ## IndexBufferData; \
+	Renderer->SetIndexBuffer     = prefix ## SetIndexBuffer; \
 	Renderer->FreeResource       = prefix ## FreeResource; \
 	Renderer->SetMaterial        = prefix ## SetMaterial; \
 	Renderer->Draw               = prefix ## Draw; \

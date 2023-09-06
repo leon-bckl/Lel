@@ -69,12 +69,19 @@ ENUM(application_state, u32){
 	AppState_ExitForced
 };
 
+ENUM(application_window_state, u32){
+	AppWindow_Normal,
+	AppWindow_Fullscreen
+};
+
 struct application_interface{
 	struct string                  AppName; /* Used by the platform layer to setup app specific directories */
 	void*                          Data;
 	enum_application_state         State;
+	enum_application_window_state  WindowState;
 	b32                            WaitEvents;
 	i32                            ExitCode;
+
 	application_startup*           Startup;
 	application_shutdown*          Shutdown;
 	/* The following functions are only called for GUI apps, console apps should do everything in Startup */

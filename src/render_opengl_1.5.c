@@ -111,9 +111,11 @@ static struct opengl_resource* OpenGLCreateResource(struct opengl_renderer* Open
 	case OpenGLResource_VertexBuffer:
 		OpenGL->glGenBuffers(1, &Resource->VBO);
 		break;
+	case OpenGLResource_IndexBuffer:
+		OpenGL->glGenBuffers(1, &Resource->EBO);
+		break;
 	default:
 		ASSERT(!"Invalid resource type");
-		OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Internal error in OpenGL renderer"));
 	}
 
 	return Resource;
@@ -208,9 +210,6 @@ static RENDERER_SET_VERTEX_FORMAT(OpenGLSetVertexFormat){
 	OpenGL->CurrentVertexFormat = OpenGLGetVertexFormat(OpenGL, Id);
 
 	ASSERT(OpenGL->CurrentVertexFormat);
-
-	if(!OpenGL->CurrentVertexFormat)
-		OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Invalid vertex format id"));
 }
 
 static RENDERER_VERTEX_BUFFER_DATA(OpenGLVertexBufferData){
@@ -222,11 +221,8 @@ static RENDERER_VERTEX_BUFFER_DATA(OpenGLVertexBufferData){
 
 	ASSERT(Resource->Type == OpenGLResource_VertexBuffer);
 
-	if(Resource->Type != OpenGLResource_VertexBuffer)
-		OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Invalid vertex buffer id"));
-
 	OpenGL->glBindBuffer(GL_ARRAY_BUFFER, Resource->VBO);
-	OpenGL->glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)Size, Data, GL_DYNAMIC_DRAW); // TODO: Support storage type
+	OpenGL->glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)Size, Data, Storage == RenderStorage_Static ? GL_STATIC_DRAW : GL_DYNAMIC_DRAW);
 }
 
 static RENDERER_SET_VERTEX_BUFFERS(OpenGLSetVertexBuffers){
@@ -237,13 +233,37 @@ static RENDERER_SET_VERTEX_BUFFERS(OpenGLSetVertexBuffers){
 
 		ASSERT(Resource && Resource->Type == OpenGLResource_VertexBuffer);
 
-		if(!Resource || Resource->Type != OpenGLResource_VertexBuffer)
-			OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Invalid vertex buffer id"));
-
 		OpenGL->CurrentVertexBuffers[i] = Resource->VBO;
 	}
 
 	OpenGL->CurrentVertexBufferCount = Count;
+}
+
+static RENDERER_INDEX_BUFFER_DATA(OpenGLIndexBufferData){
+	struct opengl_renderer* OpenGL = Renderer->Data;
+	struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Id);
+
+	if(!Resource)
+		Resource = OpenGLCreateResource(OpenGL, OpenGLResource_VertexBuffer, Id);
+
+	ASSERT(Resource->Type == OpenGLResource_VertexBuffer);
+
+	OpenGL->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Resource->EBO);
+	OpenGL->glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)Size, Data, Storage == RenderStorage_Static ? GL_STATIC_DRAW : GL_DYNAMIC_DRAW);
+}
+
+static RENDERER_SET_INDEX_BUFFER(OpenGLSetIndexBuffer){
+	struct opengl_renderer* OpenGL = Renderer->Data;
+	struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Id);
+
+	ASSERT(Resource && Resource->Type == OpenGLResource_VertexBuffer);
+
+	if(OpenGL->CurrentIndexBuffer != Resource->EBO){
+		OpenGL->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Resource->EBO);
+		OpenGL->CurrentIndexBuffer = Resource->EBO;
+	}
+
+	OpenGL->CurrentIndexBufferType = Type;
 }
 
 static RENDERER_FREE_RESOURCE(OpenGLFreeResource){
@@ -258,9 +278,6 @@ static RENDERER_SET_MATERIAL(OpenGLSetMaterial){
 
 static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 	ASSERT(OpenGL->CurrentVertexFormat);
-
-	if(!OpenGL->CurrentVertexFormat)
-		OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Cannot render without a vertex format"));
 
 	b8 ClientState[OpenGLClientState_MAX] = {0};
 
@@ -294,7 +311,6 @@ static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 			break;
 		default:
 			ASSERT(!"Invalid vertex component");
-			OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("Internal error in OpenGL renderer"));
 			break;
 		}
 	}
@@ -311,43 +327,40 @@ static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 	}
 }
 
-static RENDERER_DRAW(OpenGLDraw){
-	struct opengl_renderer* OpenGL = Renderer->Data;
-
-	OpenGLCommitRenderState(OpenGL);
-
-	GLenum OpenGLPrimitive;
-
+static GLenum OpenGLPrimitive(enum_render_primitive Primitive){
 	switch(Primitive){
 	case RenderPrimitive_Points:
-		OpenGLPrimitive = GL_POINTS;
+		return GL_POINTS;
 		break;
 	case RenderPrimitive_Lines:
-		OpenGLPrimitive = GL_LINES;
+		return GL_LINES;
 		break;
 	case RenderPrimitive_LineStrip:
-		OpenGLPrimitive = GL_LINE_STRIP;
+		return GL_LINE_STRIP;
 		break;
 	case RenderPrimitive_Triangles:
-		OpenGLPrimitive = GL_TRIANGLES;
+		return GL_TRIANGLES;
 		break;
 	case RenderPrimitive_TriangleStrip:
-		OpenGLPrimitive = GL_TRIANGLE_STRIP;
+		return GL_TRIANGLE_STRIP;
 		break;
 	default:
 		ASSERT(!"Invalid render primitive");
-		return;
+		return GL_NONE;
 	}
+}
 
-	OpenGL->glDrawArrays(OpenGLPrimitive, (GLint)FirstVertex, (GLint)VertexCount);
+static RENDERER_DRAW(OpenGLDraw){
+	struct opengl_renderer* OpenGL = Renderer->Data;
+	OpenGLCommitRenderState(OpenGL);
+	OpenGL->glDrawArrays(OpenGLPrimitive(Primitive), (GLint)FirstVertex, (GLint)VertexCount);
 }
 
 static RENDERER_DRAW_INDEXED(OpenGLDrawIndexed){
-	UNUSED(Renderer);
-	UNUSED(Primitive);
-	UNUSED(FirstVertex);
-	UNUSED(FirstIndex);
-	UNUSED(IndexCount);
+	struct opengl_renderer* OpenGL = Renderer->Data;
+	OpenGLCommitRenderState(OpenGL);
+	ASSERT(OpenGL->CurrentIndexBuffer != GL_NONE);
+	OpenGL->glDrawElements(OpenGLPrimitive(Primitive), (GLsizei)IndexCount, OpenGL->CurrentIndexBufferType == IndexBuffer_U16 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT, (void*)(uptr)FirstIndex);
 }
 
 static RENDERER_QUERY_INTERFACE(OpenGLQueryInterface){

@@ -47,8 +47,12 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 	if(KeyWasPressed(Input->Keyboard.Keys[Key_Escape]))
 		App->State = AppState_ExitRequested;
 
-	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11]))
-		TestApp->Platform->SetFullscreen(!TestApp->Platform->IsFullscreen());
+	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11])){
+		if(App->WindowState == AppWindow_Normal)
+			App->WindowState = AppWindow_Fullscreen;
+		else
+			App->WindowState = AppWindow_Normal;
+	}
 
 	struct render_interface* Renderer = RenderInfo->Renderer;
 	if(Renderer){
@@ -90,8 +94,11 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 				{255, 0, 0, 255}
 			};
 
-			RendererVertexBufferData(Renderer, 1, Positions, sizeof(Positions));
-			RendererVertexBufferData(Renderer, 2, Colors, sizeof(Colors));
+			u16 Indices[] = {0, 1, 2};
+
+			RendererVertexBufferData(Renderer, 1, Positions, sizeof(Positions), RenderStorage_Static);
+			RendererVertexBufferData(Renderer, 2, Colors, sizeof(Colors), RenderStorage_Static);
+			RendererIndexBufferData(Renderer, 3, Indices, sizeof(Indices), RenderStorage_Static);
 
 			RenderResourcesCreated = true;
 		}
@@ -99,6 +106,8 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 		RendererSetVertexFormat(Renderer, 0);
 		const render_resource_id Buffers[] = {1, 2};
 		RendererSetVertexBuffers(Renderer, Buffers, 2);
+		RendererSetIndexBuffer(Renderer, 3, IndexBuffer_U16);
+		/* RendererDrawIndexed(Renderer, RenderPrimitive_Triangles, 0, 3); */
 		RendererDraw(Renderer, RenderPrimitive_Triangles, 0, 3);
 		RendererPresent(Renderer);
 	}

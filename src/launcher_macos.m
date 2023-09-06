@@ -446,15 +446,20 @@ static PLATFORM_DELETE_FILE(MacOSDeleteFile){
 	return remove(PathBuffer) == 0;
 }
 
-static PLATFORM_IS_FULLSCREEN(MacOSIsFullscreen){
-	return g_MainWindow && ((g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0);
+static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface){
+	UNUSED(Id);
+
+	return NULL;
 }
 
-static PLATFORM_SET_FULLSCREEN(MacOSSetFullscreen){
+// Windowing
+
+static void SetAppWindowState(enum_application_window_state State){
 	if(g_MainWindow){
 		const b32 OldFullscreenState = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
+		const b32 DesiredFullscreenState = (State == AppWindow_Fullscreen);
 
-		if(OldFullscreenState != Fullscreen){
+		if(OldFullscreenState != DesiredFullscreenState){
 			ConsoleLog(@"Toggling fullscreen");
 			[g_MainWindow toggleFullScreen:nil];
 
@@ -463,22 +468,13 @@ static PLATFORM_SET_FULLSCREEN(MacOSSetFullscreen){
 
 #if DEBUG || defined(DEBUG_OUTPUT)
 			if(NewFullscreenState != OldFullscreenState)
-				ConsoleLog(@"Switched fullscreen state to %s", Fullscreen ? "true" : "false");
+				ConsoleLog(@"Switched fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
 			else
-				ConsoleLog(@"Failed to switch fullscreen state to %s", Fullscreen ? "true" : "false");
+				ConsoleLog(@"Failed to switch fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
 #endif
-
 		}
 	}
 }
-
-static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface){
-	UNUSED(Id);
-
-	return NULL;
-}
-
-// Windowing
 
 static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 AppWasReloaded){
 	g_InsideUpdateAndRender = true;
@@ -1128,8 +1124,6 @@ static b32 InitializeMacOSPlatformLayer(void){
 		g_MacOSPlatform.SetFilePos        = MacOSSetFilePos;
 		g_MacOSPlatform.CopyFile          = MacOSCopyFile;
 		g_MacOSPlatform.DeleteFile        = MacOSDeleteFile;
-		g_MacOSPlatform.IsFullscreen      = MacOSIsFullscreen;
-		g_MacOSPlatform.SetFullscreen     = MacOSSetFullscreen;
 		g_MacOSPlatform.QueryInterface    = MacOSQueryInterface;
 
 		// Initialize data and current working directory
@@ -1535,7 +1529,11 @@ int main(int argc, char** argv){
 				g_Interrupted = false;
 			}
 
+			enum_application_window_state OldWindowState = App.WindowState;
 			UpdateAndRenderApplication(&App, &Input, &Renderer, AppWasReloaded);
+
+			if(App.WindowState != OldWindowState)
+				SetAppWindowState(App.WindowState);
 		}
 
 		ConsoleLog(@"Exiting main loop");

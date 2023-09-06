@@ -26,7 +26,8 @@ struct opengl_vertex_format{
 };
 
 ENUM(opengl_resource_type, u32){
-	OpenGLResource_VertexBuffer
+	OpenGLResource_VertexBuffer,
+	OpenGLResource_IndexBuffer
 };
 
 struct opengl_resource{
@@ -36,6 +37,7 @@ struct opengl_resource{
 
 	union{
 		GLuint VBO;
+		GLuint EBO;
 	};
 };
 
@@ -77,20 +79,22 @@ struct opengl_renderer{
 	ALL_GL_FUNCS
 #undef GL_FUNC
 
-	struct platform_interface*   Platform;
-	struct memory_arena          Memory;
-	usize                        MaxMemory;
+	struct platform_interface*    Platform;
+	struct memory_arena           Memory;
+	usize                         MaxMemory;
 
-	b8                           ClientState[OpenGLClientState_MAX];
+	b8                            ClientState[OpenGLClientState_MAX];
 
-	struct opengl_vertex_format* CurrentVertexFormat;
-	u32                          CurrentVertexBufferCount;
-	GLuint                       CurrentVertexBuffers[MAX_VERTEX_BUFFERS];
+	struct opengl_vertex_format*  CurrentVertexFormat;
+	u32                           CurrentVertexBufferCount;
+	GLuint                        CurrentVertexBuffers[MAX_VERTEX_BUFFERS];
+	GLuint                        CurrentIndexBuffer;
+	enum_render_index_buffer_type CurrentIndexBufferType;
 
-	struct opengl_vertex_format* FirstFreeVertexFormat;
-	struct opengl_resource*      FirstFreeResource;
-	struct opengl_vertex_format* VertexFormatLookup[VERTEX_FORMAT_LOOKUP_SIZE];
-	struct opengl_resource*      ResourceLookup[RESOURCE_LOOKUP_SIZE];
+	struct opengl_vertex_format*  FirstFreeVertexFormat;
+	struct opengl_resource*       FirstFreeResource;
+	struct opengl_vertex_format*  VertexFormatLookup[VERTEX_FORMAT_LOOKUP_SIZE];
+	struct opengl_resource*       ResourceLookup[RESOURCE_LOOKUP_SIZE];
 };
 
 b32 PlatformInitOpenGL(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error);

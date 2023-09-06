@@ -408,6 +408,7 @@ static RENDERER_SET_VERTEX_FORMAT(MetalSetVertexFormat){
 }
 
 static RENDERER_VERTEX_BUFFER_DATA(MetalVertexBufferData){
+	UNUSED(Storage);
 	@autoreleasepool{
 		struct metal_renderer* Metal = Renderer->Data;
 		union metal_resource* Resource = GetMetalResource(Metal, Id);
@@ -437,6 +438,20 @@ static RENDERER_SET_VERTEX_BUFFERS(MetalSetVertexBuffers){
 			[Metal->RenderCommandEncoder setVertexBuffer:Resource->VertexBuffer.Buffer offset:0 atIndex:i];
 		}
 	}
+}
+
+static RENDERER_INDEX_BUFFER_DATA(MetalIndexBufferData){
+	UNUSED(Renderer);
+	UNUSED(Id);
+	UNUSED(Data);
+	UNUSED(Size);
+	UNUSED(Storage);
+}
+
+static RENDERER_SET_INDEX_BUFFER(MetalSetIndexBuffer){
+	UNUSED(Renderer);
+	UNUSED(Id);
+	UNUSED(Type);
 }
 
 static RENDERER_FREE_RESOURCE(MetalFreeResource){
@@ -487,7 +502,6 @@ static RENDERER_DRAW_INDEXED(MetalDrawIndexed){
 	@autoreleasepool{
 		UNUSED(Renderer);
 		UNUSED(Primitive);
-		UNUSED(FirstVertex);
 		UNUSED(FirstIndex);
 		UNUSED(IndexCount);
 	}
