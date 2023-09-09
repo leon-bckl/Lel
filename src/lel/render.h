@@ -110,7 +110,10 @@ typedef RENDERER_INDEX_BUFFER_DATA(renderer_index_buffer_data);
 #define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, enum_render_index_buffer_type Type)
 typedef RENDERER_SET_INDEX_BUFFER(renderer_set_index_buffer);
 
+/* NOTE: Keep in sync with bitmap_format in bitmap.h */
 ENUM(render_texture_format, u32){
+	TextureFormat_L8,
+	TextureFormat_RGB5,
 	TextureFormat_RGB8,
 	TextureFormat_RGBA8
 };

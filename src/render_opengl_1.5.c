@@ -155,7 +155,14 @@ static RENDERER_INITIALIZE(OpenGLInitialize){
 	OpenGL->MaxMemory = MemorySize;
 	Renderer->Data = OpenGL;
 
-	return PlatformInitOpenGL(OpenGL, PlatformWindow, Error);
+	b32 Success = PlatformInitOpenGL(OpenGL, PlatformWindow, Error);
+
+	if(Success){
+		OpenGL->glMatrixMode(GL_TEXTURE);
+		OpenGL->glScalef(1.0f, -1.0f, 1.0f);
+	}
+
+	return Success;
 }
 
 static RENDERER_SHUTDOWN(OpenGLShutdown){
@@ -282,7 +289,15 @@ static RENDERER_TEXTURE_DATA(OpenGLTextureData){
 	GLenum GLFormat;
 	GLenum GLType;
 
-	if(Format == TextureFormat_RGB8){
+	if(Format == TextureFormat_L8){
+		InternalFormat = GL_LUMINANCE8;
+		GLFormat = GL_LUMINANCE;
+		GLType = GL_UNSIGNED_BYTE;
+	}else if(Format == TextureFormat_RGB5){
+		InternalFormat = GL_RGB5;
+		GLFormat = GL_RGBA;
+		GLType = GL_UNSIGNED_SHORT_5_5_5_1;
+	}else if(Format == TextureFormat_RGB8){
 		InternalFormat = GL_RGB8;
 		GLFormat = GL_RGB;
 		GLType = GL_UNSIGNED_BYTE;

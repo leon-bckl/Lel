@@ -8,3 +8,4 @@
 #include "memory.c"
 #include "platform.c"
 #include "string.c"
+#include "bitmap.c"

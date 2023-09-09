@@ -76,6 +76,9 @@ typedef iptr GLsizeiptr;
 #define GL_UNSIGNED_INT                              0x1405
 #define GL_FLOAT                                     0x1406
 #define GL_INVERT                                    0x150A
+#define GL_MODELVIEW                                 0x1700
+#define GL_PROJECTION                                0x1701
+#define GL_TEXTURE                                   0x1702
 #define GL_COLOR                                     0x1800
 #define GL_DEPTH                                     0x1801
 #define GL_STENCIL                                   0x1802
@@ -115,7 +118,10 @@ typedef iptr GLsizeiptr;
 #define GL_REPEAT                                    0x2901
 #define GL_POLYGON_OFFSET_POINT                      0x2A01
 #define GL_POLYGON_OFFSET_LINE                       0x2A02
+#define GL_UNSIGNED_SHORT_5_5_5_1                    0x8034
 #define GL_POLYGON_OFFSET_FILL                       0x8037
+#define GL_LUMINANCE8                                0x8040
+#define GL_RGB5                                      0x8050
 #define GL_RGB8                                      0x8051
 #define GL_RGBA4                                     0x8056
 #define GL_RGBA8                                     0x8058
@@ -132,6 +138,7 @@ typedef iptr GLsizeiptr;
 #define GL_MAJOR_VERSION                             0x821B
 #define GL_MINOR_VERSION                             0x821C
 #define GL_NUM_EXTENSIONS                            0x821D
+#define GL_R8                                        0x8229
 #define GL_DEBUG_OUTPUT_SYNCHRONOUS                  0x8242
 #define GL_DEBUG_SOURCE_API                          0x8246
 #define GL_DEBUG_SOURCE_WINDOW_SYSTEM                0x8247
@@ -320,7 +327,9 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 	GL_FUNC(GenTextures, void, (GLsizei Num, GLuint* Textures)) \
 	GL_FUNC(BindTexture, void, (GLenum Target, GLuint Texture)) \
 	GL_FUNC(TexParameteri, void, (GLenum Target, GLenum Name, GLint Param)) \
-	GL_FUNC(TexImage2D, void, (GLenum Target, GLint Level, GLint InternalFormat, GLsizei Width, GLsizei Height, GLint Border, GLenum Format, GLenum Type, const GLvoid* Data))
+	GL_FUNC(TexImage2D, void, (GLenum Target, GLint Level, GLint InternalFormat, GLsizei Width, GLsizei Height, GLint Border, GLenum Format, GLenum Type, const GLvoid* Data)) \
+	GL_FUNC(MatrixMode, void, (GLenum Mode)) \
+	GL_FUNC(Scalef, void, (GLfloat X, GLfloat Y, GLfloat Z))
 
 #define GL_15_FUNCS \
 	GL_FUNC(GenBuffers, void, (GLsizei Num, GLuint* Buffers)) \

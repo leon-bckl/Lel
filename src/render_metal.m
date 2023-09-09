@@ -520,7 +520,7 @@ static RENDERER_QUERY_INTERFACE(MetalQueryInterface){
 }
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
-	Renderer->RendererName       = STR("Metal");
+	Renderer->RendererName = STR("Metal");
 	INITIALIZE_RENDER_INTERFACE_FUNCTIONS(Metal);
 }
 
