@@ -155,7 +155,7 @@ static RENDERER_INITIALIZE(OpenGLInitialize){
 	OpenGL->MaxMemory = MemorySize;
 	Renderer->Data = OpenGL;
 
-	b32 Success = PlatformInitOpenGL(OpenGL, PlatformWindow, Error);
+	b32 Success = OpenGLPlatformInit(OpenGL, PlatformWindow, Error);
 
 	if(Success){
 		OpenGL->glMatrixMode(GL_TEXTURE);
@@ -166,19 +166,19 @@ static RENDERER_INITIALIZE(OpenGLInitialize){
 }
 
 static RENDERER_SHUTDOWN(OpenGLShutdown){
-	PlatformShutdownOpenGL(Renderer->Data);
+	OpenGLPlatformShutdown(Renderer->Data);
 }
 
 static RENDERER_BEGIN_FRAME(OpenGLBeginFrame){
-	return PlatformBeginFrameOpenGL(Renderer->Data, Width, Height, ScaleFactor);
+	return OpenGLPlatformBeginFrame(Renderer->Data, Width, Height, ScaleFactor);
 }
 
 static RENDERER_END_FRAME(OpenGLEndFrame){
-	PlatformEndFrameOpenGL(Renderer->Data);
+	OpenGLPlatformEndFrame(Renderer->Data);
 }
 
 static RENDERER_PRESENT(OpenGLPresent){
-	PlatformPresentOpenGL(Renderer->Data);
+	OpenGLPlatformPresent(Renderer->Data);
 }
 
 static RENDERER_CLEAR(OpenGLClear){
@@ -312,6 +312,12 @@ static RENDERER_TEXTURE_DATA(OpenGLTextureData){
 	OpenGL->glTexImage2D(GL_TEXTURE_2D, 0, InternalFormat, (GLsizei)Width, (GLsizei)Height, 0, GLFormat, GLType, Data);
 	OpenGL->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	OpenGL->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+}
+
+static RENDERER_SET_TRANSFORM(OpenGLSetTransform){
+	struct opengl_renderer* OpenGL = Renderer->Data;
+	OpenGL->glMatrixMode(GL_MODELVIEW);
+	OpenGL->glLoadMatrixf(Matrix);
 }
 
 static RENDERER_FREE_RESOURCE(OpenGLFreeResource){

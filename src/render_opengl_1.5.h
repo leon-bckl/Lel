@@ -44,9 +44,6 @@ struct opengl_resource{
 	};
 };
 
-#define VERTEX_FORMAT_LOOKUP_SIZE 32
-#define RESOURCE_LOOKUP_SIZE 1024
-
 ENUM(opengl_client_state, u32){
 	OpenGLClientState_VertexArray,
 	OpenGLClientState_NormalArray,
@@ -65,6 +62,9 @@ INLINE GLenum OpenGLClientState(enum_opengl_client_state ClientState){
 
 	return GLState[ClientState];
 }
+
+#define VERTEX_FORMAT_LOOKUP_SIZE 32
+#define RESOURCE_LOOKUP_SIZE 1024
 
 struct opengl_renderer{
 	void* OpenGLModuleHandle;
@@ -100,10 +100,10 @@ struct opengl_renderer{
 	struct opengl_resource*       ResourceLookup[RESOURCE_LOOKUP_SIZE];
 };
 
-b32 PlatformInitOpenGL(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error);
-void PlatformShutdownOpenGL(struct opengl_renderer* OpenGL);
-b32 PlatformBeginFrameOpenGL(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor);
-void PlatformEndFrameOpenGL(struct opengl_renderer* OpenGL);
-void PlatformPresentOpenGL(struct opengl_renderer* OpenGL);
+b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error);
+void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL);
+b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor);
+void OpenGLPlatformEndFrame(struct opengl_renderer* OpenGL);
+void OpenGLPlatformPresent(struct opengl_renderer* OpenGL);
 
 #endif /* LEL_RENDER_OPENGL15_INCLUDED */

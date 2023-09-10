@@ -124,6 +124,9 @@ typedef RENDERER_TEXTURE_DATA(renderer_texture_data);
 #define RENDERER_FREE_RESOURCE(name) void CALL name(struct render_interface* Renderer, render_resource_id Id)
 typedef RENDERER_FREE_RESOURCE(renderer_free_resource);
 
+#define RENDERER_SET_TRANSFORM(name) void CALL name(struct render_interface* Renderer, const f32* Matrix)
+typedef RENDERER_SET_TRANSFORM(renderer_set_transform);
+
 #define RENDERER_SET_MATERIAL(name) void CALL name(struct render_interface* Renderer, const struct render_material* Material)
 typedef RENDERER_SET_MATERIAL(renderer_set_material);
 
@@ -166,6 +169,7 @@ struct render_interface{
 	renderer_set_index_buffer*     SetIndexBuffer;
 	renderer_texture_data*         TextureData;
 	renderer_free_resource*        FreeResource;
+	renderer_set_transform*        SetTransform;
 	renderer_set_material*         SetMaterial;
 	renderer_draw*                 Draw;
 	renderer_draw_indexed*         DrawIndexed;
@@ -185,15 +189,17 @@ struct render_interface{
 #define RendererSetVertexBuffers(renderer, ids, count) \
 	((renderer)->SetVertexBuffers((renderer), (ids), (count)))
 #define RendererIndexBufferData(renderer, id, data, size, storage) \
- ((renderer)->IndexBufferData((renderer), (id), (data), (size), (storage)))
+	((renderer)->IndexBufferData((renderer), (id), (data), (size), (storage)))
 #define RendererSetIndexBuffer(renderer, id, type) \
- ((renderer)->SetIndexBuffer((renderer), (id), (type)))
+	((renderer)->SetIndexBuffer((renderer), (id), (type)))
 #define RendererTextureData(renderer, id, width, height, format, data) \
- ((renderer)->TextureData((renderer), (id), (width), (height), (format), (data)))
+	((renderer)->TextureData((renderer), (id), (width), (height), (format), (data)))
 #define RendererFreeResource(renderer, id) \
- ((renderer)->FreeResource((renderer), (id)))
+	((renderer)->FreeResource((renderer), (id)))
+#define RendererSetTransform(renderer, matrix) \
+	((renderer)->SetTransform((renderer), (matrix)))
 #define RendererSetMaterial(renderer, material) \
- ((renderer)->SetMaterial((renderer), (material)))
+	((renderer)->SetMaterial((renderer), (material)))
 #define RendererDraw(renderer, primitive, firstVertex, vertexCount) \
 	((renderer)->Draw((renderer), (primitive), (firstVertex), (vertexCount)))
 #define RendererDrawIndexed(renderer, primitive, firstIndex, indexCount) \
@@ -215,6 +221,7 @@ struct render_interface{
 	Renderer->IndexBufferData    = prefix ## IndexBufferData; \
 	Renderer->SetIndexBuffer     = prefix ## SetIndexBuffer; \
 	Renderer->TextureData        = prefix ## TextureData; \
+	Renderer->SetTransform       = prefix ## SetTransform; \
 	Renderer->FreeResource       = prefix ## FreeResource; \
 	Renderer->SetMaterial        = prefix ## SetMaterial; \
 	Renderer->Draw               = prefix ## Draw; \

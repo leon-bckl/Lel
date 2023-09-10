@@ -4,6 +4,7 @@
 #include "lel/render.h"
 #include "lel/input.h"
 #include "lel/string.h"
+#include "lel/math.h"
 
 #define PERSISTENT_MEMORY MEGABYTES(64)
 
@@ -70,7 +71,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 		if(!RenderResourcesCreated){
 			struct vertex_buffer_desc Desc;
 
-			Desc.ComponentCount = 3;
+			Desc.ComponentCount = 2;
 			Desc.Components[0].Type = VertexComponent_Position;
 			Desc.Components[0].Offset = 0;
 			Desc.Components[0].Stride = 3 * sizeof(f32);
@@ -87,7 +88,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 			RendererDefineVertexFormat(Renderer, 0, &Desc);
 
 			f32 Positions[] = {
-				0.5f, -0.5f, 1.0f,
+				0.5f, -0.5f, 0.0f,
 				0.0f,  0.5f, 0.0f,
 				-0.5f, -0.5f, 0.0f
 			};
@@ -123,6 +124,24 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 			RenderResourcesCreated = true;
 		}
 
+		static f32 Counter = 0.0f;
+		struct mat4 Perspective;
+		PerspectiveMatrix(&Perspective, 0.1f, 1000.0f, (f32)RenderInfo->Width / RenderInfo->Height, 90.0f);
+		struct mat4 Rotation;
+		RotationMatrix(&Rotation, 0.0f, Counter, 0.0f);
+		struct mat4 Translation;
+		TranslationMatrix(&Translation, 0.0f, 0.0f, -1.0f);
+		struct mat4 Transform;
+		MultiplyMatrices(&Translation, &Rotation, &Transform);
+		MultiplyMatrices(&Perspective, &Transform, &Transform);
+		RendererSetTransform(Renderer, &Transform.M[0][0]);
+
+		if(Input->Keyboard.Keys[Key_Left].IsPressed)
+			Counter -= 4;
+
+		if(Input->Keyboard.Keys[Key_Right].IsPressed)
+			Counter += 4;
+
 		RendererSetVertexFormat(Renderer, 0);
 		const render_resource_id Buffers[] = {1, 2, 3};
 		RendererSetVertexBuffers(Renderer, Buffers, ARRAY_COUNT(Buffers));
@@ -147,14 +166,12 @@ static APPLICATION_ON_EVENT(TestAppOnEvent){
 }
 
 EXPORT INITIALIZE_APPLICATION_INTERFACE(InitializeApplicationInterface){
-	Interface->AppName         = STR("Test App");
-	Interface->Startup         = TestAppStartup;
-	Interface->UpdateAndRender = TestAppUpdateAndRender;
-	Interface->Shutdown        = TestAppShutdown;
-	Interface->OnEvent         = TestAppOnEvent;
+	Interface->AppName = STR("Test App");
+	INITIALIZE_APPLICATION_INTERFACE_FUNCTIONS(TestApp);
 }
 
 #if !defined(STATIC_BUILD)
+#include "lel/math.c"
 #include "lel/memory.c"
 #ifdef NO_CRT
 #define NO_DLLMAIN

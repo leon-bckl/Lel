@@ -329,7 +329,11 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 	GL_FUNC(TexParameteri, void, (GLenum Target, GLenum Name, GLint Param)) \
 	GL_FUNC(TexImage2D, void, (GLenum Target, GLint Level, GLint InternalFormat, GLsizei Width, GLsizei Height, GLint Border, GLenum Format, GLenum Type, const GLvoid* Data)) \
 	GL_FUNC(MatrixMode, void, (GLenum Mode)) \
-	GL_FUNC(Scalef, void, (GLfloat X, GLfloat Y, GLfloat Z))
+	GL_FUNC(LoadIdentity, void, (void)) \
+	GL_FUNC(Translatef, void, (GLfloat X, GLfloat Y, GLfloat Z)) \
+	GL_FUNC(Rotatef, void, (GLfloat Angle, GLfloat X, GLfloat Y, GLfloat Z)) \
+	GL_FUNC(Scalef, void, (GLfloat X, GLfloat Y, GLfloat Z)) \
+	GL_FUNC(LoadMatrixf, void, (const GLfloat* Matrix))
 
 #define GL_15_FUNCS \
 	GL_FUNC(GenBuffers, void, (GLsizei Num, GLuint* Buffers)) \

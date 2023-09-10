@@ -458,6 +458,10 @@ static RENDERER_TEXTURE_DATA(MetalTextureData){
 
 }
 
+static RENDERER_SET_TRANSFORM(MetalSetTransform){
+
+}
+
 static RENDERER_FREE_RESOURCE(MetalFreeResource){
 	@autoreleasepool{
 		struct metal_renderer* Metal = Renderer->Data;

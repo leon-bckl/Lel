@@ -90,6 +90,12 @@ struct application_interface{
 	application_on_event*          OnEvent;
 };
 
+#define INITIALIZE_APPLICATION_INTERFACE_FUNCTIONS(prefix) \
+	Interface->Startup         = prefix ## Startup; \
+	Interface->Shutdown        = prefix ## Shutdown; \
+	Interface->UpdateAndRender = prefix ## UpdateAndRender; \
+	Interface->OnEvent         = prefix ## OnEvent;
+
 END_API
 
 #endif /* LEL_APPLICATION_INCLUDED */

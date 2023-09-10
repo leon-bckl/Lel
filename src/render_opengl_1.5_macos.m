@@ -19,7 +19,7 @@ static void ConsoleLog(NSString* Fmt, ...){
 	}
 }
 
-b32 PlatformInitOpenGL(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error){
+b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error){
 	@autoreleasepool{
 		for(NSUInteger i = 0; i < NSProcessInfo.processInfo.arguments.count; ++i){
 			if([NSProcessInfo.processInfo.arguments[i] caseInsensitiveCompare:@"--console-log"] == 0){
@@ -99,7 +99,7 @@ b32 PlatformInitOpenGL(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 	}
 }
 
-void PlatformShutdownOpenGL(struct opengl_renderer* OpenGL){
+void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL){
 	@autoreleasepool{
 		if(OpenGL->View.openGLContext == NSOpenGLContext.currentContext)
 			[NSOpenGLContext clearCurrentContext];
@@ -111,7 +111,7 @@ void PlatformShutdownOpenGL(struct opengl_renderer* OpenGL){
 	}
 }
 
-b32 PlatformBeginFrameOpenGL(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor){
+b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor){
 	@autoreleasepool{
 		UNUSED(ScaleFactor);
 		OpenGL->View.frame = NSMakeRect(0, 0, Width, Height);
@@ -120,11 +120,11 @@ b32 PlatformBeginFrameOpenGL(struct opengl_renderer* OpenGL, u32 Width, u32 Heig
 	}
 }
 
-void PlatformEndFrameOpenGL(struct opengl_renderer* OpenGL){
+void OpenGLPlatformEndFrame(struct opengl_renderer* OpenGL){
 	UNUSED(OpenGL);
 }
 
-void PlatformPresentOpenGL(struct opengl_renderer* OpenGL){
+void OpenGLPlatformPresent(struct opengl_renderer* OpenGL){
 	@autoreleasepool{
 		[OpenGL->View.openGLContext flushBuffer];
 	}
