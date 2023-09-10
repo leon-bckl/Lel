@@ -1058,30 +1058,28 @@ struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buffer* 
 	}
 
 	// Not correct but it is just assumed that all floats are < U64_MAX which they are in pretty much any real use case
-	if(Number > U64_MAX)
+	if(Number > (f64)U64_MAX)
 		return StringBufferPush(Buffer, Signed ? STR("-inf") : STR("inf"));
 
-	u8 TempBufferData[32];
-	struct string_buffer TempBuffer = STR_BUFFER(TempBufferData);
-	struct string Result = {0};
+	struct string Result = MakeString(Buffer->Data, 0);
 
 	if(Signed)
-		Result = StringBufferPush(Buffer, STR("-"));
+		Result.Length += StringBufferPush(Buffer, STR("-")).Length;
 
-	Result = ConcatenateStrings(Result, U64ToString((u64)Number, 10, &TempBuffer), Buffer);
+	Result.Length += U64ToString((u64)Number, 10, Buffer).Length;
 
 	if(Precision > 0){
 		f64 FractionalPart = Number - (f64)(u64)Number;
 
 		Precision = MIN(Precision, 20); // 20 is the max length of U64
 
-		while(Precision > 0 && FractionalPart * 10 < U64_MAX){
+		while(Precision > 0 && FractionalPart * 10 < (f64)U64_MAX){
 			FractionalPart *= 10;
 			--Precision;
 		}
 
-		Result = ConcatenateStrings(Result, StringBufferPush(Buffer, STR(".")), Buffer);
-		Result = ConcatenateStrings(Result, U64ToString((u64)FractionalPart, 10, &TempBuffer), Buffer);
+		Result.Length += StringBufferPush(Buffer, STR(".")).Length;
+		Result.Length += U64ToString((u64)FractionalPart, 10, Buffer).Length;
 	}
 
 	return Result;
