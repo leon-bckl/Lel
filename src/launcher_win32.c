@@ -392,7 +392,7 @@ static WINDOW_PROC(WindowProc){
 
 #define MAIN_WINDOWCLASS_NAME L"LelMainWindow"
 
-static HWND CreateWindow(struct string Title, u32 Width, u32 Height, b32 Maximize, struct window_user_data* UserData){
+static HWND CreateWindow(struct string Title, u32 Width, u32 Height, struct window_user_data* UserData){
 	static b32 WindowClassRegistered = false;
 
 	if(!WindowClassRegistered){
@@ -440,7 +440,7 @@ static HWND CreateWindow(struct string Title, u32 Width, u32 Height, b32 Maximiz
 	if(!Window)
 		return NULL;
 
-	ShowWindow(Window, Maximize ? SW_MAXIMIZE : SW_SHOWNORMAL); // NOTE: Initial call to ShowWindow ignores the second parameter
+	ShowWindow(Window, SW_SHOWNORMAL); // NOTE: Initial call to ShowWindow ignores the second parameter
 	SetWindowUserData(Window, UserData);
 
 	// Register raw input
@@ -467,18 +467,22 @@ static HWND CreateWindow(struct string Title, u32 Width, u32 Height, b32 Maximiz
  */
 
 static PLATFORM_COMMIT_MEMORY(Win32CommitMemory){
-	return VirtualAlloc(Memory, Size, MEM_COMMIT, PAGE_READWRITE) != NULL;
+	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_Win32Platform.PageSize);
+	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
+	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_Win32Platform.PageSize);
+	return VirtualAlloc(PageAlignedMemory, PageAlignedSize, MEM_COMMIT, PAGE_READWRITE) != NULL;
 }
 
 static PLATFORM_DECOMMIT_MEMORY(Win32DecommitMemory){
-	VirtualFree(Memory, Size, MEM_DECOMMIT);
+	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_Win32Platform.PageSize);
+	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
+	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_Win32Platform.PageSize);
+	VirtualFree(PageAlignedMemory, PageAlignedSize, MEM_DECOMMIT);
 }
 
 static PLATFORM_NANOSECONDS(Win32Nanoseconds){
 	LARGE_INTEGER Count;
-
 	QueryPerformanceCounter(&Count);
-
 	return (u64)Count.QuadPart * 1000000000ULL / g_TimerFrequency;
 }
 
@@ -1272,7 +1276,7 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 	RenderInfo.Height = WindowRect.bottom - WindowRect.top;
 	RenderInfo.ScaleFactor = 1.0f;
 
-	const b32 SkipRendering = Renderer->BeginFrame(Renderer, RenderInfo.Width, RenderInfo.Height, RenderInfo.ScaleFactor);
+	const b32 SkipRendering = !Renderer->BeginFrame(Renderer, RenderInfo.Width, RenderInfo.Height, RenderInfo.ScaleFactor);
 
 	RenderInfo.Renderer = SkipRendering ? NULL : Renderer;
 
@@ -1363,7 +1367,9 @@ int main(int argc, char** argv){
 	if(!App.Startup(&App, &PlatformInfo, &StartupInfo, &StartupError))
 		Win32UserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize app"));
 
-	if(StartupInfo.MemoryBudget > MemorySize)
+	usize AppMemorySize = ALIGN_UP(StartupInfo.MemoryBudget, g_Win32Platform.PageSize);
+
+	if(AppMemorySize > MemorySize)
 		Win32UserMessage(PlatformMessage_FatalError, STR("Application requested more than the available memory"));
 
 	if(StartupInfo.AppType == App_GUI){
@@ -1374,14 +1380,14 @@ int main(int argc, char** argv){
 
 		struct input_state Input = {0};
 		struct render_interface Renderer = {0};
-		struct module_info RenderModule = {.Name = STR("render_opengl.dll")};
+		struct module_info RenderModule = {.Name = STR("render_opengl_1.5.dll")};
 		struct window_user_data WindowData = {.App = &App, .Input = &Input, .Renderer = &Renderer};
-		g_MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, StartupInfo.MaximizeWindow, &WindowData);
+		g_MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, &WindowData);
 
 		ReloadRenderModule(&RenderModule, &Renderer);
 
-		usize RendererMemorySize = MemorySize - ALIGN_UP(StartupInfo.MemoryBudget, g_Win32Platform.PageSize);
-		void* RendererMemory = (u8*)Memory + MemorySize;
+		usize RendererMemorySize = MemorySize - AppMemorySize;
+		void* RendererMemory = (u8*)Memory + AppMemorySize;
 
 		StartupError = (struct string){0};
 

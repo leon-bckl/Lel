@@ -30,7 +30,7 @@ INLINE void* CALL PushMemory(struct memory_arena* Arena, usize Size){
 	return Result;
 }
 
-INLINE void* CALL PushMemoryAligned(struct memory_arena* Arena, usize Size, u32 Alignment){
+INLINE void* CALL PushMemoryAligned(struct memory_arena* Arena, usize Size, usize Alignment){
 	ASSERT(IS_POW2(Alignment));
 	u8* Ptr = (u8*)Arena->Memory + Arena->Used;
 	usize AlignmentOffset = ALIGN_POW2_UP((uptr)Ptr, (uptr)Alignment) - (uptr)Ptr;
@@ -55,7 +55,7 @@ INLINE void* CALL PushMemoryZeroed(struct memory_arena* Arena, usize Size){
 	return Result;
 }
 
-INLINE void* CALL PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Size, u32 Alignment){
+INLINE void* CALL PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Size, usize Alignment){
 	void* Result = PushMemoryAligned(Arena, Size, Alignment);
 
 	if(Result)

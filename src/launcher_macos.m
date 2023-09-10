@@ -139,7 +139,6 @@ static PLATFORM_COMMIT_MEMORY(MacOSCommitMemory){
 	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOSPlatform.PageSize);
 	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
 	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOSPlatform.PageSize);
-
 	return mprotect(PageAlignedMemory, PageAlignedSize, PROT_READ | PROT_WRITE) != -1;
 }
 
@@ -147,7 +146,6 @@ static PLATFORM_DECOMMIT_MEMORY(MacOSDecommitMemory){
 	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOSPlatform.PageSize);
 	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
 	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOSPlatform.PageSize);
-
 	mprotect(PageAlignedMemory, PageAlignedSize, PROT_NONE);
 }
 

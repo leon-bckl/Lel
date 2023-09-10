@@ -83,17 +83,17 @@ if "%NO_TEST_APP%" == "" (
 )
 
 if "%NO_RENDERER%" == "" (
-	echo Building LelGfx.dll
+	REM echo Building render_d3d11.dll
 
-	cl %CL_FLAGS% "/Fe:render_lelgfx.dll" "%SRC_DIR%\render_lelgfx_win32.c" /link /DLL %LINKER_FLAGS% /PDB:render_lelgfx_%RANDOM%.pdb
+	REM cl %CL_FLAGS% "/Fe:render_d3d11.dll" "%SRC_DIR%\render_d3d11.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_d3d11_%RANDOM%.pdb
 
-	echo Building render_d3d11.dll
+	REM echo Building render_opengl.dll
 
-	cl %CL_FLAGS% "/Fe:render_d3d11.dll" "%SRC_DIR%\render_d3d11.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_d3d11_%RANDOM%.pdb
+	REM cl %CL_FLAGS% "/Fe:render_opengl.dll" "%SRC_DIR%\render_opengl.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_opengl_%RANDOM%.pdb
 
-	echo Building render_opengl.dll
+	echo Building render_opengl_1.5.dll
 
-	cl %CL_FLAGS% "/Fe:render_opengl.dll" "%SRC_DIR%\render_opengl.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_opengl_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:render_opengl_1.5.dll" "%SRC_DIR%\render_opengl_1.5_win32.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_opengl_%RANDOM%.pdb
 )
 
 :cleanup

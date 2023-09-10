@@ -36,12 +36,7 @@ struct opengl_resource{
 	enum_opengl_resource_type Type;
 	render_resource_id        Id;
 	struct opengl_resource*   Next;
-
-	union{
-		GLuint VBO;
-		GLuint EBO;
-		GLuint Texture;
-	};
+	GLuint                    Handle;
 };
 
 ENUM(opengl_client_state, u32){
@@ -70,6 +65,39 @@ struct opengl_renderer{
 	void* OpenGLModuleHandle;
 #if PLATFORM_MACOS
 	NSOpenGLView* View;
+#endif
+
+#if PLATFORM_WINDOWS
+	HDC   DeviceContext;
+	HGLRC OpenGLContext;
+
+	/* user32 */
+#undef USER32_FUNCS
+#define USER32_FUNCS \
+	WIN32_FUNC(GetDC, HDC, (HWND hWnd))
+
+#define WIN32_FUNC(name, ret, args) ret(WINAPI*name)args;
+	USER32_FUNCS
+#undef WIN32_FUNC
+
+	/* gdi32 */
+
+	HMODULE Gdi32Dll;
+
+#undef GDI32_FUNCS
+#define GDI32_FUNCS \
+	WIN32_FUNC(ChoosePixelFormat, int, (HDC hdc, const PIXELFORMATDESCRIPTOR* ppfd)) \
+	WIN32_FUNC(SetPixelFormat, BOOL, (HDC hdc, int format, const PIXELFORMATDESCRIPTOR* ppfd)) \
+	WIN32_FUNC(SwapBuffers, BOOL, (HDC hdc))
+
+#define WIN32_FUNC(name, ret, args) ret(WINAPI*name)args;
+	GDI32_FUNCS
+#undef WIN32_FUNC
+
+#define WGL_FUNC(name, ret, params) \
+	ret (OPENGL_CALL*wgl ## name) params;
+	WGL_BASE_FUNCS
+#undef WGL_FUNC
 #endif
 
 #define ALL_GL_FUNCS \

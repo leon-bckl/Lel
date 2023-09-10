@@ -8,7 +8,7 @@ static void* OpenGLPushMem(struct opengl_renderer* OpenGL, usize Size, usize Ali
 	void* Result = PushMemoryAligned(&OpenGL->Memory, Size, Alignment);
 
 	if(!Result && OpenGL->Memory.Size < OpenGL->MaxMemory){
-		usize NewMemorySize = ALIGN_UP(OpenGL->Memory.Size, OpenGL->Platform->PageSize);
+		usize NewMemorySize = ALIGN_UP(OpenGL->Memory.Size + Size, OpenGL->Platform->PageSize);
 		NewMemorySize = MIN(NewMemorySize, OpenGL->MaxMemory);
 
 		if(OpenGL->Platform->CommitMemory((u8*)OpenGL->Memory.Memory + OpenGL->Memory.Size, NewMemorySize - OpenGL->Memory.Size)){
@@ -109,13 +109,13 @@ static struct opengl_resource* OpenGLCreateResource(struct opengl_renderer* Open
 
 	switch(Type){
 	case OpenGLResource_VertexBuffer:
-		OpenGL->glGenBuffers(1, &Resource->VBO);
+		OpenGL->glGenBuffers(1, &Resource->Handle);
 		break;
 	case OpenGLResource_IndexBuffer:
-		OpenGL->glGenBuffers(1, &Resource->EBO);
+		OpenGL->glGenBuffers(1, &Resource->Handle);
 		break;
 	case OpenGLResource_Texture:
-		OpenGL->glGenTextures(1, &Resource->Texture);
+		OpenGL->glGenTextures(1, &Resource->Handle);
 		break;
 	default:
 		ASSERT(!"Invalid resource type");
@@ -231,7 +231,7 @@ static RENDERER_VERTEX_BUFFER_DATA(OpenGLVertexBufferData){
 
 	ASSERT(Resource->Type == OpenGLResource_VertexBuffer);
 
-	OpenGL->glBindBuffer(GL_ARRAY_BUFFER, Resource->VBO);
+	OpenGL->glBindBuffer(GL_ARRAY_BUFFER, Resource->Handle);
 	OpenGL->glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)Size, Data, Storage == RenderStorage_Static ? GL_STATIC_DRAW : GL_DYNAMIC_DRAW);
 }
 
@@ -243,7 +243,7 @@ static RENDERER_SET_VERTEX_BUFFERS(OpenGLSetVertexBuffers){
 
 		ASSERT(Resource && Resource->Type == OpenGLResource_VertexBuffer);
 
-		OpenGL->CurrentVertexBuffers[i] = Resource->VBO;
+		OpenGL->CurrentVertexBuffers[i] = Resource->Handle;
 	}
 
 	OpenGL->CurrentVertexBufferCount = Count;
@@ -258,7 +258,7 @@ static RENDERER_INDEX_BUFFER_DATA(OpenGLIndexBufferData){
 
 	ASSERT(Resource->Type == OpenGLResource_VertexBuffer);
 
-	OpenGL->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Resource->EBO);
+	OpenGL->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Resource->Handle);
 	OpenGL->glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)Size, Data, Storage == RenderStorage_Static ? GL_STATIC_DRAW : GL_DYNAMIC_DRAW);
 }
 
@@ -268,9 +268,9 @@ static RENDERER_SET_INDEX_BUFFER(OpenGLSetIndexBuffer){
 
 	ASSERT(Resource && Resource->Type == OpenGLResource_VertexBuffer);
 
-	if(OpenGL->CurrentIndexBuffer != Resource->EBO){
-		OpenGL->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Resource->EBO);
-		OpenGL->CurrentIndexBuffer = Resource->EBO;
+	if(OpenGL->CurrentIndexBuffer != Resource->Handle){
+		OpenGL->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Resource->Handle);
+		OpenGL->CurrentIndexBuffer = Resource->Handle;
 	}
 
 	OpenGL->CurrentIndexBufferType = Type;
@@ -308,7 +308,7 @@ static RENDERER_TEXTURE_DATA(OpenGLTextureData){
 		GLType = GL_UNSIGNED_BYTE;
 	}
 
-	OpenGL->glBindTexture(GL_TEXTURE_2D, Resource->Texture);
+	OpenGL->glBindTexture(GL_TEXTURE_2D, Resource->Handle);
 	OpenGL->glTexImage2D(GL_TEXTURE_2D, 0, InternalFormat, (GLsizei)Width, (GLsizei)Height, 0, GLFormat, GLType, Data);
 	OpenGL->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	OpenGL->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
