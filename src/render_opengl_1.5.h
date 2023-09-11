@@ -20,9 +20,12 @@ struct opengl_vertex_format{
 	render_resource_id           Id;
 	u32                          BufferCount;
 	struct{
-		u32                        Offset;
-		u32                        Stride;
-		enum_vertex_component_type Type;
+		u32 ComponentCount;
+		struct{
+			u32                        Offset;
+			u32                        Stride;
+			enum_vertex_component_type Type;
+		} Components[VertexComponent_MAX];
 	} ComponentsByBufferIndex[MAX_VERTEX_BUFFERS];
 };
 

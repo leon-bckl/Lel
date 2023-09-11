@@ -34,9 +34,10 @@ static void* OpenGLPushMem(struct opengl_renderer* OpenGL, usize Size, usize Ali
 static void OpenGLInitVertexFormat(struct opengl_vertex_format* Format, const struct vertex_buffer_desc* Desc){
 	for(u32 i = 0; i < Desc->ComponentCount; ++i){
 		u32 BufferIndex = Desc->Components[i].BufferIndex;
-		Format->ComponentsByBufferIndex[BufferIndex].Offset = Desc->Components[i].Offset;
-		Format->ComponentsByBufferIndex[BufferIndex].Stride = Desc->Components[i].Stride;
-		Format->ComponentsByBufferIndex[BufferIndex].Type = Desc->Components[i].Type;
+		u32 ComponentIndex = Format->ComponentsByBufferIndex[BufferIndex].ComponentCount++;
+		Format->ComponentsByBufferIndex[BufferIndex].Components[ComponentIndex].Offset = Desc->Components[i].Offset;
+		Format->ComponentsByBufferIndex[BufferIndex].Components[ComponentIndex].Stride = Desc->Components[i].Stride;
+		Format->ComponentsByBufferIndex[BufferIndex].Components[ComponentIndex].Type = Desc->Components[i].Type;
 		Format->BufferCount = MAX(Format->BufferCount, BufferIndex + 1);
 	}
 }
@@ -318,7 +319,7 @@ static RENDERER_TEXTURE_DATA(OpenGLTextureData){
 
 static RENDERER_SET_TRANSFORM(OpenGLSetTransform){
 	struct opengl_renderer* OpenGL = Renderer->Data;
-	OpenGL->glMatrixMode(GL_MODELVIEW);
+	OpenGL->glMatrixMode(GL_PROJECTION);
 	OpenGL->glLoadMatrixf(Matrix);
 }
 
@@ -365,10 +366,15 @@ static RENDERER_FREE_RESOURCE(OpenGLFreeResource){
 static RENDERER_SET_MATERIAL(OpenGLSetMaterial){
 	struct opengl_renderer* OpenGL = Renderer->Data;
 	OpenGL->CurrentMaterial = *Material;
-	struct opengl_resource* Texture = OpenGLGetResource(OpenGL, Material->Texture);
 
-	if(Texture && Texture->Type == OpenGLResource_Texture)
-		OpenGL->CurrentTexture = Texture->Handle;
+	if(Material->ColorSource == MaterialColorSource_Texture){
+		struct opengl_resource* Texture = OpenGLGetResource(OpenGL, Material->Texture);
+
+		if(Texture && Texture->Type == OpenGLResource_Texture)
+			OpenGL->CurrentTexture = Texture->Handle;
+	}else{
+		OpenGL->CurrentTexture = GL_NONE;
+	}
 }
 
 static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
@@ -380,54 +386,56 @@ static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 	b32 UseTexture = false;
 	b32 UseVertexColor = false;
 
-	for(u32 i = 0; i < OpenGL->CurrentVertexFormat->BufferCount; ++i){
-		OpenGL->glBindBuffer(GL_ARRAY_BUFFER, OpenGL->CurrentVertexBuffers[i]);
-
+	for(u32 BufferIndex = 0; BufferIndex < OpenGL->CurrentVertexFormat->BufferCount; ++BufferIndex){
+		OpenGL->glBindBuffer(GL_ARRAY_BUFFER, OpenGL->CurrentVertexBuffers[BufferIndex]);
 		struct opengl_vertex_format* V = OpenGL->CurrentVertexFormat;
-		void* Offset = (void*)(uptr)V->ComponentsByBufferIndex[i].Offset;
-		GLsizei Stride = (GLsizei)V->ComponentsByBufferIndex[i].Stride;
 
-		switch(V->ComponentsByBufferIndex[i].Type){
-		case VertexComponent_Position:
-			OpenGL->glVertexPointer(3, GL_FLOAT, Stride, Offset);
-			ClientState[OpenGLClientState_VertexArray] = true;
-			break;
-		case VertexComponent_Normal:
-			OpenGL->glNormalPointer(3, GL_FLOAT, Stride, Offset);
-			ClientState[OpenGLClientState_NormalArray] = true;
-			break;
-		case VertexComponent_Color:
-			UseVertexColor = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Vertex;
+		for(u32 ComponentIndex = 0; ComponentIndex < V->ComponentsByBufferIndex[BufferIndex].ComponentCount; ++ComponentIndex){
+			void* Offset = (void*)(uptr)V->ComponentsByBufferIndex[BufferIndex].Components[ComponentIndex].Offset;
+			GLsizei Stride = (GLsizei)V->ComponentsByBufferIndex[BufferIndex].Components[ComponentIndex].Stride;
 
-			if(UseVertexColor){
-				OpenGL->glColorPointer(4, GL_UNSIGNED_BYTE, Stride, Offset);
-				ClientState[OpenGLClientState_ColorArray] = true;
+			switch(V->ComponentsByBufferIndex[BufferIndex].Components[ComponentIndex].Type){
+			case VertexComponent_Position:
+				OpenGL->glVertexPointer(3, GL_FLOAT, Stride, Offset);
+				ClientState[OpenGLClientState_VertexArray] = true;
+				break;
+			case VertexComponent_Normal:
+				OpenGL->glNormalPointer(3, GL_FLOAT, Stride, Offset);
+				ClientState[OpenGLClientState_NormalArray] = true;
+				break;
+			case VertexComponent_Color:
+				UseVertexColor = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Vertex;
+
+				if(UseVertexColor){
+					OpenGL->glColorPointer(4, GL_UNSIGNED_BYTE, Stride, Offset);
+					ClientState[OpenGLClientState_ColorArray] = true;
+				}
+
+				break;
+			case VertexComponent_TexCoord2D:
+				UseTexture = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Texture && OpenGL->CurrentTexture != GL_NONE;
+
+				if(UseTexture){
+					OpenGL->glTexCoordPointer(2, GL_FLOAT, Stride, Offset);
+					ClientState[OpenGLClientState_TexCoordArray] = true;
+					OpenGL->glColor4ub(255, 255, 255, 255);
+				}
+
+				break;
+			case VertexComponent_TexCoord3D:
+				UseTexture = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Texture && OpenGL->CurrentTexture != GL_NONE;
+
+				if(UseTexture){
+					OpenGL->glTexCoordPointer(3, GL_FLOAT, Stride, Offset);
+					ClientState[OpenGLClientState_TexCoordArray] = true;
+					OpenGL->glColor4ub(255, 255, 255, 255);
+				}
+
+				break;
+			default:
+				ASSERT(!"Invalid vertex component");
+				break;
 			}
-
-			break;
-		case VertexComponent_TexCoord2D:
-			UseTexture = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Texture && OpenGL->CurrentTexture != GL_NONE;
-
-			if(UseTexture){
-				OpenGL->glTexCoordPointer(2, GL_FLOAT, Stride, Offset);
-				ClientState[OpenGLClientState_TexCoordArray] = true;
-				OpenGL->glColor4ub(255, 255, 255, 255);
-			}
-
-			break;
-		case VertexComponent_TexCoord3D:
-			UseTexture = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Texture && OpenGL->CurrentTexture != GL_NONE;
-
-			if(UseTexture){
-				OpenGL->glTexCoordPointer(3, GL_FLOAT, Stride, Offset);
-				ClientState[OpenGLClientState_TexCoordArray] = true;
-				OpenGL->glColor4ub(255, 255, 255, 255);
-			}
-
-			break;
-		default:
-			ASSERT(!"Invalid vertex component");
-			break;
 		}
 	}
 
