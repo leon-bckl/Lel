@@ -1223,6 +1223,17 @@ static b32 InitializeMacOSPlatformLayer(void){
 	return true;
 }
 
+static void InitMenuBar(struct string AppName){
+	NSMenu* MainMenu = [NSMenu new];
+	NSMenuItem* Item = [NSMenuItem new];
+	NSString* QuitText = [[NSString alloc] initWithFormat:@"Quit %.*s", EXPAND_STRING(AppName)];
+
+	Item.submenu = [NSMenu new];
+	Item.submenu.itemArray = @[[[NSMenuItem alloc] initWithTitle:QuitText action:@selector(handleQuitEvent:withReplyEvent:) keyEquivalent:@"q"]];
+	MainMenu.itemArray = @[Item];
+	NSApp.mainMenu = MainMenu;
+}
+
 static b32 SetupAppSpecificPaths(struct string AppName){
 	if(AppName.Length == 0)
 		AppName = STR("DefaultApp");
@@ -1477,6 +1488,7 @@ int main(int argc, char** argv){
 	if(StartupInfo.AppType == App_GUI){
 		[NSApplication sharedApplication];
 		[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+		InitMenuBar(App.AppName);
 
 		g_ErrorMessageBox = true;
 		signal(SIGINT, SignalHandler);
