@@ -39,7 +39,7 @@ f64 CALL Cosine(f64 X){
 	return X;
 }
 
-f64 CALL Tangent(f64 X) {
+f64 CALL Tangent(f64 X){
 	// Reduce the input angle to the range [-PI/2, PI/2]
 
 	if(X > HALF_PI){

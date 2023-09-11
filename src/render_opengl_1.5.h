@@ -39,6 +39,19 @@ struct opengl_resource{
 	GLuint                    Handle;
 };
 
+ENUM(opengl_state, u32){
+	OpenGLState_Texture2D,
+	OpenGLState_MAX
+};
+
+INLINE GLenum OpenGLState(enum_opengl_state State){
+	const GLenum GLState[] = {
+		GL_TEXTURE_2D
+	};
+
+	return GLState[State];
+}
+
 ENUM(opengl_client_state, u32){
 	OpenGLClientState_VertexArray,
 	OpenGLClientState_NormalArray,
@@ -114,6 +127,7 @@ struct opengl_renderer{
 	struct memory_arena           Memory;
 	usize                         MaxMemory;
 
+	b8                            State[OpenGLState_MAX];
 	b8                            ClientState[OpenGLClientState_MAX];
 
 	struct opengl_vertex_format*  CurrentVertexFormat;
@@ -121,6 +135,9 @@ struct opengl_renderer{
 	GLuint                        CurrentVertexBuffers[MAX_VERTEX_BUFFERS];
 	GLuint                        CurrentIndexBuffer;
 	enum_render_index_buffer_type CurrentIndexBufferType;
+
+	struct render_material        CurrentMaterial;
+	GLuint                        CurrentTexture;
 
 	struct opengl_vertex_format*  FirstFreeVertexFormat;
 	struct opengl_resource*       FirstFreeResource;

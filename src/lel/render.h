@@ -15,20 +15,6 @@ struct ALIGN_TYPE(4) rgba_color{
 STATIC_ASSERT(sizeof(struct rgba_color) == sizeof(u32), RgbaColorSize);
 
 /*
- * Material
- */
-
-ENUM(render_material_color_source, u32){
-	MaterialColorSource_Vertex,
-	MaterialColorSource_Material
-};
-
-struct render_material{
-	struct rgba_color                 Color;
-	enum_render_material_color_source DiffuseColorSource;
-};
-
-/*
  * Render resources
  */
 
@@ -126,6 +112,18 @@ typedef RENDERER_FREE_RESOURCE(renderer_free_resource);
 
 #define RENDERER_SET_TRANSFORM(name) void CALL name(struct render_interface* Renderer, const f32* Matrix)
 typedef RENDERER_SET_TRANSFORM(renderer_set_transform);
+
+ENUM(render_material_color_source, u32){
+	MaterialColorSource_Vertex,
+	MaterialColorSource_Material,
+	MaterialColorSource_Texture
+};
+
+struct render_material{
+	enum_render_material_color_source ColorSource;
+	struct rgba_color                 Color;
+	render_resource_id                Texture;
+};
 
 #define RENDERER_SET_MATERIAL(name) void CALL name(struct render_interface* Renderer, const struct render_material* Material)
 typedef RENDERER_SET_MATERIAL(renderer_set_material);

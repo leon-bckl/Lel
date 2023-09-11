@@ -1516,6 +1516,7 @@ int main(int argc, char** argv){
 
 #if !defined(STATIC_BUILD) && !defined(SHIPPING_BUILD)
 			AppWasReloaded = ReloadAppModule(&AppModule, &App);
+			ReloadRenderModule(&RenderModule, &Renderer);
 #endif
 
 			@autoreleasepool{

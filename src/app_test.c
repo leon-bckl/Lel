@@ -71,7 +71,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 		if(!RenderResourcesCreated){
 			struct vertex_buffer_desc Desc;
 
-			Desc.ComponentCount = 2;
+			Desc.ComponentCount = 3;
 			Desc.Components[0].Type = VertexComponent_Position;
 			Desc.Components[0].Offset = 0;
 			Desc.Components[0].Stride = 3 * sizeof(f32);
@@ -122,6 +122,17 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 			RendererTextureData(Renderer, 5, 4, 4, TextureFormat_RGBA8, Pixels);
 
 			RenderResourcesCreated = true;
+
+			struct rgba_color MaterialColor;
+			MaterialColor.R = 255;
+			MaterialColor.G = 128;
+			MaterialColor.B = 192;
+			MaterialColor.A = 255;
+			struct render_material Material = {0};
+			Material.ColorSource = MaterialColorSource_Texture;
+			Material.Color = MaterialColor;
+			Material.Texture = 5;
+			RendererSetMaterial(Renderer, &Material);
 		}
 
 		static f32 Counter = 0.0f;

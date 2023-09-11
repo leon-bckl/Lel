@@ -312,6 +312,7 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 	GL_FUNC(CullFace, void, (GLenum Mode)) \
 	GL_FUNC(PolygonMode, void, (GLenum Face, GLenum Mode)) \
 	GL_FUNC(PolygonOffset, void, (GLfloat Factor, GLfloat Units)) \
+	GL_FUNC(DeleteTextures, void, (GLsizei Num, const GLuint* Textures)) \
 	GL_FUNC(DrawArrays, void, (GLenum Mode, GLint First, GLsizei Count)) \
 	GL_FUNC(DrawElements, void, (GLenum Mode, GLsizei Count, GLenum Type, const void* Indices)) \
 	GL_FUNC(Finish, void, (void)) \
@@ -333,10 +334,12 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 	GL_FUNC(Translatef, void, (GLfloat X, GLfloat Y, GLfloat Z)) \
 	GL_FUNC(Rotatef, void, (GLfloat Angle, GLfloat X, GLfloat Y, GLfloat Z)) \
 	GL_FUNC(Scalef, void, (GLfloat X, GLfloat Y, GLfloat Z)) \
-	GL_FUNC(LoadMatrixf, void, (const GLfloat* Matrix))
+	GL_FUNC(LoadMatrixf, void, (const GLfloat* Matrix)) \
+	GL_FUNC(Color4ub, void, (GLubyte R, GLubyte G, GLubyte B, GLubyte A))
 
 #define GL_15_FUNCS \
 	GL_FUNC(GenBuffers, void, (GLsizei Num, GLuint* Buffers)) \
+	GL_FUNC(DeleteBuffers, void, (GLsizei Num, const GLuint* Buffers)) \
 	GL_FUNC(BindBuffer, void, (GLenum Target, GLuint Buffer)) \
 	GL_FUNC(BufferData, void, (GLenum Target, GLsizeiptr Size, const GLvoid* Data, GLenum Usage)) \
 	GL_FUNC(BufferSubData, void, (GLenum Target, GLintptr Offset, GLsizeiptr Size, const GLvoid* Data))
@@ -370,7 +373,6 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 	GL_FUNC(SamplerParameteri, void, (GLuint Sampler, GLenum Name, GLint Param)) \
 	GL_FUNC(SamplerParameterf, void, (GLuint Sampler, GLenum Name, GLfloat Param)) \
 	GL_FUNC(CreateTextures, void, (GLenum Target, GLsizei Num, GLuint* Textures)) \
-	GL_FUNC(DeleteTextures, void, (GLsizei Num, const GLuint* Textures)) \
 	GL_FUNC(BindTextureUnit, void, (GLuint Unit, GLuint Texture)) \
 	GL_FUNC(TextureParameteri, void, (GLuint Texture, GLenum Name, GLint Param)) \
 	GL_FUNC(TextureStorage2D, void, (GLuint Texture, GLsizei Levels, GLenum InternalFormat, GLsizei Width, GLsizei Height)) \

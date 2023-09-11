@@ -76,8 +76,12 @@ static struct opengl_vertex_format* OpenGLCreateVertexFormat(struct opengl_rende
 	return VertexFormat;
 }
 
+static u32 ResourceLookupIndexFromId(render_resource_id Id){
+	return Id & (RESOURCE_LOOKUP_SIZE - 1);
+}
+
 static struct opengl_resource* OpenGLGetResource(struct opengl_renderer* OpenGL, render_resource_id Id){
-	for(struct opengl_resource* R = OpenGL->ResourceLookup[Id & (RESOURCE_LOOKUP_SIZE - 1)]; R; R = R->Next){
+	for(struct opengl_resource* R = OpenGL->ResourceLookup[ResourceLookupIndexFromId(Id)]; R; R = R->Next){
 		if(R->Id == Id)
 			return R;
 	}
@@ -109,8 +113,6 @@ static struct opengl_resource* OpenGLCreateResource(struct opengl_renderer* Open
 
 	switch(Type){
 	case OpenGLResource_VertexBuffer:
-		OpenGL->glGenBuffers(1, &Resource->Handle);
-		break;
 	case OpenGLResource_IndexBuffer:
 		OpenGL->glGenBuffers(1, &Resource->Handle);
 		break;
@@ -321,20 +323,62 @@ static RENDERER_SET_TRANSFORM(OpenGLSetTransform){
 }
 
 static RENDERER_FREE_RESOURCE(OpenGLFreeResource){
-	UNUSED(Renderer);
-	UNUSED(Id);
+	struct opengl_renderer* OpenGL = Renderer->Data;
+	struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Id);
+
+	if(!Resource)
+		return;
+
+	switch(Resource->Type){
+	case OpenGLResource_VertexBuffer:
+	case OpenGLResource_IndexBuffer:
+		OpenGL->glDeleteBuffers(1, &Resource->Handle);
+
+		for(u32 i = 0; i < MAX_VERTEX_BUFFERS; ++i){
+			if(OpenGL->CurrentVertexBuffers[i] == Resource->Handle)
+				OpenGL->CurrentVertexBuffers[i] = GL_NONE;
+		}
+
+		if(OpenGL->CurrentIndexBuffer == Resource->Handle)
+			OpenGL->CurrentIndexBuffer = GL_NONE;
+
+		break;
+	case OpenGLResource_Texture:
+		OpenGL->glDeleteTextures(1, &Resource->Handle);
+		break;
+	default:
+		ASSERT(!"Invalid resource type");
+	}
+
+	u32 LookupIndex = ResourceLookupIndexFromId(Id);
+
+	for(struct opengl_resource** R = &OpenGL->ResourceLookup[LookupIndex]; *R; R = &(*R)->Next){
+		if(*R == Resource){
+			*R = Resource->Next;
+			Resource->Next = OpenGL->FirstFreeResource;
+			OpenGL->FirstFreeResource = Resource;
+			break;
+		}
+	}
 }
 
 static RENDERER_SET_MATERIAL(OpenGLSetMaterial){
-	UNUSED(Renderer);
-	UNUSED(Material);
+	struct opengl_renderer* OpenGL = Renderer->Data;
+	OpenGL->CurrentMaterial = *Material;
+	struct opengl_resource* Texture = OpenGLGetResource(OpenGL, Material->Texture);
+
+	if(Texture && Texture->Type == OpenGLResource_Texture)
+		OpenGL->CurrentTexture = Texture->Handle;
 }
 
 static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 	ASSERT(OpenGL->CurrentVertexFormat);
 	ASSERT(OpenGL->CurrentVertexFormat->BufferCount <= OpenGL->CurrentVertexBufferCount);
 
+	b8 State[OpenGLState_MAX] = {0};
 	b8 ClientState[OpenGLClientState_MAX] = {0};
+	b32 UseTexture = false;
+	b32 UseVertexColor = false;
 
 	for(u32 i = 0; i < OpenGL->CurrentVertexFormat->BufferCount; ++i){
 		OpenGL->glBindBuffer(GL_ARRAY_BUFFER, OpenGL->CurrentVertexBuffers[i]);
@@ -353,16 +397,33 @@ static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 			ClientState[OpenGLClientState_NormalArray] = true;
 			break;
 		case VertexComponent_Color:
-			OpenGL->glColorPointer(4, GL_UNSIGNED_BYTE, Stride, Offset);
-			ClientState[OpenGLClientState_ColorArray] = true;
+			UseVertexColor = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Vertex;
+
+			if(UseVertexColor){
+				OpenGL->glColorPointer(4, GL_UNSIGNED_BYTE, Stride, Offset);
+				ClientState[OpenGLClientState_ColorArray] = true;
+			}
+
 			break;
 		case VertexComponent_TexCoord2D:
-			OpenGL->glTexCoordPointer(2, GL_FLOAT, Stride, Offset);
-			ClientState[OpenGLClientState_TexCoordArray] = true;
+			UseTexture = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Texture && OpenGL->CurrentTexture != GL_NONE;
+
+			if(UseTexture){
+				OpenGL->glTexCoordPointer(2, GL_FLOAT, Stride, Offset);
+				ClientState[OpenGLClientState_TexCoordArray] = true;
+				OpenGL->glColor4ub(255, 255, 255, 255);
+			}
+
 			break;
 		case VertexComponent_TexCoord3D:
-			OpenGL->glTexCoordPointer(3, GL_FLOAT, Stride, Offset);
-			ClientState[OpenGLClientState_TexCoordArray] = true;
+			UseTexture = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Texture && OpenGL->CurrentTexture != GL_NONE;
+
+			if(UseTexture){
+				OpenGL->glTexCoordPointer(3, GL_FLOAT, Stride, Offset);
+				ClientState[OpenGLClientState_TexCoordArray] = true;
+				OpenGL->glColor4ub(255, 255, 255, 255);
+			}
+
 			break;
 		default:
 			ASSERT(!"Invalid vertex component");
@@ -370,18 +431,36 @@ static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 		}
 	}
 
-	for(u32 i = 0; i < OpenGLClientState_MAX; ++i){
-		if(OpenGL->ClientState[i] != ClientState[i]){
-			OpenGL->ClientState[i] = ClientState[i];
+	State[OpenGLState_Texture2D] = UseTexture;
 
-			if(ClientState[i])
-				OpenGL->glEnableClientState(OpenGLClientState((enum_opengl_client_state)i));
+	if(!UseTexture && !UseVertexColor){
+		struct rgba_color Color = OpenGL->CurrentMaterial.Color;
+		OpenGL->glColor4ub(Color.R, Color.G, Color.B, Color.A);
+	}
+
+	for(u32 i = 0; i < OpenGLState_MAX; ++i){
+		if(OpenGL->State[i] != State[i]){
+			GLenum GLState = OpenGLState((enum_opengl_state)i);
+			OpenGL->State[i] = State[i];
+
+			if(State[i])
+				OpenGL->glEnable(GLState);
 			else
-				OpenGL->glDisableClientState(OpenGLClientState((enum_opengl_client_state)i));
+				OpenGL->glDisable(GLState);
 		}
 	}
 
-	OpenGL->glEnable(GL_TEXTURE_2D);
+	for(u32 i = 0; i < OpenGLClientState_MAX; ++i){
+		if(OpenGL->ClientState[i] != ClientState[i]){
+			GLenum GLState = OpenGLClientState((enum_opengl_client_state)i);
+			OpenGL->ClientState[i] = ClientState[i];
+
+			if(ClientState[i])
+				OpenGL->glEnableClientState(GLState);
+			else
+				OpenGL->glDisableClientState(GLState);
+		}
+	}
 }
 
 static GLenum OpenGLPrimitive(enum_render_primitive Primitive){
