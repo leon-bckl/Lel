@@ -137,6 +137,15 @@ void CALL PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, 
 	M->M[0][3] = 0.0f;            M->M[1][3] = 0.0f; M->M[2][3] = -1.0f;       M->M[3][3] = 0.0f;
 }
 
+void CALL OrthographicMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio){
+	f32 Range = Far - Near;
+
+	M->M[0][0] = 2.0f / AspectRatio; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f;       M->M[3][0] = 0.0f;
+	M->M[0][1] = 0.0f;               M->M[1][1] = 2.0f; M->M[2][1] = 0.0f;       M->M[3][1] = 0.0f;
+	M->M[0][2] = 0.0f;               M->M[1][2] = 0.0f; M->M[2][2] = -2 / Range; M->M[3][2] = -(Near + Far) / Range;
+	M->M[0][3] = 0.0f;               M->M[1][3] = 0.0f; M->M[2][3] = 0.0f;       M->M[3][3] = 1.0f;
+}
+
 void CALL MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* Out){
 	struct mat4 Result;
 

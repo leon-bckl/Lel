@@ -43,6 +43,7 @@ API void CALL TranslationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
 API void CALL ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
 API void CALL RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
 API void CALL PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV);
+API void CALL OrthographicMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio);
 API void CALL MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* Out);
 API void CALL TransformVec4(const struct mat4* M, struct vec4* V);
 
