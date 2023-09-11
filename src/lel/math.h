@@ -55,7 +55,7 @@ INLINE f64 Abs(f64 X){
 }
 
 INLINE f64 Floor(f64 X){
-	i64 Trunc = (u64)X;
+	i64 Trunc = (i64)X;
 	return X < (f64)Trunc ? (f64)(Trunc - 1) : (f64)Trunc;
 }
 
