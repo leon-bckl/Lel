@@ -133,7 +133,7 @@ typedef PLATFORM_QUERY_INTERFACE(platform_query_interface);
 
 struct platform_interface{
 	u32                           ProcessorCount;
-	usize                         PhysicalMemory;
+	u64                           PhysicalMemory;
 	usize                         PageSize;
 	platform_commit_memory*       CommitMemory;
 	platform_decommit_memory*     DecommitMemory;
@@ -161,13 +161,13 @@ struct platform_interface{
  * Helper functions
  */
 
-API b32  CALL PlatformIsAbsolutePath(struct string Path);
-API b32  CALL PlatformIsSafeRelativePath(struct string Path); /* Returns false if the path contains enough '..' to navigate back into the parent directory */
-API b32  CALL PlatformDeleteFileOrDirectory(const struct platform_interface* Platform,
+API b32 CALL PlatformIsAbsolutePath(struct string Path);
+API b32 CALL PlatformIsSafeRelativePath(struct string Path); /* Returns false if the path contains enough '..' to navigate back into the parent directory */
+API b32 CALL PlatformDeleteFileOrDirectory(const struct platform_interface* Platform,
                                             enum_platform_dir_prefix Prefix,
                                             struct string Path);
 /* If DstPath ends with a path separator, the file or directory at SrcPath will be copied into the destination. Otherwise it will be renamed */
-API b32  CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform,
+API b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform,
                                           enum_platform_dir_prefix SrcPrefix,
                                           struct string SrcPath,
                                           enum_platform_dir_prefix DstPrefix,

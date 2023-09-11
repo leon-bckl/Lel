@@ -7,7 +7,7 @@ set SRC_DIR=%LEL_DIR%\src
 
 rem Detect compiler
 
-call "%~dp0\misc\detect_compiler.bat"
+call "%LEL_DIR%\misc\detect_compiler.bat"
 if not %ERRORLEVEL% == 0 goto cleanup
 
 if not "%COMPILER%" == "cl" (
@@ -38,8 +38,8 @@ del /S /Q %BUILD_DIR%\*.pdb > NUL 2> NUL
 
 rem Set common compiler flags
 
-set CL_FLAGS=/nologo /W4 /TC
-set LINKER_FLAGS=/NOIMPLIB /INCREMENTAL:NO /SUBSYSTEM:CONSOLE
+set CL_FLAGS=/nologo /W4 /TC /GS- /Gs9999999 /Zl /DNO_CRT
+set LINKER_FLAGS=/NOIMPLIB /INCREMENTAL:NO /STACK:0x100000,0x100000
 set RC_FLAGS=/nologo /DICON_NAME=%ICON_NAME%
 
 rem Check for release or debug build
@@ -52,14 +52,18 @@ if /I "%1" == "release" (
 )
 
 if "%VSCMD_ARG_TGT_ARCH%" == "x64" (
-	set CL_FLAGS=%CL_FLAGS% /GS- /Gs9999999 /Zl /DNO_CRT
-	set LINKER_FLAGS=%LINKER_FLAGS% /STACK:0x100000,0x100000
+	set LINKER_FLAGS=%LINKER_FLAGS% /SUBSYSTEM:CONSOLE
 
-	rem Create import library for kernel32
-
-	if not exist "kernel32.lib" lib "/DEF:%LEL_DIR%\misc\kernel32.def" "/OUT:%BUILD_DIR%\kernel32.lib" /MACHINE:x64
+	if not exist "kernel32.lib" (
+		call "%LEL_DIR%\misc\create_implib.bat" x64 "%LEL_DIR%\misc\kernel32.txt"
+	)
 ) else (
-	set CL_FLAGS=%CL_FLAGS% /MT
+	set CL_FLAGS=%CL_FLAGS% /arch:IA32
+	set LINKER_FLAGS=%LINKER_FLAGS% /SUBSYSTEM:CONSOLE,5.01
+
+	if not exist "kernel32.lib" (
+		call "%LEL_DIR%\misc\create_implib.bat" x86 "%LEL_DIR%\misc\kernel32.txt"
+	)
 )
 
 rem Create lock file

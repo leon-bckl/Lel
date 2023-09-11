@@ -12,7 +12,7 @@ b32 CALL PlatformIsAbsolutePath(struct string Path){
 #endif
 }
 
-b32 PlatformIsSafeRelativePath(struct string Path){
+b32 CALL PlatformIsSafeRelativePath(struct string Path){
 	i32 Level = 0; // Incremented when path advances (A/B) and decremented when path goes backwards (A/..)
 
 	while(Path.Length > 0){

@@ -1345,7 +1345,12 @@ int main(int argc, char** argv){
 
 	ReloadAppModule(&AppModule, &App);
 
-	usize MemorySize = POINTER_SIZE == 4 ? GIGABYTES(4) : g_Win32Platform.PhysicalMemory;
+	usize MemorySize =
+#if POINTER_SIZE == 4
+	 (usize)MIN(U32_MAX, g_Win32Platform.PhysicalMemory);
+#else
+	 g_Win32Platform.PhysicalMemory;
+#endif
 	void* Memory = NULL;
 
 	do{
