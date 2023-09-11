@@ -57,11 +57,6 @@ ENUM(application_event, u32){
 #define APPLICATION_ON_EVENT(name) void CALL name(struct application_interface* App, enum_application_event Event)
 typedef APPLICATION_ON_EVENT(application_on_event);
 
-/* Function that is exported from a dll and initializes all fields of an application_interface struct */
-
-#define INITIALIZE_APPLICATION_INTERFACE(name) void CDECL name(struct application_interface* Interface)
-typedef INITIALIZE_APPLICATION_INTERFACE(initialize_application_interface);
-
 ENUM(application_state, u32){
 	AppState_Running,
 	AppState_ExitRequested,
@@ -76,13 +71,13 @@ ENUM(application_window_state, u32){
 };
 
 struct application_interface{
-	struct string                  AppName; /* Used by the platform layer to setup app specific directories */
 	void*                          Data;
 	enum_application_state         State;
 	enum_application_window_state  WindowState;
 	b32                            WaitEvents;
 	i32                            ExitCode;
 
+	struct string                  AppName; /* Used by the platform layer to setup app specific directories */
 	application_startup*           Startup;
 	application_shutdown*          Shutdown;
 	/* The following functions are only called for GUI apps, console apps should do everything in Startup */
@@ -90,11 +85,16 @@ struct application_interface{
 	application_on_event*          OnEvent;
 };
 
-#define INITIALIZE_APPLICATION_INTERFACE_FUNCTIONS(prefix) \
-	Interface->Startup         = prefix ## Startup; \
-	Interface->Shutdown        = prefix ## Shutdown; \
-	Interface->UpdateAndRender = prefix ## UpdateAndRender; \
-	Interface->OnEvent         = prefix ## OnEvent;
+#define INITIALIZE_APPLICATION_INTERFACE(name, funcPrefix) \
+	EXPORT void CDECL InitializeApplicationInterface(struct application_interface* Interface){ \
+		Interface->AppName         = STR(name); \
+		Interface->Startup         = funcPrefix ## Startup; \
+		Interface->Shutdown        = funcPrefix ## Shutdown; \
+		Interface->UpdateAndRender = funcPrefix ## UpdateAndRender; \
+		Interface->OnEvent         = funcPrefix ## OnEvent; \
+	}
+
+typedef void CDECL initialize_application_interface(struct application_interface* Interface);
 
 END_API
 

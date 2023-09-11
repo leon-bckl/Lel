@@ -176,10 +176,7 @@ static APPLICATION_ON_EVENT(TestAppOnEvent){
 	UNUSED(Event);
 }
 
-EXPORT INITIALIZE_APPLICATION_INTERFACE(InitializeApplicationInterface){
-	Interface->AppName = STR("Test App");
-	INITIALIZE_APPLICATION_INTERFACE_FUNCTIONS(TestApp);
-}
+INITIALIZE_APPLICATION_INTERFACE("Test App", TestApp)
 
 #if !defined(STATIC_BUILD)
 #include "lel/math.c"
