@@ -916,7 +916,7 @@ static b32 InitializeWin32PlatformLayer(void){
 
 		if(SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &TempPath) != 0)
 			return false;
-	}else{
+	}else{ // Windows XP
 		if(SHGetFolderPathW(NULL, 0x1C, NULL, 0, PathBuffer) != 0)
 			return false;
 
@@ -942,8 +942,8 @@ static b32 InitializeWin32PlatformLayer(void){
 		const GUID FOLDERID_SavedGames = {0x4c5c32ff, 0xbb9d, 0x43b0, {0xb5, 0xb4, 0x2d, 0x72, 0xe5, 0x4e, 0xaa, 0xa4}};
 
 		SHGetKnownFolderPath(&FOLDERID_SavedGames, 0, NULL, &TempPath);
-	}else{
-		if(SHGetFolderPathW(NULL, 0x5, NULL,50, PathBuffer) != 0)
+	}else{ // Windows XP
+		if(SHGetFolderPathW(NULL, 0x5, NULL, 0, PathBuffer) != 0)
 			return false;
 
 		TempPath = PathBuffer;
