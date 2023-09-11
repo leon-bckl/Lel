@@ -32,6 +32,9 @@ struct mat4{
 	f32 M[4][4];
 };
 
+API f64 CALL Sine(f64 X);
+API f64 CALL Cosine(f64 X);
+
 API f32 CALL Vec2Length(struct vec2 V);
 API f32 CALL Vec3Length(struct vec3 V);
 
@@ -46,6 +49,15 @@ API void CALL TransformVec4(const struct mat4* M, struct vec4* V);
 /*
  * Inlines
  */
+
+INLINE f64 Abs(f64 X){
+	return X < 0 ? -X : X;
+}
+
+INLINE f64 Floor(f64 X){
+	i64 Trunc = (u64)X;
+	return X < (f64)Trunc ? (f64)(Trunc - 1) : (f64)Trunc;
+}
 
 INLINE u32 NextPowerOfTwo(u32 V){
 	V--;

@@ -1,17 +1,77 @@
 #include "math.h"
 
-#include <math.h>
+f32 SquareRoot(f32 X){
+	u32 i = *(u32*)&X;
+
+	i  += 127 << 23;
+	i >>= 1;
+
+	return *(f32*)&i;
+}
 
 /*
  * Math interface
  */
 
+f64 CALL Sine(f64 X){
+	return Cosine(X - HALF_PI);
+}
+
+f64 CALL Cosine(f64 X){
+	// Normalize the input angle between -pi and pi
+
+  if(X > PI){
+		u32 NumPi = (u32)(X / (PI * 2));
+		X -= NumPi * PI * 2;
+	}
+
+  if(X < -PI){
+		u32 NumPi = (u32)(X / (-PI * 2));
+		X += NumPi * -PI * 2;
+	}
+
+	const f64 tp = 1.0 / (2.0 * PI);
+	X *= tp;
+	X -= 0.25 + Floor(X + 0.25);
+	X *= 16.0 * (Abs(X) - 0.5);
+	X += 0.225 * X * (Abs(X) - 1.0);
+
+	return X;
+}
+
+f64 CALL Tangent(f64 X) {
+	// Reduce the input angle to the range [-PI/2, PI/2]
+
+	if(X > HALF_PI){
+		u32 NumPi = (u32)(X / PI);
+		X -= NumPi * PI;
+	}
+
+	if(X < -HALF_PI){
+		u32 NumPi = (u32)(X / -PI);
+		X -= NumPi * -PI;
+	}
+
+	// Use the Taylor Series expansion to calculate the tangent
+	f64 Result = X;
+	f64 Term = X;
+	f64 Denominator = 1.0;
+
+	while(Abs(Term) > 1e-10) {
+		Denominator += 2.0;
+		Term = Term * (-X * X) / Denominator;
+		Result += Term;
+	}
+
+	return Result;
+}
+
 f32 CALL Vec2Length(struct vec2 V){
-	return sqrtf(V.X * V.X + V.Y * V.Y);
+	return SquareRoot(V.X * V.X + V.Y * V.Y);
 }
 
 f32 CALL Vec3Length(struct vec3 V){
-	return sqrtf(V.X * V.X + V.Y * V.Y + V.Z * V.Z);
+	return SquareRoot(V.X * V.X + V.Y * V.Y + V.Z * V.Z);
 }
 
 void CALL IdentityMatrix(struct mat4* M){
@@ -38,14 +98,14 @@ void CALL ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
 void CALL RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
 	struct mat4 Tmp;
 	f32 XRad = ToRadians(X);
-	f32 SinX = sinf(XRad);
-	f32 CosX = cosf(XRad);
+	f32 SinX = (f32)Sine(XRad);
+	f32 CosX = (f32)Cosine(XRad);
 	f32 YRad = ToRadians(Y);
-	f32 SinY = sinf(YRad);
-	f32 CosY = cosf(YRad);
+	f32 SinY = (f32)Sine(YRad);
+	f32 CosY = (f32)Cosine(YRad);
 	f32 ZRad = ToRadians(Z);
-	f32 SinZ = sinf(ZRad);
-	f32 CosZ = cosf(ZRad);
+	f32 SinZ = (f32)Sine(ZRad);
+	f32 CosZ = (f32)Cosine(ZRad);
 
 	M->M[0][0] = 1.0f; M->M[1][0] = 0.0f;  M->M[2][0] = 0.0f; M->M[3][0] = 0.0f;
 	M->M[0][1] = 0.0f; M->M[1][1] = CosX;  M->M[2][1] = SinX; M->M[3][1] = 0.0f;
@@ -68,7 +128,7 @@ void CALL RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
 }
 
 void CALL PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV){
-	f32 S = 1.0f / tanf(ToRadians(FOV / 2.0f));
+	f32 S = 1.0f / (f32)Tangent(ToRadians(FOV / 2.0f));
 	f32 Range = Far - Near;
 
 	M->M[0][0] = S / AspectRatio; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f;        M->M[3][0] = 0.0f;
