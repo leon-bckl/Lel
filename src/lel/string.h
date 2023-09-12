@@ -17,12 +17,13 @@ BEGIN_API
  * Chars
  */
 
-INLINE u32 ToUpper(u32 C){ return (C >= 'a' && C <= 'z') || (C >= 0xE0 && C <= 0xFE && C != 0xF7) ? C - 32 : C; }
-INLINE u32 ToLower(u32 C){ return (C >= 'A' && C <= 'Z') || (C >= 0xC0 && C <= 0xDE && C != 0xD7) ? C + 32 : C; }
-INLINE b32 IsWhitespace(u8 C){ return C == ' ' || C == '\t' || C == '\n' || C == '\r' || C == '\v' || C == '\f'; }
-INLINE b32 IsDigit(u8 C){ return C >= '0' && C <= '9'; }
-INLINE b32 IsAlpha(u8 C){ return (C >= 'a' && C <= 'z') || (C >= 'A' && C <= 'Z'); }
-INLINE b32 IsAlphanumeric(u8 C){ return IsAlpha(C) || IsDigit(C); }
+INLINE u32 Latin1ToUpper(u32 C){ return (C >= 'a' && C <= 'z') || (C >= 0xE0 && C <= 0xFE && C != 0xF7) ? C - 32 : C; }
+INLINE u32 Latin1ToLower(u32 C){ return (C >= 'A' && C <= 'Z') || (C >= 0xC0 && C <= 0xDE && C != 0xD7) ? C + 32 : C; }
+INLINE b32 Latin1IsPrintable(u32 C){ return (C >= 0x20 && C <= 0x7E) || (C >= 0xA1 && C <= 0xFF); }
+INLINE b32 ASCIIIsWhitespace(u8 C){ return C == ' ' || C == '\t' || C == '\n' || C == '\r' || C == '\v' || C == '\f'; }
+INLINE b32 ASCIIIsDigit(u8 C){ return C >= '0' && C <= '9'; }
+INLINE b32 ASCIIIsAlpha(u8 C){ return (C >= 'a' && C <= 'z') || (C >= 'A' && C <= 'Z'); }
+INLINE b32 ASCIIIsAlphanumeric(u8 C){ return ASCIIIsAlpha(C) || ASCIIIsDigit(C); }
 
 API b32 CALL IsDigitForBase(u8 C, u32 Base);
 

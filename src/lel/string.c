@@ -11,7 +11,7 @@ static inline b32 DigitValueForBase(u8 C, u32 Base, u32* Value){
 		return *Value < Base;
 	}
 
-	u32 Upper = ToUpper(C);
+	u32 Upper = Latin1ToUpper(C);
 
 	if(Upper >= 'A' && Upper <= 'Z'){
 		*Value = Upper - 'A' + 10;
@@ -70,9 +70,9 @@ b32 CALL IsDigitForBase(u8 C, u32 Base){
 	if(C >= '0' && C <= '9')
 		return (u32)(C - '0') < Base;
 
-	u32 Upper = ToUpper(C);
+	u32 Upper = Latin1ToUpper(C);
 
-	if(Upper < 128 && IsAlpha((u8)Upper))
+	if(Upper < 128 && ASCIIIsAlpha((u8)Upper))
 		return Upper - 'A' + 10 < Base;
 
 	return false;
@@ -123,7 +123,7 @@ struct string CALL StringRight(struct string Str, usize Count){
 }
 
 struct string CALL TrimStringLeft(struct string Str){
-	while(Str.Length > 0 && IsWhitespace(*Str.Data)){
+	while(Str.Length > 0 && ASCIIIsWhitespace(*Str.Data)){
 		++Str.Data;
 		--Str.Length;
 	}
@@ -132,7 +132,7 @@ struct string CALL TrimStringLeft(struct string Str){
 }
 
 struct string CALL TrimStringRight(struct string Str){
-	while(Str.Length > 0 && IsWhitespace(Str.Data[Str.Length - 1]))
+	while(Str.Length > 0 && ASCIIIsWhitespace(Str.Data[Str.Length - 1]))
 		--Str.Length;
 
 	return Str;
@@ -174,8 +174,8 @@ i32 CALL CompareStringsCaseInsensitive(struct string S1, struct string S2){
 		if(S1Index >= S1.Length || S2Index >= S2.Length)
 			break;
 
-		u32 Lower1 = ToLower(Utf8ToCodePoint(S1.Data + S1Index));
-		u32 Lower2 = ToLower(Utf8ToCodePoint(S2.Data + S2Index));
+		u32 Lower1 = Latin1ToLower(Utf8ToCodePoint(S1.Data + S1Index));
+		u32 Lower2 = Latin1ToLower(Utf8ToCodePoint(S2.Data + S2Index));
 
 		if(Lower1 != Lower2){
 			Result = (i32)Lower1 - (i32)Lower2;
@@ -257,12 +257,12 @@ isize CALL FindStringIndexCaseInsensitive(struct string Haystack, struct string 
 	if(Needle.Length == 0)
 		return 0;
 
-	u32 First = ToLower(Utf8ToCodePoint(Needle.Data));
-	u32 Last  = ToLower(Utf8ToCodePoint(Needle.Data + Needle.Length - 1));
+	u32 First = Latin1ToLower(Utf8ToCodePoint(Needle.Data));
+	u32 Last  = Latin1ToLower(Utf8ToCodePoint(Needle.Data + Needle.Length - 1));
 
 	for(usize i = 0; i <= Haystack.Length - Needle.Length; i += Utf8CharSize(*(Haystack.Data + i))){
-		if(ToLower(Utf8ToCodePoint(Haystack.Data + i)) == First &&
-		   (Needle.Length == 1 || (ToLower(Utf8ToCodePoint(Haystack.Data + i + Needle.Length - 1)) == Last &&
+		if(Latin1ToLower(Utf8ToCodePoint(Haystack.Data + i)) == First &&
+		   (Needle.Length == 1 || (Latin1ToLower(Utf8ToCodePoint(Haystack.Data + i + Needle.Length - 1)) == Last &&
 		                           (Needle.Length == 2 || StringsAreEqualCaseInsensitive(Needle, MakeString(Haystack.Data + i, Needle.Length))))
 		   )){
 			return (isize)i;
@@ -277,7 +277,7 @@ struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer
 	usize Length = 0;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
-		struct utf8_char Char = CodePointToUtf8(ToUpper(Utf8ToCodePoint(Str.Data + i)));
+		struct utf8_char Char = CodePointToUtf8(Latin1ToUpper(Utf8ToCodePoint(Str.Data + i)));
 		u32 CharSize = Utf8CharSize(Char.C[0]);
 
 		if(Buffer->Used + CharSize >= Buffer->Size)
@@ -298,7 +298,7 @@ struct string CALL StringToLower(struct string Str, struct string_buffer* Buffer
 	usize Length = 0;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
-		struct utf8_char Char = CodePointToUtf8(ToLower(Utf8ToCodePoint(Str.Data + i)));
+		struct utf8_char Char = CodePointToUtf8(Latin1ToLower(Utf8ToCodePoint(Str.Data + i)));
 		u32 CharSize = Utf8CharSize(Char.C[0]);
 
 		if(Buffer->Used + CharSize >= Buffer->Size)
@@ -593,7 +593,7 @@ struct string CALL FormatString(struct string_buffer* Buffer, struct string Fmt,
 		}else{
 			u32 ArgIndex = 0;
 
-			for(usize i = (usize)Index + 1; i < Fmt.Length && IsDigit(Fmt.Data[i]); ++i){
+			for(usize i = (usize)Index + 1; i < Fmt.Length && ASCIIIsDigit(Fmt.Data[i]); ++i){
 				ArgIndex *= 10;
 				ArgIndex += Fmt.Data[i] - '0';
 				++DigitCount;
@@ -665,7 +665,7 @@ u32 CALL HashStringCaseInsensitive(struct string Str){
 	u32 Hash = 5381;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
-		Hash = ((Hash << 5) + Hash) + ToLower(Utf8ToCodePoint(Str.Data + i));
+		Hash = ((Hash << 5) + Hash) + Latin1ToLower(Utf8ToCodePoint(Str.Data + i));
 
 	return Hash;
 }
@@ -753,8 +753,8 @@ struct string CALL ValidDirectoryOrFileName(struct string Name, b32 AllowSpaces,
 			break;
 		default:
 			if((Name.Data[i] >= 0x01 && Name.Data[i] <= 0x1F) ||
-			   (IsWhitespace(Name.Data[i]) && Name.Data[i] != ' ') ||
-			   (!AllowSpaces && IsWhitespace(Name.Data[i]))){
+			   (ASCIIIsWhitespace(Name.Data[i]) && Name.Data[i] != ' ') ||
+			   (!AllowSpaces && ASCIIIsWhitespace(Name.Data[i]))){
 				Chars[i] = '_';
 			}else{
 				Chars[i] = Name.Data[i];
@@ -763,10 +763,10 @@ struct string CALL ValidDirectoryOrFileName(struct string Name, b32 AllowSpaces,
 	}
 
 	if(Name.Length >= 1){
-		if(IsWhitespace(Name.Data[0]))
+		if(ASCIIIsWhitespace(Name.Data[0]))
 			Chars[0] = '_';
 
-		if(IsWhitespace(Name.Data[Name.Length - 1]) || Name.Data[Name.Length - 1] == '.')
+		if(ASCIIIsWhitespace(Name.Data[Name.Length - 1]) || Name.Data[Name.Length - 1] == '.')
 			Chars[Name.Length - 1] = '_';
 	}
 
@@ -802,7 +802,7 @@ static u64 StringToU64Impl(struct string Str, u32 Base, enum_string_to_number_er
 	if(Base == 0){
 		if(Str.Length >= 2 && *Str.Data == '0'){
 			// Detect base from prefix
-			switch(ToLower(Str.Data[1])){
+			switch(Latin1ToLower(Str.Data[1])){
 			case 'x':
 				Base = 16;
 				break;
@@ -821,7 +821,7 @@ static u64 StringToU64Impl(struct string Str, u32 Base, enum_string_to_number_er
 				Str.Length -= 2;
 				Str.Data += 2;
 			}
-		}else if(IsDigit(*Str.Data)){
+		}else if(ASCIIIsDigit(*Str.Data)){
 			Base = 10;
 		}else{
 			if(Error)
@@ -929,7 +929,7 @@ f64 CALL StringToF64(struct string Str, enum_string_to_number_error* Error){
 	usize DigitCount = 0;
 	f64 Result;
 
-	while(DigitCount < Str.Length && IsDigit(Str.Data[DigitCount]))
+	while(DigitCount < Str.Length && ASCIIIsDigit(Str.Data[DigitCount]))
 		++DigitCount;
 
 	enum_string_to_number_error TempError;
@@ -952,7 +952,7 @@ f64 CALL StringToF64(struct string Str, enum_string_to_number_error* Error){
 
 		DigitCount = 0;
 
-		while(DigitCount < Str.Length && IsDigit(Str.Data[DigitCount]))
+		while(DigitCount < Str.Length && ASCIIIsDigit(Str.Data[DigitCount]))
 			++DigitCount;
 
 		if(DigitCount > 0){
