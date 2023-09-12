@@ -207,7 +207,9 @@ struct mouse_state{
 	u32                 YPos;
 	f32                 RelYPos;
 	f32                 RelXPos;
+	f32                 HorizontalScroll;
 	f32                 VerticalScroll;
+	f32                 Magnification; /* For trackpads that support the two-finger zoom gesture */
 	struct button_state Buttons[MouseButton_MAX];
 };
 
@@ -272,6 +274,7 @@ struct input_state{
 	struct gamepad_state  Gamepads[MAX_GAMEPADS];
 };
 
+/* Called by the platform layer before processing new input */
 INLINE void InputStateNewFrame(struct input_state* Input){
 	for(u32 i = 0; i < Key_MAX; ++i)
 		Input->Keyboard.Keys[i].TransitionCount = 0;
@@ -283,7 +286,9 @@ INLINE void InputStateNewFrame(struct input_state* Input){
 
 	Input->Mouse.RelXPos = 0.0f;
 	Input->Mouse.RelYPos = 0.0f;
+	Input->Mouse.HorizontalScroll = 0.0f;
 	Input->Mouse.VerticalScroll = 0.0f;
+	Input->Mouse.Magnification = 0.0f;
 
 	for(u32 i = 0; i < MAX_GAMEPADS; ++i){
 		if(Input->Gamepads[i].IsActive){

@@ -383,8 +383,8 @@ static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 
 	b8 State[OpenGLState_MAX] = {0};
 	b8 ClientState[OpenGLClientState_MAX] = {0};
-	b32 UseTexture = false;
-	b32 UseVertexColor = false;
+	b8 UseTexture = false;
+	b8 UseVertexColor = false;
 
 	for(u32 BufferIndex = 0; BufferIndex < OpenGL->CurrentVertexFormat->BufferCount; ++BufferIndex){
 		OpenGL->glBindBuffer(GL_ARRAY_BUFFER, OpenGL->CurrentVertexBuffers[BufferIndex]);

@@ -891,12 +891,10 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 };
 
 static void ProcessEvent(NSEvent* Event, struct input_state* Input){
-	NSEventType EventType = [Event type];
-
-	switch(EventType){
+	switch(Event.type){
 	case NSEventTypeKeyDown:
 		{
-			unsigned short KeyCode = [Event keyCode];
+			unsigned short KeyCode = Event.keyCode;
 
 			if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
 				break;
@@ -907,7 +905,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 			Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = true;
 			++Input->Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
 
-			const char* Chars = [[Event characters] UTF8String];
+			const char* Chars = Event.characters.UTF8String;
 
 			while(*Chars){
 				if(Input->Keyboard.CodepointCount >= MAX_INPUT_CODEPOINTS)
@@ -925,7 +923,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 		}
 	case NSEventTypeKeyUp:
 		{
-			unsigned short KeyCode = [Event keyCode];
+			unsigned short KeyCode = Event.keyCode;
 
 			if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
 				break;
@@ -942,7 +940,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 				break;
 
 			enum_keyboard_key Key = KeyCodeMap[KeyCode];
-			NSEventModifierFlags ModFlags = [Event modifierFlags];
+			NSEventModifierFlags ModFlags = Event.modifierFlags;
 			b8 Pressed = false;
 
 			// The flags used to check the left/right modifier key state can be found in IOKit/hidsystem/IOLLEvent.h
@@ -1000,7 +998,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 		++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
 		break;
 	case NSEventTypeOtherMouseDown:
-		switch([Event buttonNumber]){
+		switch(Event.buttonNumber){
 		case 2:
 			Input->Mouse.Buttons[MouseButton_Middle].IsPressed = true;
 			++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
@@ -1016,7 +1014,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 
 		break;
 	case NSEventTypeOtherMouseUp:
-		switch([Event buttonNumber]){
+		switch(Event.buttonNumber){
 		case 2:
 			Input->Mouse.Buttons[MouseButton_Middle].IsPressed = false;
 			++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
@@ -1032,18 +1030,25 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 
 		break;
 	case NSEventTypeScrollWheel:
-		if([Event hasPreciseScrollingDeltas])
-			Input->Mouse.VerticalScroll += (f32)[Event scrollingDeltaY] * 0.1f; // From glfw. The multiplication with 0.1 gives somewhat consistent values
-		else
-			Input->Mouse.VerticalScroll += (f32)[Event scrollingDeltaY];
+		if(Event.hasPreciseScrollingDeltas){
+			// From glfw. The multiplication with 0.1 gives somewhat consistent values
+			Input->Mouse.HorizontalScroll += (f32)Event.scrollingDeltaX * 0.1f;
+			Input->Mouse.VerticalScroll += (f32)Event.scrollingDeltaY * 0.1f;
+		}else{
+			Input->Mouse.HorizontalScroll += (f32)Event.scrollingDeltaX;
+			Input->Mouse.VerticalScroll += (f32)Event.scrollingDeltaY;
+		}
 
+		break;
+	case NSEventTypeMagnify:
+		Input->Mouse.Magnification += Event.magnification;
 		break;
 	case NSEventTypeMouseMoved:
 		{
 			static f32 PrevX = -1.0f;
 			static f32 PrevY = -1.0f;
 
-			NSPoint Location = [NSEvent mouseLocation];
+			NSPoint Location = NSEvent.mouseLocation;
 
 			if(PrevX >= 0.0f){ // Prevent initial high relative movement
 				Input->Mouse.RelXPos = (f32)Location.x - PrevX;
@@ -1053,13 +1058,13 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 			PrevX = (f32)Location.x;
 			PrevY = (f32)Location.y;
 
-			NSWindow* Window = [Event window];
+			NSWindow* Window = Event.window;
 
 			if(Window){
-				NSPoint LocationInWindow = [Event locationInWindow];
+				NSPoint LocationInWindow = Event.locationInWindow;
 
 				Input->Mouse.XPos = MAX((i32)LocationInWindow.x, 0);
-				Input->Mouse.YPos = MAX((i32)([[Window contentView] frame].size.height - LocationInWindow.y), 0);
+				Input->Mouse.YPos = MAX((i32)(Window.contentView.frame.size.height - LocationInWindow.y), 0);
 			}
 
 			break;
@@ -1195,7 +1200,7 @@ static b32 InitializeMacOSPlatformLayer(void){
 		g_SaveDirectory = StringFromCString(g_SaveDirectoryBuffer);
 
 		NSString* TempDirNSString = NSTemporaryDirectory();
-		struct string TempDir = StringFromCString([TempDirNSString UTF8String]);
+		struct string TempDir = StringFromCString(TempDirNSString.UTF8String);
 
 		if(TempDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2){
 			ConsoleLog(@"Temp directory path is too long: %@", ApplicationSupportNSString);
