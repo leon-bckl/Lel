@@ -1289,15 +1289,15 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 	@autoreleasepool{
 		u8 ModulePathBufferData[MAX_PATH_LENGTH * 2];
 		struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
-		NSBundle* Bundle = [NSBundle mainBundle];
+		NSBundle* Bundle = NSBundle.mainBundle;
 		struct string ModulePath;
 
-		if(Bundle && [Bundle bundleIdentifier])
-			ModulePath = StringFromCString(NSBundle.mainBundle.builtInPlugInsPath.UTF8String);
-		else
+		if(Bundle && Bundle.bundleIdentifier){
+			ModulePath = StringFromCString(Bundle.builtInPlugInsPath.UTF8String);
+		}else{
 			ModulePath = g_BaseDirectory;
-
-		ModulePath = ConcatenatePaths(ModulePath, STR("Modules"), &ModulePathBuffer);
+			ModulePath = ConcatenatePaths(ModulePath, STR("Modules"), &ModulePathBuffer);
+		}
 
 		if(ModuleNamePrefix.Length > 0 && !StringStartsWithCaseInsensitive(Module->Name, ModuleNamePrefix)){
 			ModulePath = ConcatenatePaths(ModulePath, ModuleNamePrefix, &ModulePathBuffer);
