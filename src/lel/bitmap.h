@@ -3,6 +3,8 @@
 
 #include "global.h"
 
+BEGIN_API
+
 /*
  * Conversion between different pixel formats and loading pixel data from supported file formats.
  */
@@ -47,5 +49,7 @@ INLINE usize BitmapDataSize(const struct bitmap_info* Bitmap){
 
 API b32 CALL GetBitmapInfo(const void* Data, usize Size, struct bitmap_info* Bitmap);
 API void CALL LoadBitmap(const void* Data, usize Size, void* Dest);
+
+END_API
 
 #endif /* LEL_BITMAP_INCLUDED */
