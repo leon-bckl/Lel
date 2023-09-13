@@ -3,7 +3,7 @@
 
 b32 CALL PlatformIsAbsolutePath(struct string Path){
 #if PLATFORM_WINDOWS
-	return Path.Length >= 2 && IsAlpha(Path.Data[0]) && Path.Data[1] == ':';
+	return Path.Length >= 2 && ASCIIIsAlpha(Path.Data[0]) && Path.Data[1] == ':';
 #elif PLATFORM_APPLE || PLATFORM_LINUX
 	return Path.Length >= 1 && Path.Data[0] == '/';
 #else
