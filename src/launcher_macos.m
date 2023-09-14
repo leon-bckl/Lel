@@ -1045,26 +1045,15 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 		break;
 	case NSEventTypeMouseMoved:
 		{
-			static f32 PrevX = -1.0f;
-			static f32 PrevY = -1.0f;
-
-			NSPoint Location = NSEvent.mouseLocation;
-
-			if(PrevX >= 0.0f){ // Prevent initial high relative movement
-				Input->Mouse.RelXPos = (f32)Location.x - PrevX;
-				Input->Mouse.RelYPos = (f32)Location.y - PrevY;
-			}
-
-			PrevX = (f32)Location.x;
-			PrevY = (f32)Location.y;
+			Input->Mouse.RelXPos += Event.deltaX;
+			Input->Mouse.RelYPos += Event.deltaY;
 
 			NSWindow* Window = Event.window;
 
-			if(Window){
+			if(Window == g_MainWindow){
 				NSPoint LocationInWindow = Event.locationInWindow;
-
-				Input->Mouse.XPos = MAX((i32)LocationInWindow.x, 0);
-				Input->Mouse.YPos = MAX((i32)(Window.contentView.frame.size.height - LocationInWindow.y), 0);
+				Input->Mouse.XPos = (u32)MAX((i32)LocationInWindow.x, 0);
+				Input->Mouse.YPos = (u32)MAX((i32)(Window.contentView.frame.size.height - LocationInWindow.y), 0);
 			}
 
 			break;
@@ -1096,6 +1085,10 @@ static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b3
 		                                             andSelector:@selector(handleQuitEvent:withReplyEvent:)
 		                                             forEventClass:kCoreEventClass
 		                                             andEventID:kAEQuitApplication];
+
+		NSPoint MousePos = g_MainWindow.mouseLocationOutsideOfEventStream;
+		Input->Mouse.XPos = (u32)MousePos.x;
+		Input->Mouse.YPos = (u32)MousePos.y;
 	}
 }
 
@@ -1528,7 +1521,34 @@ int main(int argc, char** argv){
 		SetAppWindowState(App.WindowState);
 		ConsoleLog(@"Entering main loop");
 
+		b32 CapturingCursor = false;
+		b32 HidingCursor = false;
+
 		while(App.State == AppState_Running){
+			if(CapturingCursor != App.CaptureCursor){
+				if(App.CaptureCursor){
+					NSRect WindowRect = g_MainWindow.frame;
+					CGPoint ScreenPoint = CGPointMake(CGRectGetMidX(WindowRect), g_MainWindow.screen.frame.size.height - CGRectGetMidY(WindowRect));
+					NSNumber* DisplayId = g_MainWindow.screen.deviceDescription[@"NSScreenNumber"];
+					CGDisplayMoveCursorToPoint(DisplayId.unsignedIntValue, ScreenPoint);
+					CGAssociateMouseAndMouseCursorPosition(NO);
+					CapturingCursor = true;
+				}else{
+					CGAssociateMouseAndMouseCursorPosition(YES);
+					CapturingCursor = false;
+				}
+			}
+
+			if(HidingCursor != App.HideCursor){
+				if(App.HideCursor){
+					CGDisplayHideCursor(0);
+					HidingCursor = true;
+				}else{
+					CGDisplayShowCursor(0);
+					HidingCursor = false;
+				}
+			}
+
 			b32 AppWasReloaded = false;
 
 #if !defined(STATIC_BUILD) && !defined(SHIPPING_BUILD)

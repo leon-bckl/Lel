@@ -203,7 +203,7 @@ ENUM(mouse_button, u32){
 };
 
 struct mouse_state{
-	u32                 XPos;
+	u32                 XPos; /* Mouse x and y position is only valid if the cursor is not currently being captured */
 	u32                 YPos;
 	f32                 RelYPos;
 	f32                 RelXPos;
