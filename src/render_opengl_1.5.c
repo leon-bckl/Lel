@@ -148,8 +148,7 @@ static RENDERER_INITIALIZE(OpenGLInitialize){
 		return false;
 	}
 
-	struct memory_arena Arena;
-	InitializeArena(&Arena, Memory, InitialCommit);
+	struct memory_arena Arena = MakeArena(Memory, InitialCommit);
 	struct opengl_renderer* OpenGL = PUSH_TYPE(&Arena, struct opengl_renderer);
 	ASSERT(OpenGL);
 

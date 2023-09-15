@@ -1089,8 +1089,8 @@ static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b3
 		                                             andEventID:kAEQuitApplication];
 
 		NSPoint MousePos = g_MainWindow.mouseLocationOutsideOfEventStream;
-		Input->Mouse.XPos = (u32)MousePos.x;
-		Input->Mouse.YPos = (u32)MousePos.y;
+		Input->Mouse.XPos = (u32)MAX(MousePos.x, 0);
+		Input->Mouse.YPos = (u32)MAX(MousePos.y, 0);
 	}
 }
 

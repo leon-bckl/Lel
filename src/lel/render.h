@@ -104,7 +104,7 @@ ENUM(render_texture_format, u32){
 	TextureFormat_RGBA8
 };
 
-#define RENDERER_TEXTURE_DATA(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, u32 Width, u32 Height, enum_render_texture_format Format, void* Data)
+#define RENDERER_TEXTURE_DATA(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, u32 Width, u32 Height, enum_render_texture_format Format, const void* Data)
 typedef RENDERER_TEXTURE_DATA(renderer_texture_data);
 
 #define RENDERER_FREE_RESOURCE(name) void CALL name(struct render_interface* Renderer, render_resource_id Id)

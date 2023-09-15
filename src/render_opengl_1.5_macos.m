@@ -90,10 +90,9 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 		ALL_GL_FUNCS
 #undef GL_FUNC
 
-		ConsoleLog(@"GL_VENDOR:      %s", OpenGL->glGetString(GL_VENDOR));
-		ConsoleLog(@"GL_RENDERER:    %s", OpenGL->glGetString(GL_RENDERER));
-		ConsoleLog(@"GL_VERSION:     %s", OpenGL->glGetString(GL_VERSION));
-		/* ConsoleLog(@"GL_EXTENSIONS:  %s", OpenGL->glGetString(GL_EXTENSIONS)); */
+		ConsoleLog(@"GL_VENDOR:   %s", OpenGL->glGetString(GL_VENDOR));
+		ConsoleLog(@"GL_RENDERER: %s", OpenGL->glGetString(GL_RENDERER));
+		ConsoleLog(@"GL_VERSION:  %s", OpenGL->glGetString(GL_VERSION));
 
 		return true;
 	}
@@ -114,7 +113,11 @@ void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL){
 b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor){
 	@autoreleasepool{
 		UNUSED(ScaleFactor);
-		OpenGL->View.frame = NSMakeRect(0, 0, Width, Height);
+
+		NSRect Rect = NSMakeRect(0, 0, Width, Height);
+
+		if(!NSEqualRects(Rect, OpenGL->View.frame))
+			[OpenGL->View setFrame:Rect];
 
 		return true;
 	}

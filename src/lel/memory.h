@@ -13,14 +13,16 @@ struct memory_arena{
 	usize Used;
 };
 
-INLINE void CALL InitializeArena(struct memory_arena* Arena, void* Mem, usize Size){
+INLINE struct memory_arena MakeArena(void* Mem, usize Size){
 	ASSERT(Mem || Size == 0);
-	Arena->Memory = Mem;
-	Arena->Size = Size;
-	Arena->Used = 0;
+	struct memory_arena Arena;
+	Arena.Memory = Mem;
+	Arena.Size = Size;
+	Arena.Used = 0;
+	return Arena;
 }
 
-INLINE void* CALL PushMemory(struct memory_arena* Arena, usize Size){
+INLINE void* PushMemory(struct memory_arena* Arena, usize Size){
 	if(Arena->Size - Arena->Used < Size)
 		return NULL;
 
@@ -30,7 +32,7 @@ INLINE void* CALL PushMemory(struct memory_arena* Arena, usize Size){
 	return Result;
 }
 
-INLINE void* CALL PushMemoryAligned(struct memory_arena* Arena, usize Size, usize Alignment){
+INLINE void* PushMemoryAligned(struct memory_arena* Arena, usize Size, usize Alignment){
 	ASSERT(IS_POW2(Alignment));
 	u8* Ptr = (u8*)Arena->Memory + Arena->Used;
 	usize AlignmentOffset = ALIGN_POW2_UP((uptr)Ptr, (uptr)Alignment) - (uptr)Ptr;
@@ -46,7 +48,7 @@ INLINE void* CALL PushMemoryAligned(struct memory_arena* Arena, usize Size, usiz
 	return Result;
 }
 
-INLINE void* CALL PushMemoryZeroed(struct memory_arena* Arena, usize Size){
+INLINE void* PushMemoryZeroed(struct memory_arena* Arena, usize Size){
 	void* Result = PushMemory(Arena, Size);
 
 	if(Result)
@@ -55,7 +57,7 @@ INLINE void* CALL PushMemoryZeroed(struct memory_arena* Arena, usize Size){
 	return Result;
 }
 
-INLINE void* CALL PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Size, usize Alignment){
+INLINE void* PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Size, usize Alignment){
 	void* Result = PushMemoryAligned(Arena, Size, Alignment);
 
 	if(Result)
@@ -64,11 +66,11 @@ INLINE void* CALL PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Size
 	return Result;
 }
 
-INLINE void CALL PopMemory(struct memory_arena* Arena, usize Size){
+INLINE void PopMemory(struct memory_arena* Arena, usize Size){
 	Arena->Used -= Size;
 }
 
-INLINE struct string CALL PushString(struct memory_arena* Arena, struct string Str){
+INLINE struct string PushString(struct memory_arena* Arena, struct string Str){
 	u8* Buffer = (u8*)PushMemory(Arena, Str.Length);
 	struct string Result;
 
@@ -96,19 +98,19 @@ struct temporary_memory{
 	usize                Used;
 };
 
-INLINE void CALL BeginTemporaryMemory(struct temporary_memory* TempMem, struct memory_arena* Arena){
+INLINE void BeginTemporaryMemory(struct temporary_memory* TempMem, struct memory_arena* Arena){
 	TempMem->Arena = Arena;
 	TempMem->Used = Arena->Used;
 }
 
-INLINE void CALL EndTemporaryMemory(struct temporary_memory* TempMem){
+INLINE void EndTemporaryMemory(struct temporary_memory* TempMem){
 	if(!TempMem->Arena)
 		return;
 
 	TempMem->Arena->Used = TempMem->Used;
 }
 
-INLINE void CALL KeepTemporaryMemory(struct temporary_memory* TempMem){
+INLINE void KeepTemporaryMemory(struct temporary_memory* TempMem){
 	TempMem->Arena = NULL;
 	TempMem->Used = 0;
 }
