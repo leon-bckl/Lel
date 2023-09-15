@@ -119,10 +119,16 @@ ENUM(render_material_color_source, u32){
 	MaterialColorSource_Texture
 };
 
+ENUM(render_material_blending, u32){
+	MaterialBlending_Overwrite,
+	MaterialBlending_AlphaBlend
+};
+
 struct render_material{
 	enum_render_material_color_source ColorSource;
 	struct rgba_color                 Color;
 	render_resource_id                Texture;
+	enum_render_material_blending     Blending;
 };
 
 #define RENDERER_SET_MATERIAL(name) void CALL name(struct render_interface* Renderer, const struct render_material* Material)

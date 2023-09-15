@@ -44,12 +44,14 @@ struct opengl_resource{
 
 ENUM(opengl_state, u32){
 	OpenGLState_Texture2D,
+	OpenGLState_Blend,
 	OpenGLState_MAX
 };
 
 INLINE GLenum OpenGLState(enum_opengl_state State){
 	const GLenum GLState[] = {
-		GL_TEXTURE_2D
+		GL_TEXTURE_2D,
+		GL_BLEND
 	};
 
 	return GLState[State];

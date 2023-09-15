@@ -210,7 +210,8 @@ static RENDERER_DEFINE_VERTEX_FORMAT(OpenGLDefineVertexFormat){
 	struct opengl_vertex_format* VertexFormat = OpenGLGetVertexFormat(OpenGL, Id);
 
 	if(VertexFormat){
-		ZeroMemory(VertexFormat, sizeof(struct opengl_vertex_format));
+		VertexFormat->BufferCount = 0;
+		ZeroMemory(VertexFormat->ComponentsByBufferIndex, sizeof(VertexFormat->ComponentsByBufferIndex));
 		OpenGLInitVertexFormat(VertexFormat, Desc);
 	}else{
 		VertexFormat = OpenGLCreateVertexFormat(OpenGL, Id, Desc);
@@ -438,11 +439,16 @@ static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 		}
 	}
 
+	b32 UseAlphaBlending = OpenGL->CurrentMaterial.Blending == MaterialBlending_AlphaBlend;
+
 	State[OpenGLState_Texture2D] = UseTexture;
+	State[OpenGLState_Blend] = UseAlphaBlending;
 
 	if(!UseTexture && !UseVertexColor){
 		struct rgba_color Color = OpenGL->CurrentMaterial.Color;
 		OpenGL->glColor4ub(Color.R, Color.G, Color.B, Color.A);
+	}else if(UseTexture){
+		OpenGL->glBindTexture(GL_TEXTURE_2D, OpenGL->CurrentTexture);
 	}
 
 	for(u32 i = 0; i < OpenGLState_MAX; ++i){
@@ -468,6 +474,9 @@ static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 				OpenGL->glDisableClientState(GLState);
 		}
 	}
+
+	if(UseAlphaBlending)
+		OpenGL->glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 }
 
 static GLenum OpenGLPrimitive(enum_render_primitive Primitive){
