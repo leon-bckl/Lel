@@ -575,7 +575,7 @@ static PLATFORM_USER_MESSAGE(Win32UserMessage){
 }
 
 static PLATFORM_CREATE_DIRECTORY(Win32CreateDirectory){
-	wchar_t PathBuffer[MAX_PATH_LENGTH];
+	wchar_t PathBuffer[MAX_PATH];
 
 	if(AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
 		for(wchar_t* p = PathBuffer; *p; ++p){
@@ -601,7 +601,7 @@ static PLATFORM_CREATE_DIRECTORY(Win32CreateDirectory){
 }
 
 static PLATFORM_FIND_FILE(Win32FindFile){
-	wchar_t PathBuffer[MAX_PATH_LENGTH];
+	wchar_t PathBuffer[MAX_PATH];
 
 	if(!AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
 		return false;
@@ -621,7 +621,7 @@ static PLATFORM_FIND_FILE(Win32FindFile){
 }
 
 static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
-	wchar_t TempPath[MAX_PATH_LENGTH];
+	wchar_t TempPath[MAX_PATH];
 
 	if(!AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
 		return;
@@ -643,7 +643,7 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 	HANDLE FindHandle = FindFirstFileW(TempPath, &FindData);
 
 	if(FindHandle != INVALID_HANDLE_VALUE){
-		u8 FilePathBufferData[MAX_PATH_LENGTH];
+		u8 FilePathBufferData[MAX_PATH];
 		struct string_buffer FilePathBuffer = STR_BUFFER(FilePathBufferData);
 		struct string BasePath = ConcatenatePaths(Path, STR(""), &FilePathBuffer);
 
@@ -670,18 +670,20 @@ static PLATFORM_FIND_MATCHING_FILES(Win32FindMatchingFiles){
 }
 
 static PLATFORM_REAL_PATH(Win32RealPath){
-	wchar_t TempPath[MAX_PATH_LENGTH];
+	wchar_t TempPath[MAX_PATH];
 	struct string Result = {0};
 
-	if(AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath))){
-		wchar_t RealPath[MAX_PATH_LENGTH];
+	if(Prefix == PlatformDirPrefix_None || PlatformIsSafeRelativePath(Path)){
+		if(AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath))){
+			wchar_t RealPath[MAX_PATH];
 
-		if(GetFullPathNameW(TempPath, ARRAY_COUNT(RealPath), RealPath, NULL)){
-			u8* Data = Buffer->Data + Buffer->Used;
-			int Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, (int)WideStringLength(RealPath), (char*)Data, (int)MIN(Buffer->Size - Buffer->Used, I32_MAX), NULL, NULL);
+			if(GetFullPathNameW(TempPath, ARRAY_COUNT(RealPath), RealPath, NULL)){
+				u8* Data = Buffer->Data + Buffer->Used;
+				int Len = WideCharToMultiByte(CP_UTF8, 0, RealPath, (int)WideStringLength(RealPath), (char*)Data, (int)MIN(Buffer->Size - Buffer->Used, I32_MAX), NULL, NULL);
 
-			if(Len > 0)
-				Result = MakeString(Data, Len);
+				if(Len > 0)
+					Result = MakeString(Data, Len);
+			}
 		}
 	}
 
@@ -689,7 +691,7 @@ static PLATFORM_REAL_PATH(Win32RealPath){
 }
 
 static PLATFORM_OPEN_FILE(Win32OpenFile){
-	wchar_t PathBuffer[MAX_PATH_LENGTH];
+	wchar_t PathBuffer[MAX_PATH];
 	struct platform_file_handle File = {0};
 
 	if(AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer))){
@@ -788,8 +790,8 @@ static PLATFORM_SET_FILE_POS(Win32SetFilePos){
 }
 
 static PLATFORM_COPY_FILE(Win32CopyFile){
-	wchar_t SrcPathBuffer[MAX_PATH_LENGTH];
-	wchar_t DstPathBuffer[MAX_PATH_LENGTH];
+	wchar_t SrcPathBuffer[MAX_PATH];
+	wchar_t DstPathBuffer[MAX_PATH];
 
 	if(!AssemblePath(SrcPrefix, SrcPath, SrcPathBuffer, ARRAY_COUNT(SrcPathBuffer)))
 		return false;
@@ -801,7 +803,7 @@ static PLATFORM_COPY_FILE(Win32CopyFile){
 }
 
 static PLATFORM_DELETE_FILE(Win32DeleteFile){
-	wchar_t PathBuffer[MAX_PATH_LENGTH];
+	wchar_t PathBuffer[MAX_PATH];
 
 	if(!AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
 		return false;
@@ -1165,7 +1167,7 @@ static b32 ReloadModule(struct module_info* Module){
 			struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), 10, &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
 			struct string DstPath = STR("Lel/TmpModules/");
 
-			u8 ModulePathBufferData[MAX_PATH_LENGTH];
+			u8 ModulePathBufferData[MAX_PATH];
 			struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
 			struct string ModulePath = ConcatenatePaths(DstPath, TempFileName, &ModulePathBuffer);
 
@@ -1242,7 +1244,7 @@ static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
 	UNUSED(UserData);
 
 	if(!Win32DeleteFile(FileInfo->Prefix, FileInfo->Path)){
-		wchar_t Path[MAX_PATH_LENGTH];
+		wchar_t Path[MAX_PATH];
 
 		if(AssemblePath(FileInfo->Prefix, FileInfo->Path, Path, ARRAY_COUNT(Path))){
 			HMODULE Handle = GetModuleHandleW(Path);

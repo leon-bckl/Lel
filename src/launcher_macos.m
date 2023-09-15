@@ -347,16 +347,18 @@ static PLATFORM_REAL_PATH(MacOSRealPath){
 	char TempPath[MAX_PATH_LENGTH];
 	struct string Result = {0};
 
-	if(AssemblePath(Prefix, Path, TempPath, sizeof(TempPath))){
-		char* RealPath = realpath(TempPath, NULL);
+	if(Prefix == PlatformDirPrefix_None || PlatformIsSafeRelativePath(Path)){
+		if(AssemblePath(Prefix, Path, TempPath, sizeof(TempPath))){
+			char* RealPath = realpath(TempPath, NULL);
 
-		if(RealPath){
-			usize Len = CStringLength(RealPath);
+			if(RealPath){
+				usize Len = CStringLength(RealPath);
 
-			if(Len <= Buffer->Size - Buffer->Used)
-				Result = StringBufferPush(Buffer, StringFromCString(RealPath));
+				if(Len <= Buffer->Size - Buffer->Used)
+					Result = StringBufferPush(Buffer, StringFromCString(RealPath));
 
-			free(RealPath);
+				free(RealPath);
+			}
 		}
 	}
 

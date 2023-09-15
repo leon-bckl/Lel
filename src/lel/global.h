@@ -369,7 +369,12 @@ INLINE struct string MakeString(const u8* Data, usize Size){
 #define ALIGN_UP(value, alignment) ((((value) + ((alignment) - 1)) / (alignment)) * (alignment))
 #define ALIGN_DOWN(value, alignment) (((value) / (alignment)) * (alignment))
 
-#define MAX_PATH_LENGTH 512
+#if PLATFORM_WINDOWS
+	#define MAX_PATH_LENGTH 256
+#else
+	#define MAX_PATH_LENGTH 512
+#endif
+
 #define INVALID_INDEX (-1)
 
 /* Assert */
