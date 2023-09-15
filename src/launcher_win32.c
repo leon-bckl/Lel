@@ -290,15 +290,15 @@ static WINDOW_PROC(WindowProc){
 						static f32 PrevY = -1.0f;
 
 						if(PrevX >= 0.0f){ // Prevent initial high relative movement
-							Input->Mouse.RelXPos = X - PrevX;
-							Input->Mouse.RelYPos = Y - PrevY;
+							Input->Mouse.RelXPos += X - PrevX;
+							Input->Mouse.RelYPos += Y - PrevY;
 						}
 
 						PrevX = X;
 						PrevY = Y;
 					}else if(Mouse->lLastX != 0 || Mouse->lLastY != 0){
-						Input->Mouse.RelXPos = (f32)Mouse->lLastX;
-						Input->Mouse.RelYPos = (f32)Mouse->lLastY;
+						Input->Mouse.RelXPos += (f32)Mouse->lLastX;
+						Input->Mouse.RelYPos += (f32)Mouse->lLastY;
 					}
 				}
 			}
