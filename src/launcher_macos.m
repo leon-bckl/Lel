@@ -524,15 +524,17 @@ static void CaptureCursor(b32 Capture){
 
 	if(Capture){
 		CGAssociateMouseAndMouseCursorPosition(NO);
-		/* CGDisplayHideCursor(0); */
+		CGDisplayHideCursor(0);
 	}else{
 		CGAssociateMouseAndMouseCursorPosition(YES);
-		/* CGDisplayShowCursor(0); */
+		CGDisplayShowCursor(0);
 	}
 }
 
 static void CaptureCursorInWindow(b32 Capture, NSWindow* Window){
 	if(Capture){
+		[NSApp activateIgnoringOtherApps:YES];
+		[Window makeKeyAndOrderFront:nil];
 		MoveCursorToWindow(Window);
 		g_CursorCaptureWindow = Window;
 	}else{
