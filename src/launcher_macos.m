@@ -39,6 +39,9 @@ static volatile sig_atomic_t     g_Interrupted = false;
 static b32                       g_ErrorMessageBox = true;
 static b32                       g_ConsoleLogEnabled = false;
 
+// HACK: Prevent resizing a window to trigger a mouse down event without an accompanying mouse up event
+static b32                       g_IgnoreNextLeftMouseButtonEvent = false;
+
 #ifndef APP_MODULE_NAME
 	#define APP_MODULE_NAME default
 #endif
@@ -50,6 +53,8 @@ static struct string g_AppModuleName = STR(STRINGIFY(APP_MODULE_NAME));
 static struct string g_RendererModuleName = STR(STRINGIFY(RENDERER_MODULE_NAME));
 
 static NSWindow*                 g_MainWindow;
+static NSWindow*                 g_CursorCaptureWindow;
+static b32                       g_CapturingCursor = false;
 
 static b32                       g_InsideUpdateAndRender = false;
 
@@ -507,10 +512,40 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 	InputStateNewFrame(Input);
 }
 
+static void MoveCursorToWindow(NSWindow* Window){
+	NSRect WindowRect = Window.frame;
+	CGPoint ScreenPoint = CGPointMake(CGRectGetMidX(WindowRect), Window.screen.frame.size.height - CGRectGetMidY(WindowRect));
+	NSNumber* DisplayId = Window.screen.deviceDescription[@"NSScreenNumber"];
+	CGDisplayMoveCursorToPoint(DisplayId.unsignedIntValue, ScreenPoint);
+}
+
+static void CaptureCursor(b32 Capture){
+	g_CapturingCursor = Capture;
+
+	if(Capture){
+		CGAssociateMouseAndMouseCursorPosition(NO);
+		/* CGDisplayHideCursor(0); */
+	}else{
+		CGAssociateMouseAndMouseCursorPosition(YES);
+		/* CGDisplayShowCursor(0); */
+	}
+}
+
+static void CaptureCursorInWindow(b32 Capture, NSWindow* Window){
+	if(Capture){
+		MoveCursorToWindow(Window);
+		g_CursorCaptureWindow = Window;
+	}else{
+		g_CursorCaptureWindow = nil;
+	}
+
+	CaptureCursor(Capture);
+}
+
 @interface MacOSWindow : NSWindow<NSWindowDelegate>{
-	@public struct application_interface* Application;
-	@public struct input_state*           InputState;
-	@public struct render_interface*      Renderer;
+	struct application_interface* Application;
+	struct input_state*           InputState;
+	struct render_interface*      Renderer;
 }
 @end
 
@@ -748,11 +783,33 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 
 - (BOOL)windowShouldClose:(NSWindow*)sender {
 	UNUSED(sender);
-
 	ConsoleLog(@"Exit requested by attempting to close window");
 	Application->State = AppState_ExitRequested;
-
 	return false;
+}
+
+- (void)windowDidBecomeKey:(NSNotification *)notification {
+	UNUSED(notification);
+
+	if(g_CursorCaptureWindow == self){
+		NSPoint WindowLocation = [self convertPointFromScreen:NSEvent.mouseLocation];
+		NSPoint ViewLocation = [self.contentView convertPoint:WindowLocation fromView:nil];
+		BOOL InWindow = NSPointInRect(NSEvent.mouseLocation, self.frame);
+		BOOL InContentView = NSPointInRect(ViewLocation, self.contentView.bounds);
+
+		if(!InWindow || InContentView)
+			CaptureCursorInWindow(true, self); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
+	}
+
+	self->Application->OnEvent(self->Application, AppEvent_GainedFocus);
+}
+
+- (void)windowDidResignKey:(NSNotification *)notification {
+	UNUSED(notification);
+	self->Application->OnEvent(self->Application, AppEvent_LostFocus);
+
+	if(g_CursorCaptureWindow == self)
+		CaptureCursor(false);
 }
 
 - (void)windowDidResize:(NSNotification *)notification {
@@ -760,10 +817,14 @@ GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
 	UpdateAndRenderApplication(self->Application, self->InputState, self->Renderer, false);
 }
 
+- (void)windowDidEndLiveResize:(NSNotification *)notification {
+	UNUSED(notification);
+	g_IgnoreNextLeftMouseButtonEvent = true;
+}
+
 - (void)handleQuitEvent:(NSAppleEventDescriptor*)event withReplyEvent:(NSAppleEventDescriptor*)replyEvent {
 	UNUSED(event);
 	UNUSED(replyEvent);
-
 	ConsoleLog(@"Exit requested via quit event");
 	Application->State = AppState_ExitRequested;
 }
@@ -892,6 +953,15 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	[kVK_ANSI_Keypad9] = Key_Num9
 };
 
+/*
+ * HACK: This should be called for all mouse button events.
+ *       It checks, whether the mouse is currently in the window and if the cursor should be captured again after the window was out of focus.
+ */
+static void CheckEventCursorCapture(NSEvent* Event){
+	if(!g_CapturingCursor && Event.window == g_CursorCaptureWindow && NSPointInRect(Event.locationInWindow, Event.window.contentView.frame))
+		CaptureCursorInWindow(true, g_CursorCaptureWindow);
+}
+
 static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 	switch(Event.type){
 	case NSEventTypeKeyDown:
@@ -984,8 +1054,13 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 			break;
 		}
 	case NSEventTypeLeftMouseDown:
-		Input->Mouse.Buttons[MouseButton_Left].IsPressed = true;
-		++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
+		if(!g_IgnoreNextLeftMouseButtonEvent){
+			Input->Mouse.Buttons[MouseButton_Left].IsPressed = true;
+			++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
+			CheckEventCursorCapture(Event);
+		}else{
+			g_IgnoreNextLeftMouseButtonEvent = false;
+		}
 		break;
 	case NSEventTypeLeftMouseUp:
 		Input->Mouse.Buttons[MouseButton_Left].IsPressed = false;
@@ -994,6 +1069,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 	case NSEventTypeRightMouseDown:
 		Input->Mouse.Buttons[MouseButton_Right].IsPressed = true;
 		++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
+		CheckEventCursorCapture(Event);
 		break;
 	case NSEventTypeRightMouseUp:
 		Input->Mouse.Buttons[MouseButton_Right].IsPressed = false;
@@ -1014,6 +1090,7 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 			++Input->Mouse.Buttons[MouseButton_Extra2].TransitionCount;
 		}
 
+		CheckEventCursorCapture(Event);
 		break;
 	case NSEventTypeOtherMouseUp:
 		switch(Event.buttonNumber){
@@ -1046,7 +1123,10 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 		Input->Mouse.Magnification += Event.magnification;
 		break;
 	case NSEventTypeMouseMoved:
-		{
+	case NSEventTypeLeftMouseDragged:
+	case NSEventTypeRightMouseDragged:
+	case NSEventTypeOtherMouseDragged:
+		if(Event.window && NSPointInRect(Event.locationInWindow, Event.window.contentView.frame)){
 			Input->Mouse.RelXPos += Event.deltaX;
 			Input->Mouse.RelYPos += Event.deltaY;
 
@@ -1524,31 +1604,11 @@ int main(int argc, char** argv){
 		ConsoleLog(@"Entering main loop");
 
 		b32 CapturingCursor = false;
-		b32 HidingCursor = false;
 
 		while(App.State == AppState_Running){
 			if(CapturingCursor != App.CaptureCursor){
-				if(App.CaptureCursor){
-					NSRect WindowRect = g_MainWindow.frame;
-					CGPoint ScreenPoint = CGPointMake(CGRectGetMidX(WindowRect), g_MainWindow.screen.frame.size.height - CGRectGetMidY(WindowRect));
-					NSNumber* DisplayId = g_MainWindow.screen.deviceDescription[@"NSScreenNumber"];
-					CGDisplayMoveCursorToPoint(DisplayId.unsignedIntValue, ScreenPoint);
-					CGAssociateMouseAndMouseCursorPosition(NO);
-					CapturingCursor = true;
-				}else{
-					CGAssociateMouseAndMouseCursorPosition(YES);
-					CapturingCursor = false;
-				}
-			}
-
-			if(HidingCursor != App.HideCursor){
-				if(App.HideCursor){
-					CGDisplayHideCursor(0);
-					HidingCursor = true;
-				}else{
-					CGDisplayShowCursor(0);
-					HidingCursor = false;
-				}
+				CaptureCursorInWindow(App.CaptureCursor, g_MainWindow);
+				CapturingCursor = App.CaptureCursor;
 			}
 
 			b32 AppWasReloaded = false;
