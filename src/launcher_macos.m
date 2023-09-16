@@ -39,9 +39,6 @@ static volatile sig_atomic_t     g_Interrupted = false;
 static b32                       g_ErrorMessageBox = true;
 static b32                       g_ConsoleLogEnabled = false;
 
-// HACK: Prevent resizing a window to trigger a mouse down event without an accompanying mouse up event
-static b32                       g_IgnoreNextLeftMouseButtonEvent = false;
-
 #ifndef APP_MODULE_NAME
 	#define APP_MODULE_NAME default
 #endif
@@ -544,298 +541,14 @@ static void CaptureCursorInWindow(b32 Capture, NSWindow* Window){
 	CaptureCursor(Capture);
 }
 
-@interface MacOSWindow : NSWindow<NSWindowDelegate>{
-	struct application_interface* Application;
-	struct input_state*           InputState;
-	struct render_interface*      Renderer;
+/*
+ * HACK: This should be called for all mouse button events.
+ *       It checks, whether the mouse is currently in the window and if the cursor should be captured again after the window was out of focus.
+ */
+static void CheckEventCursorCapture(NSEvent* Event){
+	if(!g_CapturingCursor && Event.window == g_CursorCaptureWindow && NSPointInRect(Event.locationInWindow, Event.window.contentView.frame))
+		CaptureCursorInWindow(true, g_CursorCaptureWindow);
 }
-@end
-
-@implementation MacOSWindow : NSWindow
-
-GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
-
-- (id)initWithApp:(struct application_interface*)App input:(struct input_state*)Input renderer:(struct render_interface*)RenderInterface width:(u32)Width height:(u32)Height {
-	for(u32 i = 0; i < MAX_GAMEPADS; ++i)
-		ConnectedGamepads[i] = nil;
-
-	if(Width == 0 || Height == 0){
-		Width = 800;
-		Height = 600;
-	}
-
-	self = [super initWithContentRect:NSMakeRect(0, 0, Width, Height)
-		            styleMask:NSWindowStyleMaskTitled |
-		                      NSWindowStyleMaskClosable |
-		                      NSWindowStyleMaskMiniaturizable |
-		                      NSWindowStyleMaskResizable
-		            backing:NSBackingStoreBuffered
-		            defer:NO];
-
-	if(!self){
-		NSLog(@"Failed to create NSWindow");
-		ASSERT(false);
-		return nil;
-	}
-
-	self->Application = App;
-	self->InputState = Input;
-	self->Renderer = RenderInterface;
-	self.delegate = self;
-
-	NSNotificationCenter* nc = NSNotificationCenter.defaultCenter;
-
-	[nc addObserver:self selector:@selector(controllerDidConnect:) name:GCControllerDidConnectNotification object:nil];
-	[nc addObserver:self selector:@selector(controllerDidDisconnect:) name:GCControllerDidDisconnectNotification object:nil];
-
-	// TODO: Figure out where/if to call the remove observer function
-	/* NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
-
-	[nc removeObserver:self name:GCControllerDidConnectNotification object:nil];
-	[nc removeObserver:self name:GCControllerDidDisconnectNotification object:nil]; */
-
-	return self;
-}
-
-- (void)controllerDidConnect:(NSNotification*)notification {
-	GCController* Controller = notification.object;
-	ConsoleLog(@"Controller connected: %@", Controller.vendorName);
-	GCExtendedGamepad* Gamepad = Controller.extendedGamepad;
-	Controller.playerIndex = GCControllerPlayerIndex1;
-
-	if(Gamepad){
-		u32 GamepadIndex = MAX_GAMEPADS;
-
-		for(u32 i = 0; i < MAX_GAMEPADS; ++i){
-			if(!ConnectedGamepads[i]){
-				ConnectedGamepads[i] = Gamepad;
-				GamepadIndex = i;
-				break;
-			}
-		}
-
-		if(GamepadIndex >= MAX_GAMEPADS){
-			ConsoleLog(@"Cannot use newly connected gamepad because the maximum number (%i) is already connected", MAX_GAMEPADS);
-			return;
-		}
-
-		InputState->Gamepads[GamepadIndex].IsActive = true;
-
-		Gamepad.valueChangedHandler = ^(GCExtendedGamepad * _Nonnull gamepad, GCControllerElement * _Nonnull element){
-			enum_gamepad_button Button;
-			b32 Pressed;
-
-			if(element == gamepad.buttonA){
-				Button = GamepadButton_A;
-				Pressed = !!gamepad.buttonA.isPressed;
-			}else if(element == gamepad.buttonB){
-				Button = GamepadButton_B;
-				Pressed = !!gamepad.buttonB.isPressed;
-			}else if(element == gamepad.buttonX){
-				Button = GamepadButton_X;
-				Pressed = !!gamepad.buttonX.isPressed;
-			}else if(element == gamepad.buttonY){
-				Button = GamepadButton_Y;
-				Pressed = !!gamepad.buttonY.isPressed;
-			}else if(element == gamepad.dpad){
-				const b8 UpPressed    = !!gamepad.dpad.up.isPressed;
-				const b8 DownPressed  = !!gamepad.dpad.down.isPressed;
-				const b8 LeftPressed  = !!gamepad.dpad.left.isPressed;
-				const b8 RightPressed = !!gamepad.dpad.right.isPressed;
-				b8 DirectionChange = true;
-
-				if(UpPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadUp].IsPressed){
-					Button = GamepadButton_DpadUp;
-					Pressed = UpPressed;
-				}else if(DownPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadDown].IsPressed){
-					Button = GamepadButton_DpadDown;
-					Pressed = DownPressed;
-				}else if(LeftPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadLeft].IsPressed){
-					Button = GamepadButton_DpadLeft;
-					Pressed = LeftPressed;
-				}else if(RightPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadRight].IsPressed){
-					Button = GamepadButton_DpadRight;
-					Pressed = RightPressed;
-				}else{
-					DirectionChange = false;
-				}
-
-				InputState->Gamepads[GamepadIndex].DPadXAxis = gamepad.dpad.xAxis.value;
-				InputState->Gamepads[GamepadIndex].DPadYAxis = gamepad.dpad.yAxis.value;
-
-				if(!DirectionChange)
-					return;
-			}else if(element == gamepad.leftShoulder){
-				Button = GamepadButton_LeftShoulder;
-				Pressed = !!gamepad.leftShoulder.isPressed;
-			}else if(element == gamepad.rightShoulder){
-				Button = GamepadButton_RightShoulder;
-				Pressed = !!gamepad.rightShoulder.isPressed;
-			}else if(element == gamepad.leftTrigger){
-				InputState->Gamepads[GamepadIndex].LeftTrigger = gamepad.leftTrigger.value;
-				Pressed = !!gamepad.leftTrigger.isPressed;
-
-				if(Pressed == InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftTrigger].IsPressed)
-					return;
-
-				Button = GamepadButton_LeftTrigger;
-			}else if(element == gamepad.rightTrigger){
-				InputState->Gamepads[GamepadIndex].RightTrigger = gamepad.rightTrigger.value;
-				Pressed = !!gamepad.rightTrigger.isPressed;
-
-				if(Pressed == InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_RightTrigger].IsPressed)
-					return;
-
-				Button = GamepadButton_RightTrigger;
-			}else if(element == gamepad.leftThumbstick){
-				const b8 UpPressed    = !!gamepad.leftThumbstick.up.isPressed;
-				const b8 DownPressed  = !!gamepad.leftThumbstick.down.isPressed;
-				const b8 LeftPressed  = !!gamepad.leftThumbstick.left.isPressed;
-				const b8 RightPressed = !!gamepad.leftThumbstick.right.isPressed;
-				b8 DirectionChange = true;
-
-				if(UpPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickUp].IsPressed){
-					Button = GamepadButton_LeftStickUp;
-					Pressed = UpPressed;
-				}else if(DownPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickDown].IsPressed){
-					Button = GamepadButton_LeftStickDown;
-					Pressed = DownPressed;
-				}else if(LeftPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickLeft].IsPressed){
-					Button = GamepadButton_LeftStickLeft;
-					Pressed = LeftPressed;
-				}else if(RightPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickRight].IsPressed){
-					Button = GamepadButton_LeftStickRight;
-					Pressed = RightPressed;
-				}else{
-					DirectionChange = false;
-				}
-
-				InputState->Gamepads[GamepadIndex].LeftStickXAxis = gamepad.leftThumbstick.xAxis.value;
-				InputState->Gamepads[GamepadIndex].LeftStickYAxis = gamepad.leftThumbstick.yAxis.value;
-
-				if(!DirectionChange)
-					return;
-			}else if(element == gamepad.leftThumbstickButton){
-				Button = GamepadButton_LeftStick;
-				Pressed = !!gamepad.leftThumbstickButton.isPressed;
-			}else if(element == gamepad.rightThumbstick){
-				const b8 UpPressed    = !!gamepad.rightThumbstick.up.isPressed;
-				const b8 DownPressed  = !!gamepad.rightThumbstick.down.isPressed;
-				const b8 LeftPressed  = !!gamepad.rightThumbstick.left.isPressed;
-				const b8 RightPressed = !!gamepad.rightThumbstick.right.isPressed;
-				b8 DirectionChange = true;
-
-				if(UpPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickUp].IsPressed){
-					Button = GamepadButton_RightStickUp;
-					Pressed = UpPressed;
-				}else if(DownPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickDown].IsPressed){
-					Button = GamepadButton_RightStickDown;
-					Pressed = DownPressed;
-				}else if(LeftPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickLeft].IsPressed){
-					Button = GamepadButton_RightStickLeft;
-					Pressed = LeftPressed;
-				}else if(RightPressed != InputState->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickRight].IsPressed){
-					Button = GamepadButton_RightStickRight;
-					Pressed = RightPressed;
-				}else{
-					DirectionChange = false;
-				}
-
-				InputState->Gamepads[GamepadIndex].RightStickXAxis = gamepad.rightThumbstick.xAxis.value;
-				InputState->Gamepads[GamepadIndex].RightStickYAxis = gamepad.rightThumbstick.yAxis.value;
-
-				if(!DirectionChange)
-					return;
-			}else if(element == gamepad.rightThumbstickButton){
-				Button = GamepadButton_RightStick;
-				Pressed = !!gamepad.rightThumbstickButton.isPressed;
-			}else if(element == gamepad.buttonOptions){
-				Button = GamepadButton_Options;
-				Pressed = !!gamepad.buttonOptions.isPressed;
-			}else if(element == gamepad.buttonMenu){
-				Button = GamepadButton_Menu;
-				Pressed = !!gamepad.buttonMenu.isPressed;
-			}else if(element == gamepad.buttonHome){
-				Button = GamepadButton_Home;
-				Pressed = !!gamepad.buttonHome.isPressed;
-			}else{
-				ConsoleLog(@"Unknown gamepad input");
-				return;
-			}
-
-			InputState->Gamepads[GamepadIndex].Buttons[Button].IsPressed = Pressed;
-			++InputState->Gamepads[GamepadIndex].Buttons[Button].TransitionCount;
-		};
-	}
-}
-
-- (void)controllerDidDisconnect:(NSNotification*)notification {
-	GCController* Controller = notification.object;
-
-	for(u32 i = 0; i < MAX_GAMEPADS; ++i){
-		if(ConnectedGamepads[i] == Controller.extendedGamepad){
-			ZeroMemory(&InputState->Gamepads[i], sizeof(struct gamepad_state));
-			ConnectedGamepads[i] = nil;
-			break;
-		}
-	}
-
-	ConsoleLog(@"Controller disconnected %@", Controller.vendorName);
-}
-
-- (BOOL)windowShouldClose:(NSWindow*)sender {
-	UNUSED(sender);
-	ConsoleLog(@"Exit requested by attempting to close window");
-	Application->State = AppState_ExitRequested;
-	return false;
-}
-
-- (void)windowDidBecomeKey:(NSNotification *)notification {
-	UNUSED(notification);
-
-	if(g_CursorCaptureWindow == self){
-		NSPoint WindowLocation = [self convertPointFromScreen:NSEvent.mouseLocation];
-		NSPoint ViewLocation = [self.contentView convertPoint:WindowLocation fromView:nil];
-		BOOL InWindow = NSPointInRect(NSEvent.mouseLocation, self.frame);
-		BOOL InContentView = NSPointInRect(ViewLocation, self.contentView.bounds);
-
-		if(!InWindow || InContentView)
-			CaptureCursorInWindow(true, self); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
-	}
-
-	self->Application->OnEvent(self->Application, AppEvent_GainedFocus);
-}
-
-- (void)windowDidResignKey:(NSNotification *)notification {
-	UNUSED(notification);
-	self->Application->OnEvent(self->Application, AppEvent_LostFocus);
-
-	if(g_CursorCaptureWindow == self)
-		CaptureCursor(false);
-}
-
-- (void)windowDidResize:(NSNotification *)notification {
-	UNUSED(notification);
-	UpdateAndRenderApplication(self->Application, self->InputState, self->Renderer, false);
-}
-
-- (void)windowDidEndLiveResize:(NSNotification *)notification {
-	UNUSED(notification);
-	g_IgnoreNextLeftMouseButtonEvent = true;
-}
-
-- (void)handleQuitEvent:(NSAppleEventDescriptor*)event withReplyEvent:(NSAppleEventDescriptor*)replyEvent {
-	UNUSED(event);
-	UNUSED(replyEvent);
-	ConsoleLog(@"Exit requested via quit event");
-	Application->State = AppState_ExitRequested;
-}
-
-// It is necessary to implement this function to avoid getting a system sound when a key is pressed
-- (void)keyDown:(NSEvent*)event {
-	UNUSED(event);
-}
-@end
 
 /*
  * Input processing
@@ -955,114 +668,133 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	[kVK_ANSI_Keypad9] = Key_Num9
 };
 
-/*
- * HACK: This should be called for all mouse button events.
- *       It checks, whether the mouse is currently in the window and if the cursor should be captured again after the window was out of focus.
- */
-static void CheckEventCursorCapture(NSEvent* Event){
-	if(!g_CapturingCursor && Event.window == g_CursorCaptureWindow && NSPointInRect(Event.locationInWindow, Event.window.contentView.frame))
-		CaptureCursorInWindow(true, g_CursorCaptureWindow);
+@interface MacOSWindowContentView : NSView{
+	struct input_state* Input;
+	GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
+}
+@end
+
+@implementation MacOSWindowContentView
+- (instancetype)initWithInput:(struct input_state*)inputState {
+	self = [super init];
+
+	if(self){
+		Input = inputState;
+
+		// Add a tracking area to receive mouseMoved events
+		NSTrackingArea* TrackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds options:NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect owner:self userInfo:nil];
+		[self addTrackingArea:TrackingArea];
+
+		NSNotificationCenter* nc = NSNotificationCenter.defaultCenter;
+
+		[nc addObserver:self selector:@selector(controllerDidConnect:) name:GCControllerDidConnectNotification object:nil];
+		[nc addObserver:self selector:@selector(controllerDidDisconnect:) name:GCControllerDidDisconnectNotification object:nil];
+
+		// TODO: Figure out where/if to call the remove observer function
+		/* NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+
+		[nc removeObserver:self name:GCControllerDidConnectNotification object:nil];
+		[nc removeObserver:self name:GCControllerDidDisconnectNotification object:nil]; */
+	}
+
+	return self;
 }
 
-static void ProcessEvent(NSEvent* Event, struct input_state* Input){
-	switch(Event.type){
-	case NSEventTypeKeyDown:
-		{
-			unsigned short KeyCode = Event.keyCode;
+- (BOOL)acceptsFirstResponder {
+	return YES;
+}
 
-			if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
-				break;
+- (void)keyDown:(NSEvent*)event {
+	unsigned short KeyCode = event.keyCode;
 
-			if(Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed)
-				break; // Ignore repeat
+	if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
+		return;
 
-			Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = true;
-			++Input->Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
+	if(Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed)
+		return; // Ignore repeat
 
-			const char* Chars = Event.characters.UTF8String;
+	Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = true;
+	++Input->Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
 
-			while(*Chars){
-				if(Input->Keyboard.CodepointCount >= MAX_INPUT_CODEPOINTS)
-					break;
+	const char* Chars = event.characters.UTF8String;
 
-				u32 CodePoint = Utf8ToCodePoint((u8*)Chars);
-
-				if(CodePoint < 0xF700 || CodePoint > 0xF8FF) // Ignore code points reserved for function keys
-					Input->Keyboard.Codepoints[Input->Keyboard.CodepointCount++] = Utf8ToCodePoint((const u8*)Chars);
-
-				Chars += Utf8CharSize(*Chars);
-			}
-
+	while(*Chars){
+		if(Input->Keyboard.CodepointCount >= MAX_INPUT_CODEPOINTS)
 			break;
-		}
-	case NSEventTypeKeyUp:
-		{
-			unsigned short KeyCode = Event.keyCode;
 
-			if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
-				break;
+		u32 CodePoint = Utf8ToCodePoint((u8*)Chars);
 
-			Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = false;
-			++Input->Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
-			break;
-		}
-	case NSEventTypeFlagsChanged:
-		{
-			unsigned short KeyCode = [Event keyCode];
+		if(CodePoint < 0xF700 || CodePoint > 0xF8FF) // Ignore code points reserved for function keys
+			Input->Keyboard.Codepoints[Input->Keyboard.CodepointCount++] = Utf8ToCodePoint((const u8*)Chars);
 
-			if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
-				break;
+		Chars += Utf8CharSize(*Chars);
+	}
+}
 
-			enum_keyboard_key Key = KeyCodeMap[KeyCode];
-			NSEventModifierFlags ModFlags = Event.modifierFlags;
-			b8 Pressed = false;
+- (void)keyUp:(NSEvent*)event {
+	unsigned short KeyCode = event.keyCode;
 
-			// The flags used to check the left/right modifier key state can be found in IOKit/hidsystem/IOLLEvent.h
-			switch(Key){
-			case Key_LeftShift:
-				Pressed = (ModFlags & NX_DEVICELSHIFTKEYMASK) != 0;
-				break;
-			case Key_RightShift:
-				Pressed = (ModFlags & NX_DEVICERSHIFTKEYMASK) != 0;
-				break;
-			case Key_LeftControl:
-				Pressed = (ModFlags & NX_DEVICELCTLKEYMASK) != 0;
-				break;
-			case Key_RightControl:
-				Pressed = (ModFlags & NX_DEVICERCTLKEYMASK) != 0;
-				break;
-			case Key_LeftAlt:
-				Pressed = (ModFlags & NX_DEVICELALTKEYMASK) != 0;
-				break;
-			case Key_RightAlt:
-				Pressed = (ModFlags & NX_DEVICERALTKEYMASK) != 0;
-				break;
-			case Key_LeftCommand:
-				Pressed = (ModFlags & NX_DEVICELCMDKEYMASK) != 0;
-				break;
-			case Key_RightCommand:
-				Pressed = (ModFlags & NX_DEVICERCMDKEYMASK) != 0;
-				break;
-			case Key_CapsLock:
-				// NOTE: CapsLock works like a toggle key here
-				Pressed = (ModFlags & NX_ALPHASHIFTMASK) != 0;
-				break;
-			default:
-				break;
-			}
+	if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
+		return;
 
-			Input->Keyboard.Keys[Key].IsPressed = Pressed;
-			++Input->Keyboard.Keys[Key].TransitionCount;
-			break;
-		}
+	Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = false;
+	++Input->Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
+}
+
+- (void)flagsChanged:(NSEvent*)event {
+	unsigned short KeyCode = event.keyCode;
+
+	if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
+		return;
+
+	enum_keyboard_key Key = KeyCodeMap[KeyCode];
+	NSEventModifierFlags ModFlags = event.modifierFlags;
+	b8 Pressed = false;
+
+	// The flags used to check the left/right modifier key state can be found in IOKit/hidsystem/IOLLEvent.h
+	switch(Key){
+	case Key_LeftShift:
+		Pressed = (ModFlags & NX_DEVICELSHIFTKEYMASK) != 0;
+		break;
+	case Key_RightShift:
+		Pressed = (ModFlags & NX_DEVICERSHIFTKEYMASK) != 0;
+		break;
+	case Key_LeftControl:
+		Pressed = (ModFlags & NX_DEVICELCTLKEYMASK) != 0;
+		break;
+	case Key_RightControl:
+		Pressed = (ModFlags & NX_DEVICERCTLKEYMASK) != 0;
+		break;
+	case Key_LeftAlt:
+		Pressed = (ModFlags & NX_DEVICELALTKEYMASK) != 0;
+		break;
+	case Key_RightAlt:
+		Pressed = (ModFlags & NX_DEVICERALTKEYMASK) != 0;
+		break;
+	case Key_LeftCommand:
+		Pressed = (ModFlags & NX_DEVICELCMDKEYMASK) != 0;
+		break;
+	case Key_RightCommand:
+		Pressed = (ModFlags & NX_DEVICERCMDKEYMASK) != 0;
+		break;
+	case Key_CapsLock:
+		// NOTE: CapsLock works like a toggle key here
+		Pressed = (ModFlags & NX_ALPHASHIFTMASK) != 0;
+		break;
+	default:
+		break;
+	}
+
+	Input->Keyboard.Keys[Key].IsPressed = Pressed;
+	++Input->Keyboard.Keys[Key].TransitionCount;
+}
+
+- (void)mouseDown:(NSEvent*)event {
+	switch(event.type){
 	case NSEventTypeLeftMouseDown:
-		if(!g_IgnoreNextLeftMouseButtonEvent){
-			Input->Mouse.Buttons[MouseButton_Left].IsPressed = true;
-			++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
-			CheckEventCursorCapture(Event);
-		}else{
-			g_IgnoreNextLeftMouseButtonEvent = false;
-		}
+		Input->Mouse.Buttons[MouseButton_Left].IsPressed = true;
+		++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
+		CheckEventCursorCapture(event);
 		break;
 	case NSEventTypeLeftMouseUp:
 		Input->Mouse.Buttons[MouseButton_Left].IsPressed = false;
@@ -1071,14 +803,14 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 	case NSEventTypeRightMouseDown:
 		Input->Mouse.Buttons[MouseButton_Right].IsPressed = true;
 		++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
-		CheckEventCursorCapture(Event);
+		CheckEventCursorCapture(event);
 		break;
 	case NSEventTypeRightMouseUp:
 		Input->Mouse.Buttons[MouseButton_Right].IsPressed = false;
 		++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
 		break;
 	case NSEventTypeOtherMouseDown:
-		switch(Event.buttonNumber){
+		switch(event.buttonNumber){
 		case 2:
 			Input->Mouse.Buttons[MouseButton_Middle].IsPressed = true;
 			++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
@@ -1091,11 +823,23 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 			Input->Mouse.Buttons[MouseButton_Extra2].IsPressed = true;
 			++Input->Mouse.Buttons[MouseButton_Extra2].TransitionCount;
 		}
+	default:
+		break;
+	}
+}
 
-		CheckEventCursorCapture(Event);
+- (void)mouseUp:(NSEvent*)event {
+	switch(event.type){
+	case NSEventTypeLeftMouseUp:
+		Input->Mouse.Buttons[MouseButton_Left].IsPressed = false;
+		++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
+		break;
+	case NSEventTypeRightMouseUp:
+		Input->Mouse.Buttons[MouseButton_Right].IsPressed = false;
+		++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
 		break;
 	case NSEventTypeOtherMouseUp:
-		switch(Event.buttonNumber){
+		switch(event.buttonNumber){
 		case 2:
 			Input->Mouse.Buttons[MouseButton_Middle].IsPressed = false;
 			++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
@@ -1108,44 +852,325 @@ static void ProcessEvent(NSEvent* Event, struct input_state* Input){
 			Input->Mouse.Buttons[MouseButton_Extra2].IsPressed = false;
 			++Input->Mouse.Buttons[MouseButton_Extra2].TransitionCount;
 		}
-
-		break;
-	case NSEventTypeScrollWheel:
-		if(Event.hasPreciseScrollingDeltas){
-			// From glfw. The multiplication with 0.1 gives somewhat consistent values
-			Input->Mouse.HorizontalScroll += (f32)Event.scrollingDeltaX * 0.1f;
-			Input->Mouse.VerticalScroll += (f32)Event.scrollingDeltaY * 0.1f;
-		}else{
-			Input->Mouse.HorizontalScroll += (f32)Event.scrollingDeltaX;
-			Input->Mouse.VerticalScroll += (f32)Event.scrollingDeltaY;
-		}
-
-		break;
-	case NSEventTypeMagnify:
-		Input->Mouse.Magnification += Event.magnification;
-		break;
-	case NSEventTypeMouseMoved:
-	case NSEventTypeLeftMouseDragged:
-	case NSEventTypeRightMouseDragged:
-	case NSEventTypeOtherMouseDragged:
-		if(Event.window && NSPointInRect(Event.locationInWindow, Event.window.contentView.frame)){
-			Input->Mouse.RelXPos += Event.deltaX;
-			Input->Mouse.RelYPos += Event.deltaY;
-
-			NSWindow* Window = Event.window;
-
-			if(Window == g_MainWindow){
-				NSPoint LocationInWindow = Event.locationInWindow;
-				Input->Mouse.XPos = (u32)MAX((i32)LocationInWindow.x, 0);
-				Input->Mouse.YPos = (u32)MAX((i32)(Window.contentView.frame.size.height - LocationInWindow.y), 0);
-			}
-
-			break;
-		}
 	default:
 		break;
 	}
 }
+
+- (void)scrollWheel:(NSEvent*)event {
+	if(event.hasPreciseScrollingDeltas){
+		// From glfw. The multiplication with 0.1 gives somewhat consistent values
+		Input->Mouse.HorizontalScroll += (f32)event.scrollingDeltaX * 0.1f;
+		Input->Mouse.VerticalScroll += (f32)event.scrollingDeltaY * 0.1f;
+	}else{
+		Input->Mouse.HorizontalScroll += (f32)event.scrollingDeltaX;
+		Input->Mouse.VerticalScroll += (f32)event.scrollingDeltaY;
+	}
+}
+
+- (void)magnifyWithEvent:(NSEvent*)event {
+	Input->Mouse.Magnification += event.magnification;
+}
+
+- (void)mouseMoved:(NSEvent*)event {
+	Input->Mouse.RelXPos += event.deltaX;
+	Input->Mouse.RelYPos += event.deltaY;
+
+	NSPoint LocationInWindow = event.locationInWindow;
+	Input->Mouse.XPos = (u32)MAX((i32)LocationInWindow.x, 0);
+	Input->Mouse.YPos = (u32)MAX((i32)(self.frame.size.height - LocationInWindow.y), 0);
+}
+
+- (void)mouseDragged:(NSEvent*)event {
+	[self mouseMoved:event];
+}
+
+- (void)rightMouseDragged:(NSEvent*)event {
+	[self mouseMoved:event];
+}
+
+- (void)otherMouseDragged:(NSEvent*)event {
+	[self mouseMoved:event];
+}
+
+// Controller input
+
+- (void)controllerDidConnect:(NSNotification*)notification {
+	GCController* Controller = notification.object;
+	ConsoleLog(@"Controller connected: %@", Controller.vendorName);
+	GCExtendedGamepad* Gamepad = Controller.extendedGamepad;
+	Controller.playerIndex = GCControllerPlayerIndex1;
+
+	if(Gamepad){
+		u32 GamepadIndex = MAX_GAMEPADS;
+
+		for(u32 i = 0; i < MAX_GAMEPADS; ++i){
+			if(!ConnectedGamepads[i]){
+				ConnectedGamepads[i] = Gamepad;
+				GamepadIndex = i;
+				break;
+			}
+		}
+
+		if(GamepadIndex >= MAX_GAMEPADS){
+			ConsoleLog(@"Cannot use newly connected gamepad because the maximum number (%i) is already connected", MAX_GAMEPADS);
+			return;
+		}
+
+		Input->Gamepads[GamepadIndex].IsActive = true;
+
+		Gamepad.valueChangedHandler = ^(GCExtendedGamepad * _Nonnull gamepad, GCControllerElement * _Nonnull element){
+			enum_gamepad_button Button;
+			b32 Pressed;
+
+			if(element == gamepad.buttonA){
+				Button = GamepadButton_A;
+				Pressed = !!gamepad.buttonA.isPressed;
+			}else if(element == gamepad.buttonB){
+				Button = GamepadButton_B;
+				Pressed = !!gamepad.buttonB.isPressed;
+			}else if(element == gamepad.buttonX){
+				Button = GamepadButton_X;
+				Pressed = !!gamepad.buttonX.isPressed;
+			}else if(element == gamepad.buttonY){
+				Button = GamepadButton_Y;
+				Pressed = !!gamepad.buttonY.isPressed;
+			}else if(element == gamepad.dpad){
+				const b8 UpPressed    = !!gamepad.dpad.up.isPressed;
+				const b8 DownPressed  = !!gamepad.dpad.down.isPressed;
+				const b8 LeftPressed  = !!gamepad.dpad.left.isPressed;
+				const b8 RightPressed = !!gamepad.dpad.right.isPressed;
+				b8 DirectionChange = true;
+
+				if(UpPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadUp].IsPressed){
+					Button = GamepadButton_DpadUp;
+					Pressed = UpPressed;
+				}else if(DownPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadDown].IsPressed){
+					Button = GamepadButton_DpadDown;
+					Pressed = DownPressed;
+				}else if(LeftPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadLeft].IsPressed){
+					Button = GamepadButton_DpadLeft;
+					Pressed = LeftPressed;
+				}else if(RightPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadRight].IsPressed){
+					Button = GamepadButton_DpadRight;
+					Pressed = RightPressed;
+				}else{
+					DirectionChange = false;
+				}
+
+				Input->Gamepads[GamepadIndex].DPadXAxis = gamepad.dpad.xAxis.value;
+				Input->Gamepads[GamepadIndex].DPadYAxis = gamepad.dpad.yAxis.value;
+
+				if(!DirectionChange)
+					return;
+			}else if(element == gamepad.leftShoulder){
+				Button = GamepadButton_LeftShoulder;
+				Pressed = !!gamepad.leftShoulder.isPressed;
+			}else if(element == gamepad.rightShoulder){
+				Button = GamepadButton_RightShoulder;
+				Pressed = !!gamepad.rightShoulder.isPressed;
+			}else if(element == gamepad.leftTrigger){
+				Input->Gamepads[GamepadIndex].LeftTrigger = gamepad.leftTrigger.value;
+				Pressed = !!gamepad.leftTrigger.isPressed;
+
+				if(Pressed == Input->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftTrigger].IsPressed)
+					return;
+
+				Button = GamepadButton_LeftTrigger;
+			}else if(element == gamepad.rightTrigger){
+				Input->Gamepads[GamepadIndex].RightTrigger = gamepad.rightTrigger.value;
+				Pressed = !!gamepad.rightTrigger.isPressed;
+
+				if(Pressed == Input->Gamepads[GamepadIndex].Buttons[GamepadButton_RightTrigger].IsPressed)
+					return;
+
+				Button = GamepadButton_RightTrigger;
+			}else if(element == gamepad.leftThumbstick){
+				const b8 UpPressed    = !!gamepad.leftThumbstick.up.isPressed;
+				const b8 DownPressed  = !!gamepad.leftThumbstick.down.isPressed;
+				const b8 LeftPressed  = !!gamepad.leftThumbstick.left.isPressed;
+				const b8 RightPressed = !!gamepad.leftThumbstick.right.isPressed;
+				b8 DirectionChange = true;
+
+				if(UpPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickUp].IsPressed){
+					Button = GamepadButton_LeftStickUp;
+					Pressed = UpPressed;
+				}else if(DownPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickDown].IsPressed){
+					Button = GamepadButton_LeftStickDown;
+					Pressed = DownPressed;
+				}else if(LeftPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickLeft].IsPressed){
+					Button = GamepadButton_LeftStickLeft;
+					Pressed = LeftPressed;
+				}else if(RightPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickRight].IsPressed){
+					Button = GamepadButton_LeftStickRight;
+					Pressed = RightPressed;
+				}else{
+					DirectionChange = false;
+				}
+
+				Input->Gamepads[GamepadIndex].LeftStickXAxis = gamepad.leftThumbstick.xAxis.value;
+				Input->Gamepads[GamepadIndex].LeftStickYAxis = gamepad.leftThumbstick.yAxis.value;
+
+				if(!DirectionChange)
+					return;
+			}else if(element == gamepad.leftThumbstickButton){
+				Button = GamepadButton_LeftStick;
+				Pressed = !!gamepad.leftThumbstickButton.isPressed;
+			}else if(element == gamepad.rightThumbstick){
+				const b8 UpPressed    = !!gamepad.rightThumbstick.up.isPressed;
+				const b8 DownPressed  = !!gamepad.rightThumbstick.down.isPressed;
+				const b8 LeftPressed  = !!gamepad.rightThumbstick.left.isPressed;
+				const b8 RightPressed = !!gamepad.rightThumbstick.right.isPressed;
+				b8 DirectionChange = true;
+
+				if(UpPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickUp].IsPressed){
+					Button = GamepadButton_RightStickUp;
+					Pressed = UpPressed;
+				}else if(DownPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickDown].IsPressed){
+					Button = GamepadButton_RightStickDown;
+					Pressed = DownPressed;
+				}else if(LeftPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickLeft].IsPressed){
+					Button = GamepadButton_RightStickLeft;
+					Pressed = LeftPressed;
+				}else if(RightPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickRight].IsPressed){
+					Button = GamepadButton_RightStickRight;
+					Pressed = RightPressed;
+				}else{
+					DirectionChange = false;
+				}
+
+				Input->Gamepads[GamepadIndex].RightStickXAxis = gamepad.rightThumbstick.xAxis.value;
+				Input->Gamepads[GamepadIndex].RightStickYAxis = gamepad.rightThumbstick.yAxis.value;
+
+				if(!DirectionChange)
+					return;
+			}else if(element == gamepad.rightThumbstickButton){
+				Button = GamepadButton_RightStick;
+				Pressed = !!gamepad.rightThumbstickButton.isPressed;
+			}else if(element == gamepad.buttonOptions){
+				Button = GamepadButton_Options;
+				Pressed = !!gamepad.buttonOptions.isPressed;
+			}else if(element == gamepad.buttonMenu){
+				Button = GamepadButton_Menu;
+				Pressed = !!gamepad.buttonMenu.isPressed;
+			}else if(element == gamepad.buttonHome){
+				Button = GamepadButton_Home;
+				Pressed = !!gamepad.buttonHome.isPressed;
+			}else{
+				ConsoleLog(@"Unknown gamepad input");
+				return;
+			}
+
+			Input->Gamepads[GamepadIndex].Buttons[Button].IsPressed = Pressed;
+			++Input->Gamepads[GamepadIndex].Buttons[Button].TransitionCount;
+		};
+	}
+}
+
+- (void)controllerDidDisconnect:(NSNotification*)notification {
+	GCController* Controller = notification.object;
+
+	for(u32 i = 0; i < MAX_GAMEPADS; ++i){
+		if(ConnectedGamepads[i] == Controller.extendedGamepad){
+			ZeroMemory(&Input->Gamepads[i], sizeof(struct gamepad_state));
+			ConnectedGamepads[i] = nil;
+			break;
+		}
+	}
+
+	ConsoleLog(@"Controller disconnected %@", Controller.vendorName);
+}
+@end
+
+/*
+ * Main window class
+ */
+
+@interface MacOSWindow : NSWindow<NSWindowDelegate>{
+	struct application_interface* Application;
+	struct input_state*           InputState;
+	struct render_interface*      Renderer;
+}
+@end
+
+@implementation MacOSWindow : NSWindow
+
+- (id)initWithApp:(struct application_interface*)App input:(struct input_state*)Input renderer:(struct render_interface*)RenderInterface width:(u32)Width height:(u32)Height {
+	if(Width == 0 || Height == 0){
+		Width = 800;
+		Height = 600;
+	}
+
+	self = [super initWithContentRect:NSMakeRect(0, 0, Width, Height)
+		            styleMask:NSWindowStyleMaskTitled |
+		                      NSWindowStyleMaskClosable |
+		                      NSWindowStyleMaskMiniaturizable |
+		                      NSWindowStyleMaskResizable
+		            backing:NSBackingStoreBuffered
+		            defer:NO];
+
+	if(!self){
+		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to create window"));
+		return nil;
+	}
+
+	self->Application = App;
+	self->InputState = Input;
+	self->Renderer = RenderInterface;
+	self.delegate = self;
+	self.contentView = [[MacOSWindowContentView alloc] initWithInput:Input];
+
+	return self;
+}
+
+- (BOOL)windowShouldClose:(NSWindow*)sender {
+	UNUSED(sender);
+	ConsoleLog(@"Exit requested by attempting to close window");
+	Application->State = AppState_ExitRequested;
+	return false;
+}
+
+- (void)windowDidBecomeKey:(NSNotification *)notification {
+	UNUSED(notification);
+
+	if(g_CursorCaptureWindow == self){
+		NSPoint WindowLocation = [self convertPointFromScreen:NSEvent.mouseLocation];
+		NSPoint ViewLocation = [self.contentView convertPoint:WindowLocation fromView:nil];
+		BOOL InWindow = NSPointInRect(NSEvent.mouseLocation, self.frame);
+		BOOL InContentView = NSPointInRect(ViewLocation, self.contentView.bounds);
+
+		if(!InWindow || InContentView)
+			CaptureCursorInWindow(true, self); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
+	}
+
+	self->Application->OnEvent(self->Application, AppEvent_GainedFocus);
+}
+
+- (void)windowDidResignKey:(NSNotification*)notification {
+	UNUSED(notification);
+	self->Application->OnEvent(self->Application, AppEvent_LostFocus);
+
+	if(g_CursorCaptureWindow == self)
+		CaptureCursor(false);
+}
+
+- (void)windowDidResize:(NSNotification*)notification {
+	UNUSED(notification);
+	UpdateAndRenderApplication(self->Application, self->InputState, self->Renderer, false);
+}
+
+- (void)handleQuitEvent:(NSAppleEventDescriptor*)event withReplyEvent:(NSAppleEventDescriptor*)replyEvent {
+	UNUSED(event);
+	UNUSED(replyEvent);
+	ConsoleLog(@"Exit requested via quit event");
+	Application->State = AppState_ExitRequested;
+}
+
+// It is necessary to implement this function to avoid getting a system sound when a key is pressed
+- (void)keyDown:(NSEvent*)event {
+	UNUSED(event);
+}
+@end
 
 static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 AlwaysOnTop, struct application_interface* App, struct input_state* Input, struct render_interface* Renderer){
 	@autoreleasepool{
@@ -1623,10 +1648,8 @@ int main(int argc, char** argv){
 			@autoreleasepool{
 				NSEvent* Event;
 
-				while((Event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES])){
+				while((Event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES]))
 					[NSApp sendEvent:Event];
-					ProcessEvent(Event, &Input);
-				}
 			}
 
 			if(g_Interrupted){
