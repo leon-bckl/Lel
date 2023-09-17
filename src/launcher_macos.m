@@ -704,17 +704,16 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	return YES;
 }
 
+- (BOOL)acceptsFirstMouse:(NSEvent*)event {
+	UNUSED(event);
+	return YES;
+}
+
 - (void)keyDown:(NSEvent*)event {
 	unsigned short KeyCode = event.keyCode;
 
 	if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
 		return;
-
-	if(Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed)
-		return; // Ignore repeat
-
-	Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = true;
-	++Input->Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
 
 	const char* Chars = event.characters.UTF8String;
 
@@ -728,6 +727,11 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 			Input->Keyboard.Codepoints[Input->Keyboard.CodepointCount++] = Utf8ToCodePoint((const u8*)Chars);
 
 		Chars += Utf8CharSize(*Chars);
+	}
+
+	if(!Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed){ // Ignore repeat
+		Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = true;
+		++Input->Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
 	}
 }
 
@@ -919,7 +923,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 		Input->Gamepads[GamepadIndex].IsActive = true;
 
-		Gamepad.valueChangedHandler = ^(GCExtendedGamepad * _Nonnull gamepad, GCControllerElement * _Nonnull element){
+		Gamepad.valueChangedHandler = ^(GCExtendedGamepad* gamepad, GCControllerElement* element){
 			enum_gamepad_button Button;
 			b32 Pressed;
 
