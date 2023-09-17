@@ -76,6 +76,7 @@ struct application_interface{
 	enum_application_window_state  WindowState;
 	b32                            WaitEvents;
 	b32                            CaptureCursor;
+	b32                            HideCursor;
 	i32                            ExitCode;
 
 	struct string                  AppName; /* Used by the platform layer to setup app specific directories */

@@ -516,19 +516,21 @@ static void MoveCursorToWindow(NSWindow* Window){
 	CGDisplayMoveCursorToPoint(DisplayId.unsignedIntValue, ScreenPoint);
 }
 
-static void CaptureCursor(b32 Capture){
+static void CaptureCursor(b32 Capture, b32 CurrentlyHidden){
 	g_CapturingCursor = Capture;
 
 	if(Capture){
 		CGAssociateMouseAndMouseCursorPosition(NO);
-		CGDisplayHideCursor(0);
+		[NSCursor hide];
 	}else{
 		CGAssociateMouseAndMouseCursorPosition(YES);
-		CGDisplayShowCursor(0);
+
+		if(!CurrentlyHidden)
+			[NSCursor unhide];
 	}
 }
 
-static void CaptureCursorInWindow(b32 Capture, NSWindow* Window){
+static void CaptureCursorInWindow(b32 Capture, b32 CurrentlyHidden, NSWindow* Window){
 	if(Capture){
 		[NSApp activateIgnoringOtherApps:YES];
 		[Window makeKeyAndOrderFront:nil];
@@ -538,16 +540,16 @@ static void CaptureCursorInWindow(b32 Capture, NSWindow* Window){
 		g_CursorCaptureWindow = nil;
 	}
 
-	CaptureCursor(Capture);
+	CaptureCursor(Capture, CurrentlyHidden);
 }
 
 /*
  * HACK: This should be called for all mouse button events.
  *       It checks, whether the mouse is currently in the window and if the cursor should be captured again after the window was out of focus.
  */
-static void CheckEventCursorCapture(NSEvent* Event){
+static void CheckEventCursorCapture(NSEvent* Event, b32 CurrentlyHidden){
 	if(!g_CapturingCursor && Event.window == g_CursorCaptureWindow && NSPointInRect(Event.locationInWindow, Event.window.contentView.frame))
-		CaptureCursorInWindow(true, g_CursorCaptureWindow);
+		CaptureCursorInWindow(true, CurrentlyHidden, g_CursorCaptureWindow);
 }
 
 /*
@@ -669,20 +671,23 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 };
 
 @interface MacOSWindowContentView : NSView{
-	struct input_state* Input;
-	GCExtendedGamepad* ConnectedGamepads[MAX_GAMEPADS];
+	struct application_interface* App;
+	struct input_state*           Input;
+	GCExtendedGamepad*            ConnectedGamepads[MAX_GAMEPADS];
 }
 @end
 
 @implementation MacOSWindowContentView
-- (instancetype)initWithInput:(struct input_state*)inputState {
+- (instancetype)initWithApp:(struct application_interface*)app andInput:(struct input_state*)input {
 	self = [super init];
 
 	if(self){
-		Input = inputState;
+		App = app;
+		Input = input;
 
 		// Add a tracking area to receive mouseMoved events
-		NSTrackingArea* TrackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds options:NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect owner:self userInfo:nil];
+		NSTrackingAreaOptions TrackingAreaOptions = NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect | NSTrackingMouseEnteredAndExited;
+		NSTrackingArea* TrackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds options:TrackingAreaOptions owner:self userInfo:nil];
 		[self addTrackingArea:TrackingArea];
 
 		NSNotificationCenter* nc = NSNotificationCenter.defaultCenter;
@@ -798,7 +803,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	case NSEventTypeLeftMouseDown:
 		Input->Mouse.Buttons[MouseButton_Left].IsPressed = true;
 		++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
-		CheckEventCursorCapture(event);
+		CheckEventCursorCapture(event, App->HideCursor);
 		break;
 	case NSEventTypeLeftMouseUp:
 		Input->Mouse.Buttons[MouseButton_Left].IsPressed = false;
@@ -807,7 +812,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	case NSEventTypeRightMouseDown:
 		Input->Mouse.Buttons[MouseButton_Right].IsPressed = true;
 		++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
-		CheckEventCursorCapture(event);
+		CheckEventCursorCapture(event, App->HideCursor);
 		break;
 	case NSEventTypeRightMouseUp:
 		Input->Mouse.Buttons[MouseButton_Right].IsPressed = false;
@@ -895,6 +900,17 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 - (void)otherMouseDragged:(NSEvent*)event {
 	[self mouseMoved:event];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+	NSLog(@"MOUSEENTERED");
+	if(App->HideCursor || App->CaptureCursor)
+		[NSCursor hide];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+	NSLog(@"MOUSEEXITED");
+	[NSCursor unhide];
 }
 
 // Controller input
@@ -1122,7 +1138,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	self->InputState = Input;
 	self->Renderer = RenderInterface;
 	self.delegate = self;
-	self.contentView = [[MacOSWindowContentView alloc] initWithInput:Input];
+	self.contentView = [[MacOSWindowContentView alloc] initWithApp:App andInput:Input];
 
 	return self;
 }
@@ -1144,7 +1160,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		BOOL InContentView = NSPointInRect(ViewLocation, self.contentView.bounds);
 
 		if(!InWindow || InContentView)
-			CaptureCursorInWindow(true, self); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
+			CaptureCursorInWindow(true, Application->HideCursor, self); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
 	}
 
 	self->Application->OnEvent(self->Application, AppEvent_GainedFocus);
@@ -1155,7 +1171,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	self->Application->OnEvent(self->Application, AppEvent_LostFocus);
 
 	if(g_CursorCaptureWindow == self)
-		CaptureCursor(false);
+		CaptureCursor(false, Application->HideCursor);
 }
 
 - (void)windowDidResize:(NSNotification*)notification {
@@ -1638,7 +1654,7 @@ int main(int argc, char** argv){
 
 		while(App.State == AppState_Running){
 			if(CapturingCursor != App.CaptureCursor){
-				CaptureCursorInWindow(App.CaptureCursor, g_MainWindow);
+				CaptureCursorInWindow(App.CaptureCursor, App.HideCursor, g_MainWindow);
 				CapturingCursor = App.CaptureCursor;
 			}
 
