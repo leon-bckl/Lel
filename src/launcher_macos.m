@@ -746,10 +746,10 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		if(Input->Keyboard.CodepointCount >= MAX_INPUT_CODEPOINTS)
 			break;
 
-		u32 CodePoint = Utf8ToCodePoint((u8*)Chars);
+		u32 CodePoint = Utf8ToCodepoint((u8*)Chars);
 
 		if(CodePoint < 0xF700 || CodePoint > 0xF8FF) // Ignore code points reserved for function keys
-			Input->Keyboard.Codepoints[Input->Keyboard.CodepointCount++] = Utf8ToCodePoint((const u8*)Chars);
+			Input->Keyboard.Codepoints[Input->Keyboard.CodepointCount++] = Utf8ToCodepoint((const u8*)Chars);
 
 		Chars += Utf8CharSize(*Chars);
 	}
@@ -1144,6 +1144,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		App = app;
 		self.delegate = self;
 		self.contentView = [[MacOSWindowContentView alloc] initWithApp:app input:input andRenderer:renderer];
+		[self makeFirstResponder:self.contentView];
 	}
 
 	return self;

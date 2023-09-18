@@ -174,8 +174,8 @@ i32 CALL CompareStringsCaseInsensitive(struct string S1, struct string S2){
 		if(S1Index >= S1.Length || S2Index >= S2.Length)
 			break;
 
-		u32 Lower1 = Latin1ToLower(Utf8ToCodePoint(S1.Data + S1Index));
-		u32 Lower2 = Latin1ToLower(Utf8ToCodePoint(S2.Data + S2Index));
+		u32 Lower1 = Latin1ToLower(Utf8ToCodepoint(S1.Data + S1Index));
+		u32 Lower2 = Latin1ToLower(Utf8ToCodepoint(S2.Data + S2Index));
 
 		if(Lower1 != Lower2){
 			Result = (i32)Lower1 - (i32)Lower2;
@@ -257,12 +257,12 @@ isize CALL FindStringIndexCaseInsensitive(struct string Haystack, struct string 
 	if(Needle.Length == 0)
 		return 0;
 
-	u32 First = Latin1ToLower(Utf8ToCodePoint(Needle.Data));
-	u32 Last  = Latin1ToLower(Utf8ToCodePoint(Needle.Data + Needle.Length - 1));
+	u32 First = Latin1ToLower(Utf8ToCodepoint(Needle.Data));
+	u32 Last  = Latin1ToLower(Utf8ToCodepoint(Needle.Data + Needle.Length - 1));
 
 	for(usize i = 0; i <= Haystack.Length - Needle.Length; i += Utf8CharSize(*(Haystack.Data + i))){
-		if(Latin1ToLower(Utf8ToCodePoint(Haystack.Data + i)) == First &&
-		   (Needle.Length == 1 || (Latin1ToLower(Utf8ToCodePoint(Haystack.Data + i + Needle.Length - 1)) == Last &&
+		if(Latin1ToLower(Utf8ToCodepoint(Haystack.Data + i)) == First &&
+		   (Needle.Length == 1 || (Latin1ToLower(Utf8ToCodepoint(Haystack.Data + i + Needle.Length - 1)) == Last &&
 		                           (Needle.Length == 2 || StringsAreEqualCaseInsensitive(Needle, MakeString(Haystack.Data + i, Needle.Length))))
 		   )){
 			return (isize)i;
@@ -277,7 +277,7 @@ struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer
 	usize Length = 0;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
-		struct utf8_char Char = CodePointToUtf8(Latin1ToUpper(Utf8ToCodePoint(Str.Data + i)));
+		struct utf8_char Char = CodepointToUtf8(Latin1ToUpper(Utf8ToCodepoint(Str.Data + i)));
 		u32 CharSize = Utf8CharSize(Char.C[0]);
 
 		if(Buffer->Used + CharSize >= Buffer->Size)
@@ -298,7 +298,7 @@ struct string CALL StringToLower(struct string Str, struct string_buffer* Buffer
 	usize Length = 0;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
-		struct utf8_char Char = CodePointToUtf8(Latin1ToLower(Utf8ToCodePoint(Str.Data + i)));
+		struct utf8_char Char = CodepointToUtf8(Latin1ToLower(Utf8ToCodepoint(Str.Data + i)));
 		u32 CharSize = Utf8CharSize(Char.C[0]);
 
 		if(Buffer->Used + CharSize >= Buffer->Size)
@@ -545,16 +545,16 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 
 					if(i + 1 < Str.Length && DigitValueForBase(Str.Data[i + 1], 16, &DigitValue)){
 						u32 RemainingDigits = Str.Data[i] == 'u' ? 3 : 7; // Initial digit was already parsed so start at max - 1
-						u32 CodePoint = 0;
+						u32 Codepoint = 0;
 
 						do{
 							++i;
-							CodePoint *= 16;
-							CodePoint += DigitValue;
+							Codepoint *= 16;
+							Codepoint += DigitValue;
 							--RemainingDigits;
 						}while(RemainingDigits > 0 && i + 1 < Str.Length && DigitValueForBase(Str.Data[i + 1], 16, &DigitValue));
 
-						Char = CodePointToUtf8(CodePoint);
+						Char = CodepointToUtf8(Codepoint);
 						CharSize = Utf8CharSize(Char.C[0]);
 					}else{
 						Char.C[0] = Str.Data[i];
@@ -665,7 +665,7 @@ u32 CALL HashStringCaseInsensitive(struct string Str){
 	u32 Hash = 5381;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
-		Hash = ((Hash << 5) + Hash) + Latin1ToLower(Utf8ToCodePoint(Str.Data + i));
+		Hash = ((Hash << 5) + Hash) + Latin1ToLower(Utf8ToCodepoint(Str.Data + i));
 
 	return Hash;
 }
@@ -1085,23 +1085,23 @@ struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buffer* 
 	return Result;
 }
 
-struct utf8_char CALL CodePointToUtf8(u32 CodePoint){
+struct utf8_char CALL CodepointToUtf8(u32 Codepoint){
 	struct utf8_char Result;
 
-	if(CodePoint < 0x80){
-		Result.C[0] = (u8)CodePoint;
-	}else if(CodePoint < 0x800){
-		Result.C[0] = (u8)(0xC0 | ((CodePoint >> 6) & 0x1F));
-		Result.C[1] = (u8)(0x80 | (CodePoint & 0x3F));
-	}else if(CodePoint < 0x10000){
-		Result.C[0] = (u8)(0xE0 | ((CodePoint >> 12) & 0xF));
-		Result.C[1] = (u8)(0x80 | ((CodePoint >> 6) & 0x3F));
-		Result.C[2] = (u8)(0x80 | (CodePoint & 0x3F));
-	}else if(CodePoint < 0x200000){
-		Result.C[0] = (u8)(0xF0 | ((CodePoint >> 18) & 0x7));
-		Result.C[1] = (u8)(0x80 | ((CodePoint >> 12) & 0x3F));
-		Result.C[2] = (u8)(0x80 | ((CodePoint >> 6) & 0x3F));
-		Result.C[3] = (u8)(0x80 | (CodePoint & 0x3F));
+	if(Codepoint < 0x80){
+		Result.C[0] = (u8)Codepoint;
+	}else if(Codepoint < 0x800){
+		Result.C[0] = (u8)(0xC0 | ((Codepoint >> 6) & 0x1F));
+		Result.C[1] = (u8)(0x80 | (Codepoint & 0x3F));
+	}else if(Codepoint < 0x10000){
+		Result.C[0] = (u8)(0xE0 | ((Codepoint >> 12) & 0xF));
+		Result.C[1] = (u8)(0x80 | ((Codepoint >> 6) & 0x3F));
+		Result.C[2] = (u8)(0x80 | (Codepoint & 0x3F));
+	}else if(Codepoint < 0x200000){
+		Result.C[0] = (u8)(0xF0 | ((Codepoint >> 18) & 0x7));
+		Result.C[1] = (u8)(0x80 | ((Codepoint >> 12) & 0x3F));
+		Result.C[2] = (u8)(0x80 | ((Codepoint >> 6) & 0x3F));
+		Result.C[3] = (u8)(0x80 | (Codepoint & 0x3F));
 	}else{
 		Result.C[0] = '?';
 	}
@@ -1109,7 +1109,7 @@ struct utf8_char CALL CodePointToUtf8(u32 CodePoint){
 	return Result;
 }
 
-u32 CALL Utf8ToCodePoint(const u8* Char){
+u32 CALL Utf8ToCodepoint(const u8* Char){
 	u32 Size = Utf8CharSize(*Char);
 	u32 Result;
 
@@ -1177,12 +1177,12 @@ u32 CALL Utf8StringLength(struct string Str){
 	b32 HaveZeroWidthJoiner = false;
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
-		u32 CodePoint = Utf8ToCodePoint(Str.Data + i);
+		u32 Codepoint = Utf8ToCodepoint(Str.Data + i);
 
-		if(!IsInvisibleCodePoint(CodePoint) && !HaveZeroWidthJoiner)
+		if(!IsInvisibleCodepoint(Codepoint) && !HaveZeroWidthJoiner)
 				++Len;
 
-		HaveZeroWidthJoiner = CodePoint == CODEPOINT_ZERO_WIDTH_JOINER;
+		HaveZeroWidthJoiner = Codepoint == CODEPOINT_ZERO_WIDTH_JOINER;
 	}
 
 	return Len;

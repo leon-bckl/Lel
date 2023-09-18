@@ -151,7 +151,7 @@ API struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buff
 #define CODEPOINT_FIRST_COMBINING_HALF_MARK       0x0000FE20
 #define CODEPOINT_LAST_COMBINING_HALF_MARK        0x0000FE2F
 
-INLINE b32 IsInvisibleCodePoint(u32 C){
+INLINE b32 IsInvisibleCodepoint(u32 C){
 	return C == CODEPOINT_ZERO_WIDTH_SPACE ||
 	       C == CODEPOINT_ZERO_WIDTH_JOINER ||
 	       (C >= CODEPOINT_FIRST_VARIATION_SELECTOR && C <= CODEPOINT_LAST_VARIATION_SELECTOR) ||
@@ -174,8 +174,8 @@ struct utf8_char{
 	u8 C[4];
 };
 
-API struct utf8_char CALL CodePointToUtf8(u32 CodePoint);
-API u32              CALL Utf8ToCodePoint(const u8* Char);
+API struct utf8_char CALL CodepointToUtf8(u32 Codepoint);
+API u32              CALL Utf8ToCodepoint(const u8* Char);
 API b32              CALL IsValidUtf8(const u8* Data, usize Length);
 API u32              CALL Utf8StringLength(struct string Str);
 
