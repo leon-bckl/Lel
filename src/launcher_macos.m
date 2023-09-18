@@ -725,10 +725,11 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 	NSTrackingAreaOptions Options = NSTrackingMouseEnteredAndExited |
 	                                NSTrackingMouseMoved |
-	                                NSTrackingActiveInKeyWindow |
+	                                /* NSTrackingActiveInKeyWindow | */
 	                                NSTrackingActiveAlways |
 	                                NSTrackingAssumeInside |
-	                                NSTrackingInVisibleRect;
+	                                NSTrackingInVisibleRect |
+	                                NSTrackingEnabledDuringMouseDrag;
 	TrackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds options:Options owner:self userInfo:nil];
 	[self addTrackingArea:TrackingArea];
 	[super updateTrackingAreas];
@@ -818,6 +819,12 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	++Input->Keyboard.Keys[Key].TransitionCount;
 }
 
+- (void)updateMousePos:(NSEvent*)event {
+	NSPoint LocationInWindow = event.locationInWindow;
+	Input->Mouse.XPos = (u32)MAX((i32)LocationInWindow.x, 0);
+	Input->Mouse.YPos = (u32)MAX((i32)(self.frame.size.height - LocationInWindow.y), 0);
+}
+
 - (void)mouseDown:(NSEvent*)event {
 	switch(event.type){
 	case NSEventTypeLeftMouseDown:
@@ -855,6 +862,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	default:
 		break;
 	}
+
+	[self updateMousePos:event];
 }
 
 - (void)mouseUp:(NSEvent*)event {
@@ -884,6 +893,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	default:
 		break;
 	}
+
+	[self updateMousePos:event];
 }
 
 - (void)scrollWheel:(NSEvent*)event {
@@ -895,19 +906,20 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		Input->Mouse.HorizontalScroll += (f32)event.scrollingDeltaX;
 		Input->Mouse.VerticalScroll += (f32)event.scrollingDeltaY;
 	}
+
+	[self updateMousePos:event];
 }
 
 - (void)magnifyWithEvent:(NSEvent*)event {
 	Input->Mouse.Magnification += event.magnification;
+	[self updateMousePos:event];
 }
 
 - (void)mouseMoved:(NSEvent*)event {
+	Input->Mouse.IsInside = true;
 	Input->Mouse.RelXPos += event.deltaX;
 	Input->Mouse.RelYPos += event.deltaY;
-
-	NSPoint LocationInWindow = event.locationInWindow;
-	Input->Mouse.XPos = (u32)MAX((i32)LocationInWindow.x, 0);
-	Input->Mouse.YPos = (u32)MAX((i32)(self.frame.size.height - LocationInWindow.y), 0);
+	[self updateMousePos:event];
 }
 
 - (void)mouseDragged:(NSEvent*)event {
@@ -923,11 +935,14 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 }
 
 - (void)mouseEntered:(NSEvent *)event {
+	Input->Mouse.IsInside = true;
+
 	if(App->HideCursor || App->CaptureCursor)
 		[NSCursor hide];
 }
 
 - (void)mouseExited:(NSEvent *)event {
+	Input->Mouse.IsInside = false;
 	[NSCursor unhide];
 }
 
@@ -1143,6 +1158,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	if(self){
 		App = app;
 		self.delegate = self;
+		self.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
 		self.contentView = [[MacOSWindowContentView alloc] initWithApp:app input:input andRenderer:renderer];
 		[self makeFirstResponder:self.contentView];
 	}
@@ -1157,7 +1173,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	return false;
 }
 
-- (void)windowDidBecomeKey:(NSNotification *)notification {
+- (void)windowDidBecomeKey:(NSNotification*)notification {
 	UNUSED(notification);
 
 	if(g_CursorCaptureWindow == self){
@@ -1221,7 +1237,6 @@ static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b3
 		[g_MainWindow cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
 		g_MainWindow.minSize = NSMakeSize(64, 64);
 		g_MainWindow.title = [[NSString alloc] initWithBytes:Title.Data length:Title.Length encoding:NSUTF8StringEncoding];
-		g_MainWindow.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary; // Enable full screen button
 		[g_MainWindow makeKeyAndOrderFront:nil];
 		[g_MainWindow makeMainWindow];
 
