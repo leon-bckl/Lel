@@ -673,6 +673,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 @interface MacOSWindowContentView : NSView{
 	struct application_interface* App;
 	struct input_state*           Input;
+	NSTrackingArea*               TrackingArea;
 	GCExtendedGamepad*            ConnectedGamepads[MAX_GAMEPADS];
 }
 @end
@@ -685,11 +686,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		App = app;
 		Input = input;
 
-		// Add a tracking area to receive mouseMoved events
-		NSTrackingAreaOptions TrackingAreaOptions = NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect | NSTrackingMouseEnteredAndExited;
-		NSTrackingArea* TrackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds options:TrackingAreaOptions owner:self userInfo:nil];
-		[self addTrackingArea:TrackingArea];
-
+		[self updateTrackingAreas];
 		NSNotificationCenter* nc = NSNotificationCenter.defaultCenter;
 
 		[nc addObserver:self selector:@selector(controllerDidConnect:) name:GCControllerDidConnectNotification object:nil];
@@ -712,6 +709,23 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 - (BOOL)acceptsFirstMouse:(NSEvent*)event {
 	UNUSED(event);
 	return YES;
+}
+
+- (void)updateTrackingAreas {
+	if(TrackingArea){
+		[self removeTrackingArea:TrackingArea];
+		TrackingArea = nil;
+	}
+
+	NSTrackingAreaOptions Options = NSTrackingMouseEnteredAndExited |
+	                                NSTrackingMouseMoved |
+	                                NSTrackingActiveInKeyWindow |
+	                                NSTrackingActiveAlways |
+	                                NSTrackingAssumeInside |
+	                                NSTrackingInVisibleRect;
+	TrackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds options:Options owner:self userInfo:nil];
+	[self addTrackingArea:TrackingArea];
+	[super updateTrackingAreas];
 }
 
 - (void)keyDown:(NSEvent*)event {
