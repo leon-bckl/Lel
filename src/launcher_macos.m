@@ -673,18 +673,20 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 @interface MacOSWindowContentView : NSView{
 	struct application_interface* App;
 	struct input_state*           Input;
+	struct render_interface*      Renderer;
 	NSTrackingArea*               TrackingArea;
 	GCExtendedGamepad*            ConnectedGamepads[MAX_GAMEPADS];
 }
 @end
 
 @implementation MacOSWindowContentView
-- (instancetype)initWithApp:(struct application_interface*)app andInput:(struct input_state*)input {
+- (instancetype)initWithApp:(struct application_interface*)app input:(struct input_state*)input andRenderer:(struct render_interface*)renderer {
 	self = [super init];
 
 	if(self){
 		App = app;
 		Input = input;
+		Renderer = renderer;
 
 		[self updateTrackingAreas];
 		NSNotificationCenter* nc = NSNotificationCenter.defaultCenter;
@@ -700,6 +702,10 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	}
 
 	return self;
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+	UpdateAndRenderApplication(App, Input, Renderer, false);
 }
 
 - (BOOL)acceptsFirstResponder {
@@ -917,13 +923,11 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 }
 
 - (void)mouseEntered:(NSEvent *)event {
-	NSLog(@"MOUSEENTERED");
 	if(App->HideCursor || App->CaptureCursor)
 		[NSCursor hide];
 }
 
 - (void)mouseExited:(NSEvent *)event {
-	NSLog(@"MOUSEEXITED");
 	[NSCursor unhide];
 }
 
@@ -1121,21 +1125,14 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
  */
 
 @interface MacOSWindow : NSWindow<NSWindowDelegate>{
-	struct application_interface* Application;
-	struct input_state*           InputState;
-	struct render_interface*      Renderer;
+	struct application_interface* App;
 }
 @end
 
 @implementation MacOSWindow : NSWindow
 
-- (id)initWithApp:(struct application_interface*)App input:(struct input_state*)Input renderer:(struct render_interface*)RenderInterface width:(u32)Width height:(u32)Height {
-	if(Width == 0 || Height == 0){
-		Width = 800;
-		Height = 600;
-	}
-
-	self = [super initWithContentRect:NSMakeRect(0, 0, Width, Height)
+- (id)initWithApp:(struct application_interface*)app input:(struct input_state*)input renderer:(struct render_interface*)renderer width:(u32)width height:(u32)height {
+	self = [super initWithContentRect:NSMakeRect(0, 0, width, height)
 		            styleMask:NSWindowStyleMaskTitled |
 		                      NSWindowStyleMaskClosable |
 		                      NSWindowStyleMaskMiniaturizable |
@@ -1143,16 +1140,11 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		            backing:NSBackingStoreBuffered
 		            defer:NO];
 
-	if(!self){
-		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to create window"));
-		return nil;
+	if(self){
+		App = app;
+		self.delegate = self;
+		self.contentView = [[MacOSWindowContentView alloc] initWithApp:app input:input andRenderer:renderer];
 	}
-
-	self->Application = App;
-	self->InputState = Input;
-	self->Renderer = RenderInterface;
-	self.delegate = self;
-	self.contentView = [[MacOSWindowContentView alloc] initWithApp:App andInput:Input];
 
 	return self;
 }
@@ -1160,7 +1152,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 - (BOOL)windowShouldClose:(NSWindow*)sender {
 	UNUSED(sender);
 	ConsoleLog(@"Exit requested by attempting to close window");
-	Application->State = AppState_ExitRequested;
+	App->State = AppState_ExitRequested;
 	return false;
 }
 
@@ -1174,30 +1166,39 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		BOOL InContentView = NSPointInRect(ViewLocation, self.contentView.bounds);
 
 		if(!InWindow || InContentView)
-			CaptureCursorInWindow(true, Application->HideCursor, self); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
+			CaptureCursorInWindow(true, App->HideCursor, self); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
 	}
 
-	self->Application->OnEvent(self->Application, AppEvent_GainedFocus);
+	App->OnEvent(App, AppEvent_GainedFocus);
 }
 
 - (void)windowDidResignKey:(NSNotification*)notification {
 	UNUSED(notification);
-	self->Application->OnEvent(self->Application, AppEvent_LostFocus);
+	App->OnEvent(App, AppEvent_LostFocus);
 
 	if(g_CursorCaptureWindow == self)
-		CaptureCursor(false, Application->HideCursor);
+		CaptureCursor(false, App->HideCursor);
 }
 
 - (void)windowDidResize:(NSNotification*)notification {
 	UNUSED(notification);
-	UpdateAndRenderApplication(self->Application, self->InputState, self->Renderer, false);
+
+	if(g_CapturingCursor && g_CursorCaptureWindow == self)
+		MoveCursorToWindow(self);
+}
+
+- (void)windowDidMove:(NSNotification*)notification {
+	UNUSED(notification);
+
+	if(g_CapturingCursor && g_CursorCaptureWindow == self)
+		MoveCursorToWindow(self);
 }
 
 - (void)handleQuitEvent:(NSAppleEventDescriptor*)event withReplyEvent:(NSAppleEventDescriptor*)replyEvent {
 	UNUSED(event);
 	UNUSED(replyEvent);
 	ConsoleLog(@"Exit requested via quit event");
-	Application->State = AppState_ExitRequested;
+	App->State = AppState_ExitRequested;
 }
 
 // It is necessary to implement this function to avoid getting a system sound when a key is pressed
@@ -1212,6 +1213,9 @@ static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b3
 		ConsoleLog(@"Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
 		g_MainWindow = [[MacOSWindow alloc] initWithApp:App input:Input renderer:Renderer width:Width height:Height];
+
+		if(!g_MainWindow)
+			MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to create window"));
 
 		[g_MainWindow cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
 		g_MainWindow.minSize = NSMakeSize(64, 64);
