@@ -49,11 +49,8 @@ static struct string g_AppModuleName = STR(STRINGIFY(APP_MODULE_NAME));
 #endif
 static struct string g_RendererModuleName = STR(STRINGIFY(RENDERER_MODULE_NAME));
 
-static NSWindow*                 g_MainWindow;
 static NSWindow*                 g_CursorCaptureWindow;
 static b32                       g_CapturingCursor = false;
-
-static b32                       g_InsideUpdateAndRender = false;
 
 // Helpers
 
@@ -450,64 +447,10 @@ static PLATFORM_DELETE_FILE(MacOSDeleteFile){
 
 static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface){
 	UNUSED(Id);
-
 	return NULL;
 }
 
 // Windowing
-
-static void SetAppWindowState(enum_application_window_state State){
-	if(g_MainWindow){
-		const b32 OldFullscreenState = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
-		const b32 DesiredFullscreenState = (State == AppWindow_Fullscreen);
-
-		if(OldFullscreenState != DesiredFullscreenState){
-			ConsoleLog(@"Toggling fullscreen");
-			[g_MainWindow toggleFullScreen:nil];
-
-			const b32 NewFullscreenState = (g_MainWindow.styleMask & NSWindowStyleMaskFullScreen) != 0;
-			UNUSED(NewFullscreenState);
-
-#if DEBUG || defined(DEBUG_OUTPUT)
-			if(NewFullscreenState != OldFullscreenState)
-				ConsoleLog(@"Switched fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
-			else
-				ConsoleLog(@"Failed to switch fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
-#endif
-		}
-
-		if(State == AppWindow_Maximized){
-			ConsoleLog(@"Maximizing window");
-			[g_MainWindow setFrame:[g_MainWindow.screen visibleFrame] display:YES];
-		}else if(State == AppWindow_Minimized){
-			ConsoleLog(@"Minimizing window");
-			[g_MainWindow miniaturize:nil];
-		}
-	}
-}
-
-static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 AppWasReloaded){
-	g_InsideUpdateAndRender = true;
-	const NSRect WindowRect = g_MainWindow.contentView.frame;
-	const f32 ScaleFactor = (f32)g_MainWindow.backingScaleFactor;
-	const b32 SkipRendering = !Renderer->BeginFrame(Renderer, (u32)WindowRect.size.width, (u32)WindowRect.size.height, ScaleFactor);
-
-	struct app_render_info RenderInfo;
-
-	RenderInfo.Renderer = SkipRendering ? NULL : Renderer;
-	RenderInfo.Width = (u32)WindowRect.size.width;
-	RenderInfo.Height = (u32)WindowRect.size.height;
-	RenderInfo.ScaleFactor = ScaleFactor;
-
-	App->UpdateAndRender(App, Input, &RenderInfo, AppWasReloaded);
-
-	if(!SkipRendering)
-		Renderer->EndFrame(Renderer);
-
-	g_InsideUpdateAndRender = false;
-
-	InputStateNewFrame(Input);
-}
 
 static void MoveCursorToWindow(NSWindow* Window){
 	NSRect WindowRect = Window.frame;
@@ -541,15 +484,6 @@ static void CaptureCursorInWindow(b32 Capture, b32 CurrentlyHidden, NSWindow* Wi
 	}
 
 	CaptureCursor(Capture, CurrentlyHidden);
-}
-
-/*
- * HACK: This should be called for all mouse button events.
- *       It checks, whether the mouse is currently in the window and if the cursor should be captured again after the window was out of focus.
- */
-static void CheckEventCursorCapture(NSEvent* Event, b32 CurrentlyHidden){
-	if(!g_CapturingCursor && Event.window == g_CursorCaptureWindow && NSPointInRect(Event.locationInWindow, Event.window.contentView.frame))
-		CaptureCursorInWindow(true, CurrentlyHidden, g_CursorCaptureWindow);
 }
 
 /*
@@ -670,22 +604,23 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	[kVK_ANSI_Keypad9] = Key_Num9
 };
 
-@interface MacOSWindowContentView : NSView{
+@interface MacOSWindowContentView : NSView<NSWindowDelegate>{
 	struct application_interface* App;
-	struct input_state*           Input;
 	struct render_interface*      Renderer;
 	NSTrackingArea*               TrackingArea;
+	b32                           CapturingCursor;
+	enum_application_window_state WindowState;
+	struct input_state            Input;
 	GCExtendedGamepad*            ConnectedGamepads[MAX_GAMEPADS];
 }
 @end
 
 @implementation MacOSWindowContentView
-- (instancetype)initWithApp:(struct application_interface*)app input:(struct input_state*)input andRenderer:(struct render_interface*)renderer {
+- (instancetype)initWithApp:(struct application_interface*)app andRenderer:(struct render_interface*)renderer {
 	self = [super init];
 
 	if(self){
 		App = app;
-		Input = input;
 		Renderer = renderer;
 
 		[self updateTrackingAreas];
@@ -705,7 +640,74 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-	UpdateAndRenderApplication(App, Input, Renderer, false);
+	UNUSED(dirtyRect);
+	struct app_display_info Display;
+
+	Display.Width = (u32)self.frame.size.width;
+	Display.Height = (u32)self.frame.size.height;
+	Display.ScaleFactor = self.window.backingScaleFactor;
+
+	const b32 SkipRendering = (NSApp.occlusionState & NSApplicationOcclusionStateVisible) == 0 ||
+	                          !Renderer->BeginFrame(Renderer, Display.Width, Display.Height, Display.ScaleFactor);
+
+	App->UpdateAndRender(App, &Input, &Display, SkipRendering ? NULL : Renderer);
+
+	if(!SkipRendering)
+		Renderer->EndFrame(Renderer);
+
+	if(App->WindowState != WindowState){
+		const b32 OldFullscreenState = (self.window.styleMask & NSWindowStyleMaskFullScreen) != 0;
+		const b32 DesiredFullscreenState = (App->WindowState == AppWindow_Fullscreen);
+
+		if(OldFullscreenState != DesiredFullscreenState){
+			ConsoleLog(@"Toggling fullscreen");
+			[self.window toggleFullScreen:nil];
+
+			const b32 NewFullscreenState = (self.window.styleMask & NSWindowStyleMaskFullScreen) != 0;
+
+			if(NewFullscreenState)
+				WindowState = AppWindow_Fullscreen;
+
+			if(NewFullscreenState != OldFullscreenState)
+				ConsoleLog(@"Switched fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
+			else
+				ConsoleLog(@"Failed to switch fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
+		}
+
+		if(App->WindowState != AppWindow_Fullscreen){
+			if(App->WindowState == AppWindow_Normal){
+				ConsoleLog(@"Restoring window");
+
+				if(self.window.isZoomed)
+					[self.window setIsZoomed:NO];
+				else if(self.window.isMiniaturized)
+					[self.window deminiaturize:nil];
+
+				WindowState = AppWindow_Normal;
+			}else if(App->WindowState == AppWindow_Maximized){
+				if(!self.window.isZoomed){
+					ConsoleLog(@"Maximizing window");
+					[self.window zoom:nil];
+					WindowState = AppWindow_Maximized;
+				}
+			}else if(App->WindowState == AppWindow_Minimized){
+				if(!self.window.isMiniaturized){
+					ConsoleLog(@"Minimizing window");
+					[self.window miniaturize:nil];
+					WindowState = AppWindow_Minimized;
+				}
+			}
+		}
+
+		App->WindowState = WindowState;
+	}
+
+	if(CapturingCursor != App->CaptureCursor){
+		CaptureCursorInWindow(App->CaptureCursor, App->HideCursor, self.window);
+		CapturingCursor = App->CaptureCursor;
+	}
+
+	InputStateNewFrame(&Input);
 }
 
 - (BOOL)acceptsFirstResponder {
@@ -744,20 +746,20 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	const char* Chars = event.characters.UTF8String;
 
 	while(*Chars){
-		if(Input->Keyboard.CodepointCount >= MAX_INPUT_CODEPOINTS)
+		if(Input.Keyboard.CodepointCount >= MAX_INPUT_CODEPOINTS)
 			break;
 
 		u32 CodePoint = Utf8ToCodepoint((u8*)Chars);
 
 		if(CodePoint < 0xF700 || CodePoint > 0xF8FF) // Ignore code points reserved for function keys
-			Input->Keyboard.Codepoints[Input->Keyboard.CodepointCount++] = Utf8ToCodepoint((const u8*)Chars);
+			Input.Keyboard.Codepoints[Input.Keyboard.CodepointCount++] = Utf8ToCodepoint((const u8*)Chars);
 
 		Chars += Utf8CharSize(*Chars);
 	}
 
-	if(!Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed){ // Ignore repeat
-		Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = true;
-		++Input->Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
+	if(!Input.Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed){ // Ignore repeat
+		Input.Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = true;
+		++Input.Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
 	}
 }
 
@@ -767,8 +769,10 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
 		return;
 
-	Input->Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = false;
-	++Input->Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
+	if(Input.Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed){
+		Input.Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = false;
+		++Input.Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
+	}
 }
 
 - (void)flagsChanged:(NSEvent*)event {
@@ -815,49 +819,54 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		break;
 	}
 
-	Input->Keyboard.Keys[Key].IsPressed = Pressed;
-	++Input->Keyboard.Keys[Key].TransitionCount;
+	Input.Keyboard.Keys[Key].IsPressed = Pressed;
+	++Input.Keyboard.Keys[Key].TransitionCount;
 }
+
+// Mouse input
 
 - (void)updateMousePos:(NSEvent*)event {
 	NSPoint LocationInWindow = event.locationInWindow;
-	Input->Mouse.XPos = (u32)MAX((i32)LocationInWindow.x, 0);
-	Input->Mouse.YPos = (u32)MAX((i32)(self.frame.size.height - LocationInWindow.y), 0);
+	Input.Mouse.XPos = (u32)MAX((i32)LocationInWindow.x, 0);
+	Input.Mouse.YPos = (u32)MAX((i32)(self.frame.size.height - LocationInWindow.y), 0);
+}
+
+/*
+ * HACK: This should be called for all mouse button events.
+ *       It checks, whether the mouse is currently in the window and if the cursor should be captured again after the window was out of focus.
+ */
+- (void)checkCursorCapture:(NSEvent*)event {
+	ASSERT(event.window == self.window);
+
+	if(!g_CapturingCursor && self.window == g_CursorCaptureWindow && NSPointInRect(event.locationInWindow, self.frame))
+		CaptureCursorInWindow(true, App->HideCursor, event.window);
 }
 
 - (void)mouseDown:(NSEvent*)event {
 	switch(event.type){
 	case NSEventTypeLeftMouseDown:
-		Input->Mouse.Buttons[MouseButton_Left].IsPressed = true;
-		++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
-		CheckEventCursorCapture(event, App->HideCursor);
-		break;
-	case NSEventTypeLeftMouseUp:
-		Input->Mouse.Buttons[MouseButton_Left].IsPressed = false;
-		++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
+		Input.Mouse.Buttons[MouseButton_Left].IsPressed = true;
+		++Input.Mouse.Buttons[MouseButton_Left].TransitionCount;
+		[self checkCursorCapture:event];
 		break;
 	case NSEventTypeRightMouseDown:
-		Input->Mouse.Buttons[MouseButton_Right].IsPressed = true;
-		++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
-		CheckEventCursorCapture(event, App->HideCursor);
-		break;
-	case NSEventTypeRightMouseUp:
-		Input->Mouse.Buttons[MouseButton_Right].IsPressed = false;
-		++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
+		Input.Mouse.Buttons[MouseButton_Right].IsPressed = true;
+		++Input.Mouse.Buttons[MouseButton_Right].TransitionCount;
+		[self checkCursorCapture:event];
 		break;
 	case NSEventTypeOtherMouseDown:
 		switch(event.buttonNumber){
 		case 2:
-			Input->Mouse.Buttons[MouseButton_Middle].IsPressed = true;
-			++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
+			Input.Mouse.Buttons[MouseButton_Middle].IsPressed = true;
+			++Input.Mouse.Buttons[MouseButton_Middle].TransitionCount;
 			break;
 		case 3:
-			Input->Mouse.Buttons[MouseButton_Extra1].IsPressed = true;
-			++Input->Mouse.Buttons[MouseButton_Extra1].TransitionCount;
+			Input.Mouse.Buttons[MouseButton_Extra1].IsPressed = true;
+			++Input.Mouse.Buttons[MouseButton_Extra1].TransitionCount;
 			break;
 		case 4:
-			Input->Mouse.Buttons[MouseButton_Extra2].IsPressed = true;
-			++Input->Mouse.Buttons[MouseButton_Extra2].TransitionCount;
+			Input.Mouse.Buttons[MouseButton_Extra2].IsPressed = true;
+			++Input.Mouse.Buttons[MouseButton_Extra2].TransitionCount;
 		}
 	default:
 		break;
@@ -869,26 +878,26 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 - (void)mouseUp:(NSEvent*)event {
 	switch(event.type){
 	case NSEventTypeLeftMouseUp:
-		Input->Mouse.Buttons[MouseButton_Left].IsPressed = false;
-		++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
+		Input.Mouse.Buttons[MouseButton_Left].IsPressed = false;
+		++Input.Mouse.Buttons[MouseButton_Left].TransitionCount;
 		break;
 	case NSEventTypeRightMouseUp:
-		Input->Mouse.Buttons[MouseButton_Right].IsPressed = false;
-		++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
+		Input.Mouse.Buttons[MouseButton_Right].IsPressed = false;
+		++Input.Mouse.Buttons[MouseButton_Right].TransitionCount;
 		break;
 	case NSEventTypeOtherMouseUp:
 		switch(event.buttonNumber){
 		case 2:
-			Input->Mouse.Buttons[MouseButton_Middle].IsPressed = false;
-			++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
+			Input.Mouse.Buttons[MouseButton_Middle].IsPressed = false;
+			++Input.Mouse.Buttons[MouseButton_Middle].TransitionCount;
 			break;
 		case 3:
-			Input->Mouse.Buttons[MouseButton_Extra1].IsPressed = false;
-			++Input->Mouse.Buttons[MouseButton_Extra1].TransitionCount;
+			Input.Mouse.Buttons[MouseButton_Extra1].IsPressed = false;
+			++Input.Mouse.Buttons[MouseButton_Extra1].TransitionCount;
 			break;
 		case 4:
-			Input->Mouse.Buttons[MouseButton_Extra2].IsPressed = false;
-			++Input->Mouse.Buttons[MouseButton_Extra2].TransitionCount;
+			Input.Mouse.Buttons[MouseButton_Extra2].IsPressed = false;
+			++Input.Mouse.Buttons[MouseButton_Extra2].TransitionCount;
 		}
 	default:
 		break;
@@ -900,25 +909,25 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 - (void)scrollWheel:(NSEvent*)event {
 	if(event.hasPreciseScrollingDeltas){
 		// From glfw. The multiplication with 0.1 gives somewhat consistent values
-		Input->Mouse.HorizontalScroll += (f32)event.scrollingDeltaX * 0.1f;
-		Input->Mouse.VerticalScroll += (f32)event.scrollingDeltaY * 0.1f;
+		Input.Mouse.HorizontalScroll += (f32)event.scrollingDeltaX * 0.1f;
+		Input.Mouse.VerticalScroll += (f32)event.scrollingDeltaY * 0.1f;
 	}else{
-		Input->Mouse.HorizontalScroll += (f32)event.scrollingDeltaX;
-		Input->Mouse.VerticalScroll += (f32)event.scrollingDeltaY;
+		Input.Mouse.HorizontalScroll += (f32)event.scrollingDeltaX;
+		Input.Mouse.VerticalScroll += (f32)event.scrollingDeltaY;
 	}
 
 	[self updateMousePos:event];
 }
 
 - (void)magnifyWithEvent:(NSEvent*)event {
-	Input->Mouse.Magnification += event.magnification;
+	Input.Mouse.Magnification += event.magnification;
 	[self updateMousePos:event];
 }
 
 - (void)mouseMoved:(NSEvent*)event {
-	Input->Mouse.IsInside = true;
-	Input->Mouse.RelXPos += event.deltaX;
-	Input->Mouse.RelYPos += event.deltaY;
+	Input.Mouse.IsInside = true;
+	Input.Mouse.RelXPos += event.deltaX;
+	Input.Mouse.RelYPos += event.deltaY;
 	[self updateMousePos:event];
 }
 
@@ -935,14 +944,14 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 }
 
 - (void)mouseEntered:(NSEvent *)event {
-	Input->Mouse.IsInside = true;
+	Input.Mouse.IsInside = true;
 
 	if(App->HideCursor || App->CaptureCursor)
 		[NSCursor hide];
 }
 
 - (void)mouseExited:(NSEvent *)event {
-	Input->Mouse.IsInside = false;
+	Input.Mouse.IsInside = false;
 	[NSCursor unhide];
 }
 
@@ -970,7 +979,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 			return;
 		}
 
-		Input->Gamepads[GamepadIndex].IsActive = true;
+		Input.Gamepads[GamepadIndex].IsActive = true;
 
 		Gamepad.valueChangedHandler = ^(GCExtendedGamepad* gamepad, GCControllerElement* element){
 			enum_gamepad_button Button;
@@ -995,24 +1004,24 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 				const b8 RightPressed = !!gamepad.dpad.right.isPressed;
 				b8 DirectionChange = true;
 
-				if(UpPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadUp].IsPressed){
+				if(UpPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadUp].IsPressed){
 					Button = GamepadButton_DpadUp;
 					Pressed = UpPressed;
-				}else if(DownPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadDown].IsPressed){
+				}else if(DownPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadDown].IsPressed){
 					Button = GamepadButton_DpadDown;
 					Pressed = DownPressed;
-				}else if(LeftPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadLeft].IsPressed){
+				}else if(LeftPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadLeft].IsPressed){
 					Button = GamepadButton_DpadLeft;
 					Pressed = LeftPressed;
-				}else if(RightPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_DpadRight].IsPressed){
+				}else if(RightPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadRight].IsPressed){
 					Button = GamepadButton_DpadRight;
 					Pressed = RightPressed;
 				}else{
 					DirectionChange = false;
 				}
 
-				Input->Gamepads[GamepadIndex].DPadXAxis = gamepad.dpad.xAxis.value;
-				Input->Gamepads[GamepadIndex].DPadYAxis = gamepad.dpad.yAxis.value;
+				Input.Gamepads[GamepadIndex].DPadXAxis = gamepad.dpad.xAxis.value;
+				Input.Gamepads[GamepadIndex].DPadYAxis = gamepad.dpad.yAxis.value;
 
 				if(!DirectionChange)
 					return;
@@ -1023,18 +1032,18 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 				Button = GamepadButton_RightShoulder;
 				Pressed = !!gamepad.rightShoulder.isPressed;
 			}else if(element == gamepad.leftTrigger){
-				Input->Gamepads[GamepadIndex].LeftTrigger = gamepad.leftTrigger.value;
+				Input.Gamepads[GamepadIndex].LeftTrigger = gamepad.leftTrigger.value;
 				Pressed = !!gamepad.leftTrigger.isPressed;
 
-				if(Pressed == Input->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftTrigger].IsPressed)
+				if(Pressed == Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftTrigger].IsPressed)
 					return;
 
 				Button = GamepadButton_LeftTrigger;
 			}else if(element == gamepad.rightTrigger){
-				Input->Gamepads[GamepadIndex].RightTrigger = gamepad.rightTrigger.value;
+				Input.Gamepads[GamepadIndex].RightTrigger = gamepad.rightTrigger.value;
 				Pressed = !!gamepad.rightTrigger.isPressed;
 
-				if(Pressed == Input->Gamepads[GamepadIndex].Buttons[GamepadButton_RightTrigger].IsPressed)
+				if(Pressed == Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightTrigger].IsPressed)
 					return;
 
 				Button = GamepadButton_RightTrigger;
@@ -1045,24 +1054,24 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 				const b8 RightPressed = !!gamepad.leftThumbstick.right.isPressed;
 				b8 DirectionChange = true;
 
-				if(UpPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickUp].IsPressed){
+				if(UpPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickUp].IsPressed){
 					Button = GamepadButton_LeftStickUp;
 					Pressed = UpPressed;
-				}else if(DownPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickDown].IsPressed){
+				}else if(DownPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickDown].IsPressed){
 					Button = GamepadButton_LeftStickDown;
 					Pressed = DownPressed;
-				}else if(LeftPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickLeft].IsPressed){
+				}else if(LeftPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickLeft].IsPressed){
 					Button = GamepadButton_LeftStickLeft;
 					Pressed = LeftPressed;
-				}else if(RightPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickRight].IsPressed){
+				}else if(RightPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickRight].IsPressed){
 					Button = GamepadButton_LeftStickRight;
 					Pressed = RightPressed;
 				}else{
 					DirectionChange = false;
 				}
 
-				Input->Gamepads[GamepadIndex].LeftStickXAxis = gamepad.leftThumbstick.xAxis.value;
-				Input->Gamepads[GamepadIndex].LeftStickYAxis = gamepad.leftThumbstick.yAxis.value;
+				Input.Gamepads[GamepadIndex].LeftStickXAxis = gamepad.leftThumbstick.xAxis.value;
+				Input.Gamepads[GamepadIndex].LeftStickYAxis = gamepad.leftThumbstick.yAxis.value;
 
 				if(!DirectionChange)
 					return;
@@ -1076,24 +1085,24 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 				const b8 RightPressed = !!gamepad.rightThumbstick.right.isPressed;
 				b8 DirectionChange = true;
 
-				if(UpPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickUp].IsPressed){
+				if(UpPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickUp].IsPressed){
 					Button = GamepadButton_RightStickUp;
 					Pressed = UpPressed;
-				}else if(DownPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickDown].IsPressed){
+				}else if(DownPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickDown].IsPressed){
 					Button = GamepadButton_RightStickDown;
 					Pressed = DownPressed;
-				}else if(LeftPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickLeft].IsPressed){
+				}else if(LeftPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickLeft].IsPressed){
 					Button = GamepadButton_RightStickLeft;
 					Pressed = LeftPressed;
-				}else if(RightPressed != Input->Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickRight].IsPressed){
+				}else if(RightPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickRight].IsPressed){
 					Button = GamepadButton_RightStickRight;
 					Pressed = RightPressed;
 				}else{
 					DirectionChange = false;
 				}
 
-				Input->Gamepads[GamepadIndex].RightStickXAxis = gamepad.rightThumbstick.xAxis.value;
-				Input->Gamepads[GamepadIndex].RightStickYAxis = gamepad.rightThumbstick.yAxis.value;
+				Input.Gamepads[GamepadIndex].RightStickXAxis = gamepad.rightThumbstick.xAxis.value;
+				Input.Gamepads[GamepadIndex].RightStickYAxis = gamepad.rightThumbstick.yAxis.value;
 
 				if(!DirectionChange)
 					return;
@@ -1114,8 +1123,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 				return;
 			}
 
-			Input->Gamepads[GamepadIndex].Buttons[Button].IsPressed = Pressed;
-			++Input->Gamepads[GamepadIndex].Buttons[Button].TransitionCount;
+			Input.Gamepads[GamepadIndex].Buttons[Button].IsPressed = Pressed;
+			++Input.Gamepads[GamepadIndex].Buttons[Button].TransitionCount;
 		};
 	}
 }
@@ -1125,7 +1134,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 	for(u32 i = 0; i < MAX_GAMEPADS; ++i){
 		if(ConnectedGamepads[i] == Controller.extendedGamepad){
-			ZeroMemory(&Input->Gamepads[i], sizeof(struct gamepad_state));
+			ZeroMemory(&Input.Gamepads[i], sizeof(struct gamepad_state));
 			ConnectedGamepads[i] = nil;
 			break;
 		}
@@ -1133,38 +1142,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 	ConsoleLog(@"Controller disconnected %@", Controller.vendorName);
 }
-@end
 
-/*
- * Main window class
- */
-
-@interface MacOSWindow : NSWindow<NSWindowDelegate>{
-	struct application_interface* App;
-}
-@end
-
-@implementation MacOSWindow : NSWindow
-
-- (id)initWithApp:(struct application_interface*)app input:(struct input_state*)input renderer:(struct render_interface*)renderer width:(u32)width height:(u32)height {
-	self = [super initWithContentRect:NSMakeRect(0, 0, width, height)
-		            styleMask:NSWindowStyleMaskTitled |
-		                      NSWindowStyleMaskClosable |
-		                      NSWindowStyleMaskMiniaturizable |
-		                      NSWindowStyleMaskResizable
-		            backing:NSBackingStoreBuffered
-		            defer:NO];
-
-	if(self){
-		App = app;
-		self.delegate = self;
-		self.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
-		self.contentView = [[MacOSWindowContentView alloc] initWithApp:app input:input andRenderer:renderer];
-		[self makeFirstResponder:self.contentView];
-	}
-
-	return self;
-}
+// Window delegate
 
 - (BOOL)windowShouldClose:(NSWindow*)sender {
 	UNUSED(sender);
@@ -1176,14 +1155,14 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 - (void)windowDidBecomeKey:(NSNotification*)notification {
 	UNUSED(notification);
 
-	if(g_CursorCaptureWindow == self){
-		NSPoint WindowLocation = [self convertPointFromScreen:NSEvent.mouseLocation];
-		NSPoint ViewLocation = [self.contentView convertPoint:WindowLocation fromView:nil];
+	if(g_CursorCaptureWindow == self.window){
+		NSPoint WindowLocation = [self.window convertPointFromScreen:NSEvent.mouseLocation];
+		NSPoint ViewLocation = [self convertPoint:WindowLocation fromView:nil];
 		BOOL InWindow = NSPointInRect(NSEvent.mouseLocation, self.frame);
-		BOOL InContentView = NSPointInRect(ViewLocation, self.contentView.bounds);
+		BOOL InContentView = NSPointInRect(ViewLocation, self.bounds);
 
 		if(!InWindow || InContentView)
-			CaptureCursorInWindow(true, App->HideCursor, self); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
+			CaptureCursorInWindow(true, App->HideCursor, self.window); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
 	}
 
 	App->OnEvent(App, AppEvent_GainedFocus);
@@ -1193,22 +1172,106 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	UNUSED(notification);
 	App->OnEvent(App, AppEvent_LostFocus);
 
-	if(g_CursorCaptureWindow == self)
+	if(g_CursorCaptureWindow == self.window)
 		CaptureCursor(false, App->HideCursor);
 }
 
 - (void)windowDidResize:(NSNotification*)notification {
 	UNUSED(notification);
 
-	if(g_CapturingCursor && g_CursorCaptureWindow == self)
-		MoveCursorToWindow(self);
+	if(g_CapturingCursor && g_CursorCaptureWindow == self.window)
+		MoveCursorToWindow(self.window);
+}
+
+/*
+ * HACK: For some reason no keyUp or mouseUp events are triggered after switching fullscreen.
+ *       To fix it, reset all key and mouse buttons that are currently pressed since having to release and press a key again
+ *       is better than pressing it and not getting any input the first time. Also it is unlikely that any keys or buttons
+ *       are down anyway when switching to fullscreen.
+ */
+- (void)releaseKeysAndButtons {
+	for(u32 i = 0; i < Key_MAX; ++i){
+		if(Input.Keyboard.Keys[i].IsPressed){
+			Input.Keyboard.Keys[i].IsPressed = false;
+			++Input.Keyboard.Keys[i].TransitionCount;
+		}
+	}
+
+	for(u32 i = 0; i < MouseButton_MAX; ++i){
+		if(Input.Mouse.Buttons[i].IsPressed){
+			Input.Mouse.Buttons[i].IsPressed = false;
+			++Input.Mouse.Buttons[i].TransitionCount;
+		}
+	}
+}
+
+- (void)windowDidEnterFullScreen:(NSNotification*)notification {
+	UNUSED(notification);
+	App->WindowState = AppWindow_Fullscreen;
+	WindowState = AppWindow_Fullscreen;
+	[self releaseKeysAndButtons];
+}
+
+- (void)windowDidExitFullScreen:(NSNotification*)notification {
+	UNUSED(notification);
+	App->WindowState = AppWindow_Normal;
+	WindowState = AppWindow_Normal;
+	[self releaseKeysAndButtons];
+}
+
+- (void)windowDidMiniaturize:(NSNotification*)notification {
+	UNUSED(notification);
+	App->WindowState = AppWindow_Minimized;
+	WindowState = AppWindow_Minimized;
+	[self releaseKeysAndButtons];
+}
+
+- (void)windowDidDeminiaturize:(NSNotification *)notification {
+	UNUSED(notification);
+	App->WindowState = AppWindow_Normal;
+	WindowState = AppWindow_Normal;
+	[self releaseKeysAndButtons];
 }
 
 - (void)windowDidMove:(NSNotification*)notification {
 	UNUSED(notification);
 
-	if(g_CapturingCursor && g_CursorCaptureWindow == self)
-		MoveCursorToWindow(self);
+	if(g_CapturingCursor && g_CursorCaptureWindow == self.window)
+		MoveCursorToWindow(self.window);
+}
+
+@end
+
+/*
+ * Main window class
+ */
+
+@interface MacOSWindow : NSWindow{
+	struct application_interface* App;
+}
+@end
+
+@implementation MacOSWindow : NSWindow
+
+- (id)initWithApp:(struct application_interface*)app renderer:(struct render_interface*)renderer width:(u32)width height:(u32)height {
+	self = [super initWithContentRect:NSMakeRect(0, 0, width, height)
+		            styleMask:NSWindowStyleMaskTitled |
+		                      NSWindowStyleMaskClosable |
+		                      NSWindowStyleMaskMiniaturizable |
+		                      NSWindowStyleMaskResizable
+		            backing:NSBackingStoreBuffered
+		            defer:NO];
+
+	if(self){
+		App = app;
+		MacOSWindowContentView* ContentView = [[MacOSWindowContentView alloc] initWithApp:app andRenderer:renderer];
+		self.delegate = ContentView;
+		self.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
+		self.contentView = ContentView;
+		[self makeFirstResponder:self.contentView];
+	}
+
+	return self;
 }
 
 - (void)handleQuitEvent:(NSAppleEventDescriptor*)event withReplyEvent:(NSAppleEventDescriptor*)replyEvent {
@@ -1224,34 +1287,32 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 }
 @end
 
-static void MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 AlwaysOnTop, struct application_interface* App, struct input_state* Input, struct render_interface* Renderer){
+static NSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 AlwaysOnTop, struct application_interface* App, struct render_interface* Renderer){
 	@autoreleasepool{
-		ASSERT(!g_MainWindow);
 		ConsoleLog(@"Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
-		g_MainWindow = [[MacOSWindow alloc] initWithApp:App input:Input renderer:Renderer width:Width height:Height];
+		NSWindow* Window = [[MacOSWindow alloc] initWithApp:App renderer:Renderer width:Width height:Height];
 
-		if(!g_MainWindow)
+		if(!Window)
 			MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to create window"));
 
-		[g_MainWindow cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
-		g_MainWindow.minSize = NSMakeSize(64, 64);
-		g_MainWindow.title = [[NSString alloc] initWithBytes:Title.Data length:Title.Length encoding:NSUTF8StringEncoding];
-		[g_MainWindow makeKeyAndOrderFront:nil];
-		[g_MainWindow makeMainWindow];
+		[Window cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
+		Window.minSize = NSMakeSize(64, 64);
+		Window.title = [[NSString alloc] initWithBytes:Title.Data length:Title.Length encoding:NSUTF8StringEncoding];
+		Window.backgroundColor = NSColor.darkGrayColor;
+		[Window makeKeyAndOrderFront:nil];
+		[Window makeMainWindow];
 
 		if(AlwaysOnTop)
-			[g_MainWindow setLevel:NSFloatingWindowLevel];
+			[Window setLevel:NSFloatingWindowLevel];
 
 		// Catching case when user quits app by right-clicking the dock icon
-		[NSAppleEventManager.sharedAppleEventManager setEventHandler:g_MainWindow
+		[NSAppleEventManager.sharedAppleEventManager setEventHandler:Window
 		                                             andSelector:@selector(handleQuitEvent:withReplyEvent:)
 		                                             forEventClass:kCoreEventClass
 		                                             andEventID:kAEQuitApplication];
 
-		NSPoint MousePos = g_MainWindow.mouseLocationOutsideOfEventStream;
-		Input->Mouse.XPos = (u32)MAX(MousePos.x, 0);
-		Input->Mouse.YPos = (u32)MAX(MousePos.y, 0);
+		return Window;
 	}
 }
 
@@ -1655,7 +1716,6 @@ int main(int argc, char** argv){
 		signal(SIGINT, SignalHandler);
 		signal(SIGTERM, SignalHandler);
 
-		struct input_state Input = {0};
 		struct render_interface Renderer = {0};
 		struct module_info RenderModule = {.Name = g_RendererModuleName};
 
@@ -1667,7 +1727,7 @@ int main(int argc, char** argv){
 		[NSApp finishLaunching];
 		[NSApp activateIgnoringOtherApps:YES];
 
-		MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, DEBUG, &App, &Input, &Renderer);
+		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, DEBUG, &App, &Renderer);
 
 		void* RendererMemory = (u8*)Memory + AppMemorySize;
 		usize RendererMemorySize = MemorySize - AppMemorySize;
@@ -1676,34 +1736,27 @@ int main(int argc, char** argv){
 
 		StartupError = (struct string){0};
 
-		if(!Renderer.Initialize(&Renderer, (__bridge void*)g_MainWindow, RendererMemory, RendererMemorySize, &g_MacOSPlatform, &StartupError)){
+		if(!Renderer.Initialize(&Renderer, (__bridge void*)MainWindow, RendererMemory, RendererMemorySize, &g_MacOSPlatform, &StartupError)){
 			MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 			return 1;
 		}
 
-		SetAppWindowState(App.WindowState);
 		ConsoleLog(@"Entering main loop");
 
-		b32 CapturingCursor = false;
-
 		while(App.State == AppState_Running){
-			if(CapturingCursor != App.CaptureCursor){
-				CaptureCursorInWindow(App.CaptureCursor, App.HideCursor, g_MainWindow);
-				CapturingCursor = App.CaptureCursor;
-			}
-
-			b32 AppWasReloaded = false;
-
 #if !defined(STATIC_BUILD) && !defined(SHIPPING_BUILD)
-			AppWasReloaded = ReloadAppModule(&AppModule, &App);
-			ReloadRenderModule(&RenderModule, &Renderer);
+			App.WasReloaded = ReloadAppModule(&AppModule, &App);
+			Renderer.WasReloaded = ReloadRenderModule(&RenderModule, &Renderer);
 #endif
 
 			@autoreleasepool{
 				NSEvent* Event;
+				NSDate* UntilDate = App.WaitEvents ? NSDate.distantFuture : nil;
 
-				while((Event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES]))
+				while((Event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:UntilDate inMode:NSDefaultRunLoopMode dequeue:YES])){
 					[NSApp sendEvent:Event];
+					UntilDate = nil;
+				}
 			}
 
 			if(g_Interrupted){
@@ -1712,16 +1765,13 @@ int main(int argc, char** argv){
 				g_Interrupted = false;
 			}
 
-			enum_application_window_state OldWindowState = App.WindowState;
-			UpdateAndRenderApplication(&App, &Input, &Renderer, AppWasReloaded);
-
-			if(App.WindowState != OldWindowState)
-				SetAppWindowState(App.WindowState);
+			// The app is updated and rendered in the drawRect function of the window's content view which is triggered here
+			MainWindow.contentView.needsDisplay = YES;
 		}
 
 		ConsoleLog(@"Exiting main loop");
 		Renderer.Shutdown(&Renderer);
-		g_MainWindow = nil;
+		MainWindow = nil;
 	}
 
 	ConsoleLog(@"Shutting down");

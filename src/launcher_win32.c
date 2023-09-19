@@ -143,7 +143,7 @@ static struct window_user_data* GetWindowUserData(HWND Window){
 	return (struct window_user_data*)GetWindowLongPtrW(Window, GWLP_USERDATA);
 }
 
-static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced, b32 AppWasReloaded);
+static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced);
 
 static WINDOW_PROC(WindowProc){
 	struct window_user_data* WindowData = GetWindowUserData(hWnd);
@@ -336,7 +336,7 @@ static WINDOW_PROC(WindowProc){
 
 		return 0;
 	case WM_PAINT:
-		/* UpdateAndRenderApplication(WindowData->App, WindowData->Input, WindowData->Renderer, false, false); */
+		/* UpdateAndRenderApplication(WindowData->App, WindowData->Input, WindowData->Renderer, false); */
 		break;
 	case WM_ACTIVATEAPP:
 		if(wParam){ // Gained focus
@@ -1003,16 +1003,15 @@ static b32 InitializeWin32PlatformLayer(void){
 }
 
 static void LoadUser32Functions(void){
-#define WIN32_FUNC(name, ret, args) \
-	name = (ret(WINAPI*)args)GetProcAddress(User32, STRINGIFY(name)); \
-	if(!name) \
-		Win32UserMessage(PlatformMessage_FatalError, STR("Required function not found in user32.dll"));
-
 	HMODULE User32 = LoadLibraryW(L"user32.dll");
 
 	if(!User32)
 		Win32UserMessage(PlatformMessage_FatalError, STR("Failed to load user32.dll"));
 
+#define WIN32_FUNC(name, ret, args) \
+	name = (ret(WINAPI*)args)GetProcAddress(User32, STRINGIFY(name)); \
+	if(!name) \
+		Win32UserMessage(PlatformMessage_FatalError, STR("Required function not found in user32.dll"));
 	USER32_FUNCS
 #undef WIN32_FUNC
 
@@ -1261,7 +1260,7 @@ static PLATFORM_FILE_INFO_CALLBACK(CleanDllsCallback){
 
 // Entry point
 
-static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced, b32 AppWasReloaded){
+static void UpdateAndRenderApplication(struct application_interface* App, struct input_state* Input, struct render_interface* Renderer, b32 ExitForced){
 	if(ExitForced){
 		App->State = AppState_ExitForced;
 	}else if(g_Interrupted){
@@ -1273,16 +1272,14 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 	RECT WindowRect;
 	GetWindowRect(g_MainWindow, &WindowRect);
 
-	struct app_render_info RenderInfo;
-	RenderInfo.Width = WindowRect.right - WindowRect.left;
-	RenderInfo.Height = WindowRect.bottom - WindowRect.top;
-	RenderInfo.ScaleFactor = 1.0f;
+	struct app_display_info Display;
+	Display.Width = WindowRect.right - WindowRect.left;
+	Display.Height = WindowRect.bottom - WindowRect.top;
+	Display.ScaleFactor = 1.0f;
 
-	const b32 SkipRendering = !Renderer->BeginFrame(Renderer, RenderInfo.Width, RenderInfo.Height, RenderInfo.ScaleFactor);
+	const b32 SkipRendering = !Renderer->BeginFrame(Renderer, Display.Width, Display.Height, Display.ScaleFactor);
 
-	RenderInfo.Renderer = SkipRendering ? NULL : Renderer;
-
-	App->UpdateAndRender(App, Input, &RenderInfo, AppWasReloaded);
+	App->UpdateAndRender(App, Input, &Display, SkipRendering ? NULL : Renderer);
 
 	if(!SkipRendering)
 		Renderer->EndFrame(Renderer);
@@ -1404,8 +1401,8 @@ int main(int argc, char** argv){
 		DEBUG_PRINTA("Entering main loop");
 
 		while(App.State == AppState_Running){
-			b32 AppWasReloaded = ReloadAppModule(&AppModule, &App);
-			ReloadRenderModule(&RenderModule, &Renderer);
+			App.WasReloaded = ReloadAppModule(&AppModule, &App);
+			Renderer.WasReloaded = ReloadRenderModule(&RenderModule, &Renderer);
 
 			MSG Msg;
 			b32 ExitForced = false;
@@ -1420,7 +1417,7 @@ int main(int argc, char** argv){
 				}
 			}
 
-			UpdateAndRenderApplication(&App, &Input, &Renderer, ExitForced, AppWasReloaded);
+			UpdateAndRenderApplication(&App, &Input, &Renderer, ExitForced);
 
 			if(ExitForced)
 				break;

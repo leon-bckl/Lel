@@ -8,6 +8,7 @@ BEGIN_API
 struct platform_interface;
 struct application_interface;
 struct input_state;
+struct render_interface;
 
 ENUM(application_type, u32){
 	App_Console,
@@ -32,11 +33,10 @@ struct app_platform_info{
 	usize                            MemorySize;
 };
 
-struct app_render_info{
-	struct render_interface* Renderer; /* Might be null if we're not rendering this frame */
-	u32                      Width;
-	u32                      Height;
-	f32                      ScaleFactor;
+struct app_display_info{
+	u32 Width;
+	u32 Height;
+	f32 ScaleFactor;
 };
 
 #define APPLICATION_STARTUP(name) b32 CALL name(struct application_interface* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo, struct string* Error)
@@ -45,7 +45,7 @@ typedef APPLICATION_STARTUP(application_startup);
 #define APPLICATION_SHUTDOWN(name) void CALL name(struct application_interface* App)
 typedef APPLICATION_SHUTDOWN(application_shutdown);
 
-#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, const struct input_state* Input, const struct app_render_info* RenderInfo, b32 WasReloaded)
+#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, const struct input_state* Input, const struct app_display_info* Display, struct render_interface* Renderer) /* Renderer might be NULL */
 typedef APPLICATION_UPDATE_AND_RENDER(application_update_and_render);
 
 ENUM(application_event, u32){
@@ -78,6 +78,8 @@ struct application_interface{
 	b32                            CaptureCursor;
 	b32                            HideCursor;
 	i32                            ExitCode;
+
+	b32                            WasReloaded; /* Set by the platform layer when the code was reloaded */
 
 	struct string                  AppName; /* Used by the platform layer to setup app specific directories */
 	application_startup*           Startup;

@@ -42,8 +42,8 @@ static APPLICATION_STARTUP(TestAppStartup){
 }
 
 static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
-	UNUSED(WasReloaded);
 	struct test_app* TestApp = App->Data;
+	UNUSED(TestApp);
 
 	if(KeyWasPressed(Input->Keyboard.Keys[Key_Escape]))
 		App->State = AppState_ExitRequested;
@@ -55,7 +55,6 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 			App->WindowState = AppWindow_Normal;
 	}
 
-	struct render_interface* Renderer = RenderInfo->Renderer;
 	if(Renderer){
 		struct rgba_color ClearColor;
 
@@ -137,7 +136,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 
 		static f32 Counter = 0.0f;
 		struct mat4 Perspective;
-		PerspectiveMatrix(&Perspective, 0.1f, 1000.0f, (f32)RenderInfo->Width / RenderInfo->Height, 90.0f);
+		PerspectiveMatrix(&Perspective, 0.1f, 1000.0f, (f32)Display->Width / Display->Height, 90.0f);
 		struct mat4 Rotation;
 		RotationMatrix(&Rotation, 0.0f, Counter, 0.0f);
 		struct mat4 Translation;
@@ -161,8 +160,6 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 		RendererDraw(Renderer, RenderPrimitive_Triangles, 0, 3);
 		RendererPresent(Renderer);
 	}
-
-	TestApp->Platform->Sleep(32);
 }
 
 static APPLICATION_SHUTDOWN(TestAppShutdown){
@@ -174,6 +171,11 @@ static APPLICATION_SHUTDOWN(TestAppShutdown){
 static APPLICATION_ON_EVENT(TestAppOnEvent){
 	UNUSED(App);
 	UNUSED(Event);
+
+	if(Event == AppEvent_LostFocus)
+		App->WaitEvents = true;
+	else if(Event == AppEvent_GainedFocus)
+		App->WaitEvents = false;
 }
 
 INITIALIZE_APPLICATION_INTERFACE("Test App", TestApp)

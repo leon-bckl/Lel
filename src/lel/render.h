@@ -158,6 +158,7 @@ typedef INITIALIZE_RENDER_INTERFACE(initialize_render_interface);
 
 struct render_interface{
 	void*                          Data;
+	b32                            WasReloaded; /* Set by the platform layer when the module was reloaded */
 	struct string                  RendererName;
 	renderer_initialize*           Initialize; /* Called by platform layer */
 	renderer_shutdown*             Shutdown; /* Called by platform layer */
