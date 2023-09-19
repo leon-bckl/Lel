@@ -171,13 +171,13 @@ static void TGALoad(const void* Data, usize Size, void* Buffer){
 	const struct tga_header* Header = Data;
 
 	enum_tga_origin Origin = TGAOrigin(Header);
-	const usize Width = WORD16(Header->Width);
-	const usize Height = WORD16(Header->Height);
+	const u32 Width = WORD16(Header->Width);
+	const u32 Height = WORD16(Header->Height);
 	u8 AlphaBit = (Header->ImageDescriptor & 0xF) == 0; // Only used for 16-bit images
-	usize SrcXStart = 0;
-	usize SrcYStart = 0;
-	usize SrcXStep = 1;
-	usize SrcYStep = 1;
+	i32 SrcXStart = 0;
+	i32 SrcYStart = 0;
+	i32 SrcXStep = 1;
+	i32 SrcYStep = 1;
 
 	if(Origin == TGAOrigin_BottomLeft){
 		SrcYStart = Height - 1;
@@ -358,15 +358,15 @@ static void TGALoad(const void* Data, usize Size, void* Buffer){
 			}
 		}
 	}else{ // Uncompressed
-		usize SrcY = SrcYStart;
+		i32 SrcY = SrcYStart;
 
 		if(Header->PixelDepth == 32){
 			u8* Dest = Buffer;
 
-			for(usize Y = 0; Y < Height; ++Y){
-				usize SrcX = SrcXStart;
+			for(u32 Y = 0; Y < Height; ++Y){
+				u32 SrcX = SrcXStart;
 
-				for(usize X = 0; X < Width; ++X){
+				for(u32 X = 0; X < Width; ++X){
 					const u8* Src = Pixels + (SrcY * Width + SrcX) * 4;
 					TGACopyPixel32(Src, Dest);
 					Dest += 4;
@@ -378,10 +378,10 @@ static void TGALoad(const void* Data, usize Size, void* Buffer){
 		}else if(Header->PixelDepth == 24){
 			u8* Dest = Buffer;
 
-			for(usize Y = 0; Y < Height; ++Y){
-				usize SrcX = SrcXStart;
+			for(u32 Y = 0; Y < Height; ++Y){
+				i32 SrcX = SrcXStart;
 
-				for(usize X = 0; X < Width; ++X){
+				for(u32 X = 0; X < Width; ++X){
 					const u8* Src = Pixels + (SrcY * Width + SrcX) * 3;
 					TGACopyPixel24(Src, Dest);
 					Dest += 3;
@@ -393,10 +393,10 @@ static void TGALoad(const void* Data, usize Size, void* Buffer){
 		}else if(Header->PixelDepth == 16){
 			u8* Dest = Buffer;
 
-			for(usize Y = 0; Y < Height; ++Y){
-				usize SrcX = SrcXStart;
+			for(u32 Y = 0; Y < Height; ++Y){
+				i32 SrcX = SrcXStart;
 
-				for(usize X = 0; X < Width; ++X){
+				for(u32 X = 0; X < Width; ++X){
 					const u8* Src = Pixels + (SrcY * Width + SrcX) * 2;
 					TGACopyPixel16(Src, Dest, AlphaBit);
 					Dest += 2;
@@ -410,10 +410,10 @@ static void TGALoad(const void* Data, usize Size, void* Buffer){
 			u8* Dest = Buffer;
 
 			if(!TGAHasColorMap(Header->ColorMapType)){
-				for(usize Y = 0; Y < Height; ++Y){
-					usize SrcX = SrcXStart;
+				for(u32 Y = 0; Y < Height; ++Y){
+					i32 SrcX = SrcXStart;
 
-					for(usize X = 0; X < Width; ++X){
+					for(u32 X = 0; X < Width; ++X){
 						const u8* Src = Pixels + SrcY * Width + SrcX;
 						Dest[0] = Src[0];
 						++Dest;
@@ -426,10 +426,10 @@ static void TGALoad(const void* Data, usize Size, void* Buffer){
 				const u8* ColorMap = (u8*)Header + sizeof(*Header) + Header->IDLength;
 				u8 BytesPerPixel = Header->CMapDepth / 8;
 
-				for(usize Y = 0; Y < Height; ++Y){
-					usize SrcX = SrcXStart;
+				for(u32 Y = 0; Y < Height; ++Y){
+					i32 SrcX = SrcXStart;
 
-					for(usize X = 0; X < Width; ++X){
+					for(u32 X = 0; X < Width; ++X){
 						u8 Index = Pixels[SrcY * Width + SrcX];
 
 						switch(BytesPerPixel){

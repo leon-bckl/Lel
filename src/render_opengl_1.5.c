@@ -439,7 +439,7 @@ static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL){
 		}
 	}
 
-	b32 UseAlphaBlending = OpenGL->CurrentMaterial.Blending == MaterialBlending_AlphaBlend;
+	b8 UseAlphaBlending = OpenGL->CurrentMaterial.Blending == MaterialBlending_AlphaBlend;
 
 	State[OpenGLState_Texture2D] = UseTexture;
 	State[OpenGLState_Blend] = UseAlphaBlending;

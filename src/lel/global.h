@@ -298,17 +298,16 @@ struct string{
 
 INLINE struct string MakeString(const u8* Data, usize Size){
 	struct string Result;
-
 	Result.Data = Data;
 	Result.Length = Size;
-
 	return Result;
 }
 
 #ifdef __cplusplus
 	#define STR(str) MakeString(reinterpret_cast<const u8*>(str), sizeof(str) - 1)
 #else
-	#define STR(str) (struct string){(const u8*)(str), sizeof(str) - 1}
+	#define CSTR(str) {(const u8*)(str), sizeof(str) - 1} /* Can be used to initialize struct fields where STR would produce an error because it is not compile time constant */
+	#define STR(str) (struct string)CSTR(str)
 #endif
 
 #define EXPAND_STRING(str) (int)(str).Length, (str).Data

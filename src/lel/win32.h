@@ -702,9 +702,13 @@ typedef struct {
 	WIN32_FUNC(GetWindowLongPtrW, WINDOW_LONG, (HWND hWnd, int nIndex)) \
 	WIN32_FUNC(SetWindowLongPtrW, WINDOW_LONG, (HWND hWnd, int nIndex, WINDOW_LONG dwNewLong)) \
 	WIN32_FUNC(SetWindowPos, BOOL, (HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags)) \
+	WIN32_FUNC(GetFocus, HWND, (void)) \
 	WIN32_FUNC(IsZoomed, BOOL, (HWND hWnd)) \
 	WIN32_FUNC(GetWindowRect, BOOL, (HWND hWnd, RECT* lpRect)) \
+	WIN32_FUNC(GetClientRect, BOOL, (HWND hWnd, RECT* lpRect)) \
+	WIN32_FUNC(ClientToScreen, BOOL, (HWND hWnd, POINT* lpPoint)) \
 	WIN32_FUNC(GetDC, HDC, (HWND hWnd)) \
+	WIN32_FUNC(ClipCursor, BOOL, (const RECT* lpRect)) \
 	WIN32_FUNC(GetKeyboardLayout, HKL, (DWORD idThread)) \
 	WIN32_FUNC(LoadKeyboardLayoutW, HKL, (const wchar_t* pwszKLID, UINT Flags)) \
 	WIN32_FUNC(ActivateKeyboardLayout, HKL, (HKL hkl, UINT Flags)) \
