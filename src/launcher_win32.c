@@ -1270,7 +1270,7 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 	}
 
 	RECT WindowRect;
-	GetWindowRect(g_MainWindow, &WindowRect);
+	GetClientRect(g_MainWindow, &WindowRect);
 
 	struct app_display_info Display;
 	Display.Width = WindowRect.right - WindowRect.left;
