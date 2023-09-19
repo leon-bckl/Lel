@@ -1,8 +1,9 @@
-BUILD_DIR ?= ./build/
-MODULE_DIR ?= $(BUILD_DIR)Modules/
-LEL_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
-LEL_SRC_DIR := $(LEL_DIR)src/
-MISC_DIR := $(LEL_DIR)misc/
+BUILD_DIR ?= ./build
+OBJ_DIR ?= $(BUILD_DIR)/.obj
+MODULE_DIR ?= $(BUILD_DIR)/Modules
+LEL_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+LEL_SRC_DIR := $(LEL_DIR)/src
+LEL_MISC_DIR := $(LEL_DIR)/misc
 
 # Build type (debug or release)
 BUILD_TYPE ?= debug
@@ -56,14 +57,14 @@ endif
 MODULE_CFLAGS := $(CFLAGS)
 
 # Source files
-SRCS := $(MAKEFILE_LIST) $(shell find $(LEL_SRC_DIR)lel -name '*.h' -or -name '*.c' -or -name '*.m')
+LEL_SOURCES := $(MAKEFILE_LIST) $(shell find $(LEL_SRC_DIR)/lel -name '*.h' -or -name '*.c' -or -name '*.m')
 LAUNCHER_NAME ?= Lel
 
 # Targets
-LAUNCHER := $(BUILD_DIR)$(LAUNCHER_NAME)
-TESTAPP := $(MODULE_DIR)app_default$(MODULE_EXT)
-METAL_RENDERER := $(MODULE_DIR)render_metal$(MODULE_EXT)
-OPENGL15_RENDERER := $(MODULE_DIR)render_opengl_1.5$(MODULE_EXT)
+LAUNCHER := $(BUILD_DIR)/$(LAUNCHER_NAME)
+TESTAPP := $(MODULE_DIR)/app_default$(MODULE_EXT)
+METAL_RENDERER := $(MODULE_DIR)/render_metal$(MODULE_EXT)
+OPENGL15_RENDERER := $(MODULE_DIR)/render_opengl_1.5$(MODULE_EXT)
 ALL_DEPS := $(LAUNCHER)
 MODULES += $(METAL_RENDERER) ${OPENGL15_RENDERER}
 
@@ -74,17 +75,17 @@ endif
 APP_MODULE_NAME ?= default
 
 ifeq ($(TARGET),macos)
-	LAUNCHER_SRC = $(LEL_SRC_DIR)launcher_macos.m $(LEL_SRC_DIR)lel/string.c $(LEL_SRC_DIR)lel/platform.c
+	LAUNCHER_SRC = $(LEL_SRC_DIR)/launcher_macos.m $(LEL_SRC_DIR)/lel/string.c $(LEL_SRC_DIR)/lel/platform.c
 	LAUNCHER_CFLAGS += -framework Cocoa -framework Carbon -framework GameController -ldl -DAPP_MODULE_NAME=$(APP_MODULE_NAME)
-	LAUNCHER_BUNDLE := $(BUILD_DIR)$(LAUNCHER_NAME).app
+	LAUNCHER_BUNDLE := $(BUILD_DIR)/$(LAUNCHER_NAME).app
 	ALL_DEPS += $(LAUNCHER_BUNDLE) $(METAL_RENDERER)
 	MODULE_CFLAGS += -bundle
 else ifeq ($(TARGET),linux)
-	LAUNCHER_SRC = $(LEL_SRC_DIR)launcher_linux.c
+	LAUNCHER_SRC = $(LEL_SRC_DIR)/launcher_linux.c
 	MODULE_CFLAGS += --shared
 endif
 
-LAUNCHER_ICON ?= $(MISC_DIR)launcher_res/Lel.icns
+LAUNCHER_ICON ?= $(LEL_MISC_DIR)/launcher_res/Lel.icns
 
 ALL_DEPS += $(MODULES)
 
@@ -93,38 +94,38 @@ ALL_DEPS += $(MODULES)
 .PHONY: all
 all: $(ALL_DEPS)
 
-$(LAUNCHER): $(SRCS) $(LAUNCHER_SRC)
+$(LAUNCHER): $(LEL_SOURCES) $(LAUNCHER_SRC)
 	echo creating $@
-	mkdir -p $(BUILD_DIR)
+	mkdir -p $(BUILD_DIR)/
 	$(CC) $(LAUNCHER_SRC) $(CFLAGS) $(LAUNCHER_CFLAGS) -o $@
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
-$(LAUNCHER_BUNDLE): $(LAUNCHER) $(MISC_DIR)launcher_res/Info.plist $(MODULES) $(BUNDLE_DEPS)
+$(LAUNCHER_BUNDLE): $(LAUNCHER) $(LEL_MISC_DIR)/launcher_res/Info.plist $(MODULES) $(BUNDLE_DEPS)
 	echo creating $@
-	cp $(MISC_DIR)launcher_res/Info.plist $(BUILD_DIR)
-	$(MISC_DIR)patch_plist.sh -a $(LAUNCHER_NAME) -d "Lel Launcher" -e $(LAUNCHER_NAME) -i $(basename $(notdir $(LAUNCHER_ICON))) -v "0.1.0" "$(BUILD_DIR)Info.plist"
-	$(MISC_DIR)create_bundle.sh -b APP -i $(BUILD_DIR)Info.plist -e $(LAUNCHER) -e $(LAUNCHER).dSYM $(foreach str,$(BUNDLE_RES),-r $(str)) -r $(LAUNCHER_ICON) -p $(MODULE_DIR) "$(BUILD_DIR)$(LAUNCHER_NAME)"
-	rm $(BUILD_DIR)Info.plist
+	cp $(LEL_MISC_DIR)/launcher_res/Info.plist $(BUILD_DIR)/
+	$(LEL_MISC_DIR)/patch_plist.sh -a $(LAUNCHER_NAME) -d "Lel Launcher" -e $(LAUNCHER_NAME) -i $(basename $(notdir $(LAUNCHER_ICON))) -v "0.1.0" "$(BUILD_DIR)/Info.plist"
+	$(LEL_MISC_DIR)/create_bundle.sh -b APP -i $(BUILD_DIR)/Info.plist -e $(LAUNCHER) -e $(LAUNCHER).dSYM $(foreach str,$(BUNDLE_RES),-r $(str)) -r $(LAUNCHER_ICON) -p $(MODULE_DIR)/ "$(BUILD_DIR)/$(LAUNCHER_NAME)"
+	rm $(BUILD_DIR)/Info.plist
 
-$(TESTAPP): $(LEL_SRC_DIR)app_test.c $(SRCS)
+$(TESTAPP): $(LEL_SRC_DIR)/app_test.c $(LEL_SOURCES)
 	echo creating $@
 	mkdir -p $(dir $@)
 	rm -rf $(dir $@)/$(basename $@).dSYM
-	$(CC) $(LEL_SRC_DIR)app_test.c $(MODULE_CFLAGS) -o $@
+	$(CC) $(LEL_SRC_DIR)/app_test.c $(MODULE_CFLAGS) -o $@
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
-$(METAL_RENDERER): $(LEL_SRC_DIR)render_metal.m $(SRCS)
+$(METAL_RENDERER): $(LEL_SRC_DIR)/render_metal.m $(LEL_SOURCES)
 	echo creating $@
 	mkdir -p $(dir $@)
 	rm -rf $(dir $@)/$(basename $@).dSYM
-	$(CC) $(LEL_SRC_DIR)render_metal.m $(MODULE_CFLAGS) -o $@ -framework Metal -framework QuartzCore
+	$(CC) $(LEL_SRC_DIR)/render_metal.m $(MODULE_CFLAGS) -o $@ -framework Metal -framework QuartzCore
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
-$(OPENGL15_RENDERER): $(LEL_SRC_DIR)render_opengl_1.5.h $(LEL_SRC_DIR)render_opengl_1.5.c $(LEL_SRC_DIR)render_opengl_1.5_macos.m $(SRCS)
+$(OPENGL15_RENDERER): $(LEL_SRC_DIR)/render_opengl_1.5.h $(LEL_SRC_DIR)/render_opengl_1.5.c $(LEL_SRC_DIR)/render_opengl_1.5_macos.m $(LEL_SOURCES)
 	echo creating $@
 	mkdir -p $(dir $@)
 	rm -rf $(dir $@)/$(basename $@).dSYM
-	$(CC) $(LEL_SRC_DIR)render_opengl_1.5_macos.m $(MODULE_CFLAGS) -o $@ -framework AppKit
+	$(CC) $(LEL_SRC_DIR)/render_opengl_1.5_macos.m $(MODULE_CFLAGS) -o $@ -framework AppKit
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
 .PHONY: clean
