@@ -749,10 +749,16 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		if(Input.Keyboard.CodepointCount >= MAX_INPUT_CODEPOINTS)
 			break;
 
-		u32 CodePoint = Utf8ToCodepoint((u8*)Chars);
+		u32 Codepoint = Utf8ToCodepoint((u8*)Chars);
 
-		if(CodePoint < 0xF700 || CodePoint > 0xF8FF) // Ignore code points reserved for function keys
-			Input.Keyboard.Codepoints[Input.Keyboard.CodepointCount++] = Utf8ToCodepoint((const u8*)Chars);
+		// HACK: Convert backspace and delete to make it consistent with windows
+		if(Codepoint == 0x7F)
+			Codepoint = 0x8;
+		else if(Codepoint == 0xF728)
+			Codepoint = 0x7F;
+
+		if(Codepoint < 0xF700 || Codepoint > 0xF8FF) // Ignore code points reserved for function keys
+			Input.Keyboard.Codepoints[Input.Keyboard.CodepointCount++] = Codepoint;
 
 		Chars += Utf8CharSize(*Chars);
 	}
