@@ -278,16 +278,15 @@ struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
 		struct utf8_char Char = CodepointToUtf8(Latin1ToUpper(Utf8ToCodepoint(Str.Data + i)));
-		u32 CharSize = Utf8CharSize(Char.C[0]);
 
-		if(Buffer->Used + CharSize >= Buffer->Size)
+		if(Buffer->Used + Char.Size >= Buffer->Size)
 			break;
 
-		for(u32 c = 0; c < CharSize; ++c)
+		for(u32 c = 0; c < Char.Size; ++c)
 			Buffer->Data[Length + c] = Char.C[c];
 
-		Length += CharSize;
-		Buffer->Used += CharSize;
+		Length += Char.Size;
+		Buffer->Used += Char.Size;
 	}
 
 	return MakeString(Data, Length);
@@ -299,16 +298,15 @@ struct string CALL StringToLower(struct string Str, struct string_buffer* Buffer
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
 		struct utf8_char Char = CodepointToUtf8(Latin1ToLower(Utf8ToCodepoint(Str.Data + i)));
-		u32 CharSize = Utf8CharSize(Char.C[0]);
 
-		if(Buffer->Used + CharSize >= Buffer->Size)
+		if(Buffer->Used + Char.Size >= Buffer->Size)
 			break;
 
-		for(u32 c = 0; c < CharSize; ++c)
+		for(u32 c = 0; c < Char.Size; ++c)
 			Buffer->Data[Length + c] = Char.C[c];
 
-		Length += CharSize;
-		Buffer->Used += CharSize;
+		Length += Char.Size;
+		Buffer->Used += Char.Size;
 	}
 
 	return MakeString(Data, Length);
@@ -456,7 +454,6 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 
 	for(usize i = 0; i < Str.Length; ++i){
 		struct utf8_char Char;
-		u32 CharSize = 1;
 
 		if(Str.Data[i] == '\\' && i + 1 < Str.Length){
 			++i; // Skip '\'
@@ -555,7 +552,6 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 						}while(RemainingDigits > 0 && i + 1 < Str.Length && DigitValueForBase(Str.Data[i + 1], 16, &DigitValue));
 
 						Char = CodepointToUtf8(Codepoint);
-						CharSize = Utf8CharSize(Char.C[0]);
 					}else{
 						Char.C[0] = Str.Data[i];
 					}
@@ -569,13 +565,13 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 			Char.C[0] = Str.Data[i];
 		}
 
-		if(DestIndex + CharSize - 1 >= BufferSize){
-			if(!StringBufferPushRaw(Buffer, DestIndex + CharSize - BufferSize))
+		if(DestIndex + Char.Size - 1 >= BufferSize){
+			if(!StringBufferPushRaw(Buffer, DestIndex + Char.Size - BufferSize))
 				break;
 		}
 
-		CopyMemory(Dest + DestIndex, Char.C, CharSize);
-		DestIndex += CharSize;
+		CopyMemory(Dest + DestIndex, Char.C, Char.Size);
+		DestIndex += Char.Size;
 	}
 
 	return MakeString(Dest, DestIndex);
@@ -1090,20 +1086,25 @@ struct utf8_char CALL CodepointToUtf8(u32 Codepoint){
 
 	if(Codepoint < 0x80){
 		Result.C[0] = (u8)Codepoint;
+		Result.Size = 1;
 	}else if(Codepoint < 0x800){
 		Result.C[0] = (u8)(0xC0 | ((Codepoint >> 6) & 0x1F));
 		Result.C[1] = (u8)(0x80 | (Codepoint & 0x3F));
+		Result.Size = 2;
 	}else if(Codepoint < 0x10000){
 		Result.C[0] = (u8)(0xE0 | ((Codepoint >> 12) & 0xF));
 		Result.C[1] = (u8)(0x80 | ((Codepoint >> 6) & 0x3F));
 		Result.C[2] = (u8)(0x80 | (Codepoint & 0x3F));
+		Result.Size = 3;
 	}else if(Codepoint < 0x200000){
 		Result.C[0] = (u8)(0xF0 | ((Codepoint >> 18) & 0x7));
 		Result.C[1] = (u8)(0x80 | ((Codepoint >> 12) & 0x3F));
 		Result.C[2] = (u8)(0x80 | ((Codepoint >> 6) & 0x3F));
 		Result.C[3] = (u8)(0x80 | (Codepoint & 0x3F));
+		Result.Size = 4;
 	}else{
 		Result.C[0] = '?';
+		Result.Size = 1;
 	}
 
 	return Result;
@@ -1170,6 +1171,15 @@ b32 CALL IsValidUtf8(const u8* Data, usize Length){
 	}
 
 	return true;
+}
+
+u32 CALL Utf8CharCount(struct string Str){
+	u32 Count = 0;
+
+	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i]))
+		++Count;
+
+	return Count;
 }
 
 u32 CALL Utf8StringLength(struct string Str){

@@ -171,12 +171,14 @@ INLINE u32 Utf8CharSize(u8 c){
 }
 
 struct utf8_char{
-	u8 C[4];
+	u8  C[4];
+	u32 Size;
 };
 
 API struct utf8_char CALL CodepointToUtf8(u32 Codepoint);
 API u32              CALL Utf8ToCodepoint(const u8* Char);
 API b32              CALL IsValidUtf8(const u8* Data, usize Length);
+API u32              CALL Utf8CharCount(struct string Str);
 API u32              CALL Utf8StringLength(struct string Str);
 
 END_API
