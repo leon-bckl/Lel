@@ -26,6 +26,18 @@ static inline b32 DigitValueForBase(u8 C, u32 Base, u32* Value){
  * String interface
  */
 
+b32 CALL IsDigitForBase(u32 C, u32 Base){
+	if(C >= '0' && C <= '9')
+		return (u32)(C - '0') < Base;
+
+	u32 Upper = Latin1ToUpper(C);
+
+	if(Upper < 128 && ASCIIIsAlpha(Upper))
+		return Upper - 'A' + 10 < Base;
+
+	return false;
+}
+
 u8* CALL StringBufferPushRaw(struct string_buffer* Buffer, usize Size){
 	u8* Result = NULL;
 
@@ -39,7 +51,6 @@ u8* CALL StringBufferPushRaw(struct string_buffer* Buffer, usize Size){
 
 struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string Str){
 	usize PushSize = Buffer->Size - Buffer->Used;
-
 	PushSize = MIN(Str.Length, PushSize);
 
 	if(PushSize > 0){
@@ -64,18 +75,6 @@ struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string 
 	}
 
 	return MakeString(Buffer->Data + Buffer->Used - PushSize, PushSize);
-}
-
-b32 CALL IsDigitForBase(u8 C, u32 Base){
-	if(C >= '0' && C <= '9')
-		return (u32)(C - '0') < Base;
-
-	u32 Upper = Latin1ToUpper(C);
-
-	if(Upper < 128 && ASCIIIsAlpha((u8)Upper))
-		return Upper - 'A' + 10 < Base;
-
-	return false;
 }
 
 usize CALL CStringLength(const char* Str){
@@ -275,9 +274,10 @@ isize CALL FindStringIndexCaseInsensitive(struct string Haystack, struct string 
 struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer){
 	u8* Data = Buffer->Data + Buffer->Used;
 	usize Length = 0;
+	struct utf8_char Char;
 
-	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
-		struct utf8_char Char = CodepointToUtf8(Latin1ToUpper(Utf8ToCodepoint(Str.Data + i)));
+	for(usize i = 0; i < Str.Length; i += Char.Size){
+		Char = CodepointToUtf8(Latin1ToUpper(Utf8ToCodepoint(Str.Data + i)));
 
 		if(Buffer->Used + Char.Size >= Buffer->Size)
 			break;
@@ -295,9 +295,10 @@ struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer
 struct string CALL StringToLower(struct string Str, struct string_buffer* Buffer){
 	u8* Data = Buffer->Data + Buffer->Used;
 	usize Length = 0;
+	struct utf8_char Char;
 
-	for(usize i = 0; i < Str.Length; i += Utf8CharSize(Str.Data[i])){
-		struct utf8_char Char = CodepointToUtf8(Latin1ToLower(Utf8ToCodepoint(Str.Data + i)));
+	for(usize i = 0; i < Str.Length; i += Char.Size){
+		Char = CodepointToUtf8(Latin1ToLower(Utf8ToCodepoint(Str.Data + i)));
 
 		if(Buffer->Used + Char.Size >= Buffer->Size)
 			break;
@@ -454,6 +455,7 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 
 	for(usize i = 0; i < Str.Length; ++i){
 		struct utf8_char Char;
+		Char.Size = 1; // This will almost always be the case unless overridden by the assignment to the result of CodepointToUtf8
 
 		if(Str.Data[i] == '\\' && i + 1 < Str.Length){
 			++i; // Skip '\'

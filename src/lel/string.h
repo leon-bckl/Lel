@@ -10,7 +10,7 @@ BEGIN_API
  *   - All strings are utf-8
  *   - Anything called 'case insensitive' only works correctly in the Latin-1 range
  *   - Functions that take a string_buffer will always push their result into it so multiple calls can be used to concatenate the resulting strings
- *   - The ConcatenateStrings and ConcantenatePaths functions check if the first string is the most recently pushed and reuse it which allows for memory efficient chained concatenation
+ *   - The only exception are the ConcatenateStrings and ConcantenatePaths functions which might only push the second string if the first is the one that was most recently pushed for more efficient buffer usage
  */
 
 /*
@@ -20,12 +20,12 @@ BEGIN_API
 INLINE u32 Latin1ToUpper(u32 C){ return (C >= 'a' && C <= 'z') || (C >= 0xE0 && C <= 0xFE && C != 0xF7) ? C - 32 : C; }
 INLINE u32 Latin1ToLower(u32 C){ return (C >= 'A' && C <= 'Z') || (C >= 0xC0 && C <= 0xDE && C != 0xD7) ? C + 32 : C; }
 INLINE b32 Latin1IsPrintable(u32 C){ return (C >= 0x20 && C <= 0x7E) || (C >= 0xA1 && C <= 0xFF); }
-INLINE b32 ASCIIIsWhitespace(u8 C){ return C == ' ' || C == '\t' || C == '\n' || C == '\r' || C == '\v' || C == '\f'; }
-INLINE b32 ASCIIIsDigit(u8 C){ return C >= '0' && C <= '9'; }
-INLINE b32 ASCIIIsAlpha(u8 C){ return (C >= 'a' && C <= 'z') || (C >= 'A' && C <= 'Z'); }
-INLINE b32 ASCIIIsAlphanumeric(u8 C){ return ASCIIIsAlpha(C) || ASCIIIsDigit(C); }
+INLINE b32 ASCIIIsWhitespace(u32 C){ return C == ' ' || C == '\t' || C == '\n' || C == '\r' || C == '\v' || C == '\f'; }
+INLINE b32 ASCIIIsDigit(u32 C){ return C >= '0' && C <= '9'; }
+INLINE b32 ASCIIIsAlpha(u32 C){ return (C >= 'a' && C <= 'z') || (C >= 'A' && C <= 'Z'); }
+INLINE b32 ASCIIIsAlphanumeric(u32 C){ return ASCIIIsAlpha(C) || ASCIIIsDigit(C); }
 
-API b32 CALL IsDigitForBase(u8 C, u32 Base);
+API b32 CALL IsDigitForBase(u32 C, u32 Base);
 
 /*
  * String buffer
@@ -103,7 +103,7 @@ API u32           CALL HashStringCaseInsensitive(struct string Str);
  * File path operations
  */
 
-INLINE b32 IsPathSeparator(u8 C){
+INLINE b32 IsPathSeparator(u32 C){
 #if PLATFORM_WINDOWS
 	return C == '/' || C == '\\';
 #else
