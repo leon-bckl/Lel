@@ -418,6 +418,7 @@ typedef window_proc* WNDPROC;
 #define WM_INPUTLANGCHANGE 0x0051
 #define WM_INPUT           0x00FF
 #define WM_CHAR            0x0102
+#define WM_SYSCHAR         0x0106
 #define WM_MOUSEMOVE       0x0200
 #define WM_USER            0x0400
 

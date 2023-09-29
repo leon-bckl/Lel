@@ -746,7 +746,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	const char* Chars = event.characters.UTF8String;
 
 	while(*Chars){
-		if(Input.Keyboard.CodepointCount >= MAX_INPUT_CODEPOINTS)
+		if(Input.Keyboard.CharCount >= MAX_INPUT_CHARS)
 			break;
 
 		u32 Codepoint = Utf8ToCodepoint((u8*)Chars);
@@ -757,8 +757,25 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		else if(Codepoint == 0xF728)
 			Codepoint = 0x7F;
 
-		if(Codepoint < 0xF700 || Codepoint > 0xF8FF) // Ignore code points reserved for function keys
-			Input.Keyboard.Codepoints[Input.Keyboard.CodepointCount++] = Codepoint;
+		if(Codepoint < 0xF700 || Codepoint > 0xF8FF){ // Ignore code points reserved for function keys
+			u32 Modifiers = 0;
+
+			if(event.modifierFlags & NSEventModifierFlagShift)
+				Modifiers |= KeyModifier_Shift;
+
+			if(event.modifierFlags & NSEventModifierFlagControl)
+				Modifiers |= KeyModifier_Control;
+
+			if(event.modifierFlags & NSEventModifierFlagOption)
+				Modifiers |= KeyModifier_Alt;
+
+			if(event.modifierFlags & NSEventModifierFlagCommand)
+				Modifiers |= KeyModifier_Command;
+
+			Input.Keyboard.Chars[Input.Keyboard.CharCount].Codepoint = Codepoint;
+			Input.Keyboard.Chars[Input.Keyboard.CharCount].Modifiers = Modifiers;
+			++Input.Keyboard.CharCount;
+		}
 
 		Chars += Utf8CharSize(*Chars);
 	}

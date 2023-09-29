@@ -171,12 +171,24 @@ ENUM(keyboard_key, u32){
 	Key_MAX
 };
 
-#define MAX_INPUT_CODEPOINTS 32
+enum{
+	KeyModifier_Shift   = BIT(1),
+	KeyModifier_Control = BIT(2),
+	KeyModifier_Alt     = BIT(3),
+	KeyModifier_Command = BIT(4)
+};
+
+struct input_char{
+	u32 Codepoint;
+	u32 Modifiers;
+};
+
+#define MAX_INPUT_CHARS 32
 
 struct keyboard_state{
 	struct button_state Keys[Key_MAX];
-	u32                 CodepointCount;
-	u32                 Codepoints[MAX_INPUT_CODEPOINTS];
+	u32                 CharCount;
+	struct input_char   Chars[MAX_INPUT_CHARS];
 };
 
 #define KeyWasPressed   ButtonWasPressed
@@ -280,7 +292,7 @@ INLINE void InputStateNewFrame(struct input_state* Input){
 	for(u32 i = 0; i < Key_MAX; ++i)
 		Input->Keyboard.Keys[i].TransitionCount = 0;
 
-	Input->Keyboard.CodepointCount = 0;
+	Input->Keyboard.CharCount = 0;
 
 	for(u32 i = 0; i < MouseButton_MAX; ++i)
 		Input->Mouse.Buttons[i].TransitionCount = 0;

@@ -315,6 +315,7 @@ static WINDOW_PROC(WindowProc){
 
 		return 0;
 	case WM_CHAR:
+	case WM_SYSCHAR:
 		{
 			u32 Codepoint;
 			wchar_t InputChar = LOWORD(wParam);
@@ -330,8 +331,25 @@ static WINDOW_PROC(WindowProc){
 				Codepoint = InputChar;
 			}
 
-			if(Codepoint != 0 && Input->Keyboard.CodepointCount < MAX_INPUT_CODEPOINTS)
-				Input->Keyboard.Codepoints[Input->Keyboard.CodepointCount++] = Codepoint;
+			if(Codepoint != 0 && Input->Keyboard.CharCount < MAX_INPUT_CHARS){
+				u32 Modifiers = 0;
+
+				if(Input->Keyboard.Keys[Key_LeftShift].IsPressed || Input->Keyboard.Keys[Key_RightShift].IsPressed)
+					Modifiers |= KeyModifier_Shift;
+
+				if(Input->Keyboard.Keys[Key_LeftControl].IsPressed || Input->Keyboard.Keys[Key_RightControl].IsPressed)
+					Modifiers |= KeyModifier_Control;
+
+				if(Input->Keyboard.Keys[Key_LeftAlt].IsPressed || Input->Keyboard.Keys[Key_RightAlt].IsPressed)
+					Modifiers |= KeyModifier_Alt;
+
+				if(Input->Keyboard.Keys[Key_LeftCommand].IsPressed || Input->Keyboard.Keys[Key_RightCommand].IsPressed)
+					Modifiers |= KeyModifier_Command;
+
+				Input->Keyboard.Chars[Input->Keyboard.CharCount].Codepoint = Codepoint;
+				Input->Keyboard.Chars[Input->Keyboard.CharCount].Modifiers = Modifiers;
+				++Input->Keyboard.CharCount;
+			}
 		}
 
 		return 0;
