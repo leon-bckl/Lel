@@ -346,6 +346,16 @@ static WINDOW_PROC(WindowProc){
 				if(Input->Keyboard.Keys[Key_LeftCommand].IsPressed || Input->Keyboard.Keys[Key_RightCommand].IsPressed)
 					Modifiers |= KeyModifier_Command;
 
+				// ctrl + alpha key will not produce a character but a control code from 1 to 26.
+				// Catch that and convert them back to the actual characters that are expected.
+				// TODO: This might not work on non-English keyboards (but does it even matter?)
+				if(Codepoint < 26 && (Modifiers & KeyModifier_Control)){
+					if(Modifiers & KeyModifier_Shift)
+						Codepoint += 'A' - 1;
+					else
+						Codepoint += 'a' - 1;
+				}
+
 				Input->Keyboard.Chars[Input->Keyboard.CharCount].Codepoint = Codepoint;
 				Input->Keyboard.Chars[Input->Keyboard.CharCount].Modifiers = Modifiers;
 				++Input->Keyboard.CharCount;
