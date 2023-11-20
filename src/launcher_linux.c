@@ -31,7 +31,8 @@ static char                  CurrDirectory[MAX_PATH_LENGTH];
 static b32                   ExitRequested;
 static volatile sig_atomic_t Interrupted;
 
-struct task_data{
+struct task_data
+{
 	platform_task_callback* Callback;
 	void*                   Data;
 	b8                      CanBeWaitedFor;
@@ -39,7 +40,8 @@ struct task_data{
 
 #define MAX_TASKS 256
 
-struct task_queue{
+struct task_queue
+{
 	volatile u32     FirstTask;
 	volatile u32     NumTasks;
 	struct task_data Tasks[MAX_TASKS];
@@ -47,7 +49,8 @@ struct task_queue{
 
 #define MAX_THREADS_PER_POOL 16
 
-struct thread_pool{
+struct thread_pool
+{
 	u32               NumThreads;
 	sem_t             ThreadSemaphore;
 	sem_t             FinishTasksSemaphore;
@@ -68,7 +71,8 @@ static u32              MutexCount;
 
 // Helpers
 
-static b8 ConcatenateStrings(char* Dst, size_t BufferSize, struct string Src){
+static b8 ConcatenateStrings(char* Dst, size_t BufferSize, struct string Src)
+{
 	size_t DstLen = strlen(Dst);
 
 	if(DstLen + Src.Length >= BufferSize)
@@ -79,10 +83,12 @@ static b8 ConcatenateStrings(char* Dst, size_t BufferSize, struct string Src){
 	return true;
 }
 
-static b8 AssemblePath(enum_platform_dir_prefix Directory, struct string Prefix, struct string FileName, char* Buffer, size_t BufferSize){
+static b8 AssemblePath(enum_platform_dir_prefix Directory, struct string Prefix, struct string FileName, char* Buffer, size_t BufferSize)
+{
 	const char* BasePath = NULL;
 
-	switch(Directory){
+	switch(Directory)
+	{
 	case PlatformDirectory_None:
 		BasePath = "";
 		break;
@@ -115,7 +121,8 @@ static b8 AssemblePath(enum_platform_dir_prefix Directory, struct string Prefix,
 
 	Len += strlen(Buffer + Len);
 
-	if(Len > 0 && Buffer[Len - 1] != '/' && FileName.Length > 0 && FileName.Data[0] != '/'){
+	if(Len > 0 && Buffer[Len - 1] != '/' && FileName.Length > 0 && FileName.Data[0] != '/')
+	{
 		if(Len >= BufferSize)
 			return false;
 
@@ -127,7 +134,8 @@ static b8 AssemblePath(enum_platform_dir_prefix Directory, struct string Prefix,
 	return ConcatenateStrings(Buffer + Len, BufferSize - Len, FileName);
 }
 
-static b8 PerformNextTask(struct task_queue* Queue){
+static b8 PerformNextTask(struct task_queue* Queue)
+{
 	if(__atomic_load_n(&Queue->NumTasks, __ATOMIC_RELAXED) == 0)
 		return false;
 
@@ -141,12 +149,14 @@ static b8 PerformNextTask(struct task_queue* Queue){
 	return Task.CanBeWaitedFor;
 }
 
-static void* ThreadProc(void* Data){
+static void* ThreadProc(void* Data)
+{
 	struct thread_pool* Pool = Data;
 
 	pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, NULL);
 
-	for(;;){
+	for(;;)
+	{
 		b8 TaskCanBeWaitedFor = false;
 
 		if(Pool->HighPriorityQueue.NumTasks > 0)
@@ -156,7 +166,8 @@ static void* ThreadProc(void* Data){
 		else
 			sem_wait(&Pool->ThreadSemaphore);
 
-		if(TaskCanBeWaitedFor){
+		if(TaskCanBeWaitedFor)
+		{
 			if(__atomic_sub_fetch(&Pool->NumTasksCanBeWaitedFor, 1, __ATOMIC_RELAXED) == 0)
 				sem_post(&Pool->FinishTasksSemaphore);
 		}
@@ -165,7 +176,8 @@ static void* ThreadProc(void* Data){
 	return NULL;
 }
 
-static void AddTaskToQueue(struct task_queue* Queue, platform_task_callback* Callback, void* Data, b8 CanBeWaitedFor){
+static void AddTaskToQueue(struct task_queue* Queue, platform_task_callback* Callback, void* Data, b8 CanBeWaitedFor)
+{
 	ASSERT(Queue->NumTasks < MAX_TASKS);
 
 	u32 TaskIndex = __atomic_fetch_add(&Queue->NumTasks, 1, __ATOMIC_RELAXED);
@@ -176,15 +188,19 @@ static void AddTaskToQueue(struct task_queue* Queue, platform_task_callback* Cal
 	Task->CanBeWaitedFor = CanBeWaitedFor;
 }
 
-static void AddTaskToThreadPool(struct thread_pool* Pool, platform_task_priority Priority, platform_task_callback* Callback, void* Data, b8 CanBeWaitedFor){
+static void AddTaskToThreadPool(struct thread_pool* Pool, platform_task_priority Priority, platform_task_callback* Callback, void* Data, b8 CanBeWaitedFor)
+{
 	AddTaskToQueue(Priority == Platform_TaskPriority_High ? &Pool->HighPriorityQueue : &Pool->LowPriorityQueue, Callback, Data, CanBeWaitedFor);
 
-	if(CanBeWaitedFor && __atomic_add_fetch(&Pool->NumTasksCanBeWaitedFor, 1, __ATOMIC_RELAXED) == 1){
+	if(CanBeWaitedFor && __atomic_add_fetch(&Pool->NumTasksCanBeWaitedFor, 1, __ATOMIC_RELAXED) == 1)
+	{
 		int WaitResult;
 
-		do{
+		do
+		{
 			WaitResult = sem_trywait(&Pool->FinishTasksSemaphore);
-		}while(WaitResult == 0);
+		}
+		while(WaitResult == 0);
 	}
 
 	sem_post(&MainThreadPool.ThreadSemaphore);
@@ -194,12 +210,16 @@ static void AddTaskToThreadPool(struct thread_pool* Pool, platform_task_priority
  * Linux platform interface
  */
 
-static PLATFORM_RESERVE_MEMORY(LinuxReserveMemory){
+static PLATFORM_RESERVE_MEMORY(LinuxReserveMemory)
+{
 	void* Result = mmap(NULL, Size, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
 
-	if(Result != MAP_FAILED){
+	if(Result != MAP_FAILED)
+	{
 		msync(Result, Size, MS_SYNC | MS_INVALIDATE);
-	}else{
+	}
+	else
+	{
 		ASSERT(!"mmap Failed!"); // TODO: Handle error properly
 		Result = NULL;
 	}
@@ -207,28 +227,33 @@ static PLATFORM_RESERVE_MEMORY(LinuxReserveMemory){
 	return Result;
 }
 
-static PLATFORM_COMMIT_MEMORY(LinuxCommitMemory){
+static PLATFORM_COMMIT_MEMORY(LinuxCommitMemory)
+{
 	(void)mmap(Ptr, Size, PROT_READ | PROT_WRITE, MAP_FIXED | MAP_SHARED | MAP_ANON, -1, 0);
 	msync(Ptr, Size, MS_SYNC | MS_INVALIDATE);
 }
 
-static PLATFORM_DECOMMIT_MEMORY(LinuxDecommitMemory){
+static PLATFORM_DECOMMIT_MEMORY(LinuxDecommitMemory)
+{
 	(void)mmap(Ptr, Size, PROT_NONE, MAP_FIXED | MAP_PRIVATE | MAP_ANON, -1, 0);
 	msync(Ptr, Size, MS_SYNC | MS_INVALIDATE);
 }
 
-static PLATFORM_FREE_MEMORY(LinuxFreeMemory){
+static PLATFORM_FREE_MEMORY(LinuxFreeMemory)
+{
 	msync(Ptr, Size, MS_SYNC);
 	munmap(Ptr, Size);
 }
 
-static PLATFORM_CREATE_DIRECTORY(LinuxCreateDirectory){
+static PLATFORM_CREATE_DIRECTORY(LinuxCreateDirectory)
+{
 	char Path[MAX_PATH_LENGTH];
 
 	if(!AssemblePath(Parent, RelativePath, STR(""), Path, ARRAY_COUNT(Path)))
 		return false;
 
-	for(char* c = *Path == '/' ? Path + 1 : Path; *c; ++c){
+	for(char* c = *Path == '/' ? Path + 1 : Path; *c; ++c)
+	{
 		while(*c && *c != '/')
 			++c;
 
@@ -236,7 +261,8 @@ static PLATFORM_CREATE_DIRECTORY(LinuxCreateDirectory){
 
 		*c = '\0';
 
-		if(access(Path, F_OK) != 0){
+		if(access(Path, F_OK) != 0)
+		{
 			if(mkdir(Path, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH))
 				return false;
 		}
@@ -247,7 +273,8 @@ static PLATFORM_CREATE_DIRECTORY(LinuxCreateDirectory){
 	return true;
 }
 
-static PLATFORM_FIND_FILE(LinuxFindFile){
+static PLATFORM_FIND_FILE(LinuxFindFile)
+{
 	char                      Path[MAX_PATH_LENGTH];
 	struct platform_file_info FileInfo;
 
@@ -260,7 +287,8 @@ static PLATFORM_FIND_FILE(LinuxFindFile){
 
 	struct stat sb;
 
-	if(stat(Path, &sb) == 0){
+	if(stat(Path, &sb) == 0)
+	{
 		Out->Directory = Directory;
 		Out->Prefix = PathWithoutFileName(RelativePath);
 		Out->Name = FileNameFromPath(RelativePath);
@@ -274,7 +302,8 @@ static PLATFORM_FIND_FILE(LinuxFindFile){
 	return false;
 }
 
-static PLATFORM_FIND_MATCHING_FILES(LinuxFindMatchingFiles){
+static PLATFORM_FIND_MATCHING_FILES(LinuxFindMatchingFiles)
+{
 	char TempPath[MAX_PATH_LENGTH];
 	char FileNamePattern[128];
 	struct platform_file_info FileInfo;
@@ -302,7 +331,8 @@ static PLATFORM_FIND_MATCHING_FILES(LinuxFindMatchingFiles){
 
 	FileInfo.Prefix = MakeString(TempPath + DirPathLen - PrefixLen, PrefixLen);
 
-	for(struct dirent* Entry = readdir(Dir); Entry; Entry = readdir(Dir)){
+	for(struct dirent* Entry = readdir(Dir); Entry; Entry = readdir(Dir))
+	{
 		if((Entry->d_name[0] == '.' && Entry->d_name[1] == '\0') || (Entry->d_name[0] == '.' && Entry->d_name[1] == '.' && Entry->d_name[2] == '\0'))
 			continue;
 
@@ -332,7 +362,8 @@ static PLATFORM_FIND_MATCHING_FILES(LinuxFindMatchingFiles){
 	closedir(Dir);
 }
 
-static PLATFORM_REAL_PATH(LinuxRealPath){
+static PLATFORM_REAL_PATH(LinuxRealPath)
+{
 	char TempPath[MAX_PATH_LENGTH];
 
 	if(!AssemblePath(FileInfo->Directory, FileInfo->Prefix, FileInfo->Name, TempPath, sizeof(TempPath)))
@@ -345,7 +376,8 @@ static PLATFORM_REAL_PATH(LinuxRealPath){
 
 	size_t Len = strlen(RealPath);
 
-	if(Len > MAX_PATH_LENGTH){
+	if(Len > MAX_PATH_LENGTH)
+	{
 		free(RealPath);
 
 		return false;
@@ -357,7 +389,8 @@ static PLATFORM_REAL_PATH(LinuxRealPath){
 
 	return true;
 }
-static PLATFORM_OPEN_FILE(LinuxOpenFile){
+static PLATFORM_OPEN_FILE(LinuxOpenFile)
+{
 	char Path[MAX_PATH_LENGTH];
 
 	Out->IsValid = false;
@@ -365,7 +398,8 @@ static PLATFORM_OPEN_FILE(LinuxOpenFile){
 	if(!PlatformPathIsAccessible(Info))
 		return false;
 
-	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path))){
+	if(AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path)))
+	{
 		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
 
 		if(Mode == PlatformFile_WriteTruncate)
@@ -373,18 +407,25 @@ static PLATFORM_OPEN_FILE(LinuxOpenFile){
 
 		int FileHandle = open(Path, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
 
-		if(FileHandle >= 0){
+		if(FileHandle >= 0)
+		{
 			Out->IsValid = true;
 			Out->Handle = (void*)(iptr)FileHandle;
 
-			if(Mode == PlatformFile_WriteAppend){
+			if(Mode == PlatformFile_WriteAppend)
+			{
 				lseek(FileHandle, 0, SEEK_END);
-			}else if(Mode == PlatformFile_Read){
+			}
+			else if(Mode == PlatformFile_Read)
+			{
 				struct stat sb;
 
-				if(fstat(FileHandle, &sb) == 0){
+				if(fstat(FileHandle, &sb) == 0)
+				{
 					Info->Size = sb.st_size;
-				}else{
+				}
+				else
+				{
 					close(FileHandle);
 					Out->IsValid = false;
 					Out->Handle = NULL;
@@ -396,31 +437,38 @@ static PLATFORM_OPEN_FILE(LinuxOpenFile){
 	return !!Out->IsValid;
 }
 
-static PLATFORM_CLOSE_FILE(LinuxCloseFile){
-	if(File->IsValid){
+static PLATFORM_CLOSE_FILE(LinuxCloseFile)
+{
+	if(File->IsValid)
+	{
 		close(*(int*)&File->Handle);
 		File->IsValid = false;
 		File->Handle = NULL;
 	}
 }
 
-static PLATFORM_READ_FILE(LinuxReadFile){
+static PLATFORM_READ_FILE(LinuxReadFile)
+{
 	return read((int)(iptr)File->Handle, Buffer, Size) == (ssize_t)Size;
 }
 
-static PLATFORM_WRITE_FILE(LinuxWriteFile){
+static PLATFORM_WRITE_FILE(LinuxWriteFile)
+{
 	return write((int)(iptr)File->Handle, Data, Size) == (ssize_t)Size;
 }
 
-static PLATFORM_FILE_POS(LinuxFilePos){
+static PLATFORM_FILE_POS(LinuxFilePos)
+{
 	return lseek((int)(iptr)File->Handle, 0, SEEK_CUR);
 }
 
-static PLATFORM_SET_FILE_POS(LinuxSetFilePos){
+static PLATFORM_SET_FILE_POS(LinuxSetFilePos)
+{
 	return lseek((int)(iptr)File->Handle, Pos, SEEK_SET) >= 0;
 }
 
-static PLATFORM_COPY_FILE(LinuxCopyFile){
+static PLATFORM_COPY_FILE(LinuxCopyFile)
+{
 	char SrcPath[MAX_PATH_LENGTH];
 	char DstPath[MAX_PATH_LENGTH];
 
@@ -437,7 +485,8 @@ static PLATFORM_COPY_FILE(LinuxCopyFile){
 
 	int DstFile = open(DstPath, 0660);
 
-	if(DstFile < 0){
+	if(DstFile < 0)
+	{
 		close(SrcFile);
 
 		return false;
@@ -453,7 +502,8 @@ static PLATFORM_COPY_FILE(LinuxCopyFile){
 	return Result;
 }
 
-static PLATFORM_DELETE_FILE(LinuxDeleteFile){
+static PLATFORM_DELETE_FILE(LinuxDeleteFile)
+{
 	char Path[MAX_PATH_LENGTH];
 
 	if(!AssemblePath(Info->Directory, Info->Prefix, Info->Name, Path, ARRAY_COUNT(Path)))
@@ -462,7 +512,8 @@ static PLATFORM_DELETE_FILE(LinuxDeleteFile){
 	return remove(Path) == 0;
 }
 
-static PLATFORM_NANOSECONDS(LinuxNanoseconds){
+static PLATFORM_NANOSECONDS(LinuxNanoseconds)
+{
 	struct timespec tp;
 
 	clock_gettime(CLOCK_MONOTONIC_RAW, &tp);
@@ -470,29 +521,37 @@ static PLATFORM_NANOSECONDS(LinuxNanoseconds){
 	return tp.tv_nsec;
 }
 
-static PLATFORM_REPORT_ERROR(LinuxReportError){
-	if(Error == Platform_Error_Fatal){
+static PLATFORM_REPORT_ERROR(LinuxReportError)
+{
+	if(Error == Platform_Error_Fatal)
+	{
 		fprintf(stderr, "FATAL ERROR: %s\n", Msg);
 		abort();
-	}else{
+	}
+	else
+	{
 		fprintf(stderr, "ERROR: %s\n", Msg);
 	}
 }
 
-static PLATFORM_ADD_TASK(LinuxAddTask){
+static PLATFORM_ADD_TASK(LinuxAddTask)
+{
 	AddTaskToQueue(&MainTaskQueue, Callback, UserData, false);
 }
 
-static PLATFORM_ADD_CONCURRENT_TASK(LinuxAddConcurrentTask){
+static PLATFORM_ADD_CONCURRENT_TASK(LinuxAddConcurrentTask)
+{
 	AddTaskToThreadPool(&MainThreadPool, Priority, Callback, UserData, CanBeWaitedFor);
 }
 
-static PLATFORM_FINISH_CONCURRENT_TASKS(LinuxFinishConcurrentTasks){
+static PLATFORM_FINISH_CONCURRENT_TASKS(LinuxFinishConcurrentTasks)
+{
 	if(__atomic_load_n(&MainThreadPool.NumTasksCanBeWaitedFor, __ATOMIC_RELAXED) > 0)
 		sem_wait(&MainThreadPool.FinishTasksSemaphore);
 }
 
-static PLATFORM_SLEEP(LinuxSleep){
+static PLATFORM_SLEEP(LinuxSleep)
+{
 	long Nanoseconds = Milliseconds * 1000000l;
 	struct timespec TimeSpec;
 
@@ -503,7 +562,8 @@ static PLATFORM_SLEEP(LinuxSleep){
 		ExitRequested = true;
 }
 
-static PLATFORM_CREATE_MUTEX(LinuxCreateMutex){
+static PLATFORM_CREATE_MUTEX(LinuxCreateMutex)
+{
 	pthread_mutex_lock(&MutexMutex);
 
 	ASSERT(MutexCount < MAX_MUTEX_COUNT);
@@ -521,7 +581,8 @@ static PLATFORM_CREATE_MUTEX(LinuxCreateMutex){
 	return Mutex;
 }
 
-static PLATFORM_DESTROY_MUTEX(LinuxDestroyMutex){
+static PLATFORM_DESTROY_MUTEX(LinuxDestroyMutex)
+{
 	pthread_mutex_lock(&MutexMutex);
 
 	ASSERT(MutexCount > 0);
@@ -536,22 +597,26 @@ static PLATFORM_DESTROY_MUTEX(LinuxDestroyMutex){
 	pthread_mutex_unlock(&MutexMutex);
 }
 
-static PLATFORM_LOCK_MUTEX(LinuxLockMutex){
+static PLATFORM_LOCK_MUTEX(LinuxLockMutex)
+{
 	pthread_mutex_lock(Mutex);
 }
 
-static PLATFORM_UNLOCK_MUTEX(LinuxUnlockMutex){
+static PLATFORM_UNLOCK_MUTEX(LinuxUnlockMutex)
+{
 	pthread_mutex_unlock(Mutex);
 }
 
 // Initialization
 
-static b8 InitializeThreadPool(struct thread_pool* Pool, u32 NumThreads){
+static b8 InitializeThreadPool(struct thread_pool* Pool, u32 NumThreads)
+{
 	ASSERT(NumThreads <= MAX_THREADS_PER_POOL);
 
 	ZeroMemory(Pool, sizeof(struct thread_pool));
 
-	for(u32 i = 0; i < NumThreads; ++i){
+	for(u32 i = 0; i < NumThreads; ++i)
+	{
 		if(pthread_create(&Pool->Threads[i], NULL, ThreadProc, Pool) != 0)
 			return false;
 
@@ -567,7 +632,8 @@ static b8 InitializeThreadPool(struct thread_pool* Pool, u32 NumThreads){
 	return true;
 }
 
-static void FreeThreadPool(struct thread_pool* Pool){
+static void FreeThreadPool(struct thread_pool* Pool)
+{
 	for(u32 i = 0; i < Pool->NumThreads; ++i)
 		pthread_cancel(Pool->Threads[i]);
 
@@ -575,7 +641,8 @@ static void FreeThreadPool(struct thread_pool* Pool){
 	sem_destroy(&Pool->FinishTasksSemaphore);
 }
 
-static b8 InitializeLinuxPlatformLayer(int* argc, char*** argv){
+static b8 InitializeLinuxPlatformLayer(int* argc, char*** argv)
+{
 	// Create worker threads
 
 	u32 MaxConcurrentTasks = MIN((u32)sysconf(_SC_NPROCESSORS_CONF), MAX_THREADS_PER_POOL);
@@ -647,7 +714,8 @@ static b8 InitializeLinuxPlatformLayer(int* argc, char*** argv){
 	if(snprintf(TempDirectory, MAX_PATH_LENGTH, "%s/%s/", P_tmpdir, PlatformArgs.AppShortName) >= MAX_PATH_LENGTH)
 		return false;
 
-	if(PlatformArgs.DebugOutput){
+	if(PlatformArgs.DebugOutput)
+	{
 		printf("App short name: %s\n", PlatformArgs.AppShortName);
 		printf("App display name: %s\n", PlatformArgs.AppDisplayName);
 		printf("Data directory: %s\n", DataDirectory);
@@ -660,13 +728,15 @@ static b8 InitializeLinuxPlatformLayer(int* argc, char*** argv){
 	return true;
 }
 
-struct module_info{
+struct module_info
+{
 	const char* Name;
 	void*       Handle;
 	u64         LastModified;
 };
 
-static b8 LoadModule(struct module_info* Module, const char** SymbolNames, void** Symbols, u32 NumSymbols){
+static b8 LoadModule(struct module_info* Module, const char** SymbolNames, void** Symbols, u32 NumSymbols)
+{
 	char TempMem[1024];
 	struct memory_arena Arena;
 
@@ -683,12 +753,15 @@ static b8 LoadModule(struct module_info* Module, const char** SymbolNames, void*
 	if(!AssemblePath(ModuleFile.Directory, ModuleFile.Prefix, ModuleFile.Name, ModulePath, ARRAY_COUNT(ModulePath)))
 		return false;
 
-	if(Module->Handle){
+	if(Module->Handle)
+	{
 		if(PlatformArgs.DebugOutput)
 			printf("Reloading module at '%s'\n", ModulePath);
 
 		dlclose(Module->Handle);
-	}else{
+	}
+	else
+	{
 		if(PlatformArgs.DebugOutput)
 			printf("Loading module at '%s'\n", ModulePath);
 	}
@@ -700,21 +773,26 @@ static b8 LoadModule(struct module_info* Module, const char** SymbolNames, void*
 
 	ZeroMemory(Symbols, sizeof(void*) * NumSymbols);
 
-	if(Handle){
-		for(u32 i = 0; i < NumSymbols; ++i){
+	if(Handle)
+	{
+		for(u32 i = 0; i < NumSymbols; ++i)
+		{
 			Symbols[i] = dlsym(Handle, SymbolNames[i]);
 
 			if(!Symbols[i])
 				fprintf(stderr, "Warning: Symbol '%s' not found in module '%s'\n", SymbolNames[i], Module->Name);
 		}
-	}else{
+	}
+	else
+	{
 		fprintf(stderr, "ERROR: Failed to load module '%s'\n", Module->Name);
 	}
 
 	return true;
 }
 
-static void ReloadApp(struct module_info* AppModule, struct application_interface* App){
+static void ReloadApp(struct module_info* AppModule, struct application_interface* App)
+{
 	const char* InitFuncName = "InitializeApplicationInterface";
 	initialize_application_interface* InitFunc = NULL;
 
@@ -724,23 +802,27 @@ static void ReloadApp(struct module_info* AppModule, struct application_interfac
 
 // Entry point
 
-static void SignalHandler(int Signal){
+static void SignalHandler(int Signal)
+{
 	UNUSED(Signal);
 	Interrupted = true;
 }
 
-int main(int argc, char** argv){
+int main(int argc, char** argv)
+{
 	signal(SIGINT, SignalHandler);
 	signal(SIGTERM, SignalHandler);
 	LinkedVersion(&LibraryVersion);
 
-	if(VERSION_MAJOR != LibraryVersion.Major){
+	if(VERSION_MAJOR != LibraryVersion.Major)
+	{
 		fprintf(stderr, "ERROR: Launcher/Library version mismatch (%i/%i)\n", VERSION_MAJOR, LibraryVersion.Major);
 
 		return 1;
 	}
 
-	if(!InitializeLinuxPlatformLayer(&argc, &argv)){
+	if(!InitializeLinuxPlatformLayer(&argc, &argv))
+	{
 		fputs("ERROR: Failed to initialize linux platform layer\n", stderr);
 
 		return 1;
@@ -757,21 +839,25 @@ int main(int argc, char** argv){
 
 	ReloadApp(&AppModule, &App);
 
-	if(App.Startup){
-		if(!App.Startup(&App, argc, argv, &StartupInfo)){
+	if(App.Startup)
+	{
+		if(!App.Startup(&App, argc, argv, &StartupInfo))
+		{
 			fputs("Failed to initialize app\n", stderr);
 
 			return 1;
 		}
 	}
 
-	if(StartupInfo.AppType != App_Console){
+	if(StartupInfo.AppType != App_Console)
+	{
 		fputs("Application type is not supported (must be console)\n", stderr);
 
 		return 1;
 	}
 
-	while(App.IsRunning){
+	while(App.IsRunning)
+	{
 		ReloadApp(&AppModule, &App);
 
 		while(MainTaskQueue.NumTasks > 0)
@@ -794,7 +880,8 @@ int main(int argc, char** argv){
 
 	struct platform_file_info TempDir;
 
-	if(LinuxFindFile(PlatformDirectory_Temp, STR(""), &TempDir)){
+	if(LinuxFindFile(PlatformDirectory_Temp, STR(""), &TempDir))
+	{
 		if(PlatformArgs.DebugOutput)
 			puts("Deleting temporary directory");
 

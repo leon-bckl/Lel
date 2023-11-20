@@ -6,11 +6,13 @@
 
 static b32 g_ConsoleLogEnabled = false;
 
-static void ConsoleLog(NSString* Fmt, ...){
+static void ConsoleLog(NSString* Fmt, ...)
+{
 	if(!g_ConsoleLogEnabled)
 		return;
 
-	@autoreleasepool{
+	@autoreleasepool
+	{
 		va_list ap;
 		va_start(ap, Fmt);
 		NSString* Str = [[NSString alloc] initWithFormat:Fmt arguments:ap];
@@ -19,10 +21,14 @@ static void ConsoleLog(NSString* Fmt, ...){
 	}
 }
 
-b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error){
-	@autoreleasepool{
-		for(NSUInteger i = 0; i < NSProcessInfo.processInfo.arguments.count; ++i){
-			if([NSProcessInfo.processInfo.arguments[i] caseInsensitiveCompare:@"--console-log"] == 0){
+b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error)
+{
+	@autoreleasepool
+	{
+		for(NSUInteger i = 0; i < NSProcessInfo.processInfo.arguments.count; ++i)
+		{
+			if([NSProcessInfo.processInfo.arguments[i] caseInsensitiveCompare:@"--console-log"] == 0)
+			{
 				g_ConsoleLogEnabled = true;
 				break;
 			}
@@ -30,7 +36,8 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 
 		OpenGL->OpenGLModuleHandle = dlopen("/System/Library/Frameworks/OpenGL.framework/Versions/Current/OpenGL", RTLD_LAZY);
 
-		if(!OpenGL->OpenGLModuleHandle){
+		if(!OpenGL->OpenGLModuleHandle)
+		{
 			if(Error)
 				*Error = STR("Failed to load the OpenGL library");
 
@@ -38,7 +45,8 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 		}
 
 		NSWindow* Window = (__bridge NSWindow*)PlatformWindow;
-		NSOpenGLPixelFormatAttribute PixelFormatAttribs[] = {
+		NSOpenGLPixelFormatAttribute PixelFormatAttribs[] =
+		{
 			NSOpenGLPFAOpenGLProfile, NSOpenGLProfileVersionLegacy,
 			NSOpenGLPFAColorSize, 24,
 			NSOpenGLPFAAlphaSize, 8,
@@ -52,7 +60,8 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 
 		NSOpenGLPixelFormat* PixelFormat = [[NSOpenGLPixelFormat alloc] initWithAttributes:PixelFormatAttribs];
 
-		if(!PixelFormat){
+		if(!PixelFormat)
+		{
 			if(Error)
 				*Error = STR("Failed to create OpenGL pixel format");
 
@@ -61,7 +70,8 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 
 		OpenGL->View = [[NSOpenGLView alloc] initWithFrame:Window.contentView.bounds pixelFormat:PixelFormat];
 
-		if(!OpenGL->View){
+		if(!OpenGL->View)
+		{
 			if(Error)
 				*Error = STR("Failed to create OpenGL view");
 
@@ -70,7 +80,8 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 
 		NSOpenGLContext* Context = OpenGL->View.openGLContext;
 
-		if(!Context){
+		if(!Context)
+		{
 			if(Error)
 				*Error = STR("Failed to get OpenGL Context from view");
 
@@ -98,8 +109,10 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 	}
 }
 
-void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL){
-	@autoreleasepool{
+void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL)
+{
+	@autoreleasepool
+	{
 		if(OpenGL->View.openGLContext == NSOpenGLContext.currentContext)
 			[NSOpenGLContext clearCurrentContext];
 
@@ -110,8 +123,10 @@ void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL){
 	}
 }
 
-b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor){
-	@autoreleasepool{
+b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor)
+{
+	@autoreleasepool
+	{
 		UNUSED(ScaleFactor);
 
 		NSRect Rect = NSMakeRect(0, 0, Width, Height);
@@ -123,12 +138,15 @@ b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Heig
 	}
 }
 
-void OpenGLPlatformEndFrame(struct opengl_renderer* OpenGL){
+void OpenGLPlatformEndFrame(struct opengl_renderer* OpenGL)
+{
 	UNUSED(OpenGL);
 }
 
-void OpenGLPlatformPresent(struct opengl_renderer* OpenGL){
-	@autoreleasepool{
+void OpenGLPlatformPresent(struct opengl_renderer* OpenGL)
+{
+	@autoreleasepool
+	{
 		[OpenGL->View.openGLContext flushBuffer];
 	}
 }

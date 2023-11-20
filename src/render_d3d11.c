@@ -12,7 +12,8 @@ END_IGNORE_WARNINGS
 #ifndef STATIC_BUILD
 static HINSTANCE DllInstance = NULL;
 
-int STDCALL DllMain(void* hDllHandle, DWORD dwReason, void* lpReserved){
+int STDCALL DllMain(void* hDllHandle, DWORD dwReason, void* lpReserved)
+{
 	UNUSED(dwReason);
 	UNUSED(lpReserved);
 	DllInstance = hDllHandle;
@@ -21,7 +22,8 @@ int STDCALL DllMain(void* hDllHandle, DWORD dwReason, void* lpReserved){
 }
 #endif
 
-struct ALIGN_TYPE(8) d3d11_handle{
+struct ALIGN_TYPE(8) d3d11_handle
+{
 	u32 Id;
 	u32 Revision;
 };
@@ -31,7 +33,8 @@ STATIC_ASSERT(sizeof(struct d3d11_handle) == sizeof(render_handle), D3D11HandleS
 #define D3D_HANDLE(renderHandle) ((struct d3d11_handle*)&(renderHandle))
 #define RENDER_HANDLE(d3dHandle) (*(render_handle*)&(d3dHandle))
 
-static void IncrementHandleRevision(struct d3d11_handle* Handle){
+static void IncrementHandleRevision(struct d3d11_handle* Handle)
+{
 	++Handle->Revision;
 
 	if(Handle->Revision == 0) // Revision must not be zero since that is the default value for invalid handles
@@ -167,7 +170,8 @@ static void HandleD3D11DeviceLost(struct render_interface* Renderer);
  * Index buffer implementation
  */
 
-static void FreeCachedIndexBuffer(struct d3d11* D3D11, struct d3d11_index_buffer* IndexBuffer){
+static void FreeCachedIndexBuffer(struct d3d11* D3D11, struct d3d11_index_buffer* IndexBuffer)
+{
 	ASSERT(D3D11->FirstFreeIndexBuffer > 0);
 
 	// Free D3D index buffer
@@ -184,13 +188,16 @@ static void FreeCachedIndexBuffer(struct d3d11* D3D11, struct d3d11_index_buffer
 	IndexBuffer->Handle = Handle;
 }
 
-static struct d3d11_index_buffer* GetCachedIndexBuffer(struct d3d11* D3D11, struct index_buffer* IndexBuffer){
+static struct d3d11_index_buffer* GetCachedIndexBuffer(struct d3d11* D3D11, struct index_buffer* IndexBuffer)
+{
 	struct d3d11_handle* Handle = D3D_HANDLE(IndexBuffer->Handle);
 	struct d3d11_index_buffer* D3DIndexBuffer = &D3D11->IndexBuffers[Handle->Id];
 
-	if(D3DIndexBuffer->Handle.Revision != Handle->Revision || D3DIndexBuffer->Revision != IndexBuffer->Revision){
+	if(D3DIndexBuffer->Handle.Revision != Handle->Revision || D3DIndexBuffer->Revision != IndexBuffer->Revision)
+	{
 		if(D3DIndexBuffer->Handle.Revision != Handle->Revision){ // The existing handle is not valid, so get a new vertex buffer
-			if(D3D11->FirstFreeIndexBuffer == MAX_CACHED_INDEX_BUFFERS){
+			if(D3D11->FirstFreeIndexBuffer == MAX_CACHED_INDEX_BUFFERS)
+			{
 				if(D3D11->NextFreeIndexBuffer >= MAX_CACHED_INDEX_BUFFERS)
 					D3D11->NextFreeIndexBuffer = 0;
 
@@ -205,8 +212,10 @@ static struct d3d11_index_buffer* GetCachedIndexBuffer(struct d3d11* D3D11, stru
 		}
 
 		// Only free old buffer and allocate new one if the old one is not big enough
-		if(!D3DIndexBuffer->Buffer || IndexBuffer->Size > D3DIndexBuffer->Size){
-			if(D3DIndexBuffer->Buffer){
+		if(!D3DIndexBuffer->Buffer || IndexBuffer->Size > D3DIndexBuffer->Size)
+		{
+			if(D3DIndexBuffer->Buffer)
+			{
 				ID3D11Buffer_Release(D3DIndexBuffer->Buffer);
 				D3DIndexBuffer->Buffer = NULL;
 			}
@@ -233,7 +242,8 @@ static struct d3d11_index_buffer* GetCachedIndexBuffer(struct d3d11* D3D11, stru
 		D3DIndexBuffer->Size = IndexBuffer->Size;
 		D3DIndexBuffer->Revision = IndexBuffer->Revision;
 
-		switch(IndexBuffer->Type){
+		switch(IndexBuffer->Type)
+		{
 		case IndexBuffer_U16:
 			D3DIndexBuffer->IndexFormat = DXGI_FORMAT_R16_UINT;
 			break;
@@ -253,7 +263,8 @@ static struct d3d11_index_buffer* GetCachedIndexBuffer(struct d3d11* D3D11, stru
  * Vertex buffer implementation
  */
 
-static void FreeCachedVertexBuffer(struct d3d11* D3D11, struct d3d11_vertex_buffer* VertexBuffer){
+static void FreeCachedVertexBuffer(struct d3d11* D3D11, struct d3d11_vertex_buffer* VertexBuffer)
+{
 	ASSERT(D3D11->FirstFreeVertexBuffer > 0);
 
 	// Free D3D vertex buffer
@@ -270,13 +281,16 @@ static void FreeCachedVertexBuffer(struct d3d11* D3D11, struct d3d11_vertex_buff
 	VertexBuffer->Handle = Handle;
 }
 
-static struct d3d11_vertex_buffer* GetCachedVertexBuffer(struct d3d11* D3D11, struct vertex_buffer* VertexBuffer){
+static struct d3d11_vertex_buffer* GetCachedVertexBuffer(struct d3d11* D3D11, struct vertex_buffer* VertexBuffer)
+{
 	struct d3d11_handle* Handle = D3D_HANDLE(VertexBuffer->Handle);
 	struct d3d11_vertex_buffer* D3DVertexBuffer = &D3D11->VertexBuffers[Handle->Id];
 
-	if(D3DVertexBuffer->Handle.Revision != Handle->Revision || D3DVertexBuffer->Revision != VertexBuffer->Revision){
+	if(D3DVertexBuffer->Handle.Revision != Handle->Revision || D3DVertexBuffer->Revision != VertexBuffer->Revision)
+	{
 		if(D3DVertexBuffer->Handle.Revision != Handle->Revision){ // The existing handle is not valid, so get a new vertex buffer
-			if(D3D11->FirstFreeVertexBuffer == MAX_CACHED_VERTEX_BUFFERS){
+			if(D3D11->FirstFreeVertexBuffer == MAX_CACHED_VERTEX_BUFFERS)
+			{
 				if(D3D11->NextFreeVertexBuffer >= MAX_CACHED_VERTEX_BUFFERS)
 					D3D11->NextFreeVertexBuffer = 0;
 
@@ -291,8 +305,10 @@ static struct d3d11_vertex_buffer* GetCachedVertexBuffer(struct d3d11* D3D11, st
 		}
 
 		// Only free old buffer and allocate new one if the old one is not big enough
-		if(!D3DVertexBuffer->Buffer || VertexBuffer->Size > D3DVertexBuffer->Size){
-			if(D3DVertexBuffer->Buffer){
+		if(!D3DVertexBuffer->Buffer || VertexBuffer->Size > D3DVertexBuffer->Size)
+		{
+			if(D3DVertexBuffer->Buffer)
+			{
 				ID3D11Buffer_Release(D3DVertexBuffer->Buffer);
 				D3DVertexBuffer->Buffer = NULL;
 			}
@@ -328,7 +344,8 @@ static struct d3d11_vertex_buffer* GetCachedVertexBuffer(struct d3d11* D3D11, st
  * Input layout implementation
  */
 
-static void FreeCachedInputLayout(struct d3d11* D3D11, struct d3d11_input_layout* InputLayout){
+static void FreeCachedInputLayout(struct d3d11* D3D11, struct d3d11_input_layout* InputLayout)
+{
 	ASSERT(D3D11->FirstFreeInputLayout > 0);
 
 	// Free D3D input layout
@@ -345,7 +362,8 @@ static void FreeCachedInputLayout(struct d3d11* D3D11, struct d3d11_input_layout
 	InputLayout->Handle = Handle;
 }
 
-static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, struct vertex_buffer_desc* VertexBufferDesc){
+static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, struct vertex_buffer_desc* VertexBufferDesc)
+{
 	struct d3d11_handle* Handle = D3D_HANDLE(VertexBufferDesc->Handle);
 	struct d3d11_input_layout* InputLayout = &D3D11->InputLayouts[Handle->Id];
 
@@ -353,8 +371,10 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 	ASSERT(VertexBufferDesc->ComponentCount <= MAX_VERTEX_COMPONENTS);
 	ASSERT(VertexBufferDesc->ComponentCount > 0);
 
-	if(InputLayout->Handle.Revision != Handle->Revision){
-		if(D3D11->FirstFreeInputLayout == MAX_CACHED_INPUT_LAYOUTS){
+	if(InputLayout->Handle.Revision != Handle->Revision)
+	{
+		if(D3D11->FirstFreeInputLayout == MAX_CACHED_INPUT_LAYOUTS)
+		{
 			if(D3D11->NextFreeInputLayout >= MAX_CACHED_INPUT_LAYOUTS)
 				D3D11->NextFreeInputLayout = 0;
 
@@ -371,15 +391,18 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 
 		u32 FinalIndex = VertexBufferDesc->ComponentCount - 1;
 
-		for(u32 i = 0; i < FinalIndex; ++i){
-			if(VertexBufferDesc->Components[FinalIndex].Type < VertexBufferDesc->Components[i].Type){
+		for(u32 i = 0; i < FinalIndex; ++i)
+		{
+			if(VertexBufferDesc->Components[FinalIndex].Type < VertexBufferDesc->Components[i].Type)
+			{
 				struct vertex_component Temp = VertexBufferDesc->Components[i];
 
 				VertexBufferDesc->Components[i] = VertexBufferDesc->Components[FinalIndex];
 				VertexBufferDesc->Components[FinalIndex] = Temp;
 			}
 
-			if(VertexBufferDesc->Components[i].Type > VertexBufferDesc->Components[i + 1].Type){
+			if(VertexBufferDesc->Components[i].Type > VertexBufferDesc->Components[i + 1].Type)
+			{
 				struct vertex_component Temp = VertexBufferDesc->Components[i];
 
 				VertexBufferDesc->Components[i] = VertexBufferDesc->Components[i + 1];
@@ -397,13 +420,15 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
 		struct string ShaderText = PushString(&Arena, STR("struct VS_INPUT{"));
 		D3D11_INPUT_ELEMENT_DESC InputDesc[MAX_VERTEX_COMPONENTS];
 
-		for(u32 i = 0; i < VertexBufferDesc->ComponentCount; ++i){
+		for(u32 i = 0; i < VertexBufferDesc->ComponentCount; ++i)
+		{
 			struct string SemanticName = {0};
 			UINT          SemanticIndex = 0;
 			DXGI_FORMAT   Format = DXGI_FORMAT_UNKNOWN;
 			struct string TypeName = {0};
 
-			switch(VertexBufferDesc->Components[i].Type){
+			switch(VertexBufferDesc->Components[i].Type)
+			{
 			case VertexComponent_Position:
 				SemanticName = STR("POSITION");
 				Format = DXGI_FORMAT_R32G32B32_FLOAT;
@@ -533,7 +558,8 @@ static struct d3d11_input_layout* GetCachedInputLayout(struct d3d11* D3D11, stru
  * D3D compiler dll loader
  */
 
-static HMODULE LoadD3DCompilerDll(const wchar_t* DllName){
+static HMODULE LoadD3DCompilerDll(const wchar_t* DllName)
+{
 	HMODULE Handle = NULL;
 
 #ifndef STATIC_BUILD
@@ -548,7 +574,8 @@ static HMODULE LoadD3DCompilerDll(const wchar_t* DllName){
 	for(const wchar_t* P = DllName; *P; ++P)
 		++NameLen;
 
-	if(PathLen + NameLen + 2 < ARRAY_COUNT(Buffer)){
+	if(PathLen + NameLen + 2 < ARRAY_COUNT(Buffer))
+	{
 		Buffer[PathLen] = L'\\';
 		CopyMemory(Buffer + PathLen + 1, DllName, NameLen);
 		Buffer[PathLen + 1 + NameLen] = '\0';
@@ -565,7 +592,8 @@ static HMODULE LoadD3DCompilerDll(const wchar_t* DllName){
  * Render interface implementation
  */
 
-static RENDERER_STARTUP(D3D11Startup){
+static RENDERER_STARTUP(D3D11Startup)
+{
 	ASSERT(ALIGNOF(struct d3d11_handle) == ALIGNOF(render_handle)); // Can't be a static assert because the ALIGNOF macro is not constexpr
 	ASSERT(!Renderer->Data); // Already initialized
 
@@ -587,21 +615,24 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	D3D11->IndexBuffers[0].Handle.Revision = U32_MAX; // Set initial revision to U32_MAX to invalidate all zero handles
 
-	for(u32 i = 0; i < MAX_CACHED_INDEX_BUFFERS; ++i){
+	for(u32 i = 0; i < MAX_CACHED_INDEX_BUFFERS; ++i)
+	{
 		D3D11->IndexBuffers[i].Handle.Id = i;
 		D3D11->FreeIndexBuffers[i] = i;
 	}
 
 	D3D11->VertexBuffers[0].Handle.Revision = U32_MAX; // Set initial revision to U32_MAX to invalidate all zero handles
 
-	for(u32 i = 0; i < MAX_CACHED_VERTEX_BUFFERS; ++i){
+	for(u32 i = 0; i < MAX_CACHED_VERTEX_BUFFERS; ++i)
+	{
 		D3D11->VertexBuffers[i].Handle.Id = i;
 		D3D11->FreeVertexBuffers[i] = i;
 	}
 
 	D3D11->InputLayouts[0].Handle.Revision = U32_MAX; // Set initial revision to U32_MAX to invalidate all zero handles
 
-	for(u32 i = 0; i < MAX_CACHED_INPUT_LAYOUTS; ++i){
+	for(u32 i = 0; i < MAX_CACHED_INPUT_LAYOUTS; ++i)
+	{
 		D3D11->InputLayouts[i].Handle.Id = i;
 		D3D11->FreeInputLayouts[i] = i;
 	}
@@ -610,7 +641,8 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	HMODULE User32 = GetModuleHandleW(L"user32.dll"); // User32 must always be loaded at this point
 
-	if(!User32){
+	if(!User32)
+	{
 		D3D11->Platform->UserMessage(PlatformMessage_FatalError, STR("user32.dll not loaded"));
 		goto error_cleanup;
 	}
@@ -635,7 +667,8 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	D3D11->D3D11Dll = LoadLibraryW(L"d3d11.dll");
 
-	if(!D3D11->D3D11Dll){
+	if(!D3D11->D3D11Dll)
+	{
 		D3D11->Platform->UserMessage(PlatformMessage_Error, STR("Unable to load d3d11.dll"));
 		goto error_cleanup;
 	}
@@ -657,14 +690,16 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	create_device_and_swap_chain D3D11CreateDeviceAndSwapChain = (create_device_and_swap_chain)GetProcAddress(D3D11->D3D11Dll, "D3D11CreateDeviceAndSwapChain");
 
-	if(!D3D11CreateDeviceAndSwapChain){
+	if(!D3D11CreateDeviceAndSwapChain)
+	{
 		D3D11->Platform->UserMessage(PlatformMessage_Error, STR("Procedure D3DCreateDeviceAndSwapChain not found in d3d11.dll"));
 		goto error_cleanup;
 	}
 
 	// Create swap chain, device and context
 
-	DXGI_SWAP_CHAIN_DESC SwapChainDesc = {
+	DXGI_SWAP_CHAIN_DESC SwapChainDesc =
+	{
 		.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM,
 		.SampleDesc = {1, 0},
 		.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
@@ -685,13 +720,16 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	OSVERSIONINFOW VersionInfo = {0};
 
-	if(RtlGetVersion(&VersionInfo) == 0){
-		if(VersionInfo.dwMajorVersion == 6){
+	if(RtlGetVersion(&VersionInfo) == 0)
+	{
+		if(VersionInfo.dwMajorVersion == 6)
+		{
 			if(VersionInfo.dwMinorVersion >= 2) // Windows 8
 				SwapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
 			else // Windows 7 or Vista
 				SwapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
-		}else if(VersionInfo.dwMajorVersion < 6){ // Windows versions lower than 6 do not support d3d11 and we shouldn't even have gotten this far
+		}
+		else if(VersionInfo.dwMajorVersion < 6){ // Windows versions lower than 6 do not support d3d11 and we shouldn't even have gotten this far
 			SwapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
 		}
 	}
@@ -711,7 +749,8 @@ static RENDERER_STARTUP(D3D11Startup){
 	                                   NULL,
 	                                   &D3D11->Context);
 
-	if(FAILED(Hr)){
+	if(FAILED(Hr))
+	{
 		Platform->UserMessage(PlatformMessage_Error, STR("Failed to create D3D11 Device and swap chain"));
 		goto error_cleanup;
 	}
@@ -745,7 +784,8 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	// Create default rasterizer state
 
-	D3D11_RASTERIZER_DESC RasterizerDesc = {
+	D3D11_RASTERIZER_DESC RasterizerDesc =
+	{
 		.FillMode = D3D11_FILL_SOLID,
 		.CullMode = D3D11_CULL_NONE,
 	};
@@ -755,8 +795,10 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	// Create default blend state
 
-	D3D11_BLEND_DESC BlendDesc = {
-		.RenderTarget[0] = {
+	D3D11_BLEND_DESC BlendDesc =
+	{
+		.RenderTarget[0] =
+		{
 			.BlendEnable = TRUE,
 			.SrcBlend = D3D11_BLEND_SRC_ALPHA,
 			.DestBlend = D3D11_BLEND_INV_SRC_ALPHA,
@@ -773,7 +815,8 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	// Create default depth stencil state
 
-	D3D11_DEPTH_STENCIL_DESC DepthStencilDesc = {
+	D3D11_DEPTH_STENCIL_DESC DepthStencilDesc =
+	{
 		.DepthEnable = FALSE,
 		.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL,
 		.DepthFunc = D3D11_COMPARISON_LESS,
@@ -794,7 +837,8 @@ static RENDERER_STARTUP(D3D11Startup){
 	if(!D3D11->D3DCompilerDll)
 		D3D11->D3DCompilerDll = LoadD3DCompilerDll(L"D3DCompiler_43.dll");
 
-	if(!D3D11->D3DCompilerDll){
+	if(!D3D11->D3DCompilerDll)
+	{
 		D3D11->Platform->UserMessage(PlatformMessage_Error, STR("Unable to load supported d3dcompiler.dll"));
 		goto error_cleanup;
 	}
@@ -835,7 +879,8 @@ static RENDERER_STARTUP(D3D11Startup){
 	ID3DBlob* VBlob;
 	Hr = D3D11->D3DCompile(hlsl, sizeof(hlsl), NULL, NULL, NULL, VERTEX_SHADER_ENTRY_POINT, VERTEX_SHADER_VERSION, 0, 0, &VBlob, &Error);
 
-	if(FAILED(Hr)){
+	if(FAILED(Hr))
+	{
 		ID3D10Blob_Release(VBlob);
 		D3D11->Platform->UserMessage(PlatformMessage_Error, StringFromCString(ID3D10Blob_GetBufferPointer(Error)));
 		goto error_cleanup;
@@ -845,7 +890,8 @@ static RENDERER_STARTUP(D3D11Startup){
 
 	Hr = D3D11->D3DCompile(hlsl, sizeof(hlsl), NULL, NULL, NULL, PIXEL_SHADER_ENTRY_POINT, PIXEL_SHADER_VERSION, 0, 0, &PBlob, &Error);
 
-	if(FAILED(Hr)){
+	if(FAILED(Hr))
+	{
 		ID3D10Blob_Release(PBlob);
 		D3D11->Platform->UserMessage(PlatformMessage_FatalError, StringFromCString(ID3D10Blob_GetBufferPointer(Error)));
 		goto error_cleanup;
@@ -868,7 +914,8 @@ error_cleanup:
 	return false;
 }
 
-static RENDERER_SHUTDOWN(D3D11Shutdown){
+static RENDERER_SHUTDOWN(D3D11Shutdown)
+{
 	struct d3d11* D3D11 = Renderer->Data;
 
 	Renderer->FlushResources(Renderer);
@@ -896,12 +943,14 @@ static RENDERER_SHUTDOWN(D3D11Shutdown){
 	if(D3D11->DepthStencilView)
 		ID3D11DepthStencilView_Release(D3D11->DepthStencilView);
 
-	if(D3D11->SwapChain){
+	if(D3D11->SwapChain)
+	{
 		Renderer->SetFullscreenMode(Renderer, Fullscreen_None);
 		IDXGISwapChain_Release(D3D11->SwapChain);
 	}
 
-	if(D3D11->Context){
+	if(D3D11->Context)
+	{
 #if DEBUG
 		// Clear and flush context to remove objects with Refcount and Intref == 0 from debug output
 		ID3D11DeviceContext_ClearState(D3D11->Context);
@@ -910,7 +959,8 @@ static RENDERER_SHUTDOWN(D3D11Shutdown){
 		ID3D11DeviceContext_Release(D3D11->Context);
 	}
 
-	if(D3D11->Device){
+	if(D3D11->Device)
+	{
 #if DEBUG
 		ID3D11Debug* DebugDevice;
 		HRESULT Hr;
@@ -937,7 +987,8 @@ static RENDERER_SHUTDOWN(D3D11Shutdown){
 	Renderer->Data = NULL;
 }
 
-static RENDERER_BEGIN_FRAME(D3D11BeginFrame){
+static RENDERER_BEGIN_FRAME(D3D11BeginFrame)
+{
 	struct d3d11* D3D11 = Renderer->Data;
 
 	// Skip rendering if window is minimized
@@ -956,8 +1007,10 @@ static RENDERER_BEGIN_FRAME(D3D11BeginFrame){
 	if(Width == 0 || Height == 0)
 		return false;
 
-	if(!D3D11->RenderTargetView || Width != D3D11->Width || Height != D3D11->Height){
-		if(D3D11->RenderTargetView){
+	if(!D3D11->RenderTargetView || Width != D3D11->Width || Height != D3D11->Height)
+	{
+		if(D3D11->RenderTargetView)
+		{
 			ID3D11DeviceContext_ClearState(D3D11->Context);
 			ID3D11RenderTargetView_Release(D3D11->RenderTargetView);
 			ID3D11DepthStencilView_Release(D3D11->DepthStencilView);
@@ -969,7 +1022,8 @@ static RENDERER_BEGIN_FRAME(D3D11BeginFrame){
 
 		Hr = IDXGISwapChain_ResizeBuffers(D3D11->SwapChain, 0, Width, Height, DXGI_FORMAT_UNKNOWN, 0);
 
-		if(Hr == DXGI_ERROR_DEVICE_REMOVED || Hr == DXGI_ERROR_DEVICE_RESET){
+		if(Hr == DXGI_ERROR_DEVICE_REMOVED || Hr == DXGI_ERROR_DEVICE_RESET)
+		{
 			HandleD3D11DeviceLost(Renderer);
 
 			return false;
@@ -980,7 +1034,8 @@ static RENDERER_BEGIN_FRAME(D3D11BeginFrame){
 
 		// Create render target view
 
-		D3D11_RENDER_TARGET_VIEW_DESC RenderTargetViewDesc = {
+		D3D11_RENDER_TARGET_VIEW_DESC RenderTargetViewDesc =
+		{
 			.Format = DXGI_FORMAT_R8G8B8A8_UNORM,
 			.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D
 		};
@@ -996,7 +1051,8 @@ static RENDERER_BEGIN_FRAME(D3D11BeginFrame){
 
 		// Create depth stencil view
 
-		D3D11_TEXTURE2D_DESC DepthDesc = {
+		D3D11_TEXTURE2D_DESC DepthDesc =
+		{
 			.Width = Width,
 			.Height = Height,
 			.MipLevels = 1,
@@ -1040,22 +1096,26 @@ static RENDERER_BEGIN_FRAME(D3D11BeginFrame){
 	return true;
 }
 
-static RENDERER_END_FRAME(D3D11EndFrame){
+static RENDERER_END_FRAME(D3D11EndFrame)
+{
 	UNUSED(Renderer);
 }
 
-static RENDERER_PRESENT(D3D11Present){
+static RENDERER_PRESENT(D3D11Present)
+{
 	HRESULT Hr = IDXGISwapChain_Present(((struct d3d11*)Renderer->Data)->SwapChain, 1, 0);
 
 	if(Hr == DXGI_ERROR_DEVICE_REMOVED || Hr == DXGI_ERROR_DEVICE_RESET)
 		HandleD3D11DeviceLost(Renderer);
 }
 
-static RENDERER_GET_FULLSCREEN_MODE(D3D11GetFullscreenMode){
+static RENDERER_GET_FULLSCREEN_MODE(D3D11GetFullscreenMode)
+{
 	return ((struct d3d11*)Renderer->Data)->FullscreenMode;
 }
 
-static RENDERER_SET_FULLSCREEN_MODE(D3D11SetFullscreenMode){
+static RENDERER_SET_FULLSCREEN_MODE(D3D11SetFullscreenMode)
+{
 	struct d3d11* D3D11 = Renderer->Data;
 	enum_fullscreen_mode CurrentMode = D3D11->FullscreenMode;
 
@@ -1065,7 +1125,8 @@ static RENDERER_SET_FULLSCREEN_MODE(D3D11SetFullscreenMode){
 	BOOL WindowIsMaximized = D3D11->IsZoomed(D3D11->Window);
 
 	// Backup current window size and position if the window is not in fullscreen and not maximized
-	if(!WindowIsMaximized && CurrentMode == Fullscreen_None){
+	if(!WindowIsMaximized && CurrentMode == Fullscreen_None)
+	{
 		RECT Rect;
 
 		D3D11->GetWindowRect(D3D11->Window, &Rect);
@@ -1076,8 +1137,10 @@ static RENDERER_SET_FULLSCREEN_MODE(D3D11SetFullscreenMode){
 		D3D11->WindowHeight = Rect.bottom - Rect.top;
 	}
 
-	if(Mode == Fullscreen_None){
-		if(CurrentMode == Fullscreen_Borderless){
+	if(Mode == Fullscreen_None)
+	{
+		if(CurrentMode == Fullscreen_Borderless)
+		{
 			D3D11->SetWindowLongPtrW(D3D11->Window, GWL_STYLE, WS_VISIBLE | WS_OVERLAPPEDWINDOW);
 			D3D11->SetWindowPos(D3D11->Window,
 			             NULL,
@@ -1091,51 +1154,64 @@ static RENDERER_SET_FULLSCREEN_MODE(D3D11SetFullscreenMode){
 
 			if(D3D11->WindowIsMaximized)
 				D3D11->ShowWindow(D3D11->Window, SW_SHOWMAXIMIZED);
-		}else if(CurrentMode == Fullscreen_Exclusive){
+		}
+		else if(CurrentMode == Fullscreen_Exclusive)
+		{
 			if(SUCCEEDED(IDXGISwapChain_SetFullscreenState(D3D11->SwapChain, FALSE, NULL)))
 				D3D11->FullscreenMode = Mode;
 		}
-	}else if(Mode == Fullscreen_Borderless){
+	}
+	else if(Mode == Fullscreen_Borderless)
+	{
 		D3D11->WindowIsMaximized = !!WindowIsMaximized;
 		D3D11->SetWindowLongPtrW(D3D11->Window, GWL_STYLE, WS_VISIBLE | WS_POPUP);
 		D3D11->SetWindowPos(D3D11->Window, NULL, 0, 0, D3D11->GetSystemMetrics(SM_CXSCREEN), D3D11->GetSystemMetrics(SM_CYSCREEN), SWP_FRAMECHANGED);
 		D3D11->FullscreenMode = Mode;
-	}else if(Mode == Fullscreen_Exclusive){
+	}
+	else if(Mode == Fullscreen_Exclusive)
+	{
 		if(SUCCEEDED(IDXGISwapChain_SetFullscreenState(D3D11->SwapChain, TRUE, NULL)))
 			D3D11->FullscreenMode = Mode;
 	}
 }
 
-static RENDERER_RESOLUTION(D3D11Resolution){
+static RENDERER_RESOLUTION(D3D11Resolution)
+{
 	struct d3d11* D3D11 = Renderer->Data;
 
 	*Width = D3D11->Width;
 	*Height = D3D11->Height;
 }
 
-static RENDERER_FLUSH_RESOURCES(D3D11FlushResources){
+static RENDERER_FLUSH_RESOURCES(D3D11FlushResources)
+{
 	struct d3d11* D3D11 = Renderer->Data;
 
-	for(u32 i = 0; i < MAX_CACHED_INDEX_BUFFERS; ++i){
+	for(u32 i = 0; i < MAX_CACHED_INDEX_BUFFERS; ++i)
+	{
 		if(D3D11->IndexBuffers[i].Buffer)
 			FreeCachedIndexBuffer(D3D11, &D3D11->IndexBuffers[i]);
 	}
 
-	for(u32 i = 0; i < MAX_CACHED_VERTEX_BUFFERS; ++i){
+	for(u32 i = 0; i < MAX_CACHED_VERTEX_BUFFERS; ++i)
+	{
 		if(D3D11->VertexBuffers[i].Buffer)
 			FreeCachedVertexBuffer(D3D11, &D3D11->VertexBuffers[i]);
 	}
 
-	for(u32 i = 0; i < MAX_CACHED_INPUT_LAYOUTS; ++i){
+	for(u32 i = 0; i < MAX_CACHED_INPUT_LAYOUTS; ++i)
+	{
 		if(D3D11->InputLayouts[i].Layout)
 			FreeCachedInputLayout(D3D11, &D3D11->InputLayouts[i]);
 	}
 }
 
-static RENDERER_CLEAR(D3D11Clear){
+static RENDERER_CLEAR(D3D11Clear)
+{
 	struct d3d11* D3D11 = Renderer->Data;
 
-	if(ClearColor){
+	if(ClearColor)
+	{
 		FLOAT RGBA[4];
 
 		RGBA[0] = Color.R / 255.0f;
@@ -1158,14 +1234,16 @@ static RENDERER_CLEAR(D3D11Clear){
 		ID3D11DeviceContext_ClearDepthStencilView(D3D11->Context, D3D11->DepthStencilView, ClearFlags, Depth, Stencil);
 }
 
-static RENDERER_SET_INDEX_BUFFER(D3D11SetIndexBuffer){
+static RENDERER_SET_INDEX_BUFFER(D3D11SetIndexBuffer)
+{
 	struct d3d11*              D3D11 = Renderer->Data;
 	struct d3d11_index_buffer* D3DBuffer = GetCachedIndexBuffer(D3D11, IndexBuffer);
 
 	ID3D11DeviceContext_IASetIndexBuffer(D3D11->Context, D3DBuffer->Buffer, D3DBuffer->IndexFormat, 0);
 }
 
-static RENDERER_SET_VERTEX_BUFFERS(D3D11SetVertexBuffers){
+static RENDERER_SET_VERTEX_BUFFERS(D3D11SetVertexBuffers)
+{
 	ASSERT(Desc->BufferCount <= MAX_VERTEX_BUFFERS);
 
 	struct d3d11* D3D11 = Renderer->Data;
@@ -1173,7 +1251,8 @@ static RENDERER_SET_VERTEX_BUFFERS(D3D11SetVertexBuffers){
 	UINT          Strides[MAX_VERTEX_BUFFERS];
 	UINT          Offsets[MAX_VERTEX_BUFFERS] = {0}; // Unused
 
-	for(u32 i = 0; i < Desc->BufferCount; ++i){
+	for(u32 i = 0; i < Desc->BufferCount; ++i)
+	{
 		struct d3d11_vertex_buffer* D3DVertexBuffer = GetCachedVertexBuffer(D3D11, VertexBuffers[i]);
 
 		D3DBuffers[i] = D3DVertexBuffer->Buffer;
@@ -1184,8 +1263,10 @@ static RENDERER_SET_VERTEX_BUFFERS(D3D11SetVertexBuffers){
 	ID3D11DeviceContext_IASetInputLayout(D3D11->Context, GetCachedInputLayout(D3D11, Desc)->Layout);
 }
 
-INLINE D3D11_PRIMITIVE_TOPOLOGY GetD3D11Primitive(enum_render_primitive Primitive){
-	switch(Primitive){
+INLINE D3D11_PRIMITIVE_TOPOLOGY GetD3D11Primitive(enum_render_primitive Primitive)
+{
+	switch(Primitive)
+	{
 	case Render_Points:
 		return D3D11_PRIMITIVE_TOPOLOGY_POINTLIST;
 	case Render_Lines:
@@ -1202,21 +1283,24 @@ INLINE D3D11_PRIMITIVE_TOPOLOGY GetD3D11Primitive(enum_render_primitive Primitiv
 	}
 }
 
-static RENDERER_DRAW(D3D11Draw){
+static RENDERER_DRAW(D3D11Draw)
+{
 	struct d3d11* D3D11 = Renderer->Data;
 
 	ID3D11DeviceContext_IASetPrimitiveTopology(D3D11->Context, GetD3D11Primitive(Primitive));
 	ID3D11DeviceContext_Draw(D3D11->Context, VertexCount, 0);
 }
 
-static RENDERER_DRAW_INDEXED(D3D11DrawIndexed){
+static RENDERER_DRAW_INDEXED(D3D11DrawIndexed)
+{
 	struct d3d11* D3D11 = Renderer->Data;
 
 	ID3D11DeviceContext_IASetPrimitiveTopology(D3D11->Context, GetD3D11Primitive(Primitive));
 	ID3D11DeviceContext_DrawIndexed(D3D11->Context, IndexCount, 0, 0);
 }
 
-EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
+EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface)
+{
 	Renderer->RendererName      = STR("Direct3D 11");
 	Renderer->Startup           = D3D11Startup;
 	Renderer->Shutdown          = D3D11Shutdown;
@@ -1234,7 +1318,8 @@ EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface){
 	Renderer->DrawIndexed       = D3D11DrawIndexed;
 }
 
-static void HandleD3D11DeviceLost(struct render_interface* Renderer){
+static void HandleD3D11DeviceLost(struct render_interface* Renderer)
+{
 	struct d3d11*              D3D11 = Renderer->Data;
 	struct platform_interface* Platform = D3D11->Platform;
 	HWND                       Window = D3D11->Window;

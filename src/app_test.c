@@ -12,8 +12,10 @@ struct test_app{
 	const struct platform_interface* Platform;
 };
 
-static APPLICATION_STARTUP(TestAppStartup){
-	if(Platform->MemorySize < PERSISTENT_MEMORY){
+static APPLICATION_STARTUP(TestAppStartup)
+{
+	if(Platform->MemorySize < PERSISTENT_MEMORY)
+	{
 		if(Error)
 			*Error = STR("Insufficient memory");
 
@@ -27,7 +29,8 @@ static APPLICATION_STARTUP(TestAppStartup){
 
 	App->Data = Platform->Memory;
 
-	if(!Platform->Interface->CommitMemory(Platform->Memory, sizeof(struct test_app))){
+	if(!Platform->Interface->CommitMemory(Platform->Memory, sizeof(struct test_app)))
+	{
 		if(Error)
 			*Error = STR("Failed to commit memory");
 
@@ -41,21 +44,24 @@ static APPLICATION_STARTUP(TestAppStartup){
 	return true;
 }
 
-static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
+static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
+{
 	struct test_app* TestApp = App->Data;
 	UNUSED(TestApp);
 
 	if(KeyWasPressed(Input->Keyboard.Keys[Key_Escape]))
 		App->State = AppState_ExitRequested;
 
-	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11])){
+	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11]))
+	{
 		if(App->WindowState != AppWindow_Fullscreen)
 			App->WindowState = AppWindow_Fullscreen;
 		else
 			App->WindowState = AppWindow_Normal;
 	}
 
-	if(Renderer){
+	if(Renderer)
+	{
 		struct rgba_color ClearColor;
 
 		ClearColor.R = 64;
@@ -67,7 +73,8 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 
 		static b32 RenderResourcesCreated = false;
 
-		if(!RenderResourcesCreated){
+		if(!RenderResourcesCreated)
+		{
 			struct vertex_buffer_desc Desc;
 
 			Desc.ComponentCount = 3;
@@ -86,19 +93,22 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 
 			RendererDefineVertexFormat(Renderer, 0, &Desc);
 
-			f32 Positions[] = {
+			f32 Positions[] =
+			{
 				0.5f, -0.5f, 0.0f,
 				0.0f,  0.5f, 0.0f,
 				-0.5f, -0.5f, 0.0f
 			};
 
-			f32 TexCoords[] = {
+			f32 TexCoords[] =
+			{
 				1.0f, 0.0f,
 				0.5f, 1.0f,
 				0.0f, 0.0f
 			};
 
-			struct rgba_color Colors[] = {
+			struct rgba_color Colors[] =
+			{
 				{0, 0, 255, 255},
 				{0, 255, 0, 255},
 				{255, 0, 0, 255}
@@ -111,7 +121,8 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 			RendererVertexBufferData(Renderer, 3, Colors, sizeof(Colors), RenderStorage_Static);
 			RendererIndexBufferData(Renderer, 4, Indices, sizeof(Indices), RenderStorage_Static);
 
-			u32 Pixels[] = {
+			u32 Pixels[] =
+			{
 				0, U32_MAX, 0, U32_MAX,
 				U32_MAX, 0, U32_MAX, 0,
 				0, U32_MAX, 0, U32_MAX,
@@ -162,13 +173,15 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender){
 	}
 }
 
-static APPLICATION_SHUTDOWN(TestAppShutdown){
+static APPLICATION_SHUTDOWN(TestAppShutdown)
+{
 	struct test_app* TestApp = (struct test_app*)App->Data;
 	UNUSED(TestApp);
 	App->Data = NULL;
 }
 
-static APPLICATION_ON_EVENT(TestAppOnEvent){
+static APPLICATION_ON_EVENT(TestAppOnEvent)
+{
 	UNUSED(App);
 	UNUSED(Event);
 

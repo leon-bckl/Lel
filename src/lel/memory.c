@@ -23,7 +23,8 @@ struct allocation_header{
 #define POINTER_FROM_HEADER(header) (void*)((u8*)(header) + ALLOCATION_HEADER_SIZE)
 #define HEADER_FROM_POINTER(ptr) ((struct allocation_header*)((u8*)(ptr) - ALLOCATION_HEADER_SIZE))
 
-static void RemoveFromFreelist(struct memory_heap* Heap, struct allocation_header* Header){
+static void RemoveFromFreelist(struct memory_heap* Heap, struct allocation_header* Header)
+{
 	if(Header == Heap->FreeList)
 		Heap->FreeList = Header->NextFree;
 
@@ -34,7 +35,8 @@ static void RemoveFromFreelist(struct memory_heap* Heap, struct allocation_heade
 		Header->NextFree->PrevFree = Header->PrevFree;
 }
 
-static void AddToFreelist(struct memory_heap* Heap, struct allocation_header* Header){
+static void AddToFreelist(struct memory_heap* Heap, struct allocation_header* Header)
+{
 	struct allocation_header** h = &Heap->FreeList;
 
 	while(*h && (*h)->NextFree && (*h)->NextFree->Size < Header->Size)
@@ -42,27 +44,33 @@ static void AddToFreelist(struct memory_heap* Heap, struct allocation_header* He
 
 	Header->PrevFree = *h;
 
-	if(*h){
+	if(*h)
+	{
 		Header->NextFree = (*h)->NextFree;
 		(*h)->NextFree = Header;
 
 		if(Header->NextFree)
 			Header->NextFree->PrevFree = Header;
-	}else{
+	}
+	else
+	{
 		Header->NextFree = NULL;
 		*h = Header;
 	}
 }
 
-static inline void MergeConsecutiveFreeHeaders(struct memory_heap* Heap, struct allocation_header* Header){
-	for(struct allocation_header* Next = Header->Next; Next && !Next->IsAllocated; Next = Next->Next){
+static inline void MergeConsecutiveFreeHeaders(struct memory_heap* Heap, struct allocation_header* Header)
+{
+	for(struct allocation_header* Next = Header->Next; Next && !Next->IsAllocated; Next = Next->Next)
+	{
 		RemoveFromFreelist(Heap, Next);
 		Header->Size += ALLOCATION_HEADER_SIZE + Next->Size;
 		Header->Next = Next->Next;
 	}
 }
 
-static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Header, usize UsedSize){
+static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Header, usize UsedSize)
+{
 	ASSERT(Header->IsAllocated);
 
 	usize NewHeaderOffset = ALIGN_POW2_UP(UsedSize, MAX_ALIGN);
@@ -90,7 +98,8 @@ static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Head
  * Memory interface
  */
 
-void CALL InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags){
+void CALL InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags)
+{
 	ASSERT(InitialSize > ALLOCATION_HEADER_SIZE);
 
 	struct allocation_header* Header = PushMemoryAligned(Arena, InitialSize, MAX_ALIGN);
@@ -102,7 +111,8 @@ void CALL InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, u
 	Heap->Flags = Flags;
 }
 
-void CALL InitializeStaticHeap(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags){
+void CALL InitializeStaticHeap(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags)
+{
 	ASSERT(Size > ALLOCATION_HEADER_SIZE);
 
 	Heap->Arena = NULL;
@@ -112,22 +122,26 @@ void CALL InitializeStaticHeap(struct memory_heap* Heap, void* Memory, usize Siz
 	Heap->Flags = Flags;
 }
 
-void* CALL AllocateHeapMemory(struct memory_heap* Heap, usize Size){
+void* CALL AllocateHeapMemory(struct memory_heap* Heap, usize Size)
+{
 	ASSERT(Size > 0);
 
 	struct allocation_header* Header = NULL;
 
-	for(struct allocation_header* Tmp = Heap->FreeList; Tmp; Tmp = Tmp->NextFree){
+	for(struct allocation_header* Tmp = Heap->FreeList; Tmp; Tmp = Tmp->NextFree)
+	{
 		MergeConsecutiveFreeHeaders(Heap, Tmp);
 
-		if(Tmp->Size >= Size){
+		if(Tmp->Size >= Size)
+		{
 			Header = Tmp;
 
 			break;
 		}
 	}
 
-	if(!Header){
+	if(!Header)
+	{
 		if(!Heap->Arena || (Heap->Flags & Heap_DynamicExpand) == 0)
 			return NULL;
 
@@ -145,11 +159,13 @@ void* CALL AllocateHeapMemory(struct memory_heap* Heap, usize Size){
 	return POINTER_FROM_HEADER(Header);
 }
 
-void* CALL ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize){
+void* CALL ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize)
+{
 	if(!Ptr)
 		return AllocateHeapMemory(Heap, NewSize);
 
-	if(NewSize == 0){
+	if(NewSize == 0)
+	{
 		FreeHeapMemory(Heap, Ptr);
 
 		return NULL;
@@ -159,7 +175,8 @@ void* CALL ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSi
 
 	ASSERT(Header->IsAllocated);
 
-	if(NewSize > Header->Size){
+	if(NewSize > Header->Size)
+	{
 		if(Header->Next && !Header->Next->IsAllocated && Header->Size + Header->Next->Size + ALLOCATION_HEADER_SIZE >= NewSize){ // Merge Header with Next free one
 			RemoveFromFreelist(Heap, Header->Next);
 
@@ -167,7 +184,8 @@ void* CALL ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSi
 			Header->Next = Header->Next->Next;
 
 			SplitHeader(Heap, Header, NewSize);
-		}else{ // Allocate new block and copy bytes over
+		}
+		else{ // Allocate new block and copy bytes over
 			void* Tmp = AllocateHeapMemory(Heap, NewSize);
 
 			if(Tmp)
@@ -176,7 +194,8 @@ void* CALL ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSi
 			FreeHeapMemory(Heap, Ptr);
 			Ptr = Tmp;
 		}
-	}else if((Heap->Flags & Heap_NoShrink) == 0){ // Shrink existing allocation
+	}
+	else if((Heap->Flags & Heap_NoShrink) == 0){ // Shrink existing allocation
 		SplitHeader(Heap, Header, NewSize);
 	}
 
@@ -184,7 +203,8 @@ void* CALL ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSi
 }
 
 
-void* CALL AllocateZeroedHeapMemory(struct memory_heap* Heap, usize Size){
+void* CALL AllocateZeroedHeapMemory(struct memory_heap* Heap, usize Size)
+{
 	void* Result = AllocateHeapMemory(Heap, Size);
 
 	if(Result)
@@ -193,7 +213,8 @@ void* CALL AllocateZeroedHeapMemory(struct memory_heap* Heap, usize Size){
 	return Result;
 }
 
-void* CALL ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize){
+void* CALL ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize)
+{
 	if(!Ptr)
 		return AllocateZeroedHeapMemory(Heap, NewSize);
 
@@ -206,7 +227,8 @@ void* CALL ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, usize
 	return Result;
 }
 
-void CALL FreeHeapMemory(struct memory_heap* Heap, void* Ptr){
+void CALL FreeHeapMemory(struct memory_heap* Heap, void* Ptr)
+{
 	if(!Ptr)
 		return;
 
@@ -220,18 +242,21 @@ void CALL FreeHeapMemory(struct memory_heap* Heap, void* Ptr){
 	MergeConsecutiveFreeHeaders(Heap, Header);
 }
 
-void* CALL AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size){
+void* CALL AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size)
+{
 	struct allocation_header* Max = Heap->FreeList;
 	void* Result = NULL;
 
-	for(struct allocation_header* Tmp = Heap->FreeList; Tmp; Tmp = Tmp->NextFree){
+	for(struct allocation_header* Tmp = Heap->FreeList; Tmp; Tmp = Tmp->NextFree)
+	{
 		MergeConsecutiveFreeHeaders(Heap, Tmp);
 
 		if(Tmp->Size > Max->Size)
 			Max = Tmp;
 	}
 
-	if(Max){
+	if(Max)
+	{
 		if(Size)
 			*Size = Max->Size;
 
@@ -244,13 +269,16 @@ void* CALL AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size){
 	return Result;
 }
 
-struct string CALL HeapAllocateString(struct memory_heap* Heap, struct string Str){
+struct string CALL HeapAllocateString(struct memory_heap* Heap, struct string Str)
+{
 	struct string Result = {0};
 
-	if(Str.Length > 0){
+	if(Str.Length > 0)
+	{
 		u8* Data = (u8*)AllocateHeapMemory(Heap, Str.Length);
 
-		if(Data){
+		if(Data)
+		{
 			CopyMemory(Data, Str.Data, Str.Length);
 			Result.Data = Data;
 			Result.Length = Str.Length;

@@ -1,6 +1,7 @@
 #include "math.h"
 
-f32 SquareRoot(f32 X){
+f32 SquareRoot(f32 X)
+{
 	u32 i = *(u32*)&X;
 
 	i  += 127 << 23;
@@ -13,19 +14,23 @@ f32 SquareRoot(f32 X){
  * Math interface
  */
 
-f64 CALL Sine(f64 X){
+f64 CALL Sine(f64 X)
+{
 	return Cosine(X - HALF_PI);
 }
 
-f64 CALL Cosine(f64 X){
+f64 CALL Cosine(f64 X)
+{
 	// Normalize the input angle between -pi and pi
 
-  if(X > PI){
+  if(X > PI)
+  {
 		u32 NumPi = (u32)(X / (PI * 2));
 		X -= NumPi * PI * 2;
 	}
 
-  if(X < -PI){
+  if(X < -PI)
+  {
 		u32 NumPi = (u32)(X / (-PI * 2));
 		X += NumPi * -PI * 2;
 	}
@@ -39,15 +44,18 @@ f64 CALL Cosine(f64 X){
 	return X;
 }
 
-f64 CALL Tangent(f64 X){
+f64 CALL Tangent(f64 X)
+{
 	// Reduce the input angle to the range [-PI/2, PI/2]
 
-	if(X > HALF_PI){
+	if(X > HALF_PI)
+	{
 		u32 NumPi = (u32)(X / PI);
 		X -= NumPi * PI;
 	}
 
-	if(X < -HALF_PI){
+	if(X < -HALF_PI)
+	{
 		u32 NumPi = (u32)(X / -PI);
 		X -= NumPi * -PI;
 	}
@@ -57,7 +65,8 @@ f64 CALL Tangent(f64 X){
 	f64 Term = X;
 	f64 Denominator = 1.0;
 
-	while(Abs(Term) > 1e-10) {
+	while(Abs(Term) > 1e-10)
+	{
 		Denominator += 2.0;
 		Term = Term * (-X * X) / Denominator;
 		Result += Term;
@@ -66,36 +75,42 @@ f64 CALL Tangent(f64 X){
 	return Result;
 }
 
-f32 CALL Vec2Length(struct vec2 V){
+f32 CALL Vec2Length(struct vec2 V)
+{
 	return SquareRoot(V.X * V.X + V.Y * V.Y);
 }
 
-f32 CALL Vec3Length(struct vec3 V){
+f32 CALL Vec3Length(struct vec3 V)
+{
 	return SquareRoot(V.X * V.X + V.Y * V.Y + V.Z * V.Z);
 }
 
-void CALL IdentityMatrix(struct mat4* M){
+void CALL IdentityMatrix(struct mat4* M)
+{
 	M->M[0][0] = 1.0f; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = 0.0f;
 	M->M[0][1] = 0.0f; M->M[1][1] = 1.0f; M->M[2][1] = 0.0f; M->M[3][1] = 0.0f;
 	M->M[0][2] = 0.0f; M->M[1][2] = 0.0f; M->M[2][2] = 1.0f; M->M[3][2] = 0.0f;
 	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
 }
 
-void CALL TranslationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
+void CALL TranslationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z)
+{
 	M->M[0][0] = 1.0f; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = X;
 	M->M[0][1] = 0.0f; M->M[1][1] = 1.0f; M->M[2][1] = 0.0f; M->M[3][1] = Y;
 	M->M[0][2] = 0.0f; M->M[1][2] = 0.0f; M->M[2][2] = 1.0f; M->M[3][2] = Z;
 	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
 }
 
-void CALL ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
+void CALL ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z)
+{
 	M->M[0][0] = X;    M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = 0.0f;
 	M->M[0][1] = 0.0f; M->M[1][1] = Y;    M->M[2][1] = 0.0f; M->M[3][1] = 0.0f;
 	M->M[0][2] = 0.0f; M->M[1][2] = 0.0f; M->M[2][2] = Z;    M->M[3][2] = 0.0f;
 	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
 }
 
-void CALL RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
+void CALL RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z)
+{
 	struct mat4 Tmp;
 	f32 XRad = ToRadians(X);
 	f32 SinX = (f32)Sine(XRad);
@@ -127,7 +142,8 @@ void CALL RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z){
 	MultiplyMatrices(M, &Tmp, M);
 }
 
-void CALL PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV){
+void CALL PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV)
+{
 	f32 S = 1.0f / (f32)Tangent(ToRadians(FOV / 2.0f));
 	f32 Range = Far - Near;
 
@@ -137,7 +153,8 @@ void CALL PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, 
 	M->M[0][3] = 0.0f;            M->M[1][3] = 0.0f; M->M[2][3] = -1.0f;       M->M[3][3] = 0.0f;
 }
 
-void CALL OrthographicMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio){
+void CALL OrthographicMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio)
+{
 	f32 Range = Far - Near;
 
 	M->M[0][0] = 2.0f / AspectRatio; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f;       M->M[3][0] = 0.0f;
@@ -146,11 +163,14 @@ void CALL OrthographicMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio)
 	M->M[0][3] = 0.0f;               M->M[1][3] = 0.0f; M->M[2][3] = 0.0f;       M->M[3][3] = 1.0f;
 }
 
-void CALL MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* Out){
+void CALL MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* Out)
+{
 	struct mat4 Result;
 
-	for(int j = 0; j < 4; ++j){
-		for(int i = 0; i < 4; ++i){
+	for(int j = 0; j < 4; ++j)
+	{
+		for(int i = 0; i < 4; ++i)
+		{
 			Result.M[i][j] = A->M[0][j] * B->M[i][0] +
 			                 A->M[1][j] * B->M[i][1] +
 			                 A->M[2][j] * B->M[i][2] +
@@ -161,7 +181,8 @@ void CALL MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct ma
 	*Out = Result;
 }
 
-void CALL TransformVec4(const struct mat4* M, struct vec4* V){
+void CALL TransformVec4(const struct mat4* M, struct vec4* V)
+{
 	struct vec4 T = *V;
 
 	V->X = T.X * M->M[0][0] + T.Y * M->M[1][0] + T.Z * M->M[2][0] + T.W * M->M[3][0];

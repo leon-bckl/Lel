@@ -1,7 +1,8 @@
 #include "render_opengl_1.5.h"
 #include "lel/win32.h"
 
-b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error){
+b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error)
+{
 	UNUSED(OpenGL);
 	UNUSED(PlatformWindow);
 	UNUSED(Error);
@@ -17,7 +18,8 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 
 	OpenGL->Gdi32Dll = LoadLibraryW(L"gdi32.dll");
 
-	if(!OpenGL->Gdi32Dll){
+	if(!OpenGL->Gdi32Dll)
+	{
 		if(Error)
 			*Error = STR("Failed to load gdi32.dll");
 
@@ -37,7 +39,8 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 
 	OpenGL->OpenGLModuleHandle = LoadLibraryW(L"opengl32.dll");
 
-	if(!OpenGL->OpenGLModuleHandle){
+	if(!OpenGL->OpenGLModuleHandle)
+	{
 		if(Error)
 			*Error = STR("Failed to load opengl32.dll");
 
@@ -69,14 +72,16 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 
 	OpenGL->DeviceContext = OpenGL->GetDC(PlatformWindow);
 
-	if(!OpenGL->DeviceContext){
+	if(!OpenGL->DeviceContext)
+	{
 		if(Error)
 			*Error = STR("Failed to get device context");
 
 		return false;
 	}
 
-	PIXELFORMATDESCRIPTOR Pfd = {
+	PIXELFORMATDESCRIPTOR Pfd =
+	{
 		sizeof(PIXELFORMATDESCRIPTOR), // size
 		1,                             // version
 		PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER, // flags
@@ -97,14 +102,16 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 
 	int PixelFormat = OpenGL->ChoosePixelFormat(OpenGL->DeviceContext, &Pfd);
 
-	if(PixelFormat == 0){
+	if(PixelFormat == 0)
+	{
 		if(Error)
 			*Error = STR("Failed to find matching pixel format");
 
 		return false;
 	}
 
-	if(!OpenGL->SetPixelFormat(OpenGL->DeviceContext, PixelFormat, &Pfd)){
+	if(!OpenGL->SetPixelFormat(OpenGL->DeviceContext, PixelFormat, &Pfd))
+	{
 		if(Error)
 			*Error = STR("Failed to set pixel format");
 
@@ -113,14 +120,16 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 
 	OpenGL->OpenGLContext = OpenGL->wglCreateContext(OpenGL->DeviceContext);
 
-	if(!OpenGL->OpenGLContext){
+	if(!OpenGL->OpenGLContext)
+	{
 		if(Error)
 			*Error = STR("Failed to create OpenGL context");
 
 		return false;
 	}
 
-	if(!OpenGL->wglMakeCurrent(OpenGL->DeviceContext, OpenGL->OpenGLContext)){
+	if(!OpenGL->wglMakeCurrent(OpenGL->DeviceContext, OpenGL->OpenGLContext))
+	{
 		if(Error)
 			*Error = STR("Failed to make OpenGL context current");
 
@@ -141,12 +150,14 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 	return true;
 }
 
-void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL){
+void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL)
+{
 	FreeLibrary(OpenGL->Gdi32Dll);
 	FreeLibrary(OpenGL->OpenGLModuleHandle);
 }
 
-b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor){
+b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor)
+{
 	UNUSED(OpenGL);
 	UNUSED(Width);
 	UNUSED(Height);
@@ -155,11 +166,13 @@ b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Heig
 	return true;
 }
 
-void OpenGLPlatformEndFrame(struct opengl_renderer* OpenGL){
+void OpenGLPlatformEndFrame(struct opengl_renderer* OpenGL)
+{
 	UNUSED(OpenGL);
 }
 
-void OpenGLPlatformPresent(struct opengl_renderer* OpenGL){
+void OpenGLPlatformPresent(struct opengl_renderer* OpenGL)
+{
 	OpenGL->SwapBuffers(OpenGL->DeviceContext);
 }
 

@@ -296,7 +296,8 @@ struct string{
 	usize     Length;
 };
 
-INLINE struct string MakeString(const u8* Data, usize Size){
+INLINE struct string MakeString(const u8* Data, usize Size)
+{
 	struct string Result;
 	Result.Data = Data;
 	Result.Length = Size;
@@ -414,11 +415,13 @@ INLINE struct string MakeString(const u8* Data, usize Size){
 /* Copy, move, zero and fill memory */
 
 #ifndef CopyMemory
-INLINE void* CopyMemoryImpl(void* Dest, const void* Src, usize Size){
+INLINE void* CopyMemoryImpl(void* Dest, const void* Src, usize Size)
+{
 	const u8* SrcByte = (u8*)Src;
 	u8* DestByte = (u8*)Dest;
 
-	while(Size){
+	while(Size)
+	{
 		*DestByte = *SrcByte;
 		++DestByte;
 		++SrcByte;
@@ -431,14 +434,19 @@ INLINE void* CopyMemoryImpl(void* Dest, const void* Src, usize Size){
 #endif
 
 #ifndef MoveMemory
-INLINE void* MoveMemoryImpl(void* Dest, const void* Src, usize Size){
+INLINE void* MoveMemoryImpl(void* Dest, const void* Src, usize Size)
+{
 	if(Dest == Src || Size == 0)
 		return Dest;
 
-	if((u8*)Dest >= (u8*)Src + Size || Dest > Src){
+	if((u8*)Dest >= (u8*)Src + Size || Dest > Src)
+	{
 		CopyMemory(Dest, Src, Size);
-	}else{
-		while(Size){
+	}
+	else
+	{
+		while(Size)
+		{
 			--Size;
 			((u8*)Dest)[Size] = ((u8*)Src)[Size];
 		}
@@ -450,10 +458,12 @@ INLINE void* MoveMemoryImpl(void* Dest, const void* Src, usize Size){
 #endif
 
 #ifndef ZeroMemory
-INLINE void* ZeroMemoryImpl(void* Dest, usize Size){
+INLINE void* ZeroMemoryImpl(void* Dest, usize Size)
+{
 	u8* DestByte = (u8*)Dest;
 
-	while(Size){
+	while(Size)
+	{
 		*DestByte = 0;
 		++DestByte;
 		--Size;
@@ -465,10 +475,12 @@ INLINE void* ZeroMemoryImpl(void* Dest, usize Size){
 #endif
 
 #ifndef FillMemory
-INLINE void* FillMemoryImpl(void* Dest, usize Size, u8 Fill){
+INLINE void* FillMemoryImpl(void* Dest, usize Size, u8 Fill)
+{
 	u8* DestByte = (u8*)Dest;
 
-	while(Size){
+	while(Size)
+	{
 		*DestByte = Fill;
 		++DestByte;
 		--Size;

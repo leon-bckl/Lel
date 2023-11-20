@@ -7,7 +7,8 @@
 	#pragma function(memset,memcpy,memmove)
 #endif
 
-	void* CDECL memset(void* Dest, int Fill, usize Size){
+	void* CDECL memset(void* Dest, int Fill, usize Size)
+	{
 		const u8 Val = (u8)Fill;
 
 		for(u8* D = Dest; Size; --Size, ++D)
@@ -16,11 +17,13 @@
 		return Dest;
 	}
 
-	void* CDECL memcpy(void* Dest, const void* Src, usize Size){
+	void* CDECL memcpy(void* Dest, const void* Src, usize Size)
+	{
 		const u8* SrcByte = Src;
 		u8* DestByte = Dest;
 
-		while(Size){
+		while(Size)
+		{
 			*DestByte = *SrcByte;
 			++DestByte;
 			++SrcByte;
@@ -30,14 +33,19 @@
 		return Dest;
 	}
 
-	void* CDECL memmove(void* Dest, const void* Src, usize Size){
+	void* CDECL memmove(void* Dest, const void* Src, usize Size)
+	{
 		if(Dest == Src || Size == 0)
 			return Dest;
 
-		if((u8*)Dest >= (u8*)Src + Size || Dest > Src){
+		if((u8*)Dest >= (u8*)Src + Size || Dest > Src)
+		{
 			memcpy(Dest, Src, Size);
-		}else{
-			while(Size){
+		}
+		else
+		{
+			while(Size)
+			{
 				--Size;
 				((u8*)Dest)[Size] = ((u8*)Src)[Size];
 			}
@@ -54,7 +62,8 @@
 int STDCALL DllMain(void* hDllHandle, unsigned long dwReason, void* lpReserved);
 #endif
 
-int STDCALL _DllMainCRTStartup(void* hDllHandle, unsigned long dwReason, void* lpReserved){
+int STDCALL _DllMainCRTStartup(void* hDllHandle, unsigned long dwReason, void* lpReserved)
+{
 	UNUSED(hDllHandle);
 	UNUSED(dwReason);
 	UNUSED(lpReserved);
@@ -67,8 +76,10 @@ int STDCALL _DllMainCRTStartup(void* hDllHandle, unsigned long dwReason, void* l
 }
 
 #if COMPILER_MSVC  && ARCH_X86
-__declspec(naked) void _ftol2(void){
-	__asm{
+__declspec(naked) void _ftol2(void)
+{
+	__asm
+	{
 		fnstcw  word ptr [esp-2]
 		mov     ax, word ptr [esp-2]
 		or      ax, 0C00h
@@ -82,9 +93,11 @@ __declspec(naked) void _ftol2(void){
 	}
 }
 
-__declspec(naked) void _ftol2_sse(void){
+__declspec(naked) void _ftol2_sse(void)
+{
 	// FIXME: This is a copy of _ftol2. I have no idea if it is correct or not.
-	__asm{
+	__asm
+	{
 		fnstcw  word ptr [esp-2]
 		mov     ax, word ptr [esp-2]
 		or      ax, 0C00h
@@ -100,11 +113,13 @@ __declspec(naked) void _ftol2_sse(void){
 
 #define CRT_LOWORD(x) dword ptr [x+0]
 #define CRT_HIWORD(x) dword ptr [x+4]
- __declspec(naked) void _alldiv(void){
+ __declspec(naked) void _alldiv(void)
+ {
 	#define DVND    esp + 16      // stack address of dividend (a)
 	#define DVSR    esp + 24      // stack address of divisor (b)
 
-	__asm{
+	__asm
+	{
 		push    edi
 		push    esi
 		push    ebx
@@ -235,11 +250,13 @@ __declspec(naked) void _ftol2_sse(void){
 	#undef DVSR
 }
 
-__declspec(naked) void _alldvrm(void){
+__declspec(naked) void _alldvrm(void)
+{
 	#define DVND    esp + 16      // stack address of dividend (a)
 	#define DVSR    esp + 24      // stack address of divisor (b)
 
-	__asm{
+	__asm
+	{
 		push    edi
 		push    esi
 		push    ebp
@@ -415,11 +432,13 @@ __declspec(naked) void _alldvrm(void){
 	#undef DVSR
 }
 
-__declspec(naked) void _allmul(void){
+__declspec(naked) void _allmul(void)
+{
 	#define A       esp + 8       // stack address of a
 	#define B       esp + 16      // stack address of b
 
-	__asm{
+	__asm
+	{
 		push    ebx
 
 		mov     eax,CRT_HIWORD(A)
@@ -444,11 +463,13 @@ __declspec(naked) void _allmul(void){
 	#undef B
 }
 
-__declspec(naked) void _allrem(void){
+__declspec(naked) void _allrem(void)
+{
 	#define DVND    esp + 12      // stack address of dividend (a)
 	#define DVSR    esp + 20      // stack address of divisor (b)
 
-	__asm{
+	__asm
+	{
 		push    ebx
 		push    edi
 
@@ -589,8 +610,10 @@ __declspec(naked) void _allrem(void){
 	#undef DVSR
 }
 
-__declspec(naked) void _allshl(void){
-	__asm{
+__declspec(naked) void _allshl(void)
+{
+	__asm
+	{
 	;
 	; Handle shifts of 64 or more bits (all get 0)
 	;
@@ -626,8 +649,10 @@ __declspec(naked) void _allshl(void){
 	}
 }
 
-__declspec(naked) void _allshr(void){
-	__asm{
+__declspec(naked) void _allshr(void)
+{
+	__asm
+	{
 	;
 	; Handle shifts of 64 bits or more (if shifting 64 bits or more, the result
 	; depends only on the high order bit of edx).
@@ -664,11 +689,13 @@ __declspec(naked) void _allshr(void){
 	}
 }
 
-__declspec(naked) void _aulldiv(void){
+__declspec(naked) void _aulldiv(void)
+{
 	#define DVND    esp + 12      // stack address of dividend (a)
 	#define DVSR    esp + 20      // stack address of divisor (b)
 
-	__asm{
+	__asm
+	{
 		push    ebx
 		push    esi
 
@@ -758,11 +785,13 @@ __declspec(naked) void _aulldiv(void){
 	#undef DVSR
 }
 
-__declspec(naked) void _aulldvrm(void){
+__declspec(naked) void _aulldvrm(void)
+{
 	#define DVND    esp + 8       // stack address of dividend (a)
 	#define DVSR    esp + 16      // stack address of divisor (b)
 
-	__asm{
+	__asm
+	{
 		push    esi
 
 	;
@@ -880,11 +909,13 @@ __declspec(naked) void _aulldvrm(void){
 	#undef DVSR
 }
 
-__declspec(naked) void _aullrem(void){
+__declspec(naked) void _aullrem(void)
+{
 	#define DVND    esp + 8       // stack address of dividend (a)
 	#define DVSR    esp + 16      // stack address of divisor (b)
 
-	__asm{
+	__asm
+	{
 		push    ebx
 
 	; Now do the divide.  First look to see if the divisor is less than 4194304K.
@@ -972,8 +1003,10 @@ __declspec(naked) void _aullrem(void){
 	#undef DVND
 	#undef DVSR
 }
-__declspec(naked) void _aullshr(void){
-	__asm{
+__declspec(naked) void _aullshr(void)
+{
+	__asm
+	{
 		cmp     cl,64
 		jae     short RETZERO
 	;

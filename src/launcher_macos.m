@@ -54,11 +54,13 @@ static b32                       g_CapturingCursor = false;
 
 // Helpers
 
-static void ConsoleLog(NSString* Fmt, ...){
+static void ConsoleLog(NSString* Fmt, ...)
+{
 	if(!g_ConsoleLogEnabled)
 		return;
 
-	@autoreleasepool{
+	@autoreleasepool
+	{
 		va_list ap;
 		va_start(ap, Fmt);
 		NSString* Str = [[NSString alloc] initWithFormat:Fmt arguments:ap];
@@ -67,8 +69,10 @@ static void ConsoleLog(NSString* Fmt, ...){
 	}
 }
 
-static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, char* Buffer, usize BufferSize){
-	if(Prefix != PlatformDirPrefix_None && !PlatformIsSafeRelativePath(Path)){
+static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, char* Buffer, usize BufferSize)
+{
+	if(Prefix != PlatformDirPrefix_None && !PlatformIsSafeRelativePath(Path))
+	{
 		ASSERT(!"Unsafe relative path");
 		ConsoleLog(@"AssemblePath: Unsafe relative path - %.*s", EXPAND_STRING(Path));
 		return false;
@@ -76,7 +80,8 @@ static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, cha
 
 	struct string BasePath;
 
-	switch(Prefix){
+	switch(Prefix)
+	{
 	case PlatformDirPrefix_None:
 		BasePath = STR("");
 		break;
@@ -99,7 +104,8 @@ static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, cha
 		ASSERT(!"Invalid directory");
 	}
 
-	if(BufferSize <= BasePath.Length + Path.Length + 2){
+	if(BufferSize <= BasePath.Length + Path.Length + 2)
+	{
 		ASSERT(!"Path too long");
 		ConsoleLog(@"AssemblePath: Buffer not large enough");
 		return false;
@@ -113,7 +119,8 @@ static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, cha
 	return true;
 }
 
-static b32 IsDebuggerPresent(void){
+static b32 IsDebuggerPresent(void)
+{
 	int mib[4];
 	struct kinfo_proc info;
 	size_t size;
@@ -134,34 +141,41 @@ static b32 IsDebuggerPresent(void){
  * macOS platform interface
  */
 
-static PLATFORM_COMMIT_MEMORY(MacOSCommitMemory){
+static PLATFORM_COMMIT_MEMORY(MacOSCommitMemory)
+{
 	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOSPlatform.PageSize);
 	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
 	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOSPlatform.PageSize);
 	return mprotect(PageAlignedMemory, PageAlignedSize, PROT_READ | PROT_WRITE) != -1;
 }
 
-static PLATFORM_DECOMMIT_MEMORY(MacOSDecommitMemory){
+static PLATFORM_DECOMMIT_MEMORY(MacOSDecommitMemory)
+{
 	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOSPlatform.PageSize);
 	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
 	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOSPlatform.PageSize);
 	mprotect(PageAlignedMemory, PageAlignedSize, PROT_NONE);
 }
 
-static PLATFORM_NANOSECONDS(MacOSNanoseconds){
+static PLATFORM_NANOSECONDS(MacOSNanoseconds)
+{
 	return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
 }
 
-static PLATFORM_GET_TIME(MacOSGetLocalTime){
+static PLATFORM_GET_TIME(MacOSGetLocalTime)
+{
 	struct timespec TimeSpec;
 
 	clock_gettime(CLOCK_REALTIME, &TimeSpec);
 
 	// Round nanoseconds to milliseconds
-	if(TimeSpec.tv_nsec >= 999500000){
+	if(TimeSpec.tv_nsec >= 999500000)
+	{
 		TimeSpec.tv_sec++;
 		DateTime->Millisecond = 0;
-	}else{
+	}
+	else
+	{
 		DateTime->Millisecond = (u16)((TimeSpec.tv_nsec + 500000) / 1000000);
 	}
 
@@ -177,7 +191,8 @@ static PLATFORM_GET_TIME(MacOSGetLocalTime){
 	DateTime->Second    = (u16)LocalTime->tm_sec;
 }
 
-static PLATFORM_SLEEP(MacOSSleep){
+static PLATFORM_SLEEP(MacOSSleep)
+{
 	long Nanoseconds = Milliseconds * 1000000l;
 	struct timespec TimeSpec;
 
@@ -188,14 +203,18 @@ static PLATFORM_SLEEP(MacOSSleep){
 		g_Interrupted = true;
 }
 
-static PLATFORM_CONSOLE_MESSAGE(MacOSConsoleMessage){
+static PLATFORM_CONSOLE_MESSAGE(MacOSConsoleMessage)
+{
 	fwrite(Message.Data, sizeof(Message.Data[0]), Message.Length, Type == PlatformConsole_Stdout ? stdout : stderr);
 }
 
-static PLATFORM_USER_MESSAGE(MacOSUserMessage){
-	@autoreleasepool{
+static PLATFORM_USER_MESSAGE(MacOSUserMessage)
+{
+	@autoreleasepool
+	{
 		NSString* MsgStr = [[NSString alloc] initWithBytes:Message.Data length:Message.Length encoding:NSUTF8StringEncoding];
-		const char* MsgTypeStr[] = {
+		const char* MsgTypeStr[] =
+		{
 			"Info",
 			"Warning",
 			"Error",
@@ -204,10 +223,12 @@ static PLATFORM_USER_MESSAGE(MacOSUserMessage){
 
 		ConsoleLog(@"%s: %@", MsgTypeStr[Type], MsgStr);
 
-		if(g_ErrorMessageBox){
+		if(g_ErrorMessageBox)
+		{
 			NSAlert* Alert = [NSAlert new];
 
-			switch(Type){
+			switch(Type)
+			{
 			case PlatformMessage_Warning:
 				Alert.alertStyle = NSAlertStyleWarning;
 				break;
@@ -231,13 +252,15 @@ static PLATFORM_USER_MESSAGE(MacOSUserMessage){
 		abort();
 }
 
-static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory){
+static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory)
+{
 	char PathBuffer[MAX_PATH_LENGTH];
 
 	if(!AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
 		return false;
 
-	for(char* c = *PathBuffer == '/' ? PathBuffer + 1 : PathBuffer; *c; ++c){
+	for(char* c = *PathBuffer == '/' ? PathBuffer + 1 : PathBuffer; *c; ++c)
+	{
 		while(*c && *c != '/')
 			++c;
 
@@ -245,7 +268,8 @@ static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory){
 
 		*c = '\0';
 
-		if(access(PathBuffer, F_OK) != 0){
+		if(access(PathBuffer, F_OK) != 0)
+		{
 			if(mkdir(PathBuffer, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH))
 				return false;
 		}
@@ -256,7 +280,8 @@ static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory){
 	return true;
 }
 
-static PLATFORM_FIND_FILE(MacOSFindFile){
+static PLATFORM_FIND_FILE(MacOSFindFile)
+{
 	char PathBuffer[MAX_PATH_LENGTH];
 
 	if(!AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
@@ -276,7 +301,8 @@ static PLATFORM_FIND_FILE(MacOSFindFile){
 	return true;
 }
 
-static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
+static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles)
+{
 	char TempPath[MAX_PATH_LENGTH];
 
 	if(!AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
@@ -285,7 +311,8 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 	usize DirPathLen = CStringLength(TempPath);
 	usize RelativePathStart = DirPathLen - Path.Length;
 
-	if(!IsPathSeparator(TempPath[DirPathLen - 1])){
+	if(!IsPathSeparator(TempPath[DirPathLen - 1]))
+	{
 		if(DirPathLen + 2 >= ARRAY_COUNT(TempPath))
 			return;
 
@@ -306,8 +333,10 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 	CopyMemory(PatternBuffer, Pattern.Data, Pattern.Length);
 	PatternBuffer[Pattern.Length] = '\0';
 
-	for(struct dirent* Entry = readdir(Dir); Entry; Entry = readdir(Dir)){
-		if(Entry->d_name[0] == '.'){
+	for(struct dirent* Entry = readdir(Dir); Entry; Entry = readdir(Dir))
+	{
+		if(Entry->d_name[0] == '.')
+		{
 			if(Entry->d_name[1] == '\0' || (Entry->d_name[1] == '.' && Entry->d_name[2] == '\0'))
 				continue;
 		}
@@ -342,15 +371,19 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles){
 	closedir(Dir);
 }
 
-static PLATFORM_REAL_PATH(MacOSRealPath){
+static PLATFORM_REAL_PATH(MacOSRealPath)
+{
 	char TempPath[MAX_PATH_LENGTH];
 	struct string Result = {0};
 
-	if(Prefix == PlatformDirPrefix_None || PlatformIsSafeRelativePath(Path)){
-		if(AssemblePath(Prefix, Path, TempPath, sizeof(TempPath))){
+	if(Prefix == PlatformDirPrefix_None || PlatformIsSafeRelativePath(Path))
+	{
+		if(AssemblePath(Prefix, Path, TempPath, sizeof(TempPath)))
+		{
 			char* RealPath = realpath(TempPath, NULL);
 
-			if(RealPath){
+			if(RealPath)
+			{
 				usize Len = CStringLength(RealPath);
 
 				if(Len <= Buffer->Size - Buffer->Used)
@@ -364,11 +397,13 @@ static PLATFORM_REAL_PATH(MacOSRealPath){
 	return Result;
 }
 
-static PLATFORM_OPEN_FILE(MacOSOpenFile){
+static PLATFORM_OPEN_FILE(MacOSOpenFile)
+{
 	char TempPath[MAX_PATH_LENGTH];
 	struct platform_file_handle File = {0};
 
-	if(AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath))){
+	if(AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
+	{
 		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
 
 		if(Mode == PlatformFile_WriteTruncate)
@@ -376,7 +411,8 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile){
 
 		int FileHandle = open(TempPath, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
 
-		if(FileHandle >= 0){
+		if(FileHandle >= 0)
+		{
 			File.PlatformHandle = (void*)(iptr)FileHandle;
 			File.IsValid = true;
 
@@ -388,42 +424,49 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile){
 	return File;
 }
 
-static PLATFORM_CLOSE_FILE(MacOSCloseFile){
-	if(File->IsValid){
+static PLATFORM_CLOSE_FILE(MacOSCloseFile)
+{
+	if(File->IsValid)
+	{
 		close((int)(iptr)File->PlatformHandle);
 		File->IsValid = false;
 	}
 }
 
-static PLATFORM_READ_FILE(MacOSReadFile){
+static PLATFORM_READ_FILE(MacOSReadFile)
+{
 	if(!File->IsValid)
 		return false;
 
 	return read((int)(iptr)File->PlatformHandle, Buffer, Size) == (ssize_t)Size;
 }
 
-static PLATFORM_WRITE_FILE(MacOSWriteFile){
+static PLATFORM_WRITE_FILE(MacOSWriteFile)
+{
 	if(!File->IsValid)
 		return false;
 
 	return write((int)(iptr)File->PlatformHandle, Data, Size) == (ssize_t)Size;
 }
 
-static PLATFORM_FILE_POS(MacOSFilePos){
+static PLATFORM_FILE_POS(MacOSFilePos)
+{
 	if(!File->IsValid)
 		return false;
 
 	return lseek((int)(iptr)File->PlatformHandle, 0, SEEK_CUR);
 }
 
-static PLATFORM_SET_FILE_POS(MacOSSetFilePos){
+static PLATFORM_SET_FILE_POS(MacOSSetFilePos)
+{
 	if(!File->IsValid)
 		return false;
 
 	return lseek((int)(iptr)File->PlatformHandle, (off_t)Pos, SEEK_SET) >= 0;
 }
 
-static PLATFORM_COPY_FILE(MacOSCopyFile){
+static PLATFORM_COPY_FILE(MacOSCopyFile)
+{
 	char SrcPathBuffer[MAX_PATH_LENGTH];
 	char DstPathBuffer[MAX_PATH_LENGTH];
 
@@ -436,7 +479,8 @@ static PLATFORM_COPY_FILE(MacOSCopyFile){
 	return copyfile(SrcPathBuffer, DstPathBuffer, NULL, COPYFILE_ALL) == 0;
 }
 
-static PLATFORM_DELETE_FILE(MacOSDeleteFile){
+static PLATFORM_DELETE_FILE(MacOSDeleteFile)
+{
 	char PathBuffer[MAX_PATH_LENGTH];
 
 	if(!AssemblePath(Prefix, Path, PathBuffer, ARRAY_COUNT(PathBuffer)))
@@ -445,27 +489,33 @@ static PLATFORM_DELETE_FILE(MacOSDeleteFile){
 	return remove(PathBuffer) == 0;
 }
 
-static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface){
+static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface)
+{
 	UNUSED(Id);
 	return NULL;
 }
 
 // Windowing
 
-static void MoveCursorToWindow(NSWindow* Window){
+static void MoveCursorToWindow(NSWindow* Window)
+{
 	NSRect WindowRect = Window.frame;
 	CGPoint ScreenPoint = CGPointMake(CGRectGetMidX(WindowRect), Window.screen.frame.size.height - CGRectGetMidY(WindowRect));
 	NSNumber* DisplayId = Window.screen.deviceDescription[@"NSScreenNumber"];
 	CGDisplayMoveCursorToPoint(DisplayId.unsignedIntValue, ScreenPoint);
 }
 
-static void CaptureCursor(b32 Capture, b32 CurrentlyHidden){
+static void CaptureCursor(b32 Capture, b32 CurrentlyHidden)
+{
 	g_CapturingCursor = Capture;
 
-	if(Capture){
+	if(Capture)
+	{
 		CGAssociateMouseAndMouseCursorPosition(NO);
 		[NSCursor hide];
-	}else{
+	}
+	else
+	{
 		CGAssociateMouseAndMouseCursorPosition(YES);
 
 		if(!CurrentlyHidden)
@@ -473,13 +523,17 @@ static void CaptureCursor(b32 Capture, b32 CurrentlyHidden){
 	}
 }
 
-static void CaptureCursorInWindow(b32 Capture, b32 CurrentlyHidden, NSWindow* Window){
-	if(Capture){
+static void CaptureCursorInWindow(b32 Capture, b32 CurrentlyHidden, NSWindow* Window)
+{
+	if(Capture)
+	{
 		[NSApp activateIgnoringOtherApps:YES];
 		[Window makeKeyAndOrderFront:nil];
 		MoveCursorToWindow(Window);
 		g_CursorCaptureWindow = Window;
-	}else{
+	}
+	else
+	{
 		g_CursorCaptureWindow = nil;
 	}
 
@@ -604,7 +658,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	[kVK_ANSI_Keypad9] = Key_Num9
 };
 
-@interface MacOSWindowContentView : NSView<NSWindowDelegate>{
+@interface MacOSWindowContentView : NSView<NSWindowDelegate>
+{
 	struct application_interface* App;
 	struct render_interface*      Renderer;
 	NSTrackingArea*               TrackingArea;
@@ -616,10 +671,12 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 @end
 
 @implementation MacOSWindowContentView
-- (instancetype)initWithApp:(struct application_interface*)app andRenderer:(struct render_interface*)renderer {
+- (instancetype)initWithApp:(struct application_interface*)app andRenderer:(struct render_interface*)renderer
+{
 	self = [super init];
 
-	if(self){
+	if(self)
+	{
 		App = app;
 		Renderer = renderer;
 
@@ -639,7 +696,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	return self;
 }
 
-- (void)drawRect:(NSRect)dirtyRect {
+- (void)drawRect:(NSRect)dirtyRect
+{
 	UNUSED(dirtyRect);
 	struct app_display_info Display;
 
@@ -655,11 +713,13 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	if(!SkipRendering)
 		Renderer->EndFrame(Renderer);
 
-	if(App->WindowState != WindowState){
+	if(App->WindowState != WindowState)
+	{
 		const b32 OldFullscreenState = (self.window.styleMask & NSWindowStyleMaskFullScreen) != 0;
 		const b32 DesiredFullscreenState = (App->WindowState == AppWindow_Fullscreen);
 
-		if(OldFullscreenState != DesiredFullscreenState){
+		if(OldFullscreenState != DesiredFullscreenState)
+		{
 			ConsoleLog(@"Toggling fullscreen");
 			[self.window toggleFullScreen:nil];
 
@@ -674,8 +734,10 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 				ConsoleLog(@"Failed to switch fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
 		}
 
-		if(App->WindowState != AppWindow_Fullscreen){
-			if(App->WindowState == AppWindow_Normal){
+		if(App->WindowState != AppWindow_Fullscreen)
+		{
+			if(App->WindowState == AppWindow_Normal)
+			{
 				ConsoleLog(@"Restoring window");
 
 				if(self.window.isZoomed)
@@ -684,14 +746,20 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 					[self.window deminiaturize:nil];
 
 				WindowState = AppWindow_Normal;
-			}else if(App->WindowState == AppWindow_Maximized){
-				if(!self.window.isZoomed){
+			}
+			else if(App->WindowState == AppWindow_Maximized)
+			{
+				if(!self.window.isZoomed)
+				{
 					ConsoleLog(@"Maximizing window");
 					[self.window zoom:nil];
 					WindowState = AppWindow_Maximized;
 				}
-			}else if(App->WindowState == AppWindow_Minimized){
-				if(!self.window.isMiniaturized){
+			}
+			else if(App->WindowState == AppWindow_Minimized)
+			{
+				if(!self.window.isMiniaturized)
+				{
 					ConsoleLog(@"Minimizing window");
 					[self.window miniaturize:nil];
 					WindowState = AppWindow_Minimized;
@@ -702,7 +770,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		App->WindowState = WindowState;
 	}
 
-	if(CapturingCursor != App->CaptureCursor){
+	if(CapturingCursor != App->CaptureCursor)
+	{
 		CaptureCursorInWindow(App->CaptureCursor, App->HideCursor, self.window);
 		CapturingCursor = App->CaptureCursor;
 	}
@@ -710,17 +779,21 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	InputStateNewFrame(&Input);
 }
 
-- (BOOL)acceptsFirstResponder {
+- (BOOL)acceptsFirstResponder
+{
 	return YES;
 }
 
-- (BOOL)acceptsFirstMouse:(NSEvent*)event {
+- (BOOL)acceptsFirstMouse:(NSEvent*)event
+{
 	UNUSED(event);
 	return YES;
 }
 
-- (void)updateTrackingAreas {
-	if(TrackingArea){
+- (void)updateTrackingAreas
+{
+	if(TrackingArea)
+	{
 		[self removeTrackingArea:TrackingArea];
 		TrackingArea = nil;
 	}
@@ -737,7 +810,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	[super updateTrackingAreas];
 }
 
-- (void)keyDown:(NSEvent*)event {
+- (void)keyDown:(NSEvent*)event
+{
 	unsigned short KeyCode = event.keyCode;
 
 	if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
@@ -745,7 +819,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 	const char* Chars = event.characters.UTF8String;
 
-	while(*Chars){
+	while(*Chars)
+	{
 		if(Input.Keyboard.CharCount >= MAX_INPUT_CHARS)
 			break;
 
@@ -786,19 +861,22 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	}
 }
 
-- (void)keyUp:(NSEvent*)event {
+- (void)keyUp:(NSEvent*)event
+{
 	unsigned short KeyCode = event.keyCode;
 
 	if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
 		return;
 
-	if(Input.Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed){
+	if(Input.Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed)
+	{
 		Input.Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed = false;
 		++Input.Keyboard.Keys[KeyCodeMap[KeyCode]].TransitionCount;
 	}
 }
 
-- (void)flagsChanged:(NSEvent*)event {
+- (void)flagsChanged:(NSEvent*)event
+{
 	unsigned short KeyCode = event.keyCode;
 
 	if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
@@ -809,7 +887,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	b8 Pressed = false;
 
 	// The flags used to check the left/right modifier key state can be found in IOKit/hidsystem/IOLLEvent.h
-	switch(Key){
+	switch(Key)
+	{
 	case Key_LeftShift:
 		Pressed = (ModFlags & NX_DEVICELSHIFTKEYMASK) != 0;
 		break;
@@ -848,7 +927,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 // Mouse input
 
-- (void)updateMousePos:(NSEvent*)event {
+- (void)updateMousePos:(NSEvent*)event
+{
 	NSPoint LocationInWindow = event.locationInWindow;
 	Input.Mouse.XPos = (u32)MAX((i32)LocationInWindow.x, 0);
 	Input.Mouse.YPos = (u32)MAX((i32)(self.frame.size.height - LocationInWindow.y), 0);
@@ -858,15 +938,18 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
  * HACK: This should be called for all mouse button events.
  *       It checks, whether the mouse is currently in the window and if the cursor should be captured again after the window was out of focus.
  */
-- (void)checkCursorCapture:(NSEvent*)event {
+- (void)checkCursorCapture:(NSEvent*)event
+{
 	ASSERT(event.window == self.window);
 
 	if(!g_CapturingCursor && self.window == g_CursorCaptureWindow && NSPointInRect(event.locationInWindow, self.frame))
 		CaptureCursorInWindow(true, App->HideCursor, event.window);
 }
 
-- (void)mouseDown:(NSEvent*)event {
-	switch(event.type){
+- (void)mouseDown:(NSEvent*)event
+{
+	switch(event.type)
+	{
 	case NSEventTypeLeftMouseDown:
 		Input.Mouse.Buttons[MouseButton_Left].IsPressed = true;
 		++Input.Mouse.Buttons[MouseButton_Left].TransitionCount;
@@ -878,7 +961,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		[self checkCursorCapture:event];
 		break;
 	case NSEventTypeOtherMouseDown:
-		switch(event.buttonNumber){
+		switch(event.buttonNumber)
+		{
 		case 2:
 			Input.Mouse.Buttons[MouseButton_Middle].IsPressed = true;
 			++Input.Mouse.Buttons[MouseButton_Middle].TransitionCount;
@@ -898,8 +982,10 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	[self updateMousePos:event];
 }
 
-- (void)mouseUp:(NSEvent*)event {
-	switch(event.type){
+- (void)mouseUp:(NSEvent*)event
+{
+	switch(event.type)
+	{
 	case NSEventTypeLeftMouseUp:
 		Input.Mouse.Buttons[MouseButton_Left].IsPressed = false;
 		++Input.Mouse.Buttons[MouseButton_Left].TransitionCount;
@@ -909,7 +995,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		++Input.Mouse.Buttons[MouseButton_Right].TransitionCount;
 		break;
 	case NSEventTypeOtherMouseUp:
-		switch(event.buttonNumber){
+		switch(event.buttonNumber)
+		{
 		case 2:
 			Input.Mouse.Buttons[MouseButton_Middle].IsPressed = false;
 			++Input.Mouse.Buttons[MouseButton_Middle].TransitionCount;
@@ -929,12 +1016,16 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	[self updateMousePos:event];
 }
 
-- (void)scrollWheel:(NSEvent*)event {
-	if(event.hasPreciseScrollingDeltas){
+- (void)scrollWheel:(NSEvent*)event
+{
+	if(event.hasPreciseScrollingDeltas)
+	{
 		// From glfw. The multiplication with 0.1 gives somewhat consistent values
 		Input.Mouse.HorizontalScroll += (f32)event.scrollingDeltaX * 0.1f;
 		Input.Mouse.VerticalScroll += (f32)event.scrollingDeltaY * 0.1f;
-	}else{
+	}
+	else
+	{
 		Input.Mouse.HorizontalScroll += (f32)event.scrollingDeltaX;
 		Input.Mouse.VerticalScroll += (f32)event.scrollingDeltaY;
 	}
@@ -942,104 +1033,135 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	[self updateMousePos:event];
 }
 
-- (void)magnifyWithEvent:(NSEvent*)event {
+- (void)magnifyWithEvent:(NSEvent*)event
+{
 	Input.Mouse.Magnification += event.magnification;
 	[self updateMousePos:event];
 }
 
-- (void)mouseMoved:(NSEvent*)event {
+- (void)mouseMoved:(NSEvent*)event
+{
 	Input.Mouse.IsInside = true;
 	Input.Mouse.RelXPos += event.deltaX;
 	Input.Mouse.RelYPos += event.deltaY;
 	[self updateMousePos:event];
 }
 
-- (void)mouseDragged:(NSEvent*)event {
+- (void)mouseDragged:(NSEvent*)event
+{
 	[self mouseMoved:event];
 }
 
-- (void)rightMouseDragged:(NSEvent*)event {
+- (void)rightMouseDragged:(NSEvent*)event
+{
 	[self mouseMoved:event];
 }
 
-- (void)otherMouseDragged:(NSEvent*)event {
+- (void)otherMouseDragged:(NSEvent*)event
+{
 	[self mouseMoved:event];
 }
 
-- (void)mouseEntered:(NSEvent *)event {
+- (void)mouseEntered:(NSEvent *)event
+{
 	Input.Mouse.IsInside = true;
 
 	if(App->HideCursor || App->CaptureCursor)
 		[NSCursor hide];
 }
 
-- (void)mouseExited:(NSEvent *)event {
+- (void)mouseExited:(NSEvent *)event
+{
 	Input.Mouse.IsInside = false;
 	[NSCursor unhide];
 }
 
 // Controller input
 
-- (void)controllerDidConnect:(NSNotification*)notification {
+- (void)controllerDidConnect:(NSNotification*)notification
+{
 	GCController* Controller = notification.object;
 	ConsoleLog(@"Controller connected: %@", Controller.vendorName);
 	GCExtendedGamepad* Gamepad = Controller.extendedGamepad;
 	Controller.playerIndex = GCControllerPlayerIndex1;
 
-	if(Gamepad){
+	if(Gamepad)
+	{
 		u32 GamepadIndex = MAX_GAMEPADS;
 
-		for(u32 i = 0; i < MAX_GAMEPADS; ++i){
-			if(!ConnectedGamepads[i]){
+		for(u32 i = 0; i < MAX_GAMEPADS; ++i)
+		{
+			if(!ConnectedGamepads[i])
+			{
 				ConnectedGamepads[i] = Gamepad;
 				GamepadIndex = i;
 				break;
 			}
 		}
 
-		if(GamepadIndex >= MAX_GAMEPADS){
+		if(GamepadIndex >= MAX_GAMEPADS)
+		{
 			ConsoleLog(@"Cannot use newly connected gamepad because the maximum number (%i) is already connected", MAX_GAMEPADS);
 			return;
 		}
 
 		Input.Gamepads[GamepadIndex].IsActive = true;
 
-		Gamepad.valueChangedHandler = ^(GCExtendedGamepad* gamepad, GCControllerElement* element){
+		Gamepad.valueChangedHandler = ^(GCExtendedGamepad* gamepad, GCControllerElement* element)
+		{
 			enum_gamepad_button Button;
 			b32 Pressed;
 
-			if(element == gamepad.buttonA){
+			if(element == gamepad.buttonA)
+			{
 				Button = GamepadButton_A;
 				Pressed = !!gamepad.buttonA.isPressed;
-			}else if(element == gamepad.buttonB){
+			}
+			else if(element == gamepad.buttonB)
+			{
 				Button = GamepadButton_B;
 				Pressed = !!gamepad.buttonB.isPressed;
-			}else if(element == gamepad.buttonX){
+			}
+			else if(element == gamepad.buttonX)
+			{
 				Button = GamepadButton_X;
 				Pressed = !!gamepad.buttonX.isPressed;
-			}else if(element == gamepad.buttonY){
+			}
+			else if(element == gamepad.buttonY)
+			{
 				Button = GamepadButton_Y;
 				Pressed = !!gamepad.buttonY.isPressed;
-			}else if(element == gamepad.dpad){
+			}
+			else if(element == gamepad.dpad)
+			{
 				const b8 UpPressed    = !!gamepad.dpad.up.isPressed;
 				const b8 DownPressed  = !!gamepad.dpad.down.isPressed;
 				const b8 LeftPressed  = !!gamepad.dpad.left.isPressed;
 				const b8 RightPressed = !!gamepad.dpad.right.isPressed;
 				b8 DirectionChange = true;
 
-				if(UpPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadUp].IsPressed){
+				if(UpPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadUp].IsPressed)
+				{
 					Button = GamepadButton_DpadUp;
 					Pressed = UpPressed;
-				}else if(DownPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadDown].IsPressed){
+				}
+				else if(DownPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadDown].IsPressed)
+				{
 					Button = GamepadButton_DpadDown;
 					Pressed = DownPressed;
-				}else if(LeftPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadLeft].IsPressed){
+				}
+				else if(LeftPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadLeft].IsPressed)
+				{
 					Button = GamepadButton_DpadLeft;
 					Pressed = LeftPressed;
-				}else if(RightPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadRight].IsPressed){
+				}
+				else if(RightPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_DpadRight].IsPressed)
+				{
 					Button = GamepadButton_DpadRight;
 					Pressed = RightPressed;
-				}else{
+				}
+				else
+				{
 					DirectionChange = false;
 				}
 
@@ -1048,13 +1170,19 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 				if(!DirectionChange)
 					return;
-			}else if(element == gamepad.leftShoulder){
+			}
+			else if(element == gamepad.leftShoulder)
+			{
 				Button = GamepadButton_LeftShoulder;
 				Pressed = !!gamepad.leftShoulder.isPressed;
-			}else if(element == gamepad.rightShoulder){
+			}
+			else if(element == gamepad.rightShoulder)
+			{
 				Button = GamepadButton_RightShoulder;
 				Pressed = !!gamepad.rightShoulder.isPressed;
-			}else if(element == gamepad.leftTrigger){
+			}
+			else if(element == gamepad.leftTrigger)
+			{
 				Input.Gamepads[GamepadIndex].LeftTrigger = gamepad.leftTrigger.value;
 				Pressed = !!gamepad.leftTrigger.isPressed;
 
@@ -1062,7 +1190,9 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 					return;
 
 				Button = GamepadButton_LeftTrigger;
-			}else if(element == gamepad.rightTrigger){
+			}
+			else if(element == gamepad.rightTrigger)
+			{
 				Input.Gamepads[GamepadIndex].RightTrigger = gamepad.rightTrigger.value;
 				Pressed = !!gamepad.rightTrigger.isPressed;
 
@@ -1070,26 +1200,37 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 					return;
 
 				Button = GamepadButton_RightTrigger;
-			}else if(element == gamepad.leftThumbstick){
+			}
+			else if(element == gamepad.leftThumbstick)
+			{
 				const b8 UpPressed    = !!gamepad.leftThumbstick.up.isPressed;
 				const b8 DownPressed  = !!gamepad.leftThumbstick.down.isPressed;
 				const b8 LeftPressed  = !!gamepad.leftThumbstick.left.isPressed;
 				const b8 RightPressed = !!gamepad.leftThumbstick.right.isPressed;
 				b8 DirectionChange = true;
 
-				if(UpPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickUp].IsPressed){
+				if(UpPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickUp].IsPressed)
+				{
 					Button = GamepadButton_LeftStickUp;
 					Pressed = UpPressed;
-				}else if(DownPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickDown].IsPressed){
+				}
+				else if(DownPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickDown].IsPressed)
+				{
 					Button = GamepadButton_LeftStickDown;
 					Pressed = DownPressed;
-				}else if(LeftPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickLeft].IsPressed){
+				}
+				else if(LeftPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickLeft].IsPressed)
+				{
 					Button = GamepadButton_LeftStickLeft;
 					Pressed = LeftPressed;
-				}else if(RightPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickRight].IsPressed){
+				}
+				else if(RightPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_LeftStickRight].IsPressed)
+				{
 					Button = GamepadButton_LeftStickRight;
 					Pressed = RightPressed;
-				}else{
+				}
+				else
+				{
 					DirectionChange = false;
 				}
 
@@ -1098,29 +1239,42 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 				if(!DirectionChange)
 					return;
-			}else if(element == gamepad.leftThumbstickButton){
+			}
+			else if(element == gamepad.leftThumbstickButton)
+			{
 				Button = GamepadButton_LeftStick;
 				Pressed = !!gamepad.leftThumbstickButton.isPressed;
-			}else if(element == gamepad.rightThumbstick){
+			}
+			else if(element == gamepad.rightThumbstick)
+			{
 				const b8 UpPressed    = !!gamepad.rightThumbstick.up.isPressed;
 				const b8 DownPressed  = !!gamepad.rightThumbstick.down.isPressed;
 				const b8 LeftPressed  = !!gamepad.rightThumbstick.left.isPressed;
 				const b8 RightPressed = !!gamepad.rightThumbstick.right.isPressed;
 				b8 DirectionChange = true;
 
-				if(UpPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickUp].IsPressed){
+				if(UpPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickUp].IsPressed)
+				{
 					Button = GamepadButton_RightStickUp;
 					Pressed = UpPressed;
-				}else if(DownPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickDown].IsPressed){
+				}
+				else if(DownPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickDown].IsPressed)
+				{
 					Button = GamepadButton_RightStickDown;
 					Pressed = DownPressed;
-				}else if(LeftPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickLeft].IsPressed){
+				}
+				else if(LeftPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickLeft].IsPressed)
+				{
 					Button = GamepadButton_RightStickLeft;
 					Pressed = LeftPressed;
-				}else if(RightPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickRight].IsPressed){
+				}
+				else if(RightPressed != Input.Gamepads[GamepadIndex].Buttons[GamepadButton_RightStickRight].IsPressed)
+				{
 					Button = GamepadButton_RightStickRight;
 					Pressed = RightPressed;
-				}else{
+				}
+				else
+				{
 					DirectionChange = false;
 				}
 
@@ -1129,19 +1283,29 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 				if(!DirectionChange)
 					return;
-			}else if(element == gamepad.rightThumbstickButton){
+			}
+			else if(element == gamepad.rightThumbstickButton)
+			{
 				Button = GamepadButton_RightStick;
 				Pressed = !!gamepad.rightThumbstickButton.isPressed;
-			}else if(element == gamepad.buttonOptions){
+			}
+			else if(element == gamepad.buttonOptions)
+			{
 				Button = GamepadButton_Options;
 				Pressed = !!gamepad.buttonOptions.isPressed;
-			}else if(element == gamepad.buttonMenu){
+			}
+			else if(element == gamepad.buttonMenu)
+			{
 				Button = GamepadButton_Menu;
 				Pressed = !!gamepad.buttonMenu.isPressed;
-			}else if(element == gamepad.buttonHome){
+			}
+			else if(element == gamepad.buttonHome)
+			{
 				Button = GamepadButton_Home;
 				Pressed = !!gamepad.buttonHome.isPressed;
-			}else{
+			}
+			else
+			{
 				ConsoleLog(@"Unknown gamepad input");
 				return;
 			}
@@ -1152,11 +1316,14 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	}
 }
 
-- (void)controllerDidDisconnect:(NSNotification*)notification {
+- (void)controllerDidDisconnect:(NSNotification*)notification
+{
 	GCController* Controller = notification.object;
 
-	for(u32 i = 0; i < MAX_GAMEPADS; ++i){
-		if(ConnectedGamepads[i] == Controller.extendedGamepad){
+	for(u32 i = 0; i < MAX_GAMEPADS; ++i)
+	{
+		if(ConnectedGamepads[i] == Controller.extendedGamepad)
+		{
 			ZeroMemory(&Input.Gamepads[i], sizeof(struct gamepad_state));
 			ConnectedGamepads[i] = nil;
 			break;
@@ -1168,17 +1335,20 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 // Window delegate
 
-- (BOOL)windowShouldClose:(NSWindow*)sender {
+- (BOOL)windowShouldClose:(NSWindow*)sender
+{
 	UNUSED(sender);
 	ConsoleLog(@"Exit requested by attempting to close window");
 	App->State = AppState_ExitRequested;
 	return false;
 }
 
-- (void)windowDidBecomeKey:(NSNotification*)notification {
+- (void)windowDidBecomeKey:(NSNotification*)notification
+{
 	UNUSED(notification);
 
-	if(g_CursorCaptureWindow == self.window){
+	if(g_CursorCaptureWindow == self.window)
+	{
 		NSPoint WindowLocation = [self.window convertPointFromScreen:NSEvent.mouseLocation];
 		NSPoint ViewLocation = [self convertPoint:WindowLocation fromView:nil];
 		BOOL InWindow = NSPointInRect(NSEvent.mouseLocation, self.frame);
@@ -1191,7 +1361,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	App->OnEvent(App, AppEvent_GainedFocus);
 }
 
-- (void)windowDidResignKey:(NSNotification*)notification {
+- (void)windowDidResignKey:(NSNotification*)notification
+{
 	UNUSED(notification);
 	App->OnEvent(App, AppEvent_LostFocus);
 
@@ -1199,7 +1370,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		CaptureCursor(false, App->HideCursor);
 }
 
-- (void)windowDidResize:(NSNotification*)notification {
+- (void)windowDidResize:(NSNotification*)notification
+{
 	UNUSED(notification);
 
 	if(g_CapturingCursor && g_CursorCaptureWindow == self.window)
@@ -1212,51 +1384,61 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
  *       is better than pressing it and not getting any input the first time. Also it is unlikely that any keys or buttons
  *       are down anyway when switching to fullscreen.
  */
-- (void)releaseKeysAndButtons {
-	for(u32 i = 0; i < Key_MAX; ++i){
-		if(Input.Keyboard.Keys[i].IsPressed){
+- (void)releaseKeysAndButtons
+{
+	for(u32 i = 0; i < Key_MAX; ++i)
+	{
+		if(Input.Keyboard.Keys[i].IsPressed)
+		{
 			Input.Keyboard.Keys[i].IsPressed = false;
 			++Input.Keyboard.Keys[i].TransitionCount;
 		}
 	}
 
-	for(u32 i = 0; i < MouseButton_MAX; ++i){
-		if(Input.Mouse.Buttons[i].IsPressed){
+	for(u32 i = 0; i < MouseButton_MAX; ++i)
+	{
+		if(Input.Mouse.Buttons[i].IsPressed)
+		{
 			Input.Mouse.Buttons[i].IsPressed = false;
 			++Input.Mouse.Buttons[i].TransitionCount;
 		}
 	}
 }
 
-- (void)windowDidEnterFullScreen:(NSNotification*)notification {
+- (void)windowDidEnterFullScreen:(NSNotification*)notification
+{
 	UNUSED(notification);
 	App->WindowState = AppWindow_Fullscreen;
 	WindowState = AppWindow_Fullscreen;
 	[self releaseKeysAndButtons];
 }
 
-- (void)windowDidExitFullScreen:(NSNotification*)notification {
+- (void)windowDidExitFullScreen:(NSNotification*)notification
+{
 	UNUSED(notification);
 	App->WindowState = AppWindow_Normal;
 	WindowState = AppWindow_Normal;
 	[self releaseKeysAndButtons];
 }
 
-- (void)windowDidMiniaturize:(NSNotification*)notification {
+- (void)windowDidMiniaturize:(NSNotification*)notification
+{
 	UNUSED(notification);
 	App->WindowState = AppWindow_Minimized;
 	WindowState = AppWindow_Minimized;
 	[self releaseKeysAndButtons];
 }
 
-- (void)windowDidDeminiaturize:(NSNotification *)notification {
+- (void)windowDidDeminiaturize:(NSNotification *)notification
+{
 	UNUSED(notification);
 	App->WindowState = AppWindow_Normal;
 	WindowState = AppWindow_Normal;
 	[self releaseKeysAndButtons];
 }
 
-- (void)windowDidMove:(NSNotification*)notification {
+- (void)windowDidMove:(NSNotification*)notification
+{
 	UNUSED(notification);
 
 	if(g_CapturingCursor && g_CursorCaptureWindow == self.window)
@@ -1269,14 +1451,16 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
  * Main window class
  */
 
-@interface MacOSWindow : NSWindow{
+@interface MacOSWindow : NSWindow
+{
 	struct application_interface* App;
 }
 @end
 
 @implementation MacOSWindow : NSWindow
 
-- (id)initWithApp:(struct application_interface*)app renderer:(struct render_interface*)renderer width:(u32)width height:(u32)height {
+- (id)initWithApp:(struct application_interface*)app renderer:(struct render_interface*)renderer width:(u32)width height:(u32)height
+{
 	self = [super initWithContentRect:NSMakeRect(0, 0, width, height)
 		            styleMask:NSWindowStyleMaskTitled |
 		                      NSWindowStyleMaskClosable |
@@ -1285,7 +1469,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		            backing:NSBackingStoreBuffered
 		            defer:NO];
 
-	if(self){
+	if(self)
+	{
 		App = app;
 		MacOSWindowContentView* ContentView = [[MacOSWindowContentView alloc] initWithApp:app andRenderer:renderer];
 		self.delegate = ContentView;
@@ -1297,7 +1482,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	return self;
 }
 
-- (void)handleQuitEvent:(NSAppleEventDescriptor*)event withReplyEvent:(NSAppleEventDescriptor*)replyEvent {
+- (void)handleQuitEvent:(NSAppleEventDescriptor*)event withReplyEvent:(NSAppleEventDescriptor*)replyEvent
+{
 	UNUSED(event);
 	UNUSED(replyEvent);
 	ConsoleLog(@"Exit requested via quit event");
@@ -1305,13 +1491,16 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 }
 
 // It is necessary to implement this function to avoid getting a system sound when a key is pressed
-- (void)keyDown:(NSEvent*)event {
+- (void)keyDown:(NSEvent*)event
+{
 	UNUSED(event);
 }
 @end
 
-static NSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 AlwaysOnTop, struct application_interface* App, struct render_interface* Renderer){
-	@autoreleasepool{
+static NSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Height, b32 AlwaysOnTop, struct application_interface* App, struct render_interface* Renderer)
+{
+	@autoreleasepool
+	{
 		ConsoleLog(@"Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
 		NSWindow* Window = [[MacOSWindow alloc] initWithApp:App renderer:Renderer width:Width height:Height];
@@ -1343,10 +1532,12 @@ static NSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Heigh
  * Initialization
  */
 
-static b32 InitializeMacOSPlatformLayer(void){
+static b32 InitializeMacOSPlatformLayer(void)
+{
 	// Initialize platform interface
 
-	@autoreleasepool{
+	@autoreleasepool
+	{
 		// If we're an app bundle, we're a GUI app and display user messages using a message box (might be overridden if the app reports itself as a console app in it's Startup function)
 		g_ErrorMessageBox = NSBundle.mainBundle && NSBundle.mainBundle.bundleIdentifier;
 
@@ -1378,32 +1569,39 @@ static b32 InitializeMacOSPlatformLayer(void){
 
 		NSBundle* Bundle = [NSBundle mainBundle];
 
-		if(Bundle && Bundle.bundleIdentifier){
+		if(Bundle && Bundle.bundleIdentifier)
+		{
 			ConsoleLog(@"Getting resources path from bundle");
 			struct string ResourcesDir = StringFromCString(Bundle.resourcePath.UTF8String);
 
-			if(ResourcesDir.Length >= ARRAY_COUNT(g_BaseDirectoryBuffer) - 2){
+			if(ResourcesDir.Length >= ARRAY_COUNT(g_BaseDirectoryBuffer) - 2)
+			{
 				ConsoleLog(@"Resource directory path is too long: %.*s", EXPAND_STRING(ResourcesDir));
 				return false;
 			}
 
 			CopyMemory(g_BaseDirectoryBuffer, ResourcesDir.Data, ResourcesDir.Length);
 			g_BaseDirectoryBuffer[ResourcesDir.Length] = '\0';
-		}else{
+		}
+		else
+		{
 			ConsoleLog(@"Getting resources path from executable path");
 			uint32_t BufferSize = sizeof(g_BaseDirectoryBuffer);
 
-			if(_NSGetExecutablePath(g_BaseDirectoryBuffer, &BufferSize) < 0){
+			if(_NSGetExecutablePath(g_BaseDirectoryBuffer, &BufferSize) < 0)
+			{
 				ConsoleLog(@"Path to executable is too long");
 				return false;
 			}
 
 			char* RealPath = realpath(g_BaseDirectoryBuffer, NULL);
 
-			if(RealPath){
+			if(RealPath)
+			{
 				usize Len = CStringLength(RealPath);
 
-				if(Len >= sizeof(g_BaseDirectoryBuffer) + 2){
+				if(Len >= sizeof(g_BaseDirectoryBuffer) + 2)
+				{
 					ConsoleLog(@"Path to executable is too long: %s", RealPath);
 					free(RealPath);
 					return false;
@@ -1424,7 +1622,8 @@ static b32 InitializeMacOSPlatformLayer(void){
 		NSString* ApplicationSupportNSString = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).lastObject;
 		struct string ApplicationSupportDir = StringFromCString(ApplicationSupportNSString.UTF8String);
 
-		if(ApplicationSupportDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2){
+		if(ApplicationSupportDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2)
+		{
 			ConsoleLog(@"Application Support directory path is too long: %@", ApplicationSupportNSString);
 			return false;
 		}
@@ -1442,7 +1641,8 @@ static b32 InitializeMacOSPlatformLayer(void){
 		NSString* TempDirNSString = NSTemporaryDirectory();
 		struct string TempDir = StringFromCString(TempDirNSString.UTF8String);
 
-		if(TempDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2){
+		if(TempDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2)
+		{
 			ConsoleLog(@"Temp directory path is too long: %@", ApplicationSupportNSString);
 			return false;
 		}
@@ -1454,7 +1654,8 @@ static b32 InitializeMacOSPlatformLayer(void){
 		if(g_TempDirectory.Data[g_TempDirectory.Length - 1] != '/')
 			g_TempDirectoryBuffer[g_TempDirectory.Length++] = '/';
 
-		if(!getcwd(g_CurrDirectoryBuffer, ARRAY_COUNT(g_CurrDirectoryBuffer) - 2)){
+		if(!getcwd(g_CurrDirectoryBuffer, ARRAY_COUNT(g_CurrDirectoryBuffer) - 2))
+		{
 			ConsoleLog(@"Current working directory path is too long: %@", ApplicationSupportNSString);
 			return false;
 		}
@@ -1468,7 +1669,8 @@ static b32 InitializeMacOSPlatformLayer(void){
 	return true;
 }
 
-static void InitMenuBar(struct string AppName){
+static void InitMenuBar(struct string AppName)
+{
 	NSMenu* MainMenu = [NSMenu new];
 	NSMenuItem* Item = [NSMenuItem new];
 	NSString* QuitText = [[NSString alloc] initWithFormat:@"Quit %.*s", EXPAND_STRING(AppName)];
@@ -1479,11 +1681,13 @@ static void InitMenuBar(struct string AppName){
 	NSApp.mainMenu = MainMenu;
 }
 
-static b32 SetupAppSpecificPaths(struct string AppName){
+static b32 SetupAppSpecificPaths(struct string AppName)
+{
 	if(AppName.Length == 0)
 		AppName = STR("DefaultApp");
 
-	if(g_UserDirectory.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer)){
+	if(g_UserDirectory.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer))
+	{
 		ConsoleLog(@"User directory path is too long: %.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName));
 		return false;
 	}
@@ -1495,7 +1699,8 @@ static b32 SetupAppSpecificPaths(struct string AppName){
 
 	struct string SaveDir = STR("/Saves/");
 
-	if(g_SaveDirectory.Length + SaveDir.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer)){
+	if(g_SaveDirectory.Length + SaveDir.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer))
+	{
 		ConsoleLog(@"Save directory path is too long: %.*s%.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName), EXPAND_STRING(SaveDir));
 		return false;
 	}
@@ -1505,7 +1710,8 @@ static b32 SetupAppSpecificPaths(struct string AppName){
 	g_SaveDirectory.Length += ValidDirectoryOrFileName(AppName, true, &TempBuffer).Length;
 	g_SaveDirectory.Length += StringBufferPush(&TempBuffer, SaveDir).Length;
 
-	if(g_TempDirectory.Length + AppName.Length + 2 >= sizeof(g_TempDirectoryBuffer)){
+	if(g_TempDirectory.Length + AppName.Length + 2 >= sizeof(g_TempDirectoryBuffer))
+	{
 		ConsoleLog(@"Temp directory path is too long: %.*s%.*s", EXPAND_STRING(g_TempDirectory), EXPAND_STRING(AppName));
 		return false;
 	}
@@ -1525,24 +1731,32 @@ struct module_info{
 };
 
 #ifndef STATIC_BUILD
-static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePrefix){
-	@autoreleasepool{
+static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePrefix)
+{
+	@autoreleasepool
+	{
 		u8 ModulePathBufferData[MAX_PATH_LENGTH * 2];
 		struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
 		NSBundle* Bundle = NSBundle.mainBundle;
 		struct string ModulePath;
 
-		if(Bundle && Bundle.bundleIdentifier){
+		if(Bundle && Bundle.bundleIdentifier)
+		{
 			ModulePath = StringFromCString(Bundle.builtInPlugInsPath.UTF8String);
-		}else{
+		}
+		else
+		{
 			ModulePath = g_BaseDirectory;
 			ModulePath = ConcatenatePaths(ModulePath, STR("Modules"), &ModulePathBuffer);
 		}
 
-		if(ModuleNamePrefix.Length > 0 && !StringStartsWithCaseInsensitive(Module->Name, ModuleNamePrefix)){
+		if(ModuleNamePrefix.Length > 0 && !StringStartsWithCaseInsensitive(Module->Name, ModuleNamePrefix))
+		{
 			ModulePath = ConcatenatePaths(ModulePath, ModuleNamePrefix, &ModulePathBuffer);
 			ModulePath = ConcatenateStrings(ModulePath, Module->Name, &ModulePathBuffer);
-		}else{
+		}
+		else
+		{
 			ModulePath = ConcatenatePaths(ModulePath, Module->Name, &ModulePathBuffer);
 		}
 
@@ -1557,11 +1771,14 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 
 		struct stat sb;
 
-		if(stat((const char*)ModulePath.Data, &sb) == 0){
-			if(Module->LastModified != (u64)sb.st_mtime || !Module->Handle){
+		if(stat((const char*)ModulePath.Data, &sb) == 0)
+		{
+			if(Module->LastModified != (u64)sb.st_mtime || !Module->Handle)
+			{
 				Module->LastModified = sb.st_mtime;
 
-				if(Module->Handle){
+				if(Module->Handle)
+				{
 					ConsoleLog(@"dlclose %.*s (%p)", EXPAND_STRING(ModulePath), Module->Handle);
 					dlclose(Module->Handle);
 				}
@@ -1571,7 +1788,9 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 
 				return Module->Handle != NULL;
 			}
-		}else{
+		}
+		else
+		{
 			ConsoleLog(@"Unable to find module '%.*s' at %.*s", EXPAND_STRING(FileNameWithoutExtension(Module->Name)), EXPAND_STRING(ModulePath));
 		}
 	}
@@ -1584,9 +1803,11 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 void InitializeApplicationInterface(struct application_interface* Interface);
 #endif
 
-static b32 ReloadAppModule(struct module_info* Module, struct application_interface* Interface){
+static b32 ReloadAppModule(struct module_info* Module, struct application_interface* Interface)
+{
 #ifndef STATIC_BUILD
-	if(ReloadModule(Module, STR("app_"))){
+	if(ReloadModule(Module, STR("app_")))
+	{
 		initialize_application_interface* InitInterface = (initialize_application_interface*)dlsym(Module->Handle, "InitializeApplicationInterface");
 
 		if(!InitInterface)
@@ -1609,9 +1830,11 @@ static b32 ReloadAppModule(struct module_info* Module, struct application_interf
 void InitializeRenderInterface(struct render_interface* Renderer);
 #endif
 
-static b32 ReloadRenderModule(struct module_info* Module, struct render_interface* Renderer){
+static b32 ReloadRenderModule(struct module_info* Module, struct render_interface* Renderer)
+{
 #ifndef STATIC_BUILD
-	if(ReloadModule(Module, STR("render_"))){
+	if(ReloadModule(Module, STR("render_")))
+	{
 		initialize_render_interface* InitInterface = (initialize_render_interface*)dlsym(Module->Handle, "InitializeRenderInterface");
 
 		if(!InitInterface)
@@ -1632,46 +1855,59 @@ static b32 ReloadRenderModule(struct module_info* Module, struct render_interfac
 
 // Entry point
 
-static void SignalHandler(int Signal){
+static void SignalHandler(int Signal)
+{
 	UNUSED(Signal);
 	g_Interrupted = true;
 }
 
-static void ParseArgs(int* argc, char*** argv){
+static void ParseArgs(int* argc, char*** argv)
+{
 	struct string AppArg = STR("--app=");
 	struct string RendererArg = STR("--renderer=");
 	struct string ConsoleLogArg = STR("--console-log");
 
-	for(int i = 1; i < *argc; ++i){
+	for(int i = 1; i < *argc; ++i)
+	{
 		struct string Arg = StringFromCString((*argv)[i]);
 		b32 FoundArg = false;
 
-		if(g_AppModuleName.Length == 0 && StringStartsWithCaseInsensitive(Arg, AppArg)){
+		if(g_AppModuleName.Length == 0 && StringStartsWithCaseInsensitive(Arg, AppArg))
+		{
 			g_AppModuleName = Substring(Arg, AppArg.Length, Arg.Length - AppArg.Length);
 			FoundArg = true;
-		}else if(g_RendererModuleName.Length == 0 && StringStartsWithCaseInsensitive(Arg, RendererArg)){
+		}
+		else if(g_RendererModuleName.Length == 0 && StringStartsWithCaseInsensitive(Arg, RendererArg))
+		{
 			g_RendererModuleName = Substring(Arg, RendererArg.Length, Arg.Length - RendererArg.Length);
 			FoundArg = true;
-		}else if(!g_ConsoleLogEnabled && StringStartsWithCaseInsensitive(Arg, ConsoleLogArg)){
+		}
+		else if(!g_ConsoleLogEnabled && StringStartsWithCaseInsensitive(Arg, ConsoleLogArg))
+		{
 			g_ConsoleLogEnabled = true;
 			FoundArg = true;
 		}
 
-		if(FoundArg){
+		if(FoundArg)
+		{
 			(*argv)[i] = (*argv)[0];
 			--i;
 			--(*argc);
 			++(*argv);
-		}else{
+		}
+		else
+		{
 			break;
 		}
 	}
 }
 
-int main(int argc, char** argv){
+int main(int argc, char** argv)
+{
 	ParseArgs(&argc, &argv);
 
-	if(!InitializeMacOSPlatformLayer()){
+	if(!InitializeMacOSPlatformLayer())
+	{
 		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to initialize application"));
 		return 1;
 	}
@@ -1679,12 +1915,14 @@ int main(int argc, char** argv){
 	struct application_interface App = {0};
 	struct module_info AppModule = {.Name = g_AppModuleName};
 
-	if(!ReloadAppModule(&AppModule, &App)){
+	if(!ReloadAppModule(&AppModule, &App))
+	{
 		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to load app"));
 		return 1;
 	}
 
-	if(!SetupAppSpecificPaths(App.AppName)){
+	if(!SetupAppSpecificPaths(App.AppName))
+	{
 		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to set up the application specific paths"));
 		return 1;
 	}
@@ -1701,7 +1939,8 @@ int main(int argc, char** argv){
 	usize MemorySize = g_MacOSPlatform.PhysicalMemory;
 	void* Memory = mmap(NULL, MemorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
-	if(Memory == MAP_FAILED){
+	if(Memory == MAP_FAILED)
+	{
 		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to reserve memory"));
 		return 1;
 	}
@@ -1714,14 +1953,16 @@ int main(int argc, char** argv){
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
 	struct app_platform_info PlatformInfo = {&g_MacOSPlatform, argv, (u32)argc, Memory, MemorySize};
 
-	if(!App.Startup(&App, &PlatformInfo, &StartupInfo, &StartupError)){
+	if(!App.Startup(&App, &PlatformInfo, &StartupInfo, &StartupError))
+	{
 		MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize app"));
 		return 1;
 	}
 
 	usize AppMemorySize = ALIGN_UP(StartupInfo.MemoryBudget, g_MacOSPlatform.PageSize);
 
-	if(AppMemorySize > MemorySize){
+	if(AppMemorySize > MemorySize)
+	{
 		MacOSUserMessage(PlatformMessage_FatalError, STR("Application requested more than the available memory"));
 		return 1;
 	}
@@ -1730,7 +1971,8 @@ int main(int argc, char** argv){
 
 	// Run main loop with message pump for GUI apps
 
-	if(StartupInfo.AppType == App_GUI){
+	if(StartupInfo.AppType == App_GUI)
+	{
 		[NSApplication sharedApplication];
 		[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
 		InitMenuBar(App.AppName);
@@ -1742,7 +1984,8 @@ int main(int argc, char** argv){
 		struct render_interface Renderer = {0};
 		struct module_info RenderModule = {.Name = g_RendererModuleName};
 
-		if(!ReloadRenderModule(&RenderModule, &Renderer)){
+		if(!ReloadRenderModule(&RenderModule, &Renderer))
+		{
 			MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to load renderer"));
 			return 1;
 		}
@@ -1759,30 +2002,35 @@ int main(int argc, char** argv){
 
 		StartupError = (struct string){0};
 
-		if(!Renderer.Initialize(&Renderer, (__bridge void*)MainWindow, RendererMemory, RendererMemorySize, &g_MacOSPlatform, &StartupError)){
+		if(!Renderer.Initialize(&Renderer, (__bridge void*)MainWindow, RendererMemory, RendererMemorySize, &g_MacOSPlatform, &StartupError))
+		{
 			MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 			return 1;
 		}
 
 		ConsoleLog(@"Entering main loop");
 
-		while(App.State == AppState_Running){
+		while(App.State == AppState_Running)
+		{
 #if !defined(STATIC_BUILD) && !defined(SHIPPING_BUILD)
 			App.WasReloaded = ReloadAppModule(&AppModule, &App);
 			Renderer.WasReloaded = ReloadRenderModule(&RenderModule, &Renderer);
 #endif
 
-			@autoreleasepool{
+			@autoreleasepool
+			{
 				NSEvent* Event;
 				NSDate* UntilDate = App.WaitEvents ? NSDate.distantFuture : nil;
 
-				while((Event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:UntilDate inMode:NSDefaultRunLoopMode dequeue:YES])){
+				while((Event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:UntilDate inMode:NSDefaultRunLoopMode dequeue:YES]))
+				{
 					[NSApp sendEvent:Event];
 					UntilDate = nil;
 				}
 			}
 
-			if(g_Interrupted){
+			if(g_Interrupted)
+			{
 				ConsoleLog(@"Interrupted");
 				App.State = AppState_ExitRequested;
 				g_Interrupted = false;
