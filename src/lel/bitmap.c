@@ -408,7 +408,8 @@ static void TGALoad(const void* Data, usize Size, void* Buffer)
 			}
 		}
 	}
-	else{ // Uncompressed
+	else // Uncompressed
+	{
 		i32 SrcY = SrcYStart;
 
 		if(Header->PixelDepth == 32)

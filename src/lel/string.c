@@ -530,8 +530,7 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 			case '5':
 			case '6':
 			case '7':
-
-			{
+				{
 					u32 DigitValue = 0;
 					u32 CharValue = 0;
 					u32 MaxDigits = 3;

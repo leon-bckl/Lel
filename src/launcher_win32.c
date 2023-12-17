@@ -363,8 +363,7 @@ static WINDOW_PROC(WindowProc)
 		return 0;
 	case WM_CHAR:
 	case WM_SYSCHAR:
-
-	{
+		{
 			u32 Codepoint;
 			wchar_t InputChar = LOWORD(wParam);
 
@@ -436,7 +435,8 @@ static WINDOW_PROC(WindowProc)
 			/* 	RendererSetFullscreenMode(WindowData->Renderer, WindowData->FullscreenMode); */
 			/* } */
 		}
-		else{ // Lost focus
+		else // Lost focus
+		{
 			App->OnEvent(WindowData->App, AppEvent_LostFocus);
 
 			/* WindowData->FullscreenMode = RendererGetFullscreenMode(WindowData->Renderer); */
@@ -457,8 +457,7 @@ static WINDOW_PROC(WindowProc)
 
 		return 0;
 	case WM_GETMINMAXINFO:
-
-	{
+		{
 			MINMAXINFO* MinMaxInfo = (MINMAXINFO*)lParam;
 			MinMaxInfo->ptMinTrackSize.x = 256;
 			MinMaxInfo->ptMinTrackSize.y = 256;

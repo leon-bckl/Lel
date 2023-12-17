@@ -23,10 +23,12 @@ struct bitmap_info{
 	enum_bitmap_format Format;
 };
 
-INLINE usize BitmapDataSize(const struct bitmap_info* Bitmap){
+INLINE usize BitmapDataSize(const struct bitmap_info* Bitmap)
+{
 	usize BytesPerPixel;
 
-	switch(Bitmap->Format){
+	switch(Bitmap->Format)
+	{
 	case BitmapFormat_L8:
 		BytesPerPixel = 1;
 		break;
