@@ -37,17 +37,7 @@ static struct string             g_CurrDirectory;
 
 static volatile sig_atomic_t     g_Interrupted = false;
 static b32                       g_ErrorMessageBox = true;
-static b32                       g_ConsoleLogEnabled = false;
-
-#ifndef APP_MODULE_NAME
-	#define APP_MODULE_NAME default
-#endif
-static struct string g_AppModuleName = STR(STRINGIFY(APP_MODULE_NAME));
-
-#ifndef RENDERER_MODULE_NAME
-	#define RENDERER_MODULE_NAME opengl_1.5
-#endif
-static struct string g_RendererModuleName = STR(STRINGIFY(RENDERER_MODULE_NAME));
+static struct platform_config    g_PlatformConfig;
 
 static NSWindow*                 g_CursorCaptureWindow;
 static b32                       g_CapturingCursor = false;
@@ -56,7 +46,7 @@ static b32                       g_CapturingCursor = false;
 
 static void ConsoleLog(NSString* Fmt, ...)
 {
-	if(!g_ConsoleLogEnabled)
+	if(!g_PlatformConfig.ConsoleLog)
 		return;
 
 	@autoreleasepool
@@ -1534,6 +1524,14 @@ static NSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Heigh
 
 static b32 InitializeMacOSPlatformLayer(void)
 {
+	/*
+	 * Always enable console logging during initialization so error messages are not lost.
+	 * This function only writes log messages if an error occurs so this is fine.
+	 * The global value is not reset when the function returns on an error condition so that follow-up errors are also logged.
+	 */
+	b32 OldConsoleLog = g_PlatformConfig.ConsoleLog;
+	g_PlatformConfig.ConsoleLog = true;
+
 	// Initialize platform interface
 
 	@autoreleasepool
@@ -1571,7 +1569,6 @@ static b32 InitializeMacOSPlatformLayer(void)
 
 		if(Bundle && Bundle.bundleIdentifier)
 		{
-			ConsoleLog(@"Getting resources path from bundle");
 			struct string ResourcesDir = StringFromCString(Bundle.resourcePath.UTF8String);
 
 			if(ResourcesDir.Length >= ARRAY_COUNT(g_BaseDirectoryBuffer) - 2)
@@ -1585,7 +1582,6 @@ static b32 InitializeMacOSPlatformLayer(void)
 		}
 		else
 		{
-			ConsoleLog(@"Getting resources path from executable path");
 			uint32_t BufferSize = sizeof(g_BaseDirectoryBuffer);
 
 			if(_NSGetExecutablePath(g_BaseDirectoryBuffer, &BufferSize) < 0)
@@ -1665,6 +1661,8 @@ static b32 InitializeMacOSPlatformLayer(void)
 		if(g_CurrDirectory.Data[g_CurrDirectory.Length - 1] != '/')
 			g_CurrDirectoryBuffer[g_CurrDirectory.Length++] = '/';
 	}
+
+	g_PlatformConfig.ConsoleLog = OldConsoleLog;
 
 	return true;
 }
@@ -1861,50 +1859,9 @@ static void SignalHandler(int Signal)
 	g_Interrupted = true;
 }
 
-static void ParseArgs(int* argc, char*** argv)
-{
-	struct string AppArg = STR("--app=");
-	struct string RendererArg = STR("--renderer=");
-	struct string ConsoleLogArg = STR("--console-log");
-
-	for(int i = 1; i < *argc; ++i)
-	{
-		struct string Arg = StringFromCString((*argv)[i]);
-		b32 FoundArg = false;
-
-		if(g_AppModuleName.Length == 0 && StringStartsWithCaseInsensitive(Arg, AppArg))
-		{
-			g_AppModuleName = Substring(Arg, AppArg.Length, Arg.Length - AppArg.Length);
-			FoundArg = true;
-		}
-		else if(g_RendererModuleName.Length == 0 && StringStartsWithCaseInsensitive(Arg, RendererArg))
-		{
-			g_RendererModuleName = Substring(Arg, RendererArg.Length, Arg.Length - RendererArg.Length);
-			FoundArg = true;
-		}
-		else if(!g_ConsoleLogEnabled && StringStartsWithCaseInsensitive(Arg, ConsoleLogArg))
-		{
-			g_ConsoleLogEnabled = true;
-			FoundArg = true;
-		}
-
-		if(FoundArg)
-		{
-			(*argv)[i] = (*argv)[0];
-			--i;
-			--(*argc);
-			++(*argv);
-		}
-		else
-		{
-			break;
-		}
-	}
-}
-
 int main(int argc, char** argv)
 {
-	ParseArgs(&argc, &argv);
+	/* ParseArgs(&argc, &argv); */
 
 	if(!InitializeMacOSPlatformLayer())
 	{
@@ -1912,8 +1869,10 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
+	PlatformInitConfig(&g_MacOSPlatform, &g_PlatformConfig, &argc, &argv, NULL);
+
 	struct application_interface App = {0};
-	struct module_info AppModule = {.Name = g_AppModuleName};
+	struct module_info AppModule = {.Name = g_PlatformConfig.App};
 
 	if(!ReloadAppModule(&AppModule, &App))
 	{
@@ -1936,7 +1895,7 @@ int main(int argc, char** argv)
 	// Allocate application memory
 
 	ASSERT(g_MacOSPlatform.PhysicalMemory > 0);
-	usize MemorySize = g_MacOSPlatform.PhysicalMemory;
+	usize MemorySize = g_PlatformConfig.MaxMemory > 0 ? g_PlatformConfig.MaxMemory : g_MacOSPlatform.PhysicalMemory;
 	void* Memory = mmap(NULL, MemorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
 	if(Memory == MAP_FAILED)
@@ -1982,7 +1941,7 @@ int main(int argc, char** argv)
 		signal(SIGTERM, SignalHandler);
 
 		struct render_interface Renderer = {0};
-		struct module_info RenderModule = {.Name = g_RendererModuleName};
+		struct module_info RenderModule = {.Name = g_PlatformConfig.Renderer};
 
 		if(!ReloadRenderModule(&RenderModule, &Renderer))
 		{

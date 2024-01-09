@@ -62,7 +62,7 @@ LAUNCHER_NAME ?= Lel
 
 # Targets
 LAUNCHER := $(BUILD_DIR)/$(LAUNCHER_NAME)
-TESTAPP := $(MODULE_DIR)/app_default$(MODULE_EXT)
+TESTAPP := $(MODULE_DIR)/app_test$(MODULE_EXT)
 METAL_RENDERER := $(MODULE_DIR)/render_metal$(MODULE_EXT)
 OPENGL15_RENDERER := $(MODULE_DIR)/render_opengl_1.5$(MODULE_EXT)
 ALL_DEPS := $(LAUNCHER)
@@ -72,11 +72,9 @@ ifeq ($(BUILD_TESTAPP),yes)
 	MODULES += $(TESTAPP)
 endif
 
-APP_MODULE_NAME ?= default
-
 ifeq ($(TARGET),macos)
 	LAUNCHER_SRC = $(LEL_SRC_DIR)/launcher_macos.m $(LEL_SRC_DIR)/lel/string.c $(LEL_SRC_DIR)/lel/platform.c
-	LAUNCHER_CFLAGS += -framework Cocoa -framework Carbon -framework GameController -ldl -DAPP_MODULE_NAME=$(APP_MODULE_NAME)
+	LAUNCHER_CFLAGS += -framework Cocoa -framework Carbon -framework GameController -ldl
 	LAUNCHER_BUNDLE := $(BUILD_DIR)/$(LAUNCHER_NAME).app
 	ALL_DEPS += $(LAUNCHER_BUNDLE) $(METAL_RENDERER)
 	MODULE_CFLAGS += -bundle

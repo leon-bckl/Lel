@@ -173,6 +173,35 @@ API b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platfo
                                          enum_platform_dir_prefix DstPrefix,
                                          struct string DstPath);
 
+/*
+ * PlatformConfig allows basic platform layer options to be controlled by the command line and a config file.
+ * The platform layer should call PlatformInitConfig right after it has initialized the platform interface.
+ * All settings should be considered suggestions as the platform implementation is free to ignore them.
+ * Only values found in the file are updated. The others are left untouched so defaults can be specified.
+ */
+
+struct platform_config{
+	b32           ConsoleLog;
+	usize         MaxMemory; /* 0 means no limit */
+	struct string App;
+	struct string Renderer;
+	u8            AppNameBuffer[64];
+	u8            RendererNameBuffer[64];
+};
+
+/*
+ * Config is initialized with the values read from a file or the command line.
+ * Command line arguments override values read from the file. Platform specific arguments are removed from argv.
+ * ConfigFile is optional and must be NULL if not used. It lets the platform layer chose a specific file to read from.
+ * If it is not set or doesn't exist a file called 'platform.cfg' in the executable directory is used.
+ * This means at least PlatformDirPrefix_Base must be usable when the function is called.
+ */
+API void CALL PlatformInitConfig(const struct platform_interface* Platform,
+                                 struct platform_config* Config,
+                                 int* argc,
+                                 char*** argv,
+                                 const struct platform_file_info* ConfigFile);
+
 END_API
 
 #endif /* LEL_PLATFORM_INCLUDED */

@@ -170,3 +170,138 @@ b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, 
 
 	return Platform->CopyFile(SrcFileInfo.Prefix, SrcFileInfo.Path, DstFileInfo.Prefix, DstFileInfo.Path);
 }
+
+void CALL PlatformInitConfig(const struct platform_interface* Platform,
+                             struct platform_config* Config,
+                             int* argc,
+                             char*** argv,
+                             const struct platform_file_info* ConfigFile)
+{
+	// Read config file if one exists
+
+	struct platform_file_info FileInfo;
+
+	if((ConfigFile && Platform->FindFile(ConfigFile->Prefix, ConfigFile->Path, &FileInfo)) ||
+	   Platform->FindFile(PlatformDirPrefix_Base, STR("platform.cfg"), &FileInfo))
+	{
+		struct platform_file_handle File = Platform->OpenFile(FileInfo.Prefix, FileInfo.Path, PlatformFile_Read);
+
+		if(File.IsValid)
+		{
+			u8 FileContentBuffer[512];
+			usize FileContentSize = MIN(ARRAY_COUNT(FileContentBuffer), FileInfo.Size);
+
+			if(Platform->ReadFile(&File, FileContentBuffer, FileContentSize)){
+				struct string Unparsed = MakeString(FileContentBuffer, FileContentSize);
+
+				while(Unparsed.Length > 0)
+				{
+					isize LineLength = FindStringIndex(Unparsed, STR("\n"));
+
+					if(LineLength < 0)
+						LineLength = (isize)Unparsed.Length;
+
+					struct string Line = MakeString(Unparsed.Data, (usize)LineLength);
+					isize Eq = FindStringIndex(Line, STR("="));
+
+					if(Eq > 0){
+						struct string Key = TrimString(StringLeft(Line, (usize)Eq));
+						struct string Value = TrimString(Substring(Line, (usize)Eq + 1, Line.Length - (usize)Eq));
+
+						if(Key.Length > 0 && Value.Length > 0)
+						{
+							if(StringsAreEqualCaseInsensitive(Key, STR("MaxMemory")))
+							{
+								usize Factor;
+
+								switch(Latin1ToUpper(Value.Data[Value.Length - 1]))
+								{
+								case 'K':
+									Factor = KILOBYTES(1);
+									break;
+								case 'M':
+									Factor = MEGABYTES(1);
+									break;
+								case 'G':
+									Factor = GIGABYTES(1);
+									break;
+								default:
+									Factor = 1;
+								}
+
+								enum_string_to_number_error Error;
+								u64 MaxMemory = StringToU64(Value, 0, &Error);
+
+								if(Error == StringToNumberError_NoError)
+									Config->MaxMemory = MaxMemory * Factor;
+							}
+							else if(StringsAreEqualCaseInsensitive(Key, STR("App")))
+							{
+								usize Length = MIN(ARRAY_COUNT(Config->AppNameBuffer), Value.Length);
+								CopyMemory(Config->AppNameBuffer, Value.Data, Length);
+								Config->App = MakeString(Config->AppNameBuffer, Length);
+							}
+							else if(StringsAreEqualCaseInsensitive(Key, STR("Renderer")))
+							{
+								usize Length = MIN(ARRAY_COUNT(Config->RendererNameBuffer), Value.Length);
+								CopyMemory(Config->RendererNameBuffer, Value.Data, Length);
+								Config->Renderer = MakeString(Config->RendererNameBuffer, Length);
+							}
+							else if(StringsAreEqualCaseInsensitive(Key, STR("ConsoleLog")))
+							{
+								Config->ConsoleLog = StringsAreEqualCaseInsensitive(Value, STR("true")) || StringToU64(Value, 0, NULL) == 1;
+							}
+						}
+					}
+
+					Unparsed = Substring(Unparsed, LineLength + 1, Unparsed.Length);
+				}
+			}
+
+			Platform->CloseFile(&File);
+		}
+	}
+
+	// Check command line options
+
+	if(argc && argv)
+	{
+		struct string AppArg = STR("--app=");
+		struct string RendererArg = STR("--renderer=");
+		struct string ConsoleLogArg = STR("--console-log");
+
+		for(int i = 1; i < *argc; ++i)
+		{
+			struct string Arg = StringFromCString((*argv)[i]);
+			b32 FoundArg = false;
+
+			if(StringStartsWithCaseInsensitive(Arg, AppArg))
+			{
+				Config->App = TrimString(Substring(Arg, AppArg.Length, Arg.Length - AppArg.Length));
+				FoundArg = true;
+			}
+			else if(StringStartsWithCaseInsensitive(Arg, RendererArg))
+			{
+				Config->Renderer = TrimString(Substring(Arg, RendererArg.Length, Arg.Length - RendererArg.Length));
+				FoundArg = true;
+			}
+			else if(StringStartsWithCaseInsensitive(Arg, ConsoleLogArg))
+			{
+				Config->ConsoleLog = true;
+				FoundArg = true;
+			}
+
+			if(FoundArg)
+			{
+				(*argv)[i] = (*argv)[0];
+				--i;
+				--(*argc);
+				++(*argv);
+			}
+			else
+			{
+				break;
+			}
+		}
+	}
+}

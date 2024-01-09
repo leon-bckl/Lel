@@ -953,11 +953,11 @@ static u64 StringToU64Impl(struct string Str, u32 Base, enum_string_to_number_er
 		}
 	}
 	else if(Str.Length >= 2 && Str.Data[0] == '0' &&
-	         ((Base == 16 && (Str.Data[1] == 'x' || Str.Data[1] == 'X')) ||
-	          (Base == 8 && (Str.Data[1] == 'o' || Str.Data[1] == 'O')) ||
-	          (Base == 2 && (Str.Data[1] == 'b' || Str.Data[1] == 'B'))))
-	          {
-	    // Strip optional base prefix
+	        ((Base == 16 && (Str.Data[1] == 'x' || Str.Data[1] == 'X')) ||
+	         (Base == 8 && (Str.Data[1] == 'o' || Str.Data[1] == 'O')) ||
+	         (Base == 2 && (Str.Data[1] == 'b' || Str.Data[1] == 'B'))))
+	{
+	  // Strip optional base prefix
 		Str.Length -= 2;
 		Str.Data += 2;
 	}
