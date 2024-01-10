@@ -14,6 +14,9 @@ struct test_app{
 
 static APPLICATION_STARTUP(TestAppStartup)
 {
+	StartupInfo->AppType = PLATFORM_LINUX ? App_Console : App_GUI;
+	StartupInfo->WindowTitle = STR("Test App");
+
 	if(Platform->MemorySize < PERSISTENT_MEMORY)
 	{
 		if(Error)
@@ -22,8 +25,6 @@ static APPLICATION_STARTUP(TestAppStartup)
 		return false;
 	}
 
-	StartupInfo->AppType = PLATFORM_LINUX ? App_Console : App_GUI;
-	StartupInfo->WindowTitle = STR("Test App");
 	StartupInfo->MemoryBudget = PERSISTENT_MEMORY;
 	Platform->Interface->CommitMemory(Platform->Memory, PERSISTENT_MEMORY);
 

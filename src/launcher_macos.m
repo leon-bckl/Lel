@@ -212,6 +212,7 @@ static PLATFORM_USER_MESSAGE(MacOSUserMessage)
 		{
 			enum_platform_console_out Out = Type >= PlatformMessage_Warning ? PlatformConsole_Stderr : PlatformConsole_Stdout;
 			MacOSConsoleMessage(Out, StringFromCString(MsgTypeStr[Type]));
+			MacOSConsoleMessage(Out, STR(": "));
 			MacOSConsoleMessage(Out, Message);
 			MacOSConsoleMessage(Out, STR("\n"));
 		}
@@ -1862,13 +1863,19 @@ static void SignalHandler(int Signal)
 	g_Interrupted = true;
 }
 
+static void InitGuiApp(struct string AppName)
+{
+	[NSApplication sharedApplication];
+	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+	InitMenuBar(AppName);
+	g_ErrorMessageBox = true;
+}
+
 int main(int argc, char** argv)
 {
-	/* ParseArgs(&argc, &argv); */
-
 	if(!InitializeMacOSPlatformLayer())
 	{
-		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to initialize application"));
+		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to initialize platform"));
 		return 1;
 	}
 
@@ -1898,7 +1905,7 @@ int main(int argc, char** argv)
 	// Allocate application memory
 
 	ASSERT(g_MacOSPlatform.PhysicalMemory > 0);
-	usize MemorySize = g_PlatformConfig.MaxMemory > 0 ? g_PlatformConfig.MaxMemory : g_MacOSPlatform.PhysicalMemory;
+	usize MemorySize = g_PlatformConfig.Memory > 0 ? g_PlatformConfig.Memory : g_MacOSPlatform.PhysicalMemory;
 	void* Memory = mmap(NULL, MemorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
 	if(Memory == MAP_FAILED)
@@ -1914,8 +1921,12 @@ int main(int argc, char** argv)
 	struct string StartupError = {0};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
 	struct app_platform_info PlatformInfo = {&g_MacOSPlatform, argv, (u32)argc, Memory, MemorySize};
+	b32 AppInitialized = App.Startup(&App, &PlatformInfo, &StartupInfo, &StartupError);
 
-	if(!App.Startup(&App, &PlatformInfo, &StartupInfo, &StartupError))
+	if(StartupInfo.AppType == App_GUI)
+		InitGuiApp(App.AppName); // Initialize gui even if app failed to initialize so a message box can be shown
+
+	if(!AppInitialized)
 	{
 		MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize app"));
 		return 1;
@@ -1935,11 +1946,6 @@ int main(int argc, char** argv)
 
 	if(StartupInfo.AppType == App_GUI)
 	{
-		[NSApplication sharedApplication];
-		[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-		InitMenuBar(App.AppName);
-
-		g_ErrorMessageBox = true;
 		signal(SIGINT, SignalHandler);
 		signal(SIGTERM, SignalHandler);
 

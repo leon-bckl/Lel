@@ -182,7 +182,7 @@ API b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platfo
 
 struct platform_config{
 	b32           ConsoleLog;
-	usize         MaxMemory; /* 0 means no limit */
+	usize         Memory; /* 0 means no limit */
 	struct string App;
 	struct string Renderer;
 	u8            AppNameBuffer[64];

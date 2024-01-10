@@ -171,6 +171,32 @@ b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, 
 	return Platform->CopyFile(SrcFileInfo.Prefix, SrcFileInfo.Path, DstFileInfo.Prefix, DstFileInfo.Path);
 }
 
+static void ParseConfigMemory(struct string Value, struct platform_config* Config)
+{
+	usize Factor;
+
+	switch(Latin1ToUpper(Value.Data[Value.Length - 1]))
+	{
+	case 'K':
+		Factor = KILOBYTES(1);
+		break;
+	case 'M':
+		Factor = MEGABYTES(1);
+		break;
+	case 'G':
+		Factor = GIGABYTES(1);
+		break;
+	default:
+		Factor = 1;
+	}
+
+	enum_string_to_number_error Error;
+	u64 Memory = StringToU64(Value, 0, &Error);
+
+	if(Error == StringToNumberError_NoError)
+		Config->Memory = Memory * Factor;
+}
+
 void CALL PlatformInitConfig(const struct platform_interface* Platform,
                              struct platform_config* Config,
                              int* argc,
@@ -210,30 +236,9 @@ void CALL PlatformInitConfig(const struct platform_interface* Platform,
 
 						if(Key.Length > 0 && Value.Length > 0)
 						{
-							if(StringsAreEqualCaseInsensitive(Key, STR("MaxMemory")))
+							if(StringsAreEqualCaseInsensitive(Key, STR("Memory")))
 							{
-								usize Factor;
-
-								switch(Latin1ToUpper(Value.Data[Value.Length - 1]))
-								{
-								case 'K':
-									Factor = KILOBYTES(1);
-									break;
-								case 'M':
-									Factor = MEGABYTES(1);
-									break;
-								case 'G':
-									Factor = GIGABYTES(1);
-									break;
-								default:
-									Factor = 1;
-								}
-
-								enum_string_to_number_error Error;
-								u64 MaxMemory = StringToU64(Value, 0, &Error);
-
-								if(Error == StringToNumberError_NoError)
-									Config->MaxMemory = MaxMemory * Factor;
+								ParseConfigMemory(Value, Config);
 							}
 							else if(StringsAreEqualCaseInsensitive(Key, STR("App")))
 							{
@@ -266,6 +271,7 @@ void CALL PlatformInitConfig(const struct platform_interface* Platform,
 
 	if(argc && argv)
 	{
+		struct string MemoryArg = STR("--memory=");
 		struct string AppArg = STR("--app=");
 		struct string RendererArg = STR("--renderer=");
 		struct string ConsoleLogArg = STR("--console-log");
@@ -275,7 +281,12 @@ void CALL PlatformInitConfig(const struct platform_interface* Platform,
 			struct string Arg = StringFromCString((*argv)[i]);
 			b32 FoundArg = false;
 
-			if(StringStartsWithCaseInsensitive(Arg, AppArg))
+			if(StringStartsWithCaseInsensitive(Arg, MemoryArg))
+			{
+				ParseConfigMemory(TrimString(Substring(Arg, MemoryArg.Length, Arg.Length - MemoryArg.Length)), Config);
+				FoundArg = true;
+			}
+			else if(StringStartsWithCaseInsensitive(Arg, AppArg))
 			{
 				Config->App = TrimString(Substring(Arg, AppArg.Length, Arg.Length - AppArg.Length));
 				FoundArg = true;

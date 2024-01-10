@@ -155,7 +155,7 @@ static RENDERER_INITIALIZE(OpenGLInitialize)
 	if(InitialCommit > MemorySize)
 	{
 		if(Error)
-			*Error = STR("Insufficient memory");
+			*Error = STR("Insufficient memory for OpenGL renderer");
 
 		return false;
 	}
@@ -163,7 +163,7 @@ static RENDERER_INITIALIZE(OpenGLInitialize)
 	if(!Platform->CommitMemory(Memory, InitialCommit))
 	{
 		if(Error)
-			*Error = STR("Failed to commit memory");
+			*Error = STR("Failed to commit memory for OpenGL renderer");
 
 		return false;
 	}

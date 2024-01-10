@@ -645,6 +645,7 @@ static PLATFORM_USER_MESSAGE(Win32UserMessage)
 
 		enum_platform_console_out Out = Type >= PlatformMessage_Warning ? PlatformConsole_Stderr : PlatformConsole_Stdout;
 		Win32ConsoleMessage(Out, MsgTypeStr[Type]);
+		Win32ConsoleMessage(Out, STR(": "));
 		Win32ConsoleMessage(Out, Message);
 		Win32ConsoleMessage(Out, STR("\n"));
 	}
