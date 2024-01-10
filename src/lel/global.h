@@ -379,14 +379,20 @@ INLINE struct string MakeString(const u8* Data, usize Size)
 
 /* Assert */
 
-#ifndef ASSERT
+#ifndef DO_ASSERT
 	#if DEBUG
-		#define ASSERT(expr) \
-			if(!(expr)) \
-				*(volatile int*)NULL = 0
+		#define DO_ASSERT 1
 	#else
-		#define ASSERT(expr) (void)(0)
+		#define DO_ASSERT 0
 	#endif
+#endif
+
+#if DO_ASSERT
+#define ASSERT(expr) \
+	if(!(expr)) \
+		*(volatile int*)NULL = 0
+#else
+	#define ASSERT(expr) (void)(0)
 #endif
 
 /* CRT */
