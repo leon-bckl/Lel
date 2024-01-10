@@ -202,16 +202,19 @@ static PLATFORM_USER_MESSAGE(MacOSUserMessage)
 {
 	@autoreleasepool
 	{
-		NSString* MsgStr = [[NSString alloc] initWithBytes:Message.Data length:Message.Length encoding:NSUTF8StringEncoding];
-		const char* MsgTypeStr[] =
-		{
+		const char* MsgTypeStr[] = {
 			"Info",
 			"Warning",
 			"Error",
 			"Fatal Error"
 		};
 
-		ConsoleLog(@"%s: %@", MsgTypeStr[Type], MsgStr);
+		{
+			enum_platform_console_out Out = Type >= PlatformMessage_Warning ? PlatformConsole_Stderr : PlatformConsole_Stdout;
+			MacOSConsoleMessage(Out, StringFromCString(MsgTypeStr[Type]));
+			MacOSConsoleMessage(Out, Message);
+			MacOSConsoleMessage(Out, STR("\n"));
+		}
 
 		if(g_ErrorMessageBox)
 		{
@@ -231,7 +234,7 @@ static PLATFORM_USER_MESSAGE(MacOSUserMessage)
 			}
 
 			Alert.messageText = [[NSString alloc] initWithUTF8String:MsgTypeStr[Type]];
-			Alert.informativeText = MsgStr;
+			Alert.informativeText = [[NSString alloc] initWithBytes:Message.Data length:Message.Length encoding:NSUTF8StringEncoding];
 			[Alert addButtonWithTitle:@"OK"];
 			[NSApp activateIgnoringOtherApps:YES];
 			[Alert runModal];

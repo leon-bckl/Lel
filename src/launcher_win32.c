@@ -635,6 +635,20 @@ static PLATFORM_CONSOLE_MESSAGE(Win32ConsoleMessage)
 
 static PLATFORM_USER_MESSAGE(Win32UserMessage)
 {
+	{
+		const struct string MsgTypeStr[] = {
+			CSTR("Info"),
+			CSTR("Warning"),
+			CSTR("Error"),
+			CSTR("Fatal Error")
+		};
+
+		enum_platform_console_out Out = Type >= PlatformMessage_Warning ? PlatformConsole_Stderr : PlatformConsole_Stdout;
+		Win32ConsoleMessage(Out, MsgTypeStr[Type]);
+		Win32ConsoleMessage(Out, Message);
+		Win32ConsoleMessage(Out, STR("\n"));
+	}
+
 	wchar_t MsgW[1024];
 	int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Message.Data, (int)Message.Length, MsgW, ARRAY_COUNT(MsgW) - 1);
 
@@ -660,8 +674,7 @@ static PLATFORM_USER_MESSAGE(Win32UserMessage)
 			MessageBoxType |= MB_ICONINFORMATION;
 		}
 
-		const wchar_t* MsgTypeStr[] =
-		{
+		const wchar_t* MsgTypeStr[] = {
 			L"Info",
 			L"Warning",
 			L"Error",
