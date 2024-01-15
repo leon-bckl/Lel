@@ -2,9 +2,9 @@
 #include "crt.c"
 #endif
 
+#include "bitmap.c"
 #include "indexhash.c"
 #include "math.c"
 #include "memory.c"
-#include "platform.c"
+#include "os.c"
 #include "string.c"
-#include "bitmap.c"

@@ -7,7 +7,7 @@
 
 #include "global.h"
 
-#if PLATFORM_WINDOWS
+#if OS_WINDOWS
 #include "win32.h"
 
 	#if ARCH_X86
@@ -258,7 +258,7 @@ typedef iptr GLsizeiptr;
 	void OPENGL_CALL name(GLenum Source, GLenum Type, GLuint Id, GLenum Severity, GLsizei Length, const GLchar* Message, const void* UserParam)
 typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 
-#if PLATFORM_WINDOWS
+#if OS_WINDOWS
 
 /* wgl */
 

@@ -4,11 +4,11 @@
 #import <AppKit/AppKit.h>
 #import <dlfcn.h>
 
-static b32 g_ConsoleLogEnabled = false;
+static b32 g_DebugLogEnabled = false;
 
-static void ConsoleLog(NSString* Fmt, ...)
+static void DebugLog(NSString* Fmt, ...)
 {
-	if(!g_ConsoleLogEnabled)
+	if(!g_DebugLogEnabled)
 		return;
 
 	@autoreleasepool
@@ -21,15 +21,15 @@ static void ConsoleLog(NSString* Fmt, ...)
 	}
 }
 
-b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error)
+b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* Error)
 {
 	@autoreleasepool
 	{
 		for(NSUInteger i = 0; i < NSProcessInfo.processInfo.arguments.count; ++i)
 		{
-			if([NSProcessInfo.processInfo.arguments[i] caseInsensitiveCompare:@"--console-log"] == 0)
+			if([NSProcessInfo.processInfo.arguments[i] caseInsensitiveCompare:@"--debug-log"] == 0)
 			{
-				g_ConsoleLogEnabled = true;
+				g_DebugLogEnabled = true;
 				break;
 			}
 		}
@@ -44,7 +44,7 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 			return false;
 		}
 
-		NSWindow* Window = (__bridge NSWindow*)PlatformWindow;
+		NSWindow* Window = (__bridge NSWindow*)OsWindow;
 		NSOpenGLPixelFormatAttribute PixelFormatAttribs[] =
 		{
 			NSOpenGLPFAOpenGLProfile, NSOpenGLProfileVersionLegacy,
@@ -101,15 +101,15 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 		ALL_GL_FUNCS
 #undef GL_FUNC
 
-		ConsoleLog(@"GL_VENDOR:   %s", OpenGL->glGetString(GL_VENDOR));
-		ConsoleLog(@"GL_RENDERER: %s", OpenGL->glGetString(GL_RENDERER));
-		ConsoleLog(@"GL_VERSION:  %s", OpenGL->glGetString(GL_VERSION));
+		DebugLog(@"GL_VENDOR:   %s", OpenGL->glGetString(GL_VENDOR));
+		DebugLog(@"GL_RENDERER: %s", OpenGL->glGetString(GL_RENDERER));
+		DebugLog(@"GL_VERSION:  %s", OpenGL->glGetString(GL_VERSION));
 
 		return true;
 	}
 }
 
-void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL)
+void OpenGLOsShutdown(struct opengl_renderer* OpenGL)
 {
 	@autoreleasepool
 	{
@@ -123,7 +123,7 @@ void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL)
 	}
 }
 
-b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor)
+b32 OpenGLOsBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor)
 {
 	@autoreleasepool
 	{
@@ -138,12 +138,12 @@ b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Heig
 	}
 }
 
-void OpenGLPlatformEndFrame(struct opengl_renderer* OpenGL)
+void OpenGLOsEndFrame(struct opengl_renderer* OpenGL)
 {
 	UNUSED(OpenGL);
 }
 
-void OpenGLPlatformPresent(struct opengl_renderer* OpenGL)
+void OpenGLOsPresent(struct opengl_renderer* OpenGL)
 {
 	@autoreleasepool
 	{

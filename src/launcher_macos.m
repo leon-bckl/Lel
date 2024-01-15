@@ -2,7 +2,7 @@
 #import "lel/memory.h"
 #import "lel/render.h"
 #import "lel/string.h"
-#import "lel/platform.h"
+#import "lel/os.h"
 #import "lel/application.h"
 
 #import <time.h>
@@ -22,7 +22,7 @@
 
 // Globals
 
-static struct platform_interface g_MacOSPlatform;
+static struct os_interface       g_MacOS;
 
 static char                      g_BaseDirectoryBuffer[MAX_PATH_LENGTH];
 static struct string             g_BaseDirectory;
@@ -37,16 +37,16 @@ static struct string             g_CurrDirectory;
 
 static volatile sig_atomic_t     g_Interrupted = false;
 static b32                       g_ErrorMessageBox = true;
-static struct platform_config    g_PlatformConfig;
+static struct os_config          g_OsConfig;
 
 static NSWindow*                 g_CursorCaptureWindow;
 static b32                       g_CapturingCursor = false;
 
 // Helpers
 
-static void ConsoleLog(NSString* Fmt, ...)
+static void DebugLog(NSString* Fmt, ...)
 {
-	if(!g_PlatformConfig.ConsoleLog)
+	if(!g_OsConfig.DebugLog)
 		return;
 
 	@autoreleasepool
@@ -59,12 +59,12 @@ static void ConsoleLog(NSString* Fmt, ...)
 	}
 }
 
-static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, char* Buffer, usize BufferSize)
+static b32 AssemblePath(enum_os_dir_prefix Prefix, struct string Path, char* Buffer, usize BufferSize)
 {
-	if(Prefix != PlatformDirPrefix_None && !PlatformIsSafeRelativePath(Path))
+	if(Prefix != OsDirPrefix_None && !OsIsSafeRelativePath(Path))
 	{
 		ASSERT(!"Unsafe relative path");
-		ConsoleLog(@"AssemblePath: Unsafe relative path - %.*s", EXPAND_STRING(Path));
+		DebugLog(@"AssemblePath: Unsafe relative path - %.*s", EXPAND_STRING(Path));
 		return false;
 	}
 
@@ -72,22 +72,22 @@ static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, cha
 
 	switch(Prefix)
 	{
-	case PlatformDirPrefix_None:
+	case OsDirPrefix_None:
 		BasePath = STR("");
 		break;
-	case PlatformDirPrefix_Base:
+	case OsDirPrefix_Base:
 		BasePath = g_BaseDirectory;
 		break;
-	case PlatformDirPrefix_User:
+	case OsDirPrefix_User:
 		BasePath = g_UserDirectory;
 		break;
-	case PlatformDirPrefix_Save:
+	case OsDirPrefix_Save:
 		BasePath = g_SaveDirectory;
 		break;
-	case PlatformDirPrefix_Temp:
+	case OsDirPrefix_Temp:
 		BasePath = g_TempDirectory;
 		break;
-	case PlatformDirPrefix_Curr:
+	case OsDirPrefix_Curr:
 		BasePath = g_CurrDirectory;
 		break;
 	default:
@@ -97,7 +97,7 @@ static b32 AssemblePath(enum_platform_dir_prefix Prefix, struct string Path, cha
 	if(BufferSize <= BasePath.Length + Path.Length + 2)
 	{
 		ASSERT(!"Path too long");
-		ConsoleLog(@"AssemblePath: Buffer not large enough");
+		DebugLog(@"AssemblePath: Buffer not large enough");
 		return false;
 	}
 
@@ -131,28 +131,28 @@ static b32 IsDebuggerPresent(void)
  * macOS platform interface
  */
 
-static PLATFORM_COMMIT_MEMORY(MacOSCommitMemory)
+static OS_COMMIT_MEMORY(MacOSCommitMemory)
 {
-	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOSPlatform.PageSize);
+	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOS.PageSize);
 	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
-	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOSPlatform.PageSize);
+	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOS.PageSize);
 	return mprotect(PageAlignedMemory, PageAlignedSize, PROT_READ | PROT_WRITE) != -1;
 }
 
-static PLATFORM_DECOMMIT_MEMORY(MacOSDecommitMemory)
+static OS_DECOMMIT_MEMORY(MacOSDecommitMemory)
 {
-	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOSPlatform.PageSize);
+	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOS.PageSize);
 	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
-	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOSPlatform.PageSize);
+	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOS.PageSize);
 	mprotect(PageAlignedMemory, PageAlignedSize, PROT_NONE);
 }
 
-static PLATFORM_NANOSECONDS(MacOSNanoseconds)
+static OS_NANOSECONDS(MacOSNanoseconds)
 {
 	return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
 }
 
-static PLATFORM_GET_TIME(MacOSGetLocalTime)
+static OS_TIME(MacOSLocalTime)
 {
 	struct timespec TimeSpec;
 
@@ -181,7 +181,7 @@ static PLATFORM_GET_TIME(MacOSGetLocalTime)
 	DateTime->Second    = (u16)LocalTime->tm_sec;
 }
 
-static PLATFORM_SLEEP(MacOSSleep)
+static OS_SLEEP(MacOSSleep)
 {
 	long Nanoseconds = Milliseconds * 1000000l;
 	struct timespec TimeSpec;
@@ -193,12 +193,12 @@ static PLATFORM_SLEEP(MacOSSleep)
 		g_Interrupted = true;
 }
 
-static PLATFORM_CONSOLE_MESSAGE(MacOSConsoleMessage)
+static OS_CONSOLE_MESSAGE(MacOSConsoleMessage)
 {
-	fwrite(Message.Data, sizeof(Message.Data[0]), Message.Length, Type == PlatformConsole_Stdout ? stdout : stderr);
+	fwrite(Message.Data, sizeof(Message.Data[0]), Message.Length, Type == OsConsole_Stdout ? stdout : stderr);
 }
 
-static PLATFORM_USER_MESSAGE(MacOSUserMessage)
+static OS_USER_MESSAGE(MacOSUserMessage)
 {
 	@autoreleasepool
 	{
@@ -210,7 +210,7 @@ static PLATFORM_USER_MESSAGE(MacOSUserMessage)
 		};
 
 		{
-			enum_platform_console_out Out = Type >= PlatformMessage_Warning ? PlatformConsole_Stderr : PlatformConsole_Stdout;
+			enum_os_console_out Out = Type >= OsMessage_Warning ? OsConsole_Stderr : OsConsole_Stdout;
 			MacOSConsoleMessage(Out, StringFromCString(MsgTypeStr[Type]));
 			MacOSConsoleMessage(Out, STR(": "));
 			MacOSConsoleMessage(Out, Message);
@@ -223,11 +223,11 @@ static PLATFORM_USER_MESSAGE(MacOSUserMessage)
 
 			switch(Type)
 			{
-			case PlatformMessage_Warning:
+			case OsMessage_Warning:
 				Alert.alertStyle = NSAlertStyleWarning;
 				break;
-			case PlatformMessage_Error:
-			case PlatformMessage_FatalError:
+			case OsMessage_Error:
+			case OsMessage_FatalError:
 				Alert.alertStyle = NSAlertStyleCritical;
 				break;
 			default:
@@ -242,11 +242,11 @@ static PLATFORM_USER_MESSAGE(MacOSUserMessage)
 		}
 	}
 
-	if(Type == PlatformMessage_FatalError)
+	if(Type == OsMessage_FatalError)
 		abort();
 }
 
-static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory)
+static OS_CREATE_DIRECTORY(MacOSCreateDirectory)
 {
 	char PathBuffer[MAX_PATH_LENGTH];
 
@@ -274,7 +274,7 @@ static PLATFORM_CREATE_DIRECTORY(MacOSCreateDirectory)
 	return true;
 }
 
-static PLATFORM_FIND_FILE(MacOSFindFile)
+static OS_FIND_FILE(MacOSFindFile)
 {
 	char PathBuffer[MAX_PATH_LENGTH];
 
@@ -295,7 +295,7 @@ static PLATFORM_FIND_FILE(MacOSFindFile)
 	return true;
 }
 
-static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles)
+static OS_FIND_MATCHING_FILES(MacOSFindMatchingFiles)
 {
 	char TempPath[MAX_PATH_LENGTH];
 
@@ -351,7 +351,7 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles)
 		if(stat(TempPath, &sb) != 0)
 			continue;
 
-		struct platform_file_info FileInfo;
+		struct os_file_info FileInfo;
 		FileInfo.Prefix = Prefix;
 		FileInfo.Path = MakeString((u8*)TempPath + RelativePathStart, DirPathLen - RelativePathStart + FileName.Length);
 		FileInfo.Flags = S_ISDIR(sb.st_mode) ? FileInfo_Directory : 0;
@@ -365,12 +365,12 @@ static PLATFORM_FIND_MATCHING_FILES(MacOSFindMatchingFiles)
 	closedir(Dir);
 }
 
-static PLATFORM_REAL_PATH(MacOSRealPath)
+static OS_REAL_PATH(MacOSRealPath)
 {
 	char TempPath[MAX_PATH_LENGTH];
 	struct string Result = {0};
 
-	if(Prefix == PlatformDirPrefix_None || PlatformIsSafeRelativePath(Path))
+	if(Prefix == OsDirPrefix_None || OsIsSafeRelativePath(Path))
 	{
 		if(AssemblePath(Prefix, Path, TempPath, sizeof(TempPath)))
 		{
@@ -391,26 +391,26 @@ static PLATFORM_REAL_PATH(MacOSRealPath)
 	return Result;
 }
 
-static PLATFORM_OPEN_FILE(MacOSOpenFile)
+static OS_OPEN_FILE(MacOSOpenFile)
 {
 	char TempPath[MAX_PATH_LENGTH];
-	struct platform_file_handle File = {0};
+	struct os_file_handle File = {0};
 
 	if(AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
 	{
-		int Flags = Mode == PlatformFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
+		int Flags = Mode == OsFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
 
-		if(Mode == PlatformFile_WriteTruncate)
+		if(Mode == OsFile_WriteTruncate)
 			Flags |= O_TRUNC;
 
 		int FileHandle = open(TempPath, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
 
 		if(FileHandle >= 0)
 		{
-			File.PlatformHandle = (void*)(iptr)FileHandle;
+			File.OsHandle = (void*)(iptr)FileHandle;
 			File.IsValid = true;
 
-			if(Mode == PlatformFile_WriteAppend)
+			if(Mode == OsFile_WriteAppend)
 				lseek(FileHandle, 0, SEEK_END);
 		}
 	}
@@ -418,48 +418,48 @@ static PLATFORM_OPEN_FILE(MacOSOpenFile)
 	return File;
 }
 
-static PLATFORM_CLOSE_FILE(MacOSCloseFile)
+static OS_CLOSE_FILE(MacOSCloseFile)
 {
 	if(File->IsValid)
 	{
-		close((int)(iptr)File->PlatformHandle);
+		close((int)(iptr)File->OsHandle);
 		File->IsValid = false;
 	}
 }
 
-static PLATFORM_READ_FILE(MacOSReadFile)
+static OS_READ_FILE(MacOSReadFile)
 {
 	if(!File->IsValid)
 		return false;
 
-	return read((int)(iptr)File->PlatformHandle, Buffer, Size) == (ssize_t)Size;
+	return read((int)(iptr)File->OsHandle, Buffer, Size) == (ssize_t)Size;
 }
 
-static PLATFORM_WRITE_FILE(MacOSWriteFile)
+static OS_WRITE_FILE(MacOSWriteFile)
 {
 	if(!File->IsValid)
 		return false;
 
-	return write((int)(iptr)File->PlatformHandle, Data, Size) == (ssize_t)Size;
+	return write((int)(iptr)File->OsHandle, Data, Size) == (ssize_t)Size;
 }
 
-static PLATFORM_FILE_POS(MacOSFilePos)
+static OS_FILE_POS(MacOSFilePos)
 {
 	if(!File->IsValid)
 		return false;
 
-	return lseek((int)(iptr)File->PlatformHandle, 0, SEEK_CUR);
+	return lseek((int)(iptr)File->OsHandle, 0, SEEK_CUR);
 }
 
-static PLATFORM_SET_FILE_POS(MacOSSetFilePos)
+static OS_SET_FILE_POS(MacOSSetFilePos)
 {
 	if(!File->IsValid)
 		return false;
 
-	return lseek((int)(iptr)File->PlatformHandle, (off_t)Pos, SEEK_SET) >= 0;
+	return lseek((int)(iptr)File->OsHandle, (off_t)Pos, SEEK_SET) >= 0;
 }
 
-static PLATFORM_COPY_FILE(MacOSCopyFile)
+static OS_COPY_FILE(MacOSCopyFile)
 {
 	char SrcPathBuffer[MAX_PATH_LENGTH];
 	char DstPathBuffer[MAX_PATH_LENGTH];
@@ -473,7 +473,7 @@ static PLATFORM_COPY_FILE(MacOSCopyFile)
 	return copyfile(SrcPathBuffer, DstPathBuffer, NULL, COPYFILE_ALL) == 0;
 }
 
-static PLATFORM_DELETE_FILE(MacOSDeleteFile)
+static OS_DELETE_FILE(MacOSDeleteFile)
 {
 	char PathBuffer[MAX_PATH_LENGTH];
 
@@ -483,7 +483,7 @@ static PLATFORM_DELETE_FILE(MacOSDeleteFile)
 	return remove(PathBuffer) == 0;
 }
 
-static PLATFORM_QUERY_INTERFACE(MacOSQueryInterface)
+static OS_QUERY_INTERFACE(MacOSQueryInterface)
 {
 	UNUSED(Id);
 	return NULL;
@@ -714,7 +714,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 		if(OldFullscreenState != DesiredFullscreenState)
 		{
-			ConsoleLog(@"Toggling fullscreen");
+			DebugLog(@"Toggling fullscreen");
 			[self.window toggleFullScreen:nil];
 
 			const b32 NewFullscreenState = (self.window.styleMask & NSWindowStyleMaskFullScreen) != 0;
@@ -723,16 +723,16 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 				WindowState = AppWindow_Fullscreen;
 
 			if(NewFullscreenState != OldFullscreenState)
-				ConsoleLog(@"Switched fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
+				DebugLog(@"Switched fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
 			else
-				ConsoleLog(@"Failed to switch fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
+				DebugLog(@"Failed to switch fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
 		}
 
 		if(App->WindowState != AppWindow_Fullscreen)
 		{
 			if(App->WindowState == AppWindow_Normal)
 			{
-				ConsoleLog(@"Restoring window");
+				DebugLog(@"Restoring window");
 
 				if(self.window.isZoomed)
 					[self.window setIsZoomed:NO];
@@ -745,7 +745,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 			{
 				if(!self.window.isZoomed)
 				{
-					ConsoleLog(@"Maximizing window");
+					DebugLog(@"Maximizing window");
 					[self.window zoom:nil];
 					WindowState = AppWindow_Maximized;
 				}
@@ -754,7 +754,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 			{
 				if(!self.window.isMiniaturized)
 				{
-					ConsoleLog(@"Minimizing window");
+					DebugLog(@"Minimizing window");
 					[self.window miniaturize:nil];
 					WindowState = AppWindow_Minimized;
 				}
@@ -1075,7 +1075,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 - (void)controllerDidConnect:(NSNotification*)notification
 {
 	GCController* Controller = notification.object;
-	ConsoleLog(@"Controller connected: %@", Controller.vendorName);
+	DebugLog(@"Controller connected: %@", Controller.vendorName);
 	GCExtendedGamepad* Gamepad = Controller.extendedGamepad;
 	Controller.playerIndex = GCControllerPlayerIndex1;
 
@@ -1095,7 +1095,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 		if(GamepadIndex >= MAX_GAMEPADS)
 		{
-			ConsoleLog(@"Cannot use newly connected gamepad because the maximum number (%i) is already connected", MAX_GAMEPADS);
+			DebugLog(@"Cannot use newly connected gamepad because the maximum number (%i) is already connected", MAX_GAMEPADS);
 			return;
 		}
 
@@ -1300,7 +1300,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 			}
 			else
 			{
-				ConsoleLog(@"Unknown gamepad input");
+				DebugLog(@"Unknown gamepad input");
 				return;
 			}
 
@@ -1324,7 +1324,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		}
 	}
 
-	ConsoleLog(@"Controller disconnected %@", Controller.vendorName);
+	DebugLog(@"Controller disconnected %@", Controller.vendorName);
 }
 
 // Window delegate
@@ -1332,7 +1332,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 - (BOOL)windowShouldClose:(NSWindow*)sender
 {
 	UNUSED(sender);
-	ConsoleLog(@"Exit requested by attempting to close window");
+	DebugLog(@"Exit requested by attempting to close window");
 	App->State = AppState_ExitRequested;
 	return false;
 }
@@ -1480,7 +1480,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 {
 	UNUSED(event);
 	UNUSED(replyEvent);
-	ConsoleLog(@"Exit requested via quit event");
+	DebugLog(@"Exit requested via quit event");
 	App->State = AppState_ExitRequested;
 }
 
@@ -1495,12 +1495,12 @@ static NSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Heigh
 {
 	@autoreleasepool
 	{
-		ConsoleLog(@"Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
+		DebugLog(@"Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
 		NSWindow* Window = [[MacOSWindow alloc] initWithApp:App renderer:Renderer width:Width height:Height];
 
 		if(!Window)
-			MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to create window"));
+			MacOSUserMessage(OsMessage_FatalError, STR("Failed to create window"));
 
 		[Window cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
 		Window.minSize = NSMakeSize(64, 64);
@@ -1526,15 +1526,15 @@ static NSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Heigh
  * Initialization
  */
 
-static b32 InitializeMacOSPlatformLayer(void)
+static b32 InitializeMacOSOsLayer(void)
 {
 	/*
-	 * Always enable console logging during initialization so error messages are not lost.
-	 * This function only writes log messages if an error occurs so this is fine.
+	 * Always enable debug logging during initialization so error messages are not lost.
+	 * This function only writes log messages if an error occurs so this is fine and won't interfere with the regular program output.
 	 * The global value is not reset when the function returns on an error condition so that follow-up errors are also logged.
 	 */
-	b32 OldConsoleLog = g_PlatformConfig.ConsoleLog;
-	g_PlatformConfig.ConsoleLog = true;
+	b32 OldDebugLog = g_OsConfig.DebugLog;
+	g_OsConfig.DebugLog = true;
 
 	// Initialize platform interface
 
@@ -1543,29 +1543,29 @@ static b32 InitializeMacOSPlatformLayer(void)
 		// If we're an app bundle, we're a GUI app and display user messages using a message box (might be overridden if the app reports itself as a console app in it's Startup function)
 		g_ErrorMessageBox = NSBundle.mainBundle && NSBundle.mainBundle.bundleIdentifier;
 
-		g_MacOSPlatform.ProcessorCount    = NSProcessInfo.processInfo.activeProcessorCount;
-		g_MacOSPlatform.PhysicalMemory    = NSProcessInfo.processInfo.physicalMemory;
-		g_MacOSPlatform.PageSize          = getpagesize();
-		g_MacOSPlatform.CommitMemory      = MacOSCommitMemory;
-		g_MacOSPlatform.DecommitMemory    = MacOSDecommitMemory;
-		g_MacOSPlatform.Nanoseconds       = MacOSNanoseconds;
-		g_MacOSPlatform.GetLocalTime      = MacOSGetLocalTime;
-		g_MacOSPlatform.Sleep             = MacOSSleep;
-		g_MacOSPlatform.ConsoleMessage    = MacOSConsoleMessage;
-		g_MacOSPlatform.UserMessage       = MacOSUserMessage;
-		g_MacOSPlatform.CreateDirectory   = MacOSCreateDirectory;
-		g_MacOSPlatform.FindFile          = MacOSFindFile;
-		g_MacOSPlatform.FindMatchingFiles = MacOSFindMatchingFiles;
-		g_MacOSPlatform.RealPath          = MacOSRealPath;
-		g_MacOSPlatform.OpenFile          = MacOSOpenFile;
-		g_MacOSPlatform.CloseFile         = MacOSCloseFile;
-		g_MacOSPlatform.ReadFile          = MacOSReadFile;
-		g_MacOSPlatform.WriteFile         = MacOSWriteFile;
-		g_MacOSPlatform.FilePos           = MacOSFilePos;
-		g_MacOSPlatform.SetFilePos        = MacOSSetFilePos;
-		g_MacOSPlatform.CopyFile          = MacOSCopyFile;
-		g_MacOSPlatform.DeleteFile        = MacOSDeleteFile;
-		g_MacOSPlatform.QueryInterface    = MacOSQueryInterface;
+		g_MacOS.ProcessorCount    = NSProcessInfo.processInfo.activeProcessorCount;
+		g_MacOS.PhysicalMemory    = NSProcessInfo.processInfo.physicalMemory;
+		g_MacOS.PageSize          = getpagesize();
+		g_MacOS.CommitMemory      = MacOSCommitMemory;
+		g_MacOS.DecommitMemory    = MacOSDecommitMemory;
+		g_MacOS.Nanoseconds       = MacOSNanoseconds;
+		g_MacOS.LocalTime         = MacOSLocalTime;
+		g_MacOS.Sleep             = MacOSSleep;
+		g_MacOS.ConsoleMessage    = MacOSConsoleMessage;
+		g_MacOS.UserMessage       = MacOSUserMessage;
+		g_MacOS.CreateDirectory   = MacOSCreateDirectory;
+		g_MacOS.FindFile          = MacOSFindFile;
+		g_MacOS.FindMatchingFiles = MacOSFindMatchingFiles;
+		g_MacOS.RealPath          = MacOSRealPath;
+		g_MacOS.OpenFile          = MacOSOpenFile;
+		g_MacOS.CloseFile         = MacOSCloseFile;
+		g_MacOS.ReadFile          = MacOSReadFile;
+		g_MacOS.WriteFile         = MacOSWriteFile;
+		g_MacOS.FilePos           = MacOSFilePos;
+		g_MacOS.SetFilePos        = MacOSSetFilePos;
+		g_MacOS.CopyFile          = MacOSCopyFile;
+		g_MacOS.DeleteFile        = MacOSDeleteFile;
+		g_MacOS.QueryInterface    = MacOSQueryInterface;
 
 		// Initialize data and current working directory
 
@@ -1577,7 +1577,7 @@ static b32 InitializeMacOSPlatformLayer(void)
 
 			if(ResourcesDir.Length >= ARRAY_COUNT(g_BaseDirectoryBuffer) - 2)
 			{
-				ConsoleLog(@"Resource directory path is too long: %.*s", EXPAND_STRING(ResourcesDir));
+				DebugLog(@"Resource directory path is too long: %.*s", EXPAND_STRING(ResourcesDir));
 				return false;
 			}
 
@@ -1590,7 +1590,7 @@ static b32 InitializeMacOSPlatformLayer(void)
 
 			if(_NSGetExecutablePath(g_BaseDirectoryBuffer, &BufferSize) < 0)
 			{
-				ConsoleLog(@"Path to executable is too long");
+				DebugLog(@"Path to executable is too long");
 				return false;
 			}
 
@@ -1602,7 +1602,7 @@ static b32 InitializeMacOSPlatformLayer(void)
 
 				if(Len >= sizeof(g_BaseDirectoryBuffer) + 2)
 				{
-					ConsoleLog(@"Path to executable is too long: %s", RealPath);
+					DebugLog(@"Path to executable is too long: %s", RealPath);
 					free(RealPath);
 					return false;
 				}
@@ -1624,7 +1624,7 @@ static b32 InitializeMacOSPlatformLayer(void)
 
 		if(ApplicationSupportDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2)
 		{
-			ConsoleLog(@"Application Support directory path is too long: %@", ApplicationSupportNSString);
+			DebugLog(@"Application Support directory path is too long: %@", ApplicationSupportNSString);
 			return false;
 		}
 
@@ -1643,7 +1643,7 @@ static b32 InitializeMacOSPlatformLayer(void)
 
 		if(TempDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2)
 		{
-			ConsoleLog(@"Temp directory path is too long: %@", ApplicationSupportNSString);
+			DebugLog(@"Temp directory path is too long: %@", ApplicationSupportNSString);
 			return false;
 		}
 
@@ -1656,7 +1656,7 @@ static b32 InitializeMacOSPlatformLayer(void)
 
 		if(!getcwd(g_CurrDirectoryBuffer, ARRAY_COUNT(g_CurrDirectoryBuffer) - 2))
 		{
-			ConsoleLog(@"Current working directory path is too long: %@", ApplicationSupportNSString);
+			DebugLog(@"Current working directory path is too long: %@", ApplicationSupportNSString);
 			return false;
 		}
 
@@ -1666,21 +1666,9 @@ static b32 InitializeMacOSPlatformLayer(void)
 			g_CurrDirectoryBuffer[g_CurrDirectory.Length++] = '/';
 	}
 
-	g_PlatformConfig.ConsoleLog = OldConsoleLog;
+	g_OsConfig.DebugLog = OldDebugLog;
 
 	return true;
-}
-
-static void InitMenuBar(struct string AppName)
-{
-	NSMenu* MainMenu = [NSMenu new];
-	NSMenuItem* Item = [NSMenuItem new];
-	NSString* QuitText = [[NSString alloc] initWithFormat:@"Quit %.*s", EXPAND_STRING(AppName)];
-
-	Item.submenu = [NSMenu new];
-	Item.submenu.itemArray = @[[[NSMenuItem alloc] initWithTitle:QuitText action:@selector(handleQuitEvent:withReplyEvent:) keyEquivalent:@"q"]];
-	MainMenu.itemArray = @[Item];
-	NSApp.mainMenu = MainMenu;
 }
 
 static b32 SetupAppSpecificPaths(struct string AppName)
@@ -1690,7 +1678,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 	if(g_UserDirectory.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer))
 	{
-		ConsoleLog(@"User directory path is too long: %.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName));
+		DebugLog(@"User directory path is too long: %.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName));
 		return false;
 	}
 
@@ -1703,7 +1691,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 	if(g_SaveDirectory.Length + SaveDir.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer))
 	{
-		ConsoleLog(@"Save directory path is too long: %.*s%.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName), EXPAND_STRING(SaveDir));
+		DebugLog(@"Save directory path is too long: %.*s%.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName), EXPAND_STRING(SaveDir));
 		return false;
 	}
 
@@ -1714,7 +1702,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 	if(g_TempDirectory.Length + AppName.Length + 2 >= sizeof(g_TempDirectoryBuffer))
 	{
-		ConsoleLog(@"Temp directory path is too long: %.*s%.*s", EXPAND_STRING(g_TempDirectory), EXPAND_STRING(AppName));
+		DebugLog(@"Temp directory path is too long: %.*s%.*s", EXPAND_STRING(g_TempDirectory), EXPAND_STRING(AppName));
 		return false;
 	}
 
@@ -1781,19 +1769,19 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 
 				if(Module->Handle)
 				{
-					ConsoleLog(@"dlclose %.*s (%p)", EXPAND_STRING(ModulePath), Module->Handle);
+					DebugLog(@"dlclose %.*s (%p)", EXPAND_STRING(ModulePath), Module->Handle);
 					dlclose(Module->Handle);
 				}
 
 				Module->Handle = dlopen((const char*)ModulePath.Data, RTLD_LAZY);
-				ConsoleLog(@"dlopen %.*s (%p) - error: %s", EXPAND_STRING(ModulePath), Module->Handle, dlerror());
+				DebugLog(@"dlopen %.*s (%p) - error: %s", EXPAND_STRING(ModulePath), Module->Handle, dlerror());
 
 				return Module->Handle != NULL;
 			}
 		}
 		else
 		{
-			ConsoleLog(@"Unable to find module '%.*s' at %.*s", EXPAND_STRING(FileNameWithoutExtension(Module->Name)), EXPAND_STRING(ModulePath));
+			DebugLog(@"Unable to find module '%.*s' at %.*s", EXPAND_STRING(FileNameWithoutExtension(Module->Name)), EXPAND_STRING(ModulePath));
 		}
 	}
 
@@ -1813,7 +1801,7 @@ static b32 ReloadAppModule(struct module_info* Module, struct application_interf
 		initialize_application_interface* InitInterface = (initialize_application_interface*)dlsym(Module->Handle, "InitializeApplicationInterface");
 
 		if(!InitInterface)
-			MacOSUserMessage(PlatformMessage_FatalError, STR("InitializeApplicationInterface not found in app module"));
+			MacOSUserMessage(OsMessage_FatalError, STR("InitializeApplicationInterface not found in app module"));
 
 		InitInterface(Interface);
 
@@ -1840,7 +1828,7 @@ static b32 ReloadRenderModule(struct module_info* Module, struct render_interfac
 		initialize_render_interface* InitInterface = (initialize_render_interface*)dlsym(Module->Handle, "InitializeRenderInterface");
 
 		if(!InitInterface)
-			MacOSUserMessage(PlatformMessage_FatalError, STR("InitializeRenderInterface not found in app module"));
+			MacOSUserMessage(OsMessage_FatalError, STR("InitializeRenderInterface not found in app module"));
 
 		InitInterface(Renderer);
 
@@ -1867,80 +1855,91 @@ static void InitGuiApp(struct string AppName)
 {
 	[NSApplication sharedApplication];
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-	InitMenuBar(AppName);
+
+	// Initialize main menu bar
+
+	NSMenu* MainMenu = [NSMenu new];
+	NSMenuItem* Item = [NSMenuItem new];
+	NSString* QuitText = [[NSString alloc] initWithFormat:@"Quit %.*s", EXPAND_STRING(AppName)];
+
+	Item.submenu = [NSMenu new];
+	Item.submenu.itemArray = @[[[NSMenuItem alloc] initWithTitle:QuitText action:@selector(handleQuitEvent:withReplyEvent:) keyEquivalent:@"q"]];
+	MainMenu.itemArray = @[Item];
+	NSApp.mainMenu = MainMenu;
+
 	g_ErrorMessageBox = true;
 }
 
 int main(int argc, char** argv)
 {
-	if(!InitializeMacOSPlatformLayer())
+	if(!InitializeMacOSOsLayer())
 	{
-		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to initialize platform"));
+		MacOSUserMessage(OsMessage_FatalError, STR("Failed to initialize platform"));
 		return 1;
 	}
 
-	PlatformInitConfig(&g_MacOSPlatform, &g_PlatformConfig, &argc, &argv, NULL);
+	OsInitConfig(&g_MacOS, &g_OsConfig, &argc, &argv, NULL);
 
 	struct application_interface App = {0};
-	struct module_info AppModule = {.Name = g_PlatformConfig.App};
+	struct module_info AppModule = {.Name = g_OsConfig.App};
 
 	if(!ReloadAppModule(&AppModule, &App))
 	{
-		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to load app"));
+		MacOSUserMessage(OsMessage_FatalError, STR("Failed to load app"));
 		return 1;
 	}
 
 	if(!SetupAppSpecificPaths(App.AppName))
 	{
-		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to set up the application specific paths"));
+		MacOSUserMessage(OsMessage_FatalError, STR("Failed to set up the application specific paths"));
 		return 1;
 	}
 
-	ConsoleLog(@"Base directory: %.*s", EXPAND_STRING(g_BaseDirectory));
-	ConsoleLog(@"User directory: %.*s", EXPAND_STRING(g_UserDirectory));
-	ConsoleLog(@"Save directory: %.*s", EXPAND_STRING(g_SaveDirectory));
-	ConsoleLog(@"Temp directory: %.*s", EXPAND_STRING(g_TempDirectory));
-	ConsoleLog(@"Curr directory: %.*s", EXPAND_STRING(g_CurrDirectory));
+	DebugLog(@"Base directory: %.*s", EXPAND_STRING(g_BaseDirectory));
+	DebugLog(@"User directory: %.*s", EXPAND_STRING(g_UserDirectory));
+	DebugLog(@"Save directory: %.*s", EXPAND_STRING(g_SaveDirectory));
+	DebugLog(@"Temp directory: %.*s", EXPAND_STRING(g_TempDirectory));
+	DebugLog(@"Curr directory: %.*s", EXPAND_STRING(g_CurrDirectory));
 
 	// Allocate application memory
 
-	ASSERT(g_MacOSPlatform.PhysicalMemory > 0);
-	usize MemorySize = g_PlatformConfig.Memory > 0 ? g_PlatformConfig.Memory : g_MacOSPlatform.PhysicalMemory;
+	ASSERT(g_MacOS.PhysicalMemory > 0);
+	usize MemorySize = g_OsConfig.Memory > 0 ? g_OsConfig.Memory : g_MacOS.PhysicalMemory;
 	void* Memory = mmap(NULL, MemorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
 	if(Memory == MAP_FAILED)
 	{
-		MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to reserve memory"));
+		MacOSUserMessage(OsMessage_FatalError, STR("Failed to reserve memory"));
 		return 1;
 	}
 
-	ConsoleLog(@"Total reserved memory: %.2f mb", (f32)MemorySize / MEGABYTES(1));
+	DebugLog(@"Total reserved memory: %.2f mb", (f32)MemorySize / MEGABYTES(1));
 
 	// Initialize application
 
 	struct string StartupError = {0};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
-	struct app_platform_info PlatformInfo = {&g_MacOSPlatform, argv, (u32)argc, Memory, MemorySize};
-	b32 AppInitialized = App.Startup(&App, &PlatformInfo, &StartupInfo, &StartupError);
+	struct app_os_info OsInfo = {&g_MacOS, argv, (u32)argc, Memory, MemorySize};
+	b32 AppInitialized = App.Startup(&App, &OsInfo, &StartupInfo, &StartupError);
 
 	if(StartupInfo.AppType == App_GUI)
 		InitGuiApp(App.AppName); // Initialize gui even if app failed to initialize so a message box can be shown
 
 	if(!AppInitialized)
 	{
-		MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize app"));
+		MacOSUserMessage(OsMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize app"));
 		return 1;
 	}
 
-	usize AppMemorySize = ALIGN_UP(StartupInfo.MemoryBudget, g_MacOSPlatform.PageSize);
+	usize AppMemorySize = ALIGN_UP(StartupInfo.MemoryBudget, g_MacOS.PageSize);
 
 	if(AppMemorySize > MemorySize)
 	{
-		MacOSUserMessage(PlatformMessage_FatalError, STR("Application requested more than the available memory"));
+		MacOSUserMessage(OsMessage_FatalError, STR("Application requested more than the available memory"));
 		return 1;
 	}
 
-	ConsoleLog(@"Memory reserved for app: %.2f mb", (f32)AppMemorySize / MEGABYTES(1));
+	DebugLog(@"Memory reserved for app: %.2f mb", (f32)AppMemorySize / MEGABYTES(1));
 
 	// Run main loop with message pump for GUI apps
 
@@ -1950,33 +1949,33 @@ int main(int argc, char** argv)
 		signal(SIGTERM, SignalHandler);
 
 		struct render_interface Renderer = {0};
-		struct module_info RenderModule = {.Name = g_PlatformConfig.Renderer};
+		struct module_info RenderModule = {.Name = g_OsConfig.Renderer};
 
 		if(!ReloadRenderModule(&RenderModule, &Renderer))
 		{
-			MacOSUserMessage(PlatformMessage_FatalError, STR("Failed to load renderer"));
+			MacOSUserMessage(OsMessage_FatalError, STR("Failed to load renderer"));
 			return 1;
 		}
-
-		[NSApp finishLaunching];
-		[NSApp activateIgnoringOtherApps:YES];
 
 		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, DEBUG, &App, &Renderer);
 
 		void* RendererMemory = (u8*)Memory + AppMemorySize;
 		usize RendererMemorySize = MemorySize - AppMemorySize;
 
-		ConsoleLog(@"Memory available to renderer: %.2f mb", (f32)RendererMemorySize / MEGABYTES(1));
+		DebugLog(@"Memory available to renderer: %.2f mb", (f32)RendererMemorySize / MEGABYTES(1));
 
 		StartupError = (struct string){0};
 
-		if(!Renderer.Initialize(&Renderer, (__bridge void*)MainWindow, RendererMemory, RendererMemorySize, &g_MacOSPlatform, &StartupError))
+		if(!Renderer.Initialize(&Renderer, (__bridge void*)MainWindow, RendererMemory, RendererMemorySize, &g_MacOS, &StartupError))
 		{
-			MacOSUserMessage(PlatformMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
+			MacOSUserMessage(OsMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 			return 1;
 		}
 
-		ConsoleLog(@"Entering main loop");
+		[NSApp finishLaunching];
+		[NSApp activateIgnoringOtherApps:YES];
+
+		DebugLog(@"Entering main loop");
 
 		while(App.State == AppState_Running)
 		{
@@ -1999,21 +1998,22 @@ int main(int argc, char** argv)
 
 			if(g_Interrupted)
 			{
-				ConsoleLog(@"Interrupted");
+				DebugLog(@"Interrupted");
 				App.State = AppState_ExitRequested;
 				g_Interrupted = false;
 			}
 
 			// The app is updated and rendered in the drawRect function of the window's content view which is triggered here
 			MainWindow.contentView.needsDisplay = YES;
+			Renderer.Present(&Renderer);
 		}
 
-		ConsoleLog(@"Exiting main loop");
+		DebugLog(@"Exiting main loop");
 		Renderer.Shutdown(&Renderer);
 		MainWindow = nil;
 	}
 
-	ConsoleLog(@"Shutting down");
+	DebugLog(@"Shutting down");
 	App.Shutdown(&App);
 
 	return App.ExitCode;

@@ -1,5 +1,5 @@
 #include "lel/render.h"
-#include "lel/platform.h"
+#include "lel/os.h"
 
 #include "render_opengl_1.5.h"
 
@@ -10,22 +10,22 @@ static void* OpenGLPushMem(struct opengl_renderer* OpenGL, usize Size, usize Ali
 
 	if(!Result && OpenGL->Memory.Size < OpenGL->MaxMemory)
 	{
-		usize NewMemorySize = ALIGN_UP(OpenGL->Memory.Size + Size, OpenGL->Platform->PageSize);
+		usize NewMemorySize = ALIGN_UP(OpenGL->Memory.Size + Size, OpenGL->Os->PageSize);
 		NewMemorySize = MIN(NewMemorySize, OpenGL->MaxMemory);
 
-		if(OpenGL->Platform->CommitMemory((u8*)OpenGL->Memory.Memory + OpenGL->Memory.Size, NewMemorySize - OpenGL->Memory.Size))
+		if(OpenGL->Os->CommitMemory((u8*)OpenGL->Memory.Memory + OpenGL->Memory.Size, NewMemorySize - OpenGL->Memory.Size))
 		{
 			OpenGL->Memory.Size = NewMemorySize;
 			Result = PushMemoryAligned(&OpenGL->Memory, Size, Alignment);
 		}
 		else
 		{
-			OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("OpenGL renderer failed to commit memory"));
+			OpenGL->Os->UserMessage(OsMessage_FatalError, STR("OpenGL renderer failed to commit memory"));
 		}
 	}
 
 	if(!Result)
-		OpenGL->Platform->UserMessage(PlatformMessage_FatalError, STR("OpenGL renderer out of memory"));
+		OpenGL->Os->UserMessage(OsMessage_FatalError, STR("OpenGL renderer out of memory"));
 
 	return Result;
 }
@@ -150,7 +150,7 @@ static struct opengl_resource* OpenGLCreateResource(struct opengl_renderer* Open
 
 static RENDERER_INITIALIZE(OpenGLInitialize)
 {
-	const usize InitialCommit = ALIGN_UP(sizeof(struct opengl_renderer), Platform->PageSize);
+	const usize InitialCommit = ALIGN_UP(sizeof(struct opengl_renderer), Os->PageSize);
 
 	if(InitialCommit > MemorySize)
 	{
@@ -160,7 +160,7 @@ static RENDERER_INITIALIZE(OpenGLInitialize)
 		return false;
 	}
 
-	if(!Platform->CommitMemory(Memory, InitialCommit))
+	if(!Os->CommitMemory(Memory, InitialCommit))
 	{
 		if(Error)
 			*Error = STR("Failed to commit memory for OpenGL renderer");
@@ -172,12 +172,12 @@ static RENDERER_INITIALIZE(OpenGLInitialize)
 	struct opengl_renderer* OpenGL = PUSH_TYPE(&Arena, struct opengl_renderer);
 	ASSERT(OpenGL);
 
-	OpenGL->Platform = Platform;
+	OpenGL->Os = Os;
 	OpenGL->Memory = Arena;
 	OpenGL->MaxMemory = MemorySize;
 	Renderer->Data = OpenGL;
 
-	b32 Success = OpenGLPlatformInit(OpenGL, PlatformWindow, Error);
+	b32 Success = OpenGLOsInit(OpenGL, OsWindow, Error);
 
 	if(Success)
 	{
@@ -190,22 +190,22 @@ static RENDERER_INITIALIZE(OpenGLInitialize)
 
 static RENDERER_SHUTDOWN(OpenGLShutdown)
 {
-	OpenGLPlatformShutdown(Renderer->Data);
+	OpenGLOsShutdown(Renderer->Data);
 }
 
 static RENDERER_BEGIN_FRAME(OpenGLBeginFrame)
 {
-	return OpenGLPlatformBeginFrame(Renderer->Data, Width, Height, ScaleFactor);
+	return OpenGLOsBeginFrame(Renderer->Data, Width, Height, ScaleFactor);
 }
 
 static RENDERER_END_FRAME(OpenGLEndFrame)
 {
-	OpenGLPlatformEndFrame(Renderer->Data);
+	OpenGLOsEndFrame(Renderer->Data);
 }
 
 static RENDERER_PRESENT(OpenGLPresent)
 {
-	OpenGLPlatformPresent(Renderer->Data);
+	OpenGLOsPresent(Renderer->Data);
 }
 
 static RENDERER_CLEAR(OpenGLClear)

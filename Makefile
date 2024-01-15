@@ -73,7 +73,7 @@ ifeq ($(BUILD_TESTAPP),yes)
 endif
 
 ifeq ($(TARGET),macos)
-	LAUNCHER_SRC = $(LEL_SRC_DIR)/launcher_macos.m $(LEL_SRC_DIR)/lel/string.c $(LEL_SRC_DIR)/lel/platform.c
+	LAUNCHER_SRC = $(LEL_SRC_DIR)/launcher_macos.m $(LEL_SRC_DIR)/lel/string.c $(LEL_SRC_DIR)/lel/os.c
 	LAUNCHER_CFLAGS += -framework Cocoa -framework Carbon -framework GameController -ldl
 	LAUNCHER_BUNDLE := $(BUILD_DIR)/$(LAUNCHER_NAME).app
 	ALL_DEPS += $(LAUNCHER_BUNDLE) $(METAL_RENDERER)

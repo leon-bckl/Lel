@@ -3,33 +3,33 @@
 
 /* Platform detection */
 
-#define PLATFORM_APPLE 0
-#define PLATFORM_MACOS 0
-#define PLATFORM_IOS 0
-#define PLATFORM_WINDOWS 0
-#define PLATFORM_LINUX 0
+#define OS_APPLE 0
+#define OS_MACOS 0
+#define OS_IOS 0
+#define OS_WINDOWS 0
+#define OS_LINUX 0
 
 #ifdef __APPLE__
 	#include <TargetConditionals.h>
 
-	#undef PLATFORM_APPLE
-	#define PLATFORM_APPLE 1
+	#undef OS_APPLE
+	#define OS_APPLE 1
 
 	#if TARGET_OS_OSX
-		#undef PLATFORM_MACOS
-		#define PLATFORM_MACOS 1
+		#undef OS_MACOS
+		#define OS_MACOS 1
 	/*#elif TARGET_OS_IOS
-		#undef PLATFORM_IOS
-		#define PLATFORM_IOS 1*/
+		#undef OS_IOS
+		#define OS_IOS 1*/
 	#else
 		#error "Unsupported Apple platform"
 	#endif
 #elif defined(_WIN32)
-	#undef PLATFORM_WINDOWS
-	#define PLATFORM_WINDOWS 1
+	#undef OS_WINDOWS
+	#define OS_WINDOWS 1
 #elif defined(__linux__) && !defined(__ANDROID__)
-	#undef PLATFORM_LINUX
-	#define PLATFORM_LINUX 1
+	#undef OS_LINUX
+	#define OS_LINUX 1
 #else
 	#error "Unsupported platform or missing defines"
 #endif
@@ -80,7 +80,7 @@
 
 /* Compiler and architecture specific defines */
 
-#if PLATFORM_WINDOWS
+#if OS_WINDOWS
 	#define EXPORT __declspec(dllexport)
 	#define IMPORT __declspec(dllimport)
 
@@ -178,7 +178,7 @@ typedef unsigned int   u32;
 #if COMPILER_MSVC
 typedef signed __int64   i64;
 typedef unsigned __int64 u64;
-#elif PLATFORM_WINDOWS
+#elif OS_WINDOWS
 typedef signed long long   i64;
 typedef unsigned long long u64;
 #else
@@ -369,7 +369,7 @@ INLINE struct string MakeString(const u8* Data, usize Size)
 #define ALIGN_UP(value, alignment) ((((value) + ((alignment) - 1)) / (alignment)) * (alignment))
 #define ALIGN_DOWN(value, alignment) (((value) / (alignment)) * (alignment))
 
-#if PLATFORM_WINDOWS
+#if OS_WINDOWS
 	#define MAX_PATH_LENGTH 256
 #else
 	#define MAX_PATH_LENGTH 512

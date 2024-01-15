@@ -3,7 +3,7 @@
 #import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
-#import "lel/platform.h"
+#import "lel/os.h"
 
 static b32 g_ConsoleLogEnabled = false;
 
@@ -58,7 +58,7 @@ union metal_resource
 #define RESOURCE_LOOKUP_SIZE 2048
 
 struct metal_renderer{
-	const struct platform_interface* Platform;
+	const struct os_interface* Os;
 	NSView* View;
 	CAMetalLayer* Layer;
 	id<MTLDevice> Device;
@@ -115,7 +115,7 @@ static union metal_resource* CreateMetalResource(struct metal_renderer* Metal, e
 
 		ConsoleLog(@"Committing %.2f kb of resource memory", (f32)CommitSize / KILOBYTES(1));
 
-		if(Metal->UsedMemory + CommitSize > Metal->MemorySize || !Metal->Platform->CommitMemory(FirstNewResource, CommitSize))
+		if(Metal->UsedMemory + CommitSize > Metal->MemorySize || !Metal->Os->CommitMemory(FirstNewResource, CommitSize))
 		{
 			ConsoleLog(@"Failed to commit resource memory");
 			return NULL;
@@ -199,11 +199,11 @@ static RENDERER_INITIALIZE(MetalInitialize)
 			return false;
 		}
 
-		NSWindow* Window = (__bridge NSWindow*)PlatformWindow;
+		NSWindow* Window = (__bridge NSWindow*)OsWindow;
 		ASSERT(Window);
 		struct metal_renderer* Metal = Memory;
 
-		if(!Platform->CommitMemory(Metal, sizeof(*Metal)))
+		if(!Os->CommitMemory(Metal, sizeof(*Metal)))
 		{
 			if(Error)
 				*Error = STR("Failed to commit memory");
@@ -211,7 +211,7 @@ static RENDERER_INITIALIZE(MetalInitialize)
 			return false;
 		}
 
-		Metal->Platform = Platform;
+		Metal->Os = Os;
 		Metal->View = Window.contentView;
 		Metal->Device = MTLCreateSystemDefaultDevice();
 		Metal->Layer = [CAMetalLayer new];

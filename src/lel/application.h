@@ -5,7 +5,7 @@
 
 BEGIN_API
 
-struct platform_interface;
+struct os_interface;
 struct application_interface;
 struct input_state;
 struct render_interface;
@@ -17,20 +17,20 @@ ENUM(application_type, u32){
 
 struct app_startup_info{
 	enum_application_type AppType;
-	usize                 MemoryBudget; /* The amount of memory the applications takes from the given block (What remains is given to the renderer by the platform layer) */
-	/* The following are optional and may be ignored by the platform layer */
+	usize                 MemoryBudget; /* The amount of memory the applications takes from the given block (What remains is given to the renderer by the os layer) */
+	/* The following are optional and may be ignored by the os layer */
 	struct string         Renderer;
 	struct string         WindowTitle;
 	u32                   WindowWidth;
 	u32                   WindowHeight;
 };
 
-struct app_platform_info{
-	const struct platform_interface* Interface;
-	char**                           Args;
-	u32                              ArgCount;
-	void*                            Memory;
-	usize                            MemorySize;
+struct app_os_info{
+	const struct os_interface* Interface;
+	char**                     Args;
+	u32                        ArgCount;
+	void*                      Memory;
+	usize                      MemorySize;
 };
 
 struct app_display_info{
@@ -39,7 +39,7 @@ struct app_display_info{
 	f32 ScaleFactor;
 };
 
-#define APPLICATION_STARTUP(name) b32 CALL name(struct application_interface* App, const struct app_platform_info* Platform, struct app_startup_info* StartupInfo, struct string* Error)
+#define APPLICATION_STARTUP(name) b32 CALL name(struct application_interface* App, const struct app_os_info* OsInfo, struct app_startup_info* StartupInfo, struct string* Error)
 typedef APPLICATION_STARTUP(application_startup);
 
 #define APPLICATION_SHUTDOWN(name) void CALL name(struct application_interface* App)
@@ -79,9 +79,9 @@ struct application_interface{
 	b32                            HideCursor;
 	i32                            ExitCode;
 
-	b32                            WasReloaded; /* Set by the platform layer when the code was reloaded */
+	b32                            WasReloaded; /* Set by the os layer when the code was reloaded */
 
-	struct string                  AppName; /* Used by the platform layer to setup app specific directories */
+	struct string                  AppName; /* Used by the os layer to setup app specific directories */
 	application_startup*           Startup;
 	application_shutdown*          Shutdown;
 	/* The following functions are only called for GUI apps, console apps should do everything in Startup */

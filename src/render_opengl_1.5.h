@@ -5,7 +5,7 @@
 #include "lel/opengl.h"
 #include "lel/render.h"
 
-#if PLATFORM_MACOS
+#if OS_MACOS
 #ifdef __OBJC__
 @class NSOpenGLView;
 #else
@@ -13,7 +13,7 @@ typedef void NSOpenGLView;
 #endif
 #endif
 
-struct platform_interface;
+struct os_interface;
 
 struct opengl_vertex_format{
 	struct opengl_vertex_format* Next;
@@ -81,11 +81,11 @@ INLINE GLenum OpenGLClientState(enum_opengl_client_state ClientState){
 
 struct opengl_renderer{
 	void* OpenGLModuleHandle;
-#if PLATFORM_MACOS
+#if OS_MACOS
 	NSOpenGLView* View;
 #endif
 
-#if PLATFORM_WINDOWS
+#if OS_WINDOWS
 	HDC   DeviceContext;
 	HGLRC OpenGLContext;
 
@@ -128,7 +128,7 @@ struct opengl_renderer{
 	ALL_GL_FUNCS
 #undef GL_FUNC
 
-	struct platform_interface*    Platform;
+	struct os_interface*          Os;
 	struct memory_arena           Memory;
 	usize                         MaxMemory;
 
@@ -150,10 +150,10 @@ struct opengl_renderer{
 	struct opengl_resource*       ResourceLookup[RESOURCE_LOOKUP_SIZE];
 };
 
-b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error);
-void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL);
-b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor);
-void OpenGLPlatformEndFrame(struct opengl_renderer* OpenGL);
-void OpenGLPlatformPresent(struct opengl_renderer* OpenGL);
+b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* Error);
+void OpenGLOsShutdown(struct opengl_renderer* OpenGL);
+b32 OpenGLOsBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor);
+void OpenGLOsEndFrame(struct opengl_renderer* OpenGL);
+void OpenGLOsPresent(struct opengl_renderer* OpenGL);
 
 #endif /* LEL_RENDER_OPENGL15_INCLUDED */

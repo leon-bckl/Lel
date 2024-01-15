@@ -1,0 +1,209 @@
+#ifndef LEL_OS_INCLUDED
+#define LEL_OS_INCLUDED
+
+#include "global.h"
+
+BEGIN_API
+
+struct string_buffer;
+struct render_interface;
+
+/*
+ * Os interface
+ */
+
+#define OS_COMMIT_MEMORY(name) b32 CALL name(void* Memory, usize Size)
+typedef OS_COMMIT_MEMORY(os_commit_memory);
+
+#define OS_DECOMMIT_MEMORY(name) void CALL name(void* Memory, usize Size)
+typedef OS_DECOMMIT_MEMORY(os_decommit_memory);
+
+ENUM(os_console_out, u32){
+	OsConsole_Stdout,
+	OsConsole_Stderr
+};
+
+#define OS_CONSOLE_MESSAGE(name) void CALL name(enum_os_console_out Type, struct string Message)
+typedef OS_CONSOLE_MESSAGE(os_console_message);
+
+ENUM(os_message_type, u32){
+	OsMessage_Info,
+	OsMessage_Warning,
+	OsMessage_Error,
+	OsMessage_FatalError /* Os layer will terminate the application if it receives a message of this type */
+};
+
+#define OS_USER_MESSAGE(name) void CALL name(enum_os_message_type Type, struct string Message)
+typedef OS_USER_MESSAGE(os_user_message);
+
+#define OS_SLEEP(name) void CALL name(u32 Milliseconds)
+typedef OS_SLEEP(os_sleep);
+
+#define OS_NANOSECONDS(name) u64 CALL name(void)
+typedef OS_NANOSECONDS(os_nanoseconds);
+
+struct os_date_time{
+	u16 DayOfWeek; /* Sunday = 0 */
+	u16 Year;
+	u16 Month;
+	u16 Day;
+	u16 Hour;
+	u16 Minute;
+	u16 Second;
+	u16 Millisecond;
+};
+
+#define OS_TIME(name) void CALL name(struct os_date_time* DateTime)
+typedef OS_TIME(os_time);
+
+ENUM(os_dir_prefix, u32){
+	OsDirPrefix_Curr, /* Current working directory */
+	OsDirPrefix_Base, /* Usually the directory of the main executable. Should be considered read-only */
+	OsDirPrefix_User, /* e.g. AppData/Local on Windows or Library/Application Support on macOS */
+	OsDirPrefix_Save, /* %USERPROFILE%/Saved Games on Windows. For other oss probably a subdirectory of User */
+	OsDirPrefix_Temp, /* A location where to put temporary files */
+	OsDirPrefix_None  /* No directory prefix. Used for os specific full paths (e.g. C:\... or /usr/... */
+};
+
+#define OS_CREATE_DIRECTORY(name) b32 CALL name(enum_os_dir_prefix Prefix, struct string Path)
+typedef OS_CREATE_DIRECTORY(os_create_directory);
+
+ENUM(os_file_info_flags, u32){
+	FileInfo_Directory = 0x1
+};
+
+typedef u64 os_file_time;
+
+struct os_file_info{
+	enum_os_dir_prefix Prefix;
+	u32                      Flags;
+	struct string            Path;
+	u64                      Size;
+	os_file_time       LastModified;
+};
+
+#define OS_FIND_FILE(name) b32 CALL name(enum_os_dir_prefix Prefix, struct string Path, struct os_file_info* Out)
+typedef OS_FIND_FILE(os_find_file);
+
+#define OS_FILE_INFO_CALLBACK(name) b32 CALL name(const struct os_file_info* FileInfo, void* UserData)
+typedef OS_FILE_INFO_CALLBACK(os_file_info_callback);
+
+#define OS_FIND_MATCHING_FILES(name) void CALL name(enum_os_dir_prefix Prefix, struct string Path, struct string Pattern, os_file_info_callback Callback, void* UserData)
+typedef OS_FIND_MATCHING_FILES(os_find_matching_files);
+
+#define OS_REAL_PATH(name) struct string CALL name(enum_os_dir_prefix Prefix, struct string Path, struct string_buffer* Buffer)
+typedef OS_REAL_PATH(os_real_path);
+
+ENUM(os_file_open_mode, u32){
+	OsFile_Read,
+	OsFile_WriteTruncate,
+	OsFile_WriteAppend
+};
+
+struct os_file_handle{
+	void* OsHandle;
+	b32   IsValid;
+};
+
+#define OS_OPEN_FILE(name) struct os_file_handle CALL name(enum_os_dir_prefix Prefix, struct string Path, enum_os_file_open_mode Mode)
+typedef OS_OPEN_FILE(os_open_file);
+
+#define OS_CLOSE_FILE(name) void CALL name(struct os_file_handle* File)
+typedef OS_CLOSE_FILE(os_close_file);
+
+#define OS_READ_FILE(name) b32 CALL name(struct os_file_handle* File, void* Buffer, u64 Size)
+typedef OS_READ_FILE(os_read_file);
+
+#define OS_WRITE_FILE(name) b32 CALL name(struct os_file_handle* File, const void* Data, u64 Size)
+typedef OS_WRITE_FILE(os_write_file);
+
+#define OS_FILE_POS(name) u64 CALL name(struct os_file_handle* File)
+typedef OS_FILE_POS(os_file_pos);
+
+#define OS_SET_FILE_POS(name) b32 CALL name(struct os_file_handle* File, u64 Pos)
+typedef OS_SET_FILE_POS(os_set_file_pos);
+
+#define OS_COPY_FILE(name) b32 CALL name(enum_os_dir_prefix SrcPrefix, struct string SrcPath, enum_os_dir_prefix DstPrefix, struct string DstPath)
+typedef OS_COPY_FILE(os_copy_file);
+
+#define OS_DELETE_FILE(name) b32 CALL name(enum_os_dir_prefix Prefix, struct string Path) /* Must also be able to delete empty directories */
+typedef OS_DELETE_FILE(os_delete_file);
+
+#define OS_QUERY_INTERFACE(name) void* CALL name(u64 Id)
+typedef OS_QUERY_INTERFACE(os_query_interface);
+
+struct os_interface{
+	u32                     ProcessorCount;
+	u64                     PhysicalMemory;
+	usize                   PageSize;
+	os_commit_memory*       CommitMemory;
+	os_decommit_memory*     DecommitMemory;
+	os_nanoseconds*         Nanoseconds;
+	os_time*                LocalTime;
+	os_sleep*               Sleep;
+	os_console_message*     ConsoleMessage;
+	os_user_message*        UserMessage;
+	os_create_directory*    CreateDirectory;
+	os_find_file*           FindFile;
+	os_find_matching_files* FindMatchingFiles;
+	os_real_path*           RealPath;
+	os_open_file*           OpenFile;
+	os_close_file*          CloseFile;
+	os_read_file*           ReadFile;
+	os_write_file*          WriteFile;
+	os_file_pos*            FilePos;
+	os_set_file_pos*        SetFilePos;
+	os_copy_file*           CopyFile;
+	os_delete_file*         DeleteFile;
+	os_query_interface*     QueryInterface;
+};
+
+/*
+ * Helper functions
+ */
+
+API i32 CALL OsCompareDateTime(const struct os_date_time* A, const struct os_date_time* B);
+API b32 CALL OsIsAbsolutePath(struct string Path);
+API b32 CALL OsIsSafeRelativePath(struct string Path); /* Returns false if the path contains enough '..' to navigate back into the parent directory */
+API b32 CALL OsDeleteFileOrDirectory(const struct os_interface* Os,
+                                     enum_os_dir_prefix Prefix,
+                                     struct string Path);
+/* If DstPath ends with a path separator, the file or directory at SrcPath will be copied into the destination. Otherwise it will be renamed */
+API b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os,
+                                   enum_os_dir_prefix SrcPrefix,
+                                   struct string SrcPath,
+                                   enum_os_dir_prefix DstPrefix,
+                                   struct string DstPath);
+
+/*
+ * OsConfig allows basic os layer options to be controlled by the command line and a config file.
+ * The os layer should call OsInitConfig right after it has initialized the os interface.
+ * All settings should be considered suggestions as the os implementation is free to ignore them.
+ * Only values found in the file are updated. The others are left untouched so defaults can be specified.
+ */
+
+struct os_config{
+	b32           DebugLog;
+	usize         Memory; /* 0 means no limit */
+	struct string App;
+	struct string Renderer;
+	u8            AppNameBuffer[64];
+	u8            RendererNameBuffer[64];
+};
+
+/*
+ * Config is initialized with the values read from a file or the command line.
+ * Command line arguments override values read from the file. Os specific arguments are removed from argv.
+ * ConfigFile is optional and must be NULL if not used. It lets the os layer chose a specific file to read from.
+ * If it is not set or doesn't exist a file called 'os.cfg' in the executable directory is used.
+ * This means at least OsDirPrefix_Base must be usable when the function is called.
+ */
+API void CALL OsInitConfig(const struct os_interface* Os,
+                           struct os_config* Config,
+                           int* argc,
+                           char*** argv,
+                           const struct os_file_info* ConfigFile);
+
+END_API
+
+#endif /* LEL_OS_INCLUDED */

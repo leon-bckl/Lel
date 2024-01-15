@@ -1,23 +1,23 @@
 #include "lel/application.h"
-#include "lel/platform.h"
 #include "lel/memory.h"
 #include "lel/render.h"
 #include "lel/input.h"
 #include "lel/string.h"
 #include "lel/math.h"
+#include "lel/os.h"
 
 #define PERSISTENT_MEMORY MEGABYTES(64)
 
 struct test_app{
-	const struct platform_interface* Platform;
+	const struct os_interface* Os;
 };
 
 static APPLICATION_STARTUP(TestAppStartup)
 {
-	StartupInfo->AppType = PLATFORM_LINUX ? App_Console : App_GUI;
+	StartupInfo->AppType = OS_LINUX ? App_Console : App_GUI;
 	StartupInfo->WindowTitle = STR("Test App");
 
-	if(Platform->MemorySize < PERSISTENT_MEMORY)
+	if(OsInfo->MemorySize < PERSISTENT_MEMORY)
 	{
 		if(Error)
 			*Error = STR("Insufficient memory");
@@ -26,11 +26,11 @@ static APPLICATION_STARTUP(TestAppStartup)
 	}
 
 	StartupInfo->MemoryBudget = PERSISTENT_MEMORY;
-	Platform->Interface->CommitMemory(Platform->Memory, PERSISTENT_MEMORY);
+	OsInfo->Interface->CommitMemory(OsInfo->Memory, PERSISTENT_MEMORY);
 
-	App->Data = Platform->Memory;
+	App->Data = OsInfo->Memory;
 
-	if(!Platform->Interface->CommitMemory(Platform->Memory, sizeof(struct test_app)))
+	if(!OsInfo->Interface->CommitMemory(OsInfo->Memory, sizeof(struct test_app)))
 	{
 		if(Error)
 			*Error = STR("Failed to commit memory");
@@ -40,7 +40,7 @@ static APPLICATION_STARTUP(TestAppStartup)
 
 	struct test_app* TestApp = App->Data;
 
-	TestApp->Platform = Platform->Interface;
+	TestApp->Os = OsInfo->Interface;
 
 	return true;
 }

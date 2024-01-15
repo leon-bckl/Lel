@@ -1,19 +1,72 @@
-#include "platform.h"
+#include "os.h"
 #include "string.h"
 
-b32 CALL PlatformIsAbsolutePath(struct string Path)
+i32 CALL OsCompareDateTime(const struct os_date_time* A, const struct os_date_time* B)
 {
-#if PLATFORM_WINDOWS
+	if(A->Year < B->Year)
+		return -1;
+
+	if(A->Year > B->Year)
+		return 1;
+
+	if(A->Month < B->Month)
+		return -1;
+
+	if(A->Month > B->Month)
+		return 1;
+
+	if(A->Day < B->Day)
+		return -1;
+
+	if(A->Day > B->Day)
+		return 1;
+
+	if(A->Day < B->Day)
+		return -1;
+
+	if(A->Day > B->Day)
+		return 1;
+
+	if(A->Hour < B->Hour)
+		return -1;
+
+	if(A->Hour > B->Hour)
+		return 1;
+
+	if(A->Minute < B->Minute)
+		return -1;
+
+	if(A->Minute > B->Minute)
+		return 1;
+
+	if(A->Second < B->Second)
+		return -1;
+
+	if(A->Second > B->Second)
+		return 1;
+
+	if(A->Millisecond < B->Millisecond)
+		return -1;
+
+	if(A->Millisecond > B->Millisecond)
+		return 1;
+
+	return 0;
+}
+
+b32 CALL OsIsAbsolutePath(struct string Path)
+{
+#if OS_WINDOWS
 	return Path.Length >= 2 && ((ASCIIIsAlpha(Path.Data[0]) && Path.Data[1] == ':') || (Path.Data[0] == '\\' && Path.Data[1] == '\\'));
-#elif PLATFORM_APPLE || PLATFORM_LINUX
+#elif OS_APPLE || OS_LINUX
 	return Path.Length >= 1 && Path.Data[0] == '/';
 #else
-	#error "PlatformIsAbsolutePath needs to be implemented"
+	#error "OsIsAbsolutePath needs to be implemented"
 	return false;
 #endif
 }
 
-b32 CALL PlatformIsSafeRelativePath(struct string Path)
+b32 CALL OsIsSafeRelativePath(struct string Path)
 {
 	i32 Level = 0; // Incremented when path advances (A/B) and decremented when path goes backwards (A/..)
 
@@ -49,48 +102,48 @@ b32 CALL PlatformIsSafeRelativePath(struct string Path)
 }
 
 struct delete_directory_content_data{
-	const struct platform_interface* Platform;
+	const struct os_interface* Os;
 	b32                              Success;
 };
 
-static PLATFORM_FILE_INFO_CALLBACK(PlatformDeleteDirectoryContent)
+static OS_FILE_INFO_CALLBACK(OsDeleteDirectoryContent)
 {
 	struct delete_directory_content_data* Data = UserData;
 
 	if(FileInfo->Flags & FileInfo_Directory)
-		Data->Platform->FindMatchingFiles(FileInfo->Prefix, FileInfo->Path, STR("*"), PlatformDeleteDirectoryContent, Data);
+		Data->Os->FindMatchingFiles(FileInfo->Prefix, FileInfo->Path, STR("*"), OsDeleteDirectoryContent, Data);
 
-	Data->Success &= Data->Platform->DeleteFile(FileInfo->Prefix, FileInfo->Path);
+	Data->Success &= Data->Os->DeleteFile(FileInfo->Prefix, FileInfo->Path);
 
 	return true;
 }
 
-b32 CALL PlatformDeleteFileOrDirectory(const struct platform_interface* Platform, enum_platform_dir_prefix Prefix, struct string Path)
+b32 CALL OsDeleteFileOrDirectory(const struct os_interface* Os, enum_os_dir_prefix Prefix, struct string Path)
 {
-	struct platform_file_info FileInfo;
+	struct os_file_info FileInfo;
 
-	if(!Platform->FindFile(Prefix, Path, &FileInfo))
+	if(!Os->FindFile(Prefix, Path, &FileInfo))
 		return true;
 
 	struct delete_directory_content_data Data;
-	Data.Platform = Platform;
+	Data.Os = Os;
 	Data.Success = true;
 
-	PlatformDeleteDirectoryContent(&FileInfo, &Data);
+	OsDeleteDirectoryContent(&FileInfo, &Data);
 
 	return Data.Success;
 }
 
 struct copy_directory_content_data{
-	const struct platform_interface* Platform;
+	const struct os_interface* Os;
 	b32                              Success;
 	b32                              CreatedDir;
-	enum_platform_dir_prefix         DstPrefix;
+	enum_os_dir_prefix         DstPrefix;
 	u32                              DstPathLength;
 	u8                               DstPathBuffer[MAX_PATH_LENGTH];
 };
 
-static PLATFORM_FILE_INFO_CALLBACK(PlatformCopyDirectoryContent)
+static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
 {
 	struct string FileName = FileNameFromPath(FileInfo->Path);
 	ASSERT(FileName.Length > 0);
@@ -116,8 +169,8 @@ static PLATFORM_FILE_INFO_CALLBACK(PlatformCopyDirectoryContent)
 	{
 		Data->DstPathBuffer[Data->DstPathLength] = '/';
 		++Data->DstPathLength;
-		Data->CreatedDir = Data->Platform->CreateDirectory(Data->DstPrefix, MakeString(Data->DstPathBuffer, Data->DstPathLength));
-		Data->Platform->FindMatchingFiles(FileInfo->Prefix, FileInfo->Path, STR("*"), PlatformCopyDirectoryContent, Data);
+		Data->CreatedDir = Data->Os->CreateDirectory(Data->DstPrefix, MakeString(Data->DstPathBuffer, Data->DstPathLength));
+		Data->Os->FindMatchingFiles(FileInfo->Prefix, FileInfo->Path, STR("*"), OsCopyDirectoryContent, Data);
 		Data->DstPathLength = OldDstPathLength;
 	}
 	else
@@ -126,11 +179,11 @@ static PLATFORM_FILE_INFO_CALLBACK(PlatformCopyDirectoryContent)
 
 		if(!Data->CreatedDir)
 		{
-			Data->Platform->CreateDirectory(Data->DstPrefix, PathWithoutFileName(DstPath));
+			Data->Os->CreateDirectory(Data->DstPrefix, PathWithoutFileName(DstPath));
 			Data->CreatedDir = true;
 		}
 
-		Data->Success &= Data->Platform->CopyFile(FileInfo->Prefix, FileInfo->Path, Data->DstPrefix, DstPath);
+		Data->Success &= Data->Os->CopyFile(FileInfo->Prefix, FileInfo->Path, Data->DstPrefix, DstPath);
 	}
 
 	Data->DstPathLength = OldDstPathLength;
@@ -138,15 +191,15 @@ static PLATFORM_FILE_INFO_CALLBACK(PlatformCopyDirectoryContent)
 	return true;
 }
 
-b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, enum_platform_dir_prefix SrcPrefix, struct string SrcPath, enum_platform_dir_prefix DstPrefix, struct string DstPath)
+b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os, enum_os_dir_prefix SrcPrefix, struct string SrcPath, enum_os_dir_prefix DstPrefix, struct string DstPath)
 {
-	struct platform_file_info SrcFileInfo;
-	struct platform_file_info DstFileInfo;
+	struct os_file_info SrcFileInfo;
+	struct os_file_info DstFileInfo;
 
-	if(!Platform->FindFile(SrcPrefix, SrcPath, &SrcFileInfo))
+	if(!Os->FindFile(SrcPrefix, SrcPath, &SrcFileInfo))
 		return false;
 
-	if(Platform->FindFile(DstPrefix, DstPath, &DstFileInfo) && (DstFileInfo.Flags & FileInfo_Directory) == 0)
+	if(Os->FindFile(DstPrefix, DstPath, &DstFileInfo) && (DstFileInfo.Flags & FileInfo_Directory) == 0)
 		return false;
 
 	if(SrcFileInfo.Flags & FileInfo_Directory)
@@ -156,22 +209,22 @@ b32 CALL PlatformCopyFileOrDirectory(const struct platform_interface* Platform, 
 		if(DstPath.Length >= ARRAY_COUNT(Data.DstPathBuffer))
 			return false;
 
-		Data.Platform = Platform;
+		Data.Os = Os;
 		Data.Success = true;
 		Data.CreatedDir = false;
 		Data.DstPrefix = DstPrefix;
 		Data.DstPathLength = (u32)DstPath.Length;
 		CopyMemory(Data.DstPathBuffer, DstPath.Data, DstPath.Length);
 
-		PlatformCopyDirectoryContent(&SrcFileInfo, &Data);
+		OsCopyDirectoryContent(&SrcFileInfo, &Data);
 
 		return Data.Success;
 	}
 
-	return Platform->CopyFile(SrcFileInfo.Prefix, SrcFileInfo.Path, DstFileInfo.Prefix, DstFileInfo.Path);
+	return Os->CopyFile(SrcFileInfo.Prefix, SrcFileInfo.Path, DstFileInfo.Prefix, DstFileInfo.Path);
 }
 
-static void ParseConfigMemory(struct string Value, struct platform_config* Config)
+static void ParseConfigMemory(struct string Value, struct os_config* Config)
 {
 	usize Factor;
 
@@ -197,27 +250,27 @@ static void ParseConfigMemory(struct string Value, struct platform_config* Confi
 		Config->Memory = Memory * Factor;
 }
 
-void CALL PlatformInitConfig(const struct platform_interface* Platform,
-                             struct platform_config* Config,
+void CALL OsInitConfig(const struct os_interface* Os,
+                             struct os_config* Config,
                              int* argc,
                              char*** argv,
-                             const struct platform_file_info* ConfigFile)
+                             const struct os_file_info* ConfigFile)
 {
 	// Read config file if one exists
 
-	struct platform_file_info FileInfo;
+	struct os_file_info FileInfo;
 
-	if((ConfigFile && Platform->FindFile(ConfigFile->Prefix, ConfigFile->Path, &FileInfo)) ||
-	   Platform->FindFile(PlatformDirPrefix_Base, STR("platform.cfg"), &FileInfo))
+	if((ConfigFile && Os->FindFile(ConfigFile->Prefix, ConfigFile->Path, &FileInfo)) ||
+	   Os->FindFile(OsDirPrefix_Base, STR("os.cfg"), &FileInfo))
 	{
-		struct platform_file_handle File = Platform->OpenFile(FileInfo.Prefix, FileInfo.Path, PlatformFile_Read);
+		struct os_file_handle File = Os->OpenFile(FileInfo.Prefix, FileInfo.Path, OsFile_Read);
 
 		if(File.IsValid)
 		{
 			u8 FileContentBuffer[512];
 			usize FileContentSize = MIN(ARRAY_COUNT(FileContentBuffer), FileInfo.Size);
 
-			if(Platform->ReadFile(&File, FileContentBuffer, FileContentSize)){
+			if(Os->ReadFile(&File, FileContentBuffer, FileContentSize)){
 				struct string Unparsed = MakeString(FileContentBuffer, FileContentSize);
 
 				while(Unparsed.Length > 0)
@@ -252,9 +305,9 @@ void CALL PlatformInitConfig(const struct platform_interface* Platform,
 								CopyMemory(Config->RendererNameBuffer, Value.Data, Length);
 								Config->Renderer = MakeString(Config->RendererNameBuffer, Length);
 							}
-							else if(StringsAreEqualCaseInsensitive(Key, STR("ConsoleLog")))
+							else if(StringsAreEqualCaseInsensitive(Key, STR("DebugLog")))
 							{
-								Config->ConsoleLog = StringsAreEqualCaseInsensitive(Value, STR("true")) || StringToU64(Value, 0, NULL) == 1;
+								Config->DebugLog = StringsAreEqualCaseInsensitive(Value, STR("true")) || StringToU64(Value, 0, NULL) == 1;
 							}
 						}
 					}
@@ -263,7 +316,7 @@ void CALL PlatformInitConfig(const struct platform_interface* Platform,
 				}
 			}
 
-			Platform->CloseFile(&File);
+			Os->CloseFile(&File);
 		}
 	}
 
@@ -274,7 +327,7 @@ void CALL PlatformInitConfig(const struct platform_interface* Platform,
 		struct string MemoryArg = STR("--memory=");
 		struct string AppArg = STR("--app=");
 		struct string RendererArg = STR("--renderer=");
-		struct string ConsoleLogArg = STR("--console-log");
+		struct string DebugLogArg = STR("--debug-log");
 
 		for(int i = 1; i < *argc; ++i)
 		{
@@ -296,9 +349,9 @@ void CALL PlatformInitConfig(const struct platform_interface* Platform,
 				Config->Renderer = TrimString(Substring(Arg, RendererArg.Length, Arg.Length - RendererArg.Length));
 				FoundArg = true;
 			}
-			else if(StringStartsWithCaseInsensitive(Arg, ConsoleLogArg))
+			else if(StringStartsWithCaseInsensitive(Arg, DebugLogArg))
 			{
-				Config->ConsoleLog = true;
+				Config->DebugLog = true;
 				FoundArg = true;
 			}
 

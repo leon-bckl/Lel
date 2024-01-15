@@ -29,10 +29,10 @@ typedef u32 render_resource_id; /* Must be unique across all resource types */
  * Render interface
  */
 
-struct platform_interface;
+struct os_interface;
 struct render_interface;
 
-#define RENDERER_INITIALIZE(name) b32 CALL name(struct render_interface* Renderer, void* PlatformWindow, void* Memory, usize MemorySize, struct platform_interface* Platform, struct string* Error)
+#define RENDERER_INITIALIZE(name) b32 CALL name(struct render_interface* Renderer, void* OsWindow, void* Memory, usize MemorySize, struct os_interface* Os, struct string* Error)
 typedef RENDERER_INITIALIZE(renderer_initialize);
 
 #define RENDERER_SHUTDOWN(name) void CALL name(struct render_interface* Renderer)
@@ -158,12 +158,12 @@ typedef INITIALIZE_RENDER_INTERFACE(initialize_render_interface);
 
 struct render_interface{
 	void*                          Data;
-	b32                            WasReloaded; /* Set by the platform layer when the module was reloaded */
+	b32                            WasReloaded; /* Set by the os layer when the module was reloaded */
 	struct string                  RendererName;
-	renderer_initialize*           Initialize; /* Called by platform layer */
-	renderer_shutdown*             Shutdown; /* Called by platform layer */
-	renderer_begin_frame*          BeginFrame; /* Called by the platform layer */
-	renderer_end_frame*            EndFrame; /* Called by the platform layer only if BeginFrame returned true */
+	renderer_initialize*           Initialize; /* Called by os layer */
+	renderer_shutdown*             Shutdown; /* Called by os layer */
+	renderer_begin_frame*          BeginFrame; /* Called by the os layer */
+	renderer_end_frame*            EndFrame; /* Called by the os layer only if BeginFrame returned true */
 	renderer_present*              Present;
 	renderer_clear*                Clear;
 	renderer_define_vertex_format* DefineVertexFormat;

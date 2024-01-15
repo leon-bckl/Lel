@@ -1,0 +1,2 @@
+-DDEBUG=1
+-DDO_ASSERT=1
