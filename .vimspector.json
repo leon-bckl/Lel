@@ -1,0 +1,16 @@
+{
+	"configurations": {
+		"Launch": {
+			"adapter": "CodeLLDB",
+			"configuration": {
+				"request": "launch",
+				"program": "${workspaceRoot}/build/Lel.app/Contents/MacOS/Lel",
+				"args": ["--app=test","--renderer=metal","--debug-log"],
+				"cwd": "${workspaceRoot}/build",
+				"environment": [],
+				"externalConsole": false,
+				"MIMode": "lldb"
+			}
+		}
+	}
+}

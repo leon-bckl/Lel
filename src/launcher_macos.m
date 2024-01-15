@@ -1540,7 +1540,7 @@ static b32 InitializeMacOSOsLayer(void)
 
 	@autoreleasepool
 	{
-		// If we're an app bundle, we're a GUI app and display user messages using a message box (might be overridden if the app reports itself as a console app in it's Startup function)
+		// If we're an app bundle, we're a GUI app and display user messages using a message box (might be overridden if the app reports itself as a console app in its Startup function)
 		g_ErrorMessageBox = NSBundle.mainBundle && NSBundle.mainBundle.bundleIdentifier;
 
 		g_MacOS.ProcessorCount    = NSProcessInfo.processInfo.activeProcessorCount;
