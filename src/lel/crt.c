@@ -1,6 +1,6 @@
 #include "global.h"
 
-#if PLATFORM_WINDOWS
+#if OS_WINDOWS
 #if COMPILER_MSVC
 	int _fltused = 1;
 

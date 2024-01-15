@@ -23,6 +23,7 @@
 // Globals
 
 static struct os_interface       g_MacOS;
+static struct os_config          g_OsConfig;
 
 static char                      g_BaseDirectoryBuffer[MAX_PATH_LENGTH];
 static struct string             g_BaseDirectory;
@@ -37,7 +38,6 @@ static struct string             g_CurrDirectory;
 
 static volatile sig_atomic_t     g_Interrupted = false;
 static b32                       g_ErrorMessageBox = true;
-static struct os_config          g_OsConfig;
 
 static NSWindow*                 g_CursorCaptureWindow;
 static b32                       g_CapturingCursor = false;
@@ -128,7 +128,7 @@ static b32 IsDebuggerPresent(void)
 }
 
 /*
- * macOS platform interface
+ * macOS interface
  */
 
 static OS_COMMIT_MEMORY(MacOSCommitMemory)
@@ -1536,7 +1536,7 @@ static b32 InitializeMacOSOsLayer(void)
 	b32 OldDebugLog = g_OsConfig.DebugLog;
 	g_OsConfig.DebugLog = true;
 
-	// Initialize platform interface
+	// Initialize os interface
 
 	@autoreleasepool
 	{

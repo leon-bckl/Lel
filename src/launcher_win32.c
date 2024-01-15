@@ -1,7 +1,6 @@
 #include "lel/input.h"
 #include "lel/win32.h"
 #include "lel/render.h"
-#include "lel/memory.h"
 #include "lel/string.h"
 #include "lel/application.h"
 #include "lel/os.h"
@@ -9,6 +8,8 @@
 // Globals
 
 static struct os_interface       g_Win32;
+static struct os_config          g_OsConfig;
+
 static usize                     g_AllocationGranularity;
 
 static wchar_t                   g_BaseDirectory[MAX_PATH];
@@ -1318,44 +1319,50 @@ struct module_info{
 
 static b32 ReloadModule(struct module_info* Module)
 {
-	b32 Result = false;
 	struct os_file_info FileInfo;
 
-	if(!Win32FindFile(OsDirPrefix_Base, STR("tmp.lock"), &FileInfo))
+	if(Win32FindFile(OsDirPrefix_Base, STR("tmp.lock"), &FileInfo))
+		return false;
+
+	b32 Result = false;
+
+	if(Win32FindFile(OsDirPrefix_Base, Module->Name, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle))
 	{
-		if(Win32FindFile(OsDirPrefix_Base, Module->Name, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle))
+		u8 TempFileNameBufferData[32];
+		struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
+		struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), 10, &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
+
+		u8 ModulePathBufferData[MAX_PATH];
+		struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
+		struct string ModulePath = ConcatenatePaths(STR("Lel/TmpModules/"), TempFileName, &ModulePathBuffer);
+		enum_os_dir_prefix ModuleDir = OsDirPrefix_Temp;
+
+		Win32CreateDirectory(ModuleDir, PathWithoutFileName(ModulePath));
+		if(Win32CopyFile(FileInfo.Prefix, FileInfo.Path, ModuleDir, ModulePath))
 		{
-			u8 TempFileNameBufferData[32];
-			struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
-			struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), 10, &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
-			struct string DstPath = STR("Lel/TmpModules/");
+			wchar_t DllPathBuffer[MAX_PATH];
 
-			u8 ModulePathBufferData[MAX_PATH];
-			struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
-			struct string ModulePath = ConcatenatePaths(DstPath, TempFileName, &ModulePathBuffer);
-
-			Win32CreateDirectory(OsDirPrefix_Temp, DstPath);
-			if(Win32CopyFile(FileInfo.Prefix, FileInfo.Path, OsDirPrefix_Temp, ModulePath))
+			if(AssemblePath(ModuleDir, ModulePath, DllPathBuffer, ARRAY_COUNT(DllPathBuffer)))
 			{
-				wchar_t DllPathBuffer[MAX_PATH];
-
-				if(AssemblePath(OsDirPrefix_Temp, ModulePath, DllPathBuffer, ARRAY_COUNT(DllPathBuffer)))
+				if(Module->Handle)
 				{
-					if(Module->Handle)
-						FreeLibrary(Module->Handle);
-
-					Module->Handle = LoadLibraryW(DllPathBuffer);
-					Module->LastModified = FileInfo.LastModified;
-					Result = Module->Handle != NULL;
-					DEBUG_PRINTW(L"Loaded module: ");
+					DEBUG_PRINTW(L"FreeLibrary");
 					DEBUG_PRINTW(DllPathBuffer);
 					DEBUG_PRINTW(L"\n");
+					FreeLibrary(Module->Handle);
 				}
+
+				DEBUG_PRINTW(L"LoadLibrary");
+				DEBUG_PRINTW(DllPathBuffer);
+				DEBUG_PRINTW(L"\n");
+				Module->Handle = LoadLibraryW(DllPathBuffer);
+				Module->LastModified = FileInfo.LastModified;
+				Result = Module->Handle != NULL;
 			}
-			else
-			{
-				DEBUG_PRINTA("Failed to copy module to temporary location");
-			}
+		}
+		else
+		{
+			DEBUG_PRINTA("Failed to copy module to temporary location");
 		}
 	}
 
@@ -1518,13 +1525,13 @@ int __main()
 #else
 int main(int argc, char** argv)
 {
-	UNUSED(argc);
-	UNUSED(argv);
 #endif
 	SetConsoleCtrlHandler(SignalHandler, true);
 
 	if(!InitializeWin32OsLayer())
 		Win32UserMessage(OsMessage_FatalError, STR("Failed to initialize win32 os layer"));
+
+	OsInitConfig(&g_Win32, &g_OsConfig, &argc, &argv, NULL);
 
 	struct application_interface App = {0};
 	struct module_info AppModule = {.Name = STR("app.dll")};

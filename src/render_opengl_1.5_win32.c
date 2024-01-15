@@ -1,10 +1,10 @@
 #include "render_opengl_1.5.h"
 #include "lel/win32.h"
 
-b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, struct string* Error)
+b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* Error)
 {
 	UNUSED(OpenGL);
-	UNUSED(PlatformWindow);
+	UNUSED(OsWindow);
 	UNUSED(Error);
 
 	HMODULE User32Dll = GetModuleHandleW(L"user32.dll");
@@ -70,7 +70,7 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 	GL_15_BASE_FUNCS
 #undef GL_FUNC
 
-	OpenGL->DeviceContext = OpenGL->GetDC(PlatformWindow);
+	OpenGL->DeviceContext = OpenGL->GetDC(OsWindow);
 
 	if(!OpenGL->DeviceContext)
 	{
@@ -150,13 +150,13 @@ b32 OpenGLPlatformInit(struct opengl_renderer* OpenGL, void* PlatformWindow, str
 	return true;
 }
 
-void OpenGLPlatformShutdown(struct opengl_renderer* OpenGL)
+void OpenGLOsShutdown(struct opengl_renderer* OpenGL)
 {
 	FreeLibrary(OpenGL->Gdi32Dll);
 	FreeLibrary(OpenGL->OpenGLModuleHandle);
 }
 
-b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor)
+b32 OpenGLOsBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor)
 {
 	UNUSED(OpenGL);
 	UNUSED(Width);
@@ -166,12 +166,12 @@ b32 OpenGLPlatformBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Heig
 	return true;
 }
 
-void OpenGLPlatformEndFrame(struct opengl_renderer* OpenGL)
+void OpenGLOsEndFrame(struct opengl_renderer* OpenGL)
 {
 	UNUSED(OpenGL);
 }
 
-void OpenGLPlatformPresent(struct opengl_renderer* OpenGL)
+void OpenGLOsPresent(struct opengl_renderer* OpenGL)
 {
 	OpenGL->SwapBuffers(OpenGL->DeviceContext);
 }
