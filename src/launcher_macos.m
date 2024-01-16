@@ -2005,7 +2005,6 @@ int main(int argc, char** argv)
 
 			// The app is updated and rendered in the drawRect function of the window's content view which is triggered here
 			MainWindow.contentView.needsDisplay = YES;
-			Renderer.Present(&Renderer);
 		}
 
 		DebugLog(@"Exiting main loop");
