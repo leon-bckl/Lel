@@ -1,8 +1,8 @@
-BUILD_DIR ?= ./build
-OBJ_DIR ?= $(BUILD_DIR)/.obj
-MODULE_DIR ?= $(BUILD_DIR)/Modules
-LEL_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
-LEL_SRC_DIR := $(LEL_DIR)/src
+BUILD_DIR    ?= ./build
+OBJ_DIR      ?= $(BUILD_DIR)/.obj
+MODULE_DIR   ?= $(BUILD_DIR)/Modules
+LEL_DIR      := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+LEL_SRC_DIR  := $(LEL_DIR)/src
 LEL_MISC_DIR := $(LEL_DIR)/misc
 
 # Build type (debug or release)
@@ -11,6 +11,8 @@ BUILD_TYPE ?= debug
 ifneq ($(BUILD_TYPE),debug)
 	BUILD_TYPE := release
 endif
+
+$(info build type: $(BUILD_TYPE))
 
 # Common compiler flags for all configurations
 CFLAGS := -g -Wall -Wextra -pedantic -fvisibility=hidden
@@ -41,7 +43,6 @@ else
 	$(error Unsupported host platform: "$(HOST)")
 endif
 
-$(info build type: $(BUILD_TYPE))
 $(info target platform: $(TARGET))
 
 ifeq ($(BUILD_TYPE),release)
@@ -57,16 +58,19 @@ endif
 MODULE_CFLAGS := $(CFLAGS)
 
 # Source files
-LEL_SOURCES := $(MAKEFILE_LIST) $(shell find $(LEL_SRC_DIR)/lel -name '*.h' -or -name '*.c' -or -name '*.m')
+LEL_SOURCES   := $(MAKEFILE_LIST) $(shell find $(LEL_SRC_DIR)/lel -name '*.h' -or -name '*.c' -or -name '*.m')
 LAUNCHER_NAME ?= Lel
+INIT_CFG_FILE ?= $(LEL_MISC_DIR)/init_$(TARGET).cfg
 
 # Targets
-LAUNCHER := $(BUILD_DIR)/$(LAUNCHER_NAME)
-TESTAPP := $(MODULE_DIR)/app_test$(MODULE_EXT)
-METAL_RENDERER := $(MODULE_DIR)/render_metal$(MODULE_EXT)
+LAUNCHER          := $(BUILD_DIR)/$(LAUNCHER_NAME)
+INIT_CFG          := $(BUILD_DIR)/init.cfg
+ALL_DEPS          := $(LAUNCHER) $(INIT_CFG)
+
+TESTAPP           := $(MODULE_DIR)/app_test$(MODULE_EXT)
+METAL_RENDERER    := $(MODULE_DIR)/render_metal$(MODULE_EXT)
 OPENGL15_RENDERER := $(MODULE_DIR)/render_opengl_1.5$(MODULE_EXT)
-ALL_DEPS := $(LAUNCHER)
-MODULES += $(METAL_RENDERER) ${OPENGL15_RENDERER}
+MODULES           += $(METAL_RENDERER) ${OPENGL15_RENDERER}
 
 ifeq ($(BUILD_TESTAPP),yes)
 	MODULES += $(TESTAPP)
@@ -98,11 +102,15 @@ $(LAUNCHER): $(LEL_SOURCES) $(LAUNCHER_SRC)
 	$(CC) $(LAUNCHER_SRC) $(CFLAGS) $(LAUNCHER_CFLAGS) -o $@
 	if [ $(BUILD_TYPE) = release ]; then strip -S $@; fi
 
+$(INIT_CFG): $(INIT_CFG_FILE)
+	mkdir -p $(BUILD_DIR)/
+	cp $(INIT_CFG_FILE) $@
+
 $(LAUNCHER_BUNDLE): $(LAUNCHER) $(LEL_MISC_DIR)/launcher_res/Info.plist $(MODULES) $(BUNDLE_DEPS)
 	echo creating $@
 	cp $(LEL_MISC_DIR)/launcher_res/Info.plist $(BUILD_DIR)/
 	$(LEL_MISC_DIR)/patch_plist.sh -a $(LAUNCHER_NAME) -d "Lel Launcher" -e $(LAUNCHER_NAME) -i $(basename $(notdir $(LAUNCHER_ICON))) -v "0.1.0" "$(BUILD_DIR)/Info.plist"
-	$(LEL_MISC_DIR)/create_bundle.sh -b APP -i $(BUILD_DIR)/Info.plist -e $(LAUNCHER) -e $(LAUNCHER).dSYM $(foreach str,$(BUNDLE_RES),-r $(str)) -r $(LAUNCHER_ICON) -p $(MODULE_DIR)/ "$(BUILD_DIR)/$(LAUNCHER_NAME)"
+	$(LEL_MISC_DIR)/create_bundle.sh -b APP -i $(BUILD_DIR)/Info.plist -e $(LAUNCHER) -e $(LAUNCHER).dSYM $(foreach str,$(BUNDLE_RES),-r $(str)) -r $(LAUNCHER_ICON) -r $(INIT_CFG) -p $(MODULE_DIR)/ "$(BUILD_DIR)/$(LAUNCHER_NAME)"
 	rm $(BUILD_DIR)/Info.plist
 
 $(TESTAPP): $(LEL_SRC_DIR)/app_test.c $(LEL_SOURCES)

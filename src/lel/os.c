@@ -251,17 +251,17 @@ static void ParseConfigMemory(struct string Value, struct os_config* Config)
 }
 
 void CALL OsInitConfig(const struct os_interface* Os,
-                             struct os_config* Config,
-                             int* argc,
-                             char*** argv,
-                             const struct os_file_info* ConfigFile)
+                       struct os_config* Config,
+                       int* argc,
+                       char*** argv,
+                       const struct os_file_info* ConfigFile)
 {
 	// Read config file if one exists
 
 	struct os_file_info FileInfo;
 
 	if((ConfigFile && Os->FindFile(ConfigFile->Prefix, ConfigFile->Path, &FileInfo)) ||
-	   Os->FindFile(OsDirPrefix_Base, STR("os.cfg"), &FileInfo))
+	   Os->FindFile(OsDirPrefix_Base, STR("init.cfg"), &FileInfo))
 	{
 		struct os_file_handle File = Os->OpenFile(FileInfo.Prefix, FileInfo.Path, OsFile_Read);
 
