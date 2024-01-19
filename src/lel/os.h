@@ -75,10 +75,10 @@ ENUM(os_file_info_flags, u32){
 typedef u64 os_file_time;
 
 struct os_file_info{
+	struct string      Path;
 	enum_os_dir_prefix Prefix;
-	u32                      Flags;
-	struct string            Path;
-	u64                      Size;
+	u32                Flags;
+	u64                Size;
 	os_file_time       LastModified;
 };
 
@@ -176,13 +176,14 @@ API b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os,
                                    struct string DstPath);
 
 /*
- * OsConfig allows basic os layer options to be controlled by the command line and a config file.
- * The os layer should call OsInitConfig right after it has initialized the os interface.
+ * Basic os layer initialization options can be controlled by the command line and a config file.
+ * The os layer should call OsReadInitConfig at startup to get the initialization options.
  * All settings should be considered suggestions as the os implementation is free to ignore them.
- * Only values found in the file are updated. The others are left untouched so defaults can be specified.
+ * Only values found in the file or the command line are updated. The others are left untouched so defaults can be specified.
+ * Applications are allowed to override values specified in the default config by another file.
+ * This file is called 'init.cfg' and is located in the user directory. The os layer should check for it after the defaults are initialized.
  */
-
-struct os_config{
+struct os_init_config{
 	b32           DebugLog;
 	usize         Memory; /* 0 means no limit */
 	struct string App;
@@ -193,16 +194,18 @@ struct os_config{
 
 /*
  * Config is initialized with the values read from a file or the command line.
- * Command line arguments override values read from the file. Os specific arguments are removed from argv.
- * ConfigFile is optional and must be NULL if not used. It lets the os layer chose a specific file to read from.
- * If it is not set or doesn't exist a file called 'os.cfg' in the executable directory is used.
- * This means at least OsDirPrefix_Base must be usable when the function is called.
+ * Command line arguments override values read from the file if argc and argv are not NULL. Os specific arguments are removed from argv.
  */
-API void CALL OsInitConfig(const struct os_interface* Os,
-                           struct os_config* Config,
-                           int* argc,
-                           char*** argv,
-                           const struct os_file_info* ConfigFile);
+API void CALL OsReadInitConfig(const struct os_interface* Os,
+                               int* argc,
+                               char*** argv,
+                               const struct os_file_info* ConfigFile,
+                               struct os_init_config* Config);
+
+/*
+ * Writes an override init.cfg file to the user directory
+ */
+API b32 CALL OsWriteInitConfig(const struct os_interface* Os, const struct os_init_config* Config);
 
 END_API
 

@@ -67,6 +67,11 @@ struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string 
 	return MakeString(Buffer->Data + Buffer->Used - PushSize, PushSize);
 }
 
+void CALL StringBufferClear(struct string_buffer* Buffer)
+{
+	Buffer->Used = 0;
+}
+
 usize CALL CStringLength(const char* Str)
 {
 	const char* P = Str;

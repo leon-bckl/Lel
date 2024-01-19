@@ -8,7 +8,7 @@
 // Globals
 
 static struct os_interface       g_Win32;
-static struct os_config          g_OsConfig;
+static struct os_init_config     g_Config;
 
 static usize                     g_AllocationGranularity;
 
@@ -54,7 +54,7 @@ static b32 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD Buffe
 {
 	if(Path.Length == 0)
 	{
-		*Buffer = L'\0';
+		*Buffer = '\0';
 		return true;
 	}
 	else if(Path.Length >= BufferSize)
@@ -67,12 +67,12 @@ static b32 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD Buffe
 
 	if(PathLen)
 	{
-		Buffer[PathLen] = L'\0';
+		Buffer[PathLen] = '\0';
 
 		for(wchar_t* c = Buffer; *c; ++c)
 		{
-			if(*c == L'/')
-				*c = L'\\';
+			if(*c == '/')
+				*c = '\\';
 		}
 
 		return true;
@@ -216,7 +216,8 @@ static WINDOW_PROC(WindowProc)
 							break;
 						}
 					}
-					else{ // Non-extended key: translate to vk on standard us layout using the scan code
+					else // Non-extended key: translate to vk on standard us layout using the scan code
+					{
 						switch(KeyCode)
 						{
 						case VK_CONTROL: KeyCode = VK_LCONTROL; break;
@@ -509,7 +510,7 @@ static HWND CreateWindow(struct string Title, u32 Width, u32 Height, struct wind
 	wchar_t TitleW[256];
 	int TitleLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Title.Data, (int)MIN(Title.Length, ARRAY_COUNT(TitleW) - 1), TitleW, ARRAY_COUNT(TitleW));
 
-	TitleW[TitleLen] = L'\0';
+	TitleW[TitleLen] = '\0';
 
 	HWND Window = CreateWindowExW(0, // DEBUG ? WS_EX_TOPMOST : 0,
 	                              MAIN_WINDOWCLASS_NAME,
@@ -654,7 +655,7 @@ static OS_USER_MESSAGE(Win32UserMessage)
 	wchar_t MsgW[1024];
 	int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Message.Data, (int)Message.Length, MsgW, ARRAY_COUNT(MsgW) - 1);
 
-	MsgW[MsgLen] = L'\0';
+	MsgW[MsgLen] = '\0';
 
 	DEBUG_PRINTW(MsgW);
 	DEBUG_PRINTW(L"\n");
@@ -698,12 +699,12 @@ static OS_CREATE_DIRECTORY(Win32CreateDirectory)
 	{
 		for(wchar_t* p = PathBuffer; *p; ++p)
 		{
-			while(*p && *p != L'/' && *p != L'\\')
+			while(*p && *p != '/' && *p != '\\')
 				++p;
 
 			wchar_t curr = *p;
 
-			*p = L'\0';
+			*p = '\0';
 
 			DWORD attributes = GetFileAttributesW(PathBuffer);
 
@@ -973,6 +974,181 @@ static OS_DELETE_FILE(Win32DeleteFile)
  * Initialization
  */
 
+static b32 SetupAppSpecificPaths(struct string AppName)
+{
+	if(AppName.Length == 0)
+		AppName = STR("DefaultApp");
+
+	wchar_t AppNameBuffer[64];
+	usize   AppNameLength = (usize)MultiByteToWideChar(CP_UTF8, 0, (const char*)AppName.Data, (int)AppName.Length, AppNameBuffer, ARRAY_COUNT(AppNameBuffer) - 1);
+	AppNameBuffer[AppNameLength] = '\0';
+
+	HMODULE Shell32 = LoadLibraryW(L"Shell32.dll");
+
+	if(!Shell32)
+	{
+		DEBUG_PRINTA("Failed to load Shell32.dll");
+		return false;
+	}
+
+	typedef HRESULT(WINAPI*sh_get_known_folder_path)(const GUID*, DWORD, HANDLE, wchar_t**);
+	sh_get_known_folder_path SHGetKnownFolderPath = (sh_get_known_folder_path)GetProcAddress(Shell32, "SHGetKnownFolderPath");
+	typedef void(WINAPI*co_task_mem_free)(void*);
+	co_task_mem_free CoTaskMemFree = NULL;
+	HMODULE Ole32 = NULL;
+	typedef HRESULT(WINAPI*sh_get_folder_pathw)(HWND, int, HANDLE, DWORD, wchar_t*);
+	sh_get_folder_pathw SHGetFolderPathW = NULL;
+
+	if(SHGetKnownFolderPath)
+	{
+		Ole32 = LoadLibraryW(L"Ole32.dll");
+
+		if(!Ole32)
+		{
+			DEBUG_PRINTA("Failed to load Ole32.dll");
+			return false;
+		}
+
+		CoTaskMemFree = (co_task_mem_free)GetProcAddress(Ole32, "CoTaskMemFree");
+
+		if(!CoTaskMemFree)
+		{
+			DEBUG_PRINTA("CoTaskMemFree not found");
+			return false;
+		}
+	}
+	else
+	{
+		SHGetFolderPathW = (sh_get_folder_pathw)GetProcAddress(Shell32, "SHGetFolderPathW");
+
+		if(!SHGetFolderPathW)
+		{
+			DEBUG_PRINTA("SHGetFolderPathW not found");
+			return false;
+		}
+	}
+
+	// User directory
+	{
+		wchar_t  PathBuffer[MAX_PATH];
+		wchar_t* Path;
+		usize    PathLength;
+
+		if(SHGetKnownFolderPath)
+		{
+			const GUID FOLDERID_LocalAppData = {0xF1B32785, 0x6FBA, 0x4FCF, {0x9D, 0x55, 0x7B, 0x8E, 0x7F, 0x15, 0x70, 0x91}};
+
+			if(SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &Path) != 0)
+			{
+				DEBUG_PRINTA("SHGetKnownFolderPath failed");
+				return false;
+			}
+		}
+		else // Windows XP
+		{
+			if(SHGetFolderPathW(NULL, 0x1C, NULL, 0, PathBuffer) != 0)
+			{
+				DEBUG_PRINTA("SHGetFolderPathW failed");
+				return false;
+			}
+
+			Path = PathBuffer;
+		}
+
+		PathLength = WideStringLength(Path);
+
+		if(PathLength + AppNameLength >= ARRAY_COUNT(g_UserDirectory) - 2)
+		{
+			DEBUG_PRINTA("User directory path too long");
+			return false;
+		}
+
+		CopyMemory(g_UserDirectory, Path, PathLength * sizeof(wchar_t));
+
+		if(g_UserDirectory[PathLength] != '\\')
+			g_UserDirectory[PathLength++] = '\\';
+
+		CopyMemory(&g_UserDirectory[PathLength], AppNameBuffer, AppNameLength);
+		g_UserDirectory[PathLength + AppNameLength] = '\0';
+
+		if(Path != PathBuffer)
+		{
+			ASSERT(CoTaskMemFree);
+			CoTaskMemFree(Path);
+		}
+	}
+
+	// Save directory
+	{
+		wchar_t  PathBuffer[MAX_PATH];
+		wchar_t* Path;
+		usize    PathLength;
+
+		if(SHGetKnownFolderPath)
+		{
+			const GUID FOLDERID_SavedGames = {0x4c5c32ff, 0xbb9d, 0x43b0, {0xb5, 0xb4, 0x2d, 0x72, 0xe5, 0x4e, 0xaa, 0xa4}};
+			SHGetKnownFolderPath(&FOLDERID_SavedGames, 0, NULL, &Path);
+		}
+		else // Windows XP
+		{
+			if(SHGetFolderPathW(NULL, 0x5, NULL, 0, PathBuffer) != 0)
+			{
+				DEBUG_PRINTA("SHGetFolderPathW failed to get ");
+				return false;
+			}
+
+			Path = PathBuffer;
+		}
+
+		PathLength = WideStringLength(Path);
+
+		if(PathLength + AppNameLength >= ARRAY_COUNT(g_SaveDirectory) - 2)
+		{
+			DEBUG_PRINTA("Save directory path too long");
+			return false;
+		}
+
+		CopyMemory(g_SaveDirectory, Path, PathLength * sizeof(wchar_t));
+
+		if(g_SaveDirectory[PathLength] != '\\')
+			g_SaveDirectory[PathLength++] = '\\';
+
+		CopyMemory(&g_SaveDirectory[PathLength], AppNameBuffer, AppNameLength);
+		g_SaveDirectory[PathLength + AppNameLength] = '\0';
+
+		if(Path != PathBuffer)
+		{
+			ASSERT(CoTaskMemFree);
+			CoTaskMemFree(Path);
+		}
+
+		FreeLibrary(Shell32);
+
+		if(Ole32)
+			FreeLibrary(Ole32);
+	}
+
+	// Temp directory
+
+	{
+		DWORD PathLength = GetTempPathW(ARRAY_COUNT(g_TempDirectory), g_TempDirectory);
+
+		if(PathLength + AppNameLength >= ARRAY_COUNT(g_TempDirectory) - 2)
+		{
+			DEBUG_PRINTA("Temp directory path too long");
+			return false;
+		}
+
+		if(g_TempDirectory[PathLength] != '\\')
+			g_TempDirectory[PathLength] = '\\';
+
+		CopyMemory(&g_TempDirectory[PathLength], AppNameBuffer, AppNameLength);
+		g_TempDirectory[PathLength + AppNameLength] = '\0';
+	}
+
+	return true;
+}
+
 static b32 InitializeWin32OsLayer(void)
 {
 	// Initialize timer
@@ -1026,139 +1202,22 @@ static b32 InitializeWin32OsLayer(void)
 
 	for(DWORD i = ModuleNameLength - 1; i > 0; --i)
 	{
-		if(g_BaseDirectory[i] == L'\\')
+		if(g_BaseDirectory[i] == '\\')
 		{
-			g_BaseDirectory[i + 1] = L'\0';
+			g_BaseDirectory[i + 1] = '\0';
 			break;
 		}
 	}
-
-	HMODULE Shell32 = LoadLibraryW(L"Shell32.dll");
-	ASSERT(Shell32);
-
-	typedef HRESULT(WINAPI*sh_get_known_folder_path)(const GUID*, DWORD, HANDLE, wchar_t**);
-	sh_get_known_folder_path SHGetKnownFolderPath = (sh_get_known_folder_path)GetProcAddress(Shell32, "SHGetKnownFolderPath");
-	typedef void(WINAPI*co_task_mem_free)(void*);
-	co_task_mem_free CoTaskMemFree = NULL;
-	HMODULE Ole32 = NULL;
-	typedef HRESULT(WINAPI*sh_get_folder_pathw)(HWND, int, HANDLE, DWORD, wchar_t*);
-	sh_get_folder_pathw SHGetFolderPathW = NULL;
-
-	if(SHGetKnownFolderPath)
-	{
-		Ole32 = LoadLibraryW(L"Ole32.dll");
-
-		if(!Ole32)
-			return false;
-
-		CoTaskMemFree = (co_task_mem_free)GetProcAddress(Ole32, "CoTaskMemFree");
-
-		if(!CoTaskMemFree)
-			return false;
-	}
-	else
-	{
-		SHGetFolderPathW = (sh_get_folder_pathw)GetProcAddress(Shell32, "SHGetFolderPathW");
-
-		if(!SHGetFolderPathW)
-			return false;
-	}
-
-	wchar_t PathBuffer[MAX_PATH];
-	wchar_t* TempPath;
-	usize PathLength;
-
-	if(SHGetKnownFolderPath)
-	{
-		const GUID FOLDERID_LocalAppData = {0xF1B32785, 0x6FBA, 0x4FCF, {0x9D, 0x55, 0x7B, 0x8E, 0x7F, 0x15, 0x70, 0x91}};
-
-		if(SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &TempPath) != 0)
-			return false;
-	}
-	else{ // Windows XP
-		if(SHGetFolderPathW(NULL, 0x1C, NULL, 0, PathBuffer) != 0)
-			return false;
-
-		TempPath = PathBuffer;
-	}
-
-	PathLength = WideStringLength(TempPath);
-
-	if(PathLength >= ARRAY_COUNT(g_UserDirectory) - 2)
-		return false;
-
-	CopyMemory(g_UserDirectory, TempPath, PathLength * sizeof(wchar_t));
-
-	if(g_UserDirectory[PathLength] != L'\\')
-		g_UserDirectory[PathLength++] = L'\\';
-
-	if(TempPath != PathBuffer)
-	{
-		ASSERT(CoTaskMemFree);
-		CoTaskMemFree(TempPath);
-	}
-
-	if(SHGetKnownFolderPath)
-	{
-		const GUID FOLDERID_SavedGames = {0x4c5c32ff, 0xbb9d, 0x43b0, {0xb5, 0xb4, 0x2d, 0x72, 0xe5, 0x4e, 0xaa, 0xa4}};
-
-		SHGetKnownFolderPath(&FOLDERID_SavedGames, 0, NULL, &TempPath);
-	}
-	else{ // Windows XP
-		if(SHGetFolderPathW(NULL, 0x5, NULL, 0, PathBuffer) != 0)
-			return false;
-
-		TempPath = PathBuffer;
-	}
-
-	PathLength = WideStringLength(TempPath);
-
-	if(PathLength >= ARRAY_COUNT(g_SaveDirectory) - 2)
-		return false;
-
-	CopyMemory(g_SaveDirectory, TempPath, PathLength * sizeof(wchar_t));
-
-	if(g_SaveDirectory[PathLength] != L'\\')
-		g_SaveDirectory[PathLength++] = L'\\';
-
-	if(TempPath != PathBuffer)
-	{
-		ASSERT(CoTaskMemFree);
-		CoTaskMemFree(TempPath);
-	}
-
-	FreeLibrary(Shell32);
-
-	if(Ole32)
-		FreeLibrary(Ole32);
-
-	DWORD TempLen = GetTempPathW(ARRAY_COUNT(g_TempDirectory), g_TempDirectory);
-
-	if(TempLen >= ARRAY_COUNT(g_TempDirectory) - 2)
-		return false;
-
-	if(g_TempDirectory[TempLen] != L'\\')
-		g_TempDirectory[TempLen] = L'\\';
 
 	DWORD CwdLen = GetCurrentDirectoryW(ARRAY_COUNT(g_CurrDirectory), g_CurrDirectory);
 
 	if(CwdLen == 0 || CwdLen >= ARRAY_COUNT(g_CurrDirectory) - 1)
 		return false;
 
-	if(g_CurrDirectory[CwdLen] != L'\\')
-		g_CurrDirectory[CwdLen] = L'\\';
+	if(g_CurrDirectory[CwdLen] != '\\')
+		g_CurrDirectory[CwdLen] = '\\';
 
-	DEBUG_PRINTW(L"Data directory: ");
-	DEBUG_PRINTW(g_BaseDirectory);
-	DEBUG_PRINTW(L"\nUser directory: ");
-	DEBUG_PRINTW(g_UserDirectory);
-	DEBUG_PRINTW(L"\nSave directory: ");
-	DEBUG_PRINTW(g_SaveDirectory);
-	DEBUG_PRINTW(L"\nTemp directory: ");
-	DEBUG_PRINTW(g_TempDirectory);
-	DEBUG_PRINTW(L"\nCurr directory: ");
-	DEBUG_PRINTW(g_CurrDirectory);
-	DEBUG_PRINTW(L"\n");
+	SetupAppSpecificPaths(STR("AppName"));
 
 	return true;
 }
@@ -1529,21 +1588,57 @@ int main(int argc, char** argv)
 	SetConsoleCtrlHandler(SignalHandler, true);
 
 	if(!InitializeWin32OsLayer())
+	{
 		Win32UserMessage(OsMessage_FatalError, STR("Failed to initialize win32 os layer"));
+		return 1;
+	}
 
-	OsInitConfig(&g_Win32, &g_OsConfig, &argc, &argv, NULL);
+	struct os_file_info InitCfgFile = {0};
+	InitCfgFile.Prefix = OsDirPrefix_Base;
+	InitCfgFile.Path = STR("init.cfg");
+	OsReadInitConfig(&g_Win32, &argc, &argv, &InitCfgFile, &g_Config);
 
 	struct application_interface App = {0};
 	struct module_info AppModule = {.Name = STR("app.dll")};
 
-	ReloadAppModule(&AppModule, &App);
+	if(!ReloadAppModule(&AppModule, &App))
+	{
+		Win32UserMessage(OsMessage_FatalError, STR("Failed to load app"));
+		return 1;
+	}
 
+	if(!SetupAppSpecificPaths(App.AppName))
+	{
+		Win32UserMessage(OsMessage_FatalError, STR("Failed to set up the application specific paths"));
+		return 1;
+	}
+
+	DEBUG_PRINTW(L"Data directory: ");
+	DEBUG_PRINTW(g_BaseDirectory);
+	DEBUG_PRINTW(L"\nUser directory: ");
+	DEBUG_PRINTW(g_UserDirectory);
+	DEBUG_PRINTW(L"\nSave directory: ");
+	DEBUG_PRINTW(g_SaveDirectory);
+	DEBUG_PRINTW(L"\nTemp directory: ");
+	DEBUG_PRINTW(g_TempDirectory);
+	DEBUG_PRINTW(L"\nCurr directory: ");
+	DEBUG_PRINTW(g_CurrDirectory);
+	DEBUG_PRINTW(L"\n");
+
+	// Read config again from the user directory now that the path is initialized
+	InitCfgFile.Prefix = OsDirPrefix_User;
+	OsReadInitConfig(&g_Win32, NULL, NULL, &InitCfgFile, &g_Config);
+
+	ASSERT(g_Win32.PhysicalMemory > 0);
 	usize MemorySize =
 #if POINTER_SIZE == 4
-	 (usize)MIN(U32_MAX, g_Win32Os.PhysicalMemory);
-#else
-	 g_Win32.PhysicalMemory;
+	 (usize)MIN(U32_MAX,
 #endif
+	 g_Config.Memory > 0 ? g_Config.Memory : g_Win32.PhysicalMemory
+#if POINTER_SIZE == 4
+	 )
+#endif
+	;
 	void* Memory = NULL;
 
 	do
@@ -1552,25 +1647,34 @@ int main(int argc, char** argv)
 
 		if(Memory)
 			break;
-		else
-			MemorySize = ALIGN_UP(MemorySize - MemorySize / 4, g_AllocationGranularity);
+
+		MemorySize = ALIGN_UP(MemorySize - MemorySize / 4, g_AllocationGranularity);
 	}
-	while(MemorySize > 0);
+	while(MemorySize > g_AllocationGranularity);
 
 	if(!Memory)
+	{
 		Win32UserMessage(OsMessage_FatalError, STR("Failed to reserve memory"));
+		return 1;
+	}
 
 	struct string StartupError = {0};
 	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
 	struct app_os_info OsInfo = {&g_Win32, argv, (u32)argc, Memory, MemorySize};
 
 	if(!App.Startup(&App, &OsInfo, &StartupInfo, &StartupError))
+	{
 		Win32UserMessage(OsMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize app"));
+		return 1;
+	}
 
 	usize AppMemorySize = ALIGN_UP(StartupInfo.MemoryBudget, g_Win32.PageSize);
 
 	if(AppMemorySize > MemorySize)
+	{
 		Win32UserMessage(OsMessage_FatalError, STR("Application requested more than the available memory"));
+		return 1;
+	}
 
 	if(StartupInfo.AppType == App_GUI)
 	{
@@ -1593,7 +1697,10 @@ int main(int argc, char** argv)
 		StartupError = (struct string){0};
 
 		if(!Renderer.Initialize(&Renderer, g_MainWindow, RendererMemory, RendererMemorySize, &g_Win32, &StartupError))
+		{
 			Win32UserMessage(OsMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
+			return 1;
+		}
 
 		DEBUG_PRINTA("Entering main loop");
 

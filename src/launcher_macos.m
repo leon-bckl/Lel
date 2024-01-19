@@ -23,7 +23,7 @@
 // Globals
 
 static struct os_interface       g_MacOS;
-static struct os_config          g_OsConfig;
+static struct os_init_config     g_Config;
 
 static char                      g_BaseDirectoryBuffer[MAX_PATH_LENGTH];
 static struct string             g_BaseDirectory;
@@ -46,7 +46,7 @@ static b32                       g_CapturingCursor = false;
 
 static void DebugLog(NSString* Fmt, ...)
 {
-	if(!g_OsConfig.DebugLog)
+	if(!g_Config.DebugLog)
 		return;
 
 	@autoreleasepool
@@ -1526,6 +1526,99 @@ static NSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Heigh
  * Initialization
  */
 
+static b32 SetupAppSpecificPaths(struct string AppName)
+{
+	@autoreleasepool
+	{
+		if(AppName.Length == 0)
+			AppName = STR("DefaultApp");
+
+		NSString* ApplicationSupportNSString = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).lastObject;
+		struct string ApplicationSupportDir = StringFromCString(ApplicationSupportNSString.UTF8String);
+
+		if(ApplicationSupportDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2)
+		{
+			DebugLog(@"Application Support directory path is too long: %@", ApplicationSupportNSString);
+			return false;
+		}
+
+		// User directory
+
+		{
+			CopyMemory(g_UserDirectoryBuffer, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
+			g_UserDirectoryBuffer[ApplicationSupportDir.Length] = '\0';
+			g_UserDirectory = StringFromCString(g_UserDirectoryBuffer);
+
+			if(g_UserDirectory.Data[g_UserDirectory.Length - 1] != '/')
+				g_UserDirectoryBuffer[g_UserDirectory.Length++] = '/';
+
+			if(g_UserDirectory.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer))
+			{
+				DebugLog(@"User directory path is too long: %.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName));
+				return false;
+			}
+
+			struct string_buffer TempBuffer = MakeStringBuffer(g_UserDirectoryBuffer, sizeof(g_UserDirectoryBuffer));
+			TempBuffer.Used = g_UserDirectory.Length;
+			g_UserDirectory.Length += ValidDirectoryOrFileName(AppName, true, &TempBuffer).Length;
+			g_UserDirectory.Length += StringBufferPush(&TempBuffer, STR("/")).Length;
+		}
+
+		// Save directory
+
+		{
+			CopyMemory(g_SaveDirectoryBuffer, g_UserDirectoryBuffer, ARRAY_COUNT(g_UserDirectoryBuffer));
+			g_SaveDirectory = StringFromCString(g_SaveDirectoryBuffer);
+
+			struct string SaveDir = STR("/Saves/");
+
+			if(g_SaveDirectory.Length + SaveDir.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer))
+			{
+				DebugLog(@"Save directory path is too long: %.*s%.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName), EXPAND_STRING(SaveDir));
+				return false;
+			}
+
+			struct string_buffer TempBuffer = MakeStringBuffer(g_SaveDirectoryBuffer, sizeof(g_SaveDirectoryBuffer));
+			TempBuffer.Used = g_SaveDirectory.Length;
+			g_SaveDirectory.Length += ValidDirectoryOrFileName(AppName, true, &TempBuffer).Length;
+			g_SaveDirectory.Length += StringBufferPush(&TempBuffer, SaveDir).Length;
+		}
+
+		// Temp directory
+
+		{
+			NSString* TempDirNSString = NSTemporaryDirectory();
+			struct string TempDir = StringFromCString(TempDirNSString.UTF8String);
+
+			if(TempDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2)
+			{
+				DebugLog(@"Temp directory path is too long: %@", TempDirNSString);
+				return false;
+			}
+
+			CopyMemory(g_TempDirectoryBuffer, TempDir.Data, TempDir.Length);
+			g_TempDirectoryBuffer[TempDir.Length] = '\0';
+			g_TempDirectory = StringFromCString(g_TempDirectoryBuffer);
+
+			if(g_TempDirectory.Data[g_TempDirectory.Length - 1] != '/')
+				g_TempDirectoryBuffer[g_TempDirectory.Length++] = '/';
+
+			if(g_TempDirectory.Length + AppName.Length + 2 >= sizeof(g_TempDirectoryBuffer))
+			{
+				DebugLog(@"Temp directory path is too long: %.*s%.*s", EXPAND_STRING(g_TempDirectory), EXPAND_STRING(AppName));
+				return false;
+			}
+
+			struct string_buffer TempBuffer = MakeStringBuffer(g_TempDirectoryBuffer, sizeof(g_TempDirectoryBuffer));
+			TempBuffer.Used = g_TempDirectory.Length;
+			g_TempDirectory.Length += ValidDirectoryOrFileName(AppName, false, &TempBuffer).Length;
+			g_TempDirectory.Length += StringBufferPush(&TempBuffer, STR("/")).Length;
+		}
+
+		return true;
+	}
+}
+
 static b32 InitializeMacOSOsLayer(void)
 {
 	/*
@@ -1533,8 +1626,8 @@ static b32 InitializeMacOSOsLayer(void)
 	 * This function only writes log messages if an error occurs so this is fine and won't interfere with the regular program output.
 	 * The global value is not reset when the function returns on an error condition so that follow-up errors are also logged.
 	 */
-	b32 OldDebugLog = g_OsConfig.DebugLog;
-	g_OsConfig.DebugLog = true;
+	b32 OldDebugLog = g_Config.DebugLog;
+	g_Config.DebugLog = true;
 
 	// Initialize os interface
 
@@ -1567,7 +1660,7 @@ static b32 InitializeMacOSOsLayer(void)
 		g_MacOS.DeleteFile        = MacOSDeleteFile;
 		g_MacOS.QueryInterface    = MacOSQueryInterface;
 
-		// Initialize data and current working directory
+		// Initialize base and current working directory
 
 		NSBundle* Bundle = [NSBundle mainBundle];
 
@@ -1619,44 +1712,9 @@ static b32 InitializeMacOSOsLayer(void)
 		if(g_BaseDirectory.Data[g_BaseDirectory.Length - 1] != '/')
 			g_BaseDirectoryBuffer[g_BaseDirectory.Length++] = '/';
 
-		NSString* ApplicationSupportNSString = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).lastObject;
-		struct string ApplicationSupportDir = StringFromCString(ApplicationSupportNSString.UTF8String);
-
-		if(ApplicationSupportDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2)
-		{
-			DebugLog(@"Application Support directory path is too long: %@", ApplicationSupportNSString);
-			return false;
-		}
-
-		CopyMemory(g_UserDirectoryBuffer, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
-		g_UserDirectoryBuffer[ApplicationSupportDir.Length] = '\0';
-		g_UserDirectory = StringFromCString(g_UserDirectoryBuffer);
-
-		if(g_UserDirectory.Data[g_UserDirectory.Length - 1] != '/')
-			g_UserDirectoryBuffer[g_UserDirectory.Length++] = '/';
-
-		CopyMemory(g_SaveDirectoryBuffer, g_UserDirectoryBuffer, ARRAY_COUNT(g_UserDirectoryBuffer));
-		g_SaveDirectory = StringFromCString(g_SaveDirectoryBuffer);
-
-		NSString* TempDirNSString = NSTemporaryDirectory();
-		struct string TempDir = StringFromCString(TempDirNSString.UTF8String);
-
-		if(TempDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2)
-		{
-			DebugLog(@"Temp directory path is too long: %@", ApplicationSupportNSString);
-			return false;
-		}
-
-		CopyMemory(g_TempDirectoryBuffer, TempDir.Data, TempDir.Length);
-		g_TempDirectoryBuffer[TempDir.Length] = '\0';
-		g_TempDirectory = StringFromCString(g_TempDirectoryBuffer);
-
-		if(g_TempDirectory.Data[g_TempDirectory.Length - 1] != '/')
-			g_TempDirectoryBuffer[g_TempDirectory.Length++] = '/';
-
 		if(!getcwd(g_CurrDirectoryBuffer, ARRAY_COUNT(g_CurrDirectoryBuffer) - 2))
 		{
-			DebugLog(@"Current working directory path is too long: %@", ApplicationSupportNSString);
+			DebugLog(@"Current working directory path is too long");
 			return false;
 		}
 
@@ -1664,52 +1722,12 @@ static b32 InitializeMacOSOsLayer(void)
 
 		if(g_CurrDirectory.Data[g_CurrDirectory.Length - 1] != '/')
 			g_CurrDirectoryBuffer[g_CurrDirectory.Length++] = '/';
+
+		if(!SetupAppSpecificPaths(STR("DefaultApp")))
+			return false;
 	}
 
-	g_OsConfig.DebugLog = OldDebugLog;
-
-	return true;
-}
-
-static b32 SetupAppSpecificPaths(struct string AppName)
-{
-	if(AppName.Length == 0)
-		AppName = STR("DefaultApp");
-
-	if(g_UserDirectory.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer))
-	{
-		DebugLog(@"User directory path is too long: %.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName));
-		return false;
-	}
-
-	struct string_buffer TempBuffer = MakeStringBuffer(g_UserDirectoryBuffer, sizeof(g_UserDirectoryBuffer));
-	TempBuffer.Used = g_UserDirectory.Length;
-	g_UserDirectory.Length += ValidDirectoryOrFileName(AppName, true, &TempBuffer).Length;
-	g_UserDirectory.Length += StringBufferPush(&TempBuffer, STR("/")).Length;
-
-	struct string SaveDir = STR("/Saves/");
-
-	if(g_SaveDirectory.Length + SaveDir.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer))
-	{
-		DebugLog(@"Save directory path is too long: %.*s%.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName), EXPAND_STRING(SaveDir));
-		return false;
-	}
-
-	TempBuffer = MakeStringBuffer(g_SaveDirectoryBuffer, sizeof(g_SaveDirectoryBuffer));
-	TempBuffer.Used = g_SaveDirectory.Length;
-	g_SaveDirectory.Length += ValidDirectoryOrFileName(AppName, true, &TempBuffer).Length;
-	g_SaveDirectory.Length += StringBufferPush(&TempBuffer, SaveDir).Length;
-
-	if(g_TempDirectory.Length + AppName.Length + 2 >= sizeof(g_TempDirectoryBuffer))
-	{
-		DebugLog(@"Temp directory path is too long: %.*s%.*s", EXPAND_STRING(g_TempDirectory), EXPAND_STRING(AppName));
-		return false;
-	}
-
-	TempBuffer = MakeStringBuffer(g_TempDirectoryBuffer, sizeof(g_TempDirectoryBuffer));
-	TempBuffer.Used = g_TempDirectory.Length;
-	g_TempDirectory.Length += ValidDirectoryOrFileName(AppName, false, &TempBuffer).Length;
-	g_TempDirectory.Length += StringBufferPush(&TempBuffer, STR("/")).Length;
+	g_Config.DebugLog = OldDebugLog;
 
 	return true;
 }
@@ -1878,10 +1896,13 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	OsInitConfig(&g_MacOS, &g_OsConfig, &argc, &argv, NULL);
+	struct os_file_info InitCfgFile = {0};
+	InitCfgFile.Prefix = OsDirPrefix_Base;
+	InitCfgFile.Path = STR("init.cfg");
+	OsReadInitConfig(&g_MacOS, &argc, &argv, &InitCfgFile, &g_Config);
 
 	struct application_interface App = {0};
-	struct module_info AppModule = {.Name = g_OsConfig.App};
+	struct module_info AppModule = {.Name = g_Config.App};
 
 	if(!ReloadAppModule(&AppModule, &App))
 	{
@@ -1901,10 +1922,24 @@ int main(int argc, char** argv)
 	DebugLog(@"Temp directory: %.*s", EXPAND_STRING(g_TempDirectory));
 	DebugLog(@"Curr directory: %.*s", EXPAND_STRING(g_CurrDirectory));
 
+	// Read config again from the user directory now that the path is initialized
+	InitCfgFile.Prefix = OsDirPrefix_User;
+	OsReadInitConfig(&g_MacOS, NULL, NULL, &InitCfgFile, &g_Config);
+
+	if(g_Config.App.Length > 0 && !StringsAreEqualCaseInsensitive(AppModule.Name, g_Config.App)){ // Reload app module if the config overrides the name
+		AppModule.Name = g_Config.App;
+
+		if(!ReloadAppModule(&AppModule, &App))
+		{
+			MacOSUserMessage(OsMessage_FatalError, STR("Failed to load app"));
+			return 1;
+		}
+	}
+
 	// Allocate application memory
 
 	ASSERT(g_MacOS.PhysicalMemory > 0);
-	usize MemorySize = g_OsConfig.Memory > 0 ? g_OsConfig.Memory : g_MacOS.PhysicalMemory;
+	usize MemorySize = g_Config.Memory > 0 ? g_Config.Memory : g_MacOS.PhysicalMemory;
 	void* Memory = mmap(NULL, MemorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
 	if(Memory == MAP_FAILED)
@@ -1949,7 +1984,7 @@ int main(int argc, char** argv)
 		signal(SIGTERM, SignalHandler);
 
 		struct render_interface Renderer = {0};
-		struct module_info RenderModule = {.Name = g_OsConfig.Renderer};
+		struct module_info RenderModule = {.Name = g_Config.Renderer};
 
 		if(!ReloadRenderModule(&RenderModule, &Renderer))
 		{

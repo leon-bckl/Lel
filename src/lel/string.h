@@ -59,6 +59,7 @@ INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
 
 API u8*           CALL StringBufferPushRaw(struct string_buffer* Buffer, usize Size);
 API struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string Str);
+API void          CALL StringBufferClear(struct string_buffer* Buffer);
 
 /*
  * String

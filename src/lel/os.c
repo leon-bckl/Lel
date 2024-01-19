@@ -224,7 +224,7 @@ b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os, enum_os_dir_prefix
 	return Os->CopyFile(SrcFileInfo.Prefix, SrcFileInfo.Path, DstFileInfo.Prefix, DstFileInfo.Path);
 }
 
-static void ParseConfigMemory(struct string Value, struct os_config* Config)
+static void ParseConfigMemory(struct string Value, struct os_init_config* Config)
 {
 	usize Factor;
 
@@ -250,18 +250,17 @@ static void ParseConfigMemory(struct string Value, struct os_config* Config)
 		Config->Memory = Memory * Factor;
 }
 
-void CALL OsInitConfig(const struct os_interface* Os,
-                       struct os_config* Config,
-                       int* argc,
-                       char*** argv,
-                       const struct os_file_info* ConfigFile)
+void CALL OsReadInitConfig(const struct os_interface* Os,
+                           int* argc,
+                           char*** argv,
+                           const struct os_file_info* ConfigFile,
+                           struct os_init_config* Config)
 {
 	// Read config file if one exists
 
 	struct os_file_info FileInfo;
 
-	if((ConfigFile && Os->FindFile(ConfigFile->Prefix, ConfigFile->Path, &FileInfo)) ||
-	   Os->FindFile(OsDirPrefix_Base, STR("init.cfg"), &FileInfo))
+	if((ConfigFile && Os->FindFile(ConfigFile->Prefix, ConfigFile->Path, &FileInfo)))
 	{
 		struct os_file_handle File = Os->OpenFile(FileInfo.Prefix, FileInfo.Path, OsFile_Read);
 
@@ -368,4 +367,63 @@ void CALL OsInitConfig(const struct os_interface* Os,
 			}
 		}
 	}
+}
+
+b32 CALL OsWriteInitConfig(const struct os_interface* Os, const struct os_init_config* Config)
+{
+	Os->CreateDirectory(OsDirPrefix_User, STR(""));
+	struct os_file_handle File = Os->OpenFile(OsDirPrefix_User, STR("init.cfg"), OsFile_WriteTruncate);
+
+	if(!File.IsValid)
+		return false;
+
+	u8 BufferData[512];
+	struct string_buffer Buffer = STR_BUFFER(BufferData);
+
+	StringBufferPush(&Buffer, STR("DebugLog="));
+	StringBufferPush(&Buffer, Config->DebugLog ? STR("true") : STR("false"));
+	StringBufferPush(&Buffer, STR("\n"));
+
+	if(Config->Memory > 0)
+	{
+		StringBufferPush(&Buffer, STR("Memory="));
+
+		if(Config->Memory % GIGABYTES(1) == 0)
+		{
+			U64ToString(Config->Memory / GIGABYTES(1), 10, &Buffer);
+			StringBufferPush(&Buffer, STR("G"));
+		}
+		else if(Config->Memory % MEGABYTES(1) == 0)
+		{
+			U64ToString(Config->Memory / MEGABYTES(1), 10, &Buffer);
+			StringBufferPush(&Buffer, STR("M"));
+		}
+		else
+		{
+			usize Mem = MAX(Os->PageSize, Config->Memory);
+			U64ToString(Mem / KILOBYTES(1), 10, &Buffer);
+			StringBufferPush(&Buffer, STR("K"));
+		}
+
+		StringBufferPush(&Buffer, STR("\n"));
+	}
+
+	if(Config->App.Length > 0)
+	{
+		StringBufferPush(&Buffer, STR("App="));
+		StringBufferPush(&Buffer, Config->App);
+		StringBufferPush(&Buffer, STR("\n"));
+	}
+
+	if(Config->Renderer.Length > 0)
+	{
+		StringBufferPush(&Buffer, STR("Renderer="));
+		StringBufferPush(&Buffer, Config->Renderer);
+		StringBufferPush(&Buffer, STR("\n"));
+	}
+
+	b32 Success = Os->WriteFile(&File, Buffer.Data, Buffer.Used);
+	Os->CloseFile(&File);
+
+	return Success;
 }
