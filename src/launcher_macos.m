@@ -155,6 +155,7 @@ static OS_NANOSECONDS(MacOSNanoseconds)
 static OS_TIME(MacOSLocalTime)
 {
 	struct timespec TimeSpec;
+	u16 Milliseconds;
 
 	clock_gettime(CLOCK_REALTIME, &TimeSpec);
 
@@ -162,23 +163,27 @@ static OS_TIME(MacOSLocalTime)
 	if(TimeSpec.tv_nsec >= 999500000)
 	{
 		TimeSpec.tv_sec++;
-		DateTime->Millisecond = 0;
+		Milliseconds = 0;
 	}
 	else
 	{
-		DateTime->Millisecond = (u16)((TimeSpec.tv_nsec + 500000) / 1000000);
+		Milliseconds = (u16)((TimeSpec.tv_nsec + 500000) / 1000000);
 	}
 
 	struct tm* LocalTime = localtime(&TimeSpec.tv_sec);
 	ASSERT(LocalTime);
 
-	DateTime->DayOfWeek = (u16)LocalTime->tm_wday;
-	DateTime->Year      = (u16)LocalTime->tm_year + 1900;
-	DateTime->Month     = (u16)LocalTime->tm_mon + 1;
-	DateTime->Day       = (u16)LocalTime->tm_mday;
-	DateTime->Hour      = (u16)LocalTime->tm_hour;
-	DateTime->Minute    = (u16)LocalTime->tm_min;
-	DateTime->Second    = (u16)LocalTime->tm_sec;
+	if(LocalTime)
+	{
+		DateTime->Year        = (u16)LocalTime->tm_year + 1900;
+		DateTime->Millisecond = Milliseconds;
+		DateTime->Second      = (u8)LocalTime->tm_sec;
+		DateTime->Minute      = (u8)LocalTime->tm_min;
+		DateTime->Hour        = (u8)LocalTime->tm_hour;
+		DateTime->Day         = (u8)LocalTime->tm_mday;
+		DateTime->Month       = (u8)LocalTime->tm_mon + 1;
+		DateTime->DayOfWeek   = (u8)LocalTime->tm_wday + 1;
+	}
 }
 
 static OS_SLEEP(MacOSSleep)

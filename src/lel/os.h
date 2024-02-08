@@ -43,14 +43,14 @@ typedef OS_SLEEP(os_sleep);
 typedef OS_NANOSECONDS(os_nanoseconds);
 
 struct os_date_time{
-	u16 DayOfWeek; /* Sunday = 0 */
 	u16 Year;
-	u16 Month;
-	u16 Day;
-	u16 Hour;
-	u16 Minute;
-	u16 Second;
 	u16 Millisecond;
+	u8  Second;
+	u8  Minute;
+	u8  Hour;
+	u8  Day;
+	u8  Month;
+	u8  DayOfWeek; /* 0 = not set */
 };
 
 #define OS_TIME(name) void CALL name(struct os_date_time* DateTime)

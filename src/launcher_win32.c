@@ -583,14 +583,14 @@ static OS_TIME(Win32LocalTime)
 
 	GetLocalTime(&SystemTime);
 
-	DateTime->DayOfWeek   = SystemTime.wDayOfWeek;
-	DateTime->Year        = SystemTime.wYear;
-	DateTime->Month       = SystemTime.wMonth;
-	DateTime->Day         = SystemTime.wDay;
-	DateTime->Hour        = SystemTime.wHour;
-	DateTime->Minute      = SystemTime.wMinute;
-	DateTime->Second      = SystemTime.wSecond;
-	DateTime->Millisecond = SystemTime.wMilliseconds;
+	DateTime->Year        = (u16)SystemTime.wYear;
+	DateTime->Millisecond = (u16)SystemTime.wMilliseconds;
+	DateTime->Second      = (u8)SystemTime.wSecond;
+	DateTime->Minute      = (u8)SystemTime.wMinute;
+	DateTime->Hour        = (u8)SystemTime.wHour;
+	DateTime->Day         = (u8)SystemTime.wDay;
+	DateTime->Month       = (u8)SystemTime.wMonth;
+	DateTime->DayOfWeek   = (u8)SystemTime.wDayOfWeek + 1;
 }
 
 static OS_SLEEP(Win32Sleep)
