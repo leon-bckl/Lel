@@ -1376,23 +1376,24 @@ struct module_info{
 	HMODULE       Handle;
 };
 
-static b32 ReloadModule(struct module_info* Module)
+static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePrefix)
 {
 	struct os_file_info FileInfo;
 
 	if(Win32FindFile(OsDirPrefix_Base, STR("tmp.lock"), &FileInfo))
 		return false;
 
-	b32 Result = false;
+	u8 ModulePathBufferData[MAX_PATH * 2];
+	struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
+	struct string ModuleFileName = ConcatenateStrings(ConcatenateStrings(ModuleNamePrefix, Module->Name, &ModulePathBuffer), STR(".dll"), &ModulePathBuffer);
+	b32 Loaded = false;
 
-	if(Win32FindFile(OsDirPrefix_Base, Module->Name, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle))
+	if(Win32FindFile(OsDirPrefix_Base, ModuleFileName, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle))
 	{
 		u8 TempFileNameBufferData[32];
 		struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
 		struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), 10, &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
 
-		u8 ModulePathBufferData[MAX_PATH];
-		struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
 		struct string ModulePath = ConcatenatePaths(STR("Lel/TmpModules/"), TempFileName, &ModulePathBuffer);
 		enum_os_dir_prefix ModuleDir = OsDirPrefix_Temp;
 
@@ -1416,7 +1417,7 @@ static b32 ReloadModule(struct module_info* Module)
 				DEBUG_PRINTW(L"\n");
 				Module->Handle = LoadLibraryW(DllPathBuffer);
 				Module->LastModified = FileInfo.LastModified;
-				Result = Module->Handle != NULL;
+				Loaded = Module->Handle != NULL;
 			}
 		}
 		else
@@ -1425,14 +1426,14 @@ static b32 ReloadModule(struct module_info* Module)
 		}
 	}
 
-	return Result;
+	return Loaded;
 }
 
 static b32 ReloadAppModule(struct module_info* AppModule, struct application_interface* Interface)
 {
 	b32 Reloaded = false;
 
-	if(ReloadModule(AppModule))
+	if(ReloadModule(AppModule, STR("app_")))
 	{
 		initialize_application_interface* InitInterface = (initialize_application_interface*)GetProcAddress(AppModule->Handle, "InitializeApplicationInterface");
 
@@ -1453,7 +1454,7 @@ static b32 ReloadRenderModule(struct module_info* RenderModule, struct render_in
 {
 	b32 Reloaded = false;
 
-	if(ReloadModule(RenderModule))
+	if(ReloadModule(RenderModule, STR("render_")))
 	{
 		initialize_render_interface* InitInterface = (initialize_render_interface*)GetProcAddress(RenderModule->Handle, "InitializeRenderInterface");
 
@@ -1599,7 +1600,7 @@ int main(int argc, char** argv)
 	OsReadInitConfig(&g_Win32, &argc, &argv, &InitCfgFile, &g_Config);
 
 	struct application_interface App = {0};
-	struct module_info AppModule = {.Name = STR("app.dll")};
+	struct module_info AppModule = {.Name = g_Config.App};
 
 	if(!ReloadAppModule(&AppModule, &App))
 	{
@@ -1685,7 +1686,7 @@ int main(int argc, char** argv)
 
 		struct input_state Input = {0};
 		struct render_interface Renderer = {0};
-		struct module_info RenderModule = {.Name = STR("render_opengl_1.5.dll")};
+		struct module_info RenderModule = {.Name = g_Config.Renderer};
 		struct window_user_data WindowData = {.App = &App, .Input = &Input, .Renderer = &Renderer};
 		g_MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, &WindowData);
 

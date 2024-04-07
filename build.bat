@@ -3,7 +3,7 @@
 PUSHD %CD%
 
 set LEL_DIR=%~dp0
-set SRC_DIR=%LEL_DIR%\src
+set LEL_SRC_DIR=%LEL_DIR%src
 
 rem Detect compiler
 
@@ -76,28 +76,36 @@ echo Building %APP_NAME%.exe
 
 rc %RC_FLAGS% /fo "%BUILD_DIR%\Launcher.res.obj" "%LEL_DIR%\misc\launcher_res\launcher.rc"
 
-cl %CL_FLAGS% /Fe:%APP_NAME%.exe "%SRC_DIR%\launcher_win32.c" /link %LINKER_FLAGS% Launcher.res.obj kernel32.lib
+cl %CL_FLAGS% /Fe:%APP_NAME%.exe "%LEL_SRC_DIR%\launcher_win32.c" /link %LINKER_FLAGS% Launcher.res.obj kernel32.lib
 
 rem ==================================================================Modules==================================================================
 
 if "%NO_TEST_APP%" == "" (
-	echo Building app.dll
+	echo Building app_test.dll
 
-	cl %CL_FLAGS% "/Fe:app.dll"  "%SRC_DIR%\app_test.c" /link /DLL %LINKER_FLAGS% /PDB:app_%RANDOM%.pdb
+	if "%INIT_CFG_FILE%" == "" (
+		set INIT_CFG_FILE="%LEL_DIR%\misc\init_win32.cfg"
+	)
+
+	cl %CL_FLAGS% "/Fe:app_test.dll"  "%LEL_SRC_DIR%\app_test.c" /link /DLL %LINKER_FLAGS% /PDB:app_%RANDOM%.pdb
 )
 
 if "%NO_RENDERER%" == "" (
 	REM echo Building render_d3d11.dll
 
-	REM cl %CL_FLAGS% "/Fe:render_d3d11.dll" "%SRC_DIR%\render_d3d11.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_d3d11_%RANDOM%.pdb
+	REM cl %CL_FLAGS% "/Fe:render_d3d11.dll" "%LEL_SRC_DIR%\render_d3d11.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_d3d11_%RANDOM%.pdb
 
 	REM echo Building render_opengl.dll
 
-	REM cl %CL_FLAGS% "/Fe:render_opengl.dll" "%SRC_DIR%\render_opengl.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_opengl_%RANDOM%.pdb
+	REM cl %CL_FLAGS% "/Fe:render_opengl.dll" "%LEL_SRC_DIR%\render_opengl.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_opengl_%RANDOM%.pdb
 
 	echo Building render_opengl_1.5.dll
 
-	cl %CL_FLAGS% "/Fe:render_opengl_1.5.dll" "%SRC_DIR%\render_opengl_1.5_win32.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_opengl_%RANDOM%.pdb
+	cl %CL_FLAGS% "/Fe:render_opengl_1.5.dll" "%LEL_SRC_DIR%\render_opengl_1.5_win32.c" /link /DLL %LINKER_FLAGS% kernel32.lib /PDB:render_opengl_%RANDOM%.pdb
+)
+
+if not "%INIT_CFG_FILE%" == "" (
+	copy %INIT_CFG_FILE% %BUILD_DIR%\init.cfg
 )
 
 :cleanup
