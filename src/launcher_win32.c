@@ -976,8 +976,7 @@ static OS_DELETE_FILE(Win32DeleteFile)
 
 static b32 SetupAppSpecificPaths(struct string AppName)
 {
-	if(AppName.Length == 0)
-		AppName = STR("DefaultApp");
+	ASSERT(AppName.Length > 0);
 
 	wchar_t AppNameBuffer[64];
 	usize   AppNameLength = (usize)MultiByteToWideChar(CP_UTF8, 0, (const char*)AppName.Data, (int)AppName.Length, AppNameBuffer, ARRAY_COUNT(AppNameBuffer) - 1);
@@ -1065,11 +1064,12 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 		CopyMemory(g_UserDirectory, Path, PathLength * sizeof(wchar_t));
 
-		if(g_UserDirectory[PathLength] != '\\')
+		if(Path[PathLength - 1] != '\\')
 			g_UserDirectory[PathLength++] = '\\';
 
-		CopyMemory(&g_UserDirectory[PathLength], AppNameBuffer, AppNameLength);
-		g_UserDirectory[PathLength + AppNameLength] = '\0';
+		CopyMemory(&g_UserDirectory[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
+		g_UserDirectory[PathLength + AppNameLength]     = '\\';
+		g_UserDirectory[PathLength + AppNameLength + 1] = '\0';
 
 		if(Path != PathBuffer)
 		{
@@ -1110,11 +1110,12 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 		CopyMemory(g_SaveDirectory, Path, PathLength * sizeof(wchar_t));
 
-		if(g_SaveDirectory[PathLength] != '\\')
+		if(Path[PathLength - 1] != '\\')
 			g_SaveDirectory[PathLength++] = '\\';
 
-		CopyMemory(&g_SaveDirectory[PathLength], AppNameBuffer, AppNameLength);
-		g_SaveDirectory[PathLength + AppNameLength] = '\0';
+		CopyMemory(&g_SaveDirectory[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
+		g_SaveDirectory[PathLength + AppNameLength]     = '\\';
+		g_SaveDirectory[PathLength + AppNameLength + 1] = '\0';
 
 		if(Path != PathBuffer)
 		{
@@ -1142,8 +1143,9 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 		if(g_TempDirectory[PathLength] != '\\')
 			g_TempDirectory[PathLength] = '\\';
 
-		CopyMemory(&g_TempDirectory[PathLength], AppNameBuffer, AppNameLength);
-		g_TempDirectory[PathLength + AppNameLength] = '\0';
+		CopyMemory(&g_TempDirectory[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
+		g_TempDirectory[PathLength + AppNameLength]     = '\\';
+		g_TempDirectory[PathLength + AppNameLength + 1] = '\0';
 	}
 
 	return true;
@@ -1217,7 +1219,7 @@ static b32 InitializeWin32OsLayer(void)
 	if(g_CurrDirectory[CwdLen] != '\\')
 		g_CurrDirectory[CwdLen] = '\\';
 
-	SetupAppSpecificPaths(STR("AppName"));
+	SetupAppSpecificPaths(STR("DefaultApp"));
 
 	return true;
 }
