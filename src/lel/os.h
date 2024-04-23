@@ -36,6 +36,15 @@ ENUM(os_message_type, u32){
 #define OS_USER_MESSAGE(name) void CALL name(enum_os_message_type Type, struct string Message)
 typedef OS_USER_MESSAGE(os_user_message);
 
+ENUM(os_debug_message_type, u32){
+	OsDebugMessage_Info,
+	OsDebugMessage_Warning,
+	OsDebugMessage_Error
+};
+
+#define OS_DEBUG_MESSAGE(name) void CALL name(enum_os_debug_message_type Type, struct string Message)
+typedef OS_DEBUG_MESSAGE(os_debug_message);
+
 #define OS_SLEEP(name) void CALL name(u32 Milliseconds)
 typedef OS_SLEEP(os_sleep);
 
@@ -143,6 +152,7 @@ struct os_interface{
 	os_sleep*               Sleep;
 	os_console_message*     ConsoleMessage;
 	os_user_message*        UserMessage;
+	os_debug_message*       DebugMessage;
 	os_create_directory*    CreateDirectory;
 	os_find_file*           FindFile;
 	os_find_matching_files* FindMatchingFiles;
@@ -184,7 +194,6 @@ API b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os,
  * This file is called 'init.cfg' and is located in the user directory. The os layer should check for it after the defaults are initialized.
  */
 struct os_init_config{
-	b32           DebugLog;
 	usize         Memory; /* 0 means no limit */
 	struct string App;
 	struct string Renderer;

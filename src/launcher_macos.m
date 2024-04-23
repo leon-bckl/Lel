@@ -9,6 +9,7 @@
 #import <dlfcn.h>
 #import <unistd.h>
 #import <dirent.h>
+#import <os/log.h>
 #import <signal.h>
 #import <fnmatch.h>
 #import <copyfile.h>
@@ -42,20 +43,41 @@ static b32                       g_ErrorMessageBox = true;
 static NSWindow*                 g_CursorCaptureWindow;
 static b32                       g_CapturingCursor = false;
 
+static os_log_t                  g_Log = OS_LOG_DEFAULT;
+
 // Helpers
 
-static void DebugLog(NSString* Fmt, ...)
+static void DebugLog(enum_os_debug_message_type Type, struct string Message)
 {
-	if(!g_Config.DebugLog)
-		return;
+	os_log_type_t LogType;
 
-	@autoreleasepool
+	switch(Type)
 	{
-		va_list ap;
-		va_start(ap, Fmt);
-		NSString* Str = [[NSString alloc] initWithFormat:Fmt arguments:ap];
-		va_end(ap);
-		NSLog(@"%@", Str);
+	case OsDebugMessage_Warning:
+	case OsDebugMessage_Error:
+		LogType = OS_LOG_TYPE_ERROR;
+		break;
+	default:
+		LogType = OS_LOG_TYPE_DEBUG;
+	}
+
+	os_log_with_type(g_Log, LogType, "%{public}.*s", EXPAND_STRING(Message));
+}
+
+static void DebugLogf(enum_os_debug_message_type Type, const char* Fmt, ...)
+{
+	char Buffer[1024];
+	va_list ap;
+	va_start(ap, Fmt);
+	int Len = vsnprintf(Buffer, sizeof(Buffer), Fmt, ap);
+	va_end(ap);
+
+	if(Len > 0)
+	{
+		if(Len > (int)sizeof(Buffer))
+			Len = sizeof(Buffer);
+
+		DebugLog(Type, MakeString((const u8*)Buffer, Len));
 	}
 }
 
@@ -64,7 +86,7 @@ static b32 AssemblePath(enum_os_dir_prefix Prefix, struct string Path, char* Buf
 	if(Prefix != OsDirPrefix_None && !OsIsSafeRelativePath(Path))
 	{
 		ASSERT(!"Unsafe relative path");
-		DebugLog(@"AssemblePath: Unsafe relative path - %.*s", EXPAND_STRING(Path));
+		DebugLogf(OsDebugMessage_Error, "AssemblePath: Unsafe relative path - %.*s", EXPAND_STRING(Path));
 		return false;
 	}
 
@@ -97,7 +119,7 @@ static b32 AssemblePath(enum_os_dir_prefix Prefix, struct string Path, char* Buf
 	if(BufferSize <= BasePath.Length + Path.Length + 2)
 	{
 		ASSERT(!"Path too long");
-		DebugLog(@"AssemblePath: Buffer not large enough");
+		DebugLog(OsDebugMessage_Error, STR("AssemblePath: Buffer not large enough"));
 		return false;
 	}
 
@@ -205,6 +227,25 @@ static OS_CONSOLE_MESSAGE(MacOSConsoleMessage)
 
 static OS_USER_MESSAGE(MacOSUserMessage)
 {
+	{
+		enum_os_debug_message_type DebugMessageType;
+
+		switch(Type)
+		{
+		case OsMessage_Warning:
+			DebugMessageType = OsDebugMessage_Warning;
+			break;
+		case OsMessage_Error:
+		case OsMessage_FatalError:
+			DebugMessageType = OsDebugMessage_Error;
+			break;
+		default:
+			DebugMessageType = OsDebugMessage_Info;
+		}
+
+		DebugLog(DebugMessageType, Message);
+	}
+
 	@autoreleasepool
 	{
 		const char* MsgTypeStr[] = {
@@ -214,13 +255,6 @@ static OS_USER_MESSAGE(MacOSUserMessage)
 			"Fatal Error"
 		};
 
-		{
-			enum_os_console_out Out = Type >= OsMessage_Warning ? OsConsole_Stderr : OsConsole_Stdout;
-			MacOSConsoleMessage(Out, StringFromCString(MsgTypeStr[Type]));
-			MacOSConsoleMessage(Out, STR(": "));
-			MacOSConsoleMessage(Out, Message);
-			MacOSConsoleMessage(Out, STR("\n"));
-		}
 
 		if(g_ErrorMessageBox)
 		{
@@ -245,10 +279,23 @@ static OS_USER_MESSAGE(MacOSUserMessage)
 			[NSApp activateIgnoringOtherApps:YES];
 			[Alert runModal];
 		}
+		else
+		{
+			enum_os_console_out Out = Type >= OsMessage_Warning ? OsConsole_Stderr : OsConsole_Stdout;
+			MacOSConsoleMessage(Out, StringFromCString(MsgTypeStr[Type]));
+			MacOSConsoleMessage(Out, STR(": "));
+			MacOSConsoleMessage(Out, Message);
+			MacOSConsoleMessage(Out, STR("\n"));
+		}
 	}
 
 	if(Type == OsMessage_FatalError)
 		abort();
+}
+
+static OS_DEBUG_MESSAGE(MacOSDebugMessage)
+{
+	DebugLog(Type, Message);
 }
 
 static OS_CREATE_DIRECTORY(MacOSCreateDirectory)
@@ -719,7 +766,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 		if(OldFullscreenState != DesiredFullscreenState)
 		{
-			DebugLog(@"Toggling fullscreen");
+			DebugLog(OsDebugMessage_Info, STR("Toggling fullscreen"));
 			[self.window toggleFullScreen:nil];
 
 			const b32 NewFullscreenState = (self.window.styleMask & NSWindowStyleMaskFullScreen) != 0;
@@ -728,16 +775,16 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 				WindowState = AppWindow_Fullscreen;
 
 			if(NewFullscreenState != OldFullscreenState)
-				DebugLog(@"Switched fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
+				DebugLogf(OsDebugMessage_Info, "Switched fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
 			else
-				DebugLog(@"Failed to switch fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
+				DebugLogf(OsDebugMessage_Warning, "Failed to switch fullscreen state to %s", DesiredFullscreenState ? "true" : "false");
 		}
 
 		if(App->WindowState != AppWindow_Fullscreen)
 		{
 			if(App->WindowState == AppWindow_Normal)
 			{
-				DebugLog(@"Restoring window");
+				DebugLog(OsDebugMessage_Info, STR("Restoring window"));
 
 				if(self.window.isZoomed)
 					[self.window setIsZoomed:NO];
@@ -750,7 +797,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 			{
 				if(!self.window.isZoomed)
 				{
-					DebugLog(@"Maximizing window");
+					DebugLog(OsDebugMessage_Info, STR("Maximizing window"));
 					[self.window zoom:nil];
 					WindowState = AppWindow_Maximized;
 				}
@@ -759,7 +806,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 			{
 				if(!self.window.isMiniaturized)
 				{
-					DebugLog(@"Minimizing window");
+					DebugLog(OsDebugMessage_Info, STR("Minimizing window"));
 					[self.window miniaturize:nil];
 					WindowState = AppWindow_Minimized;
 				}
@@ -1080,7 +1127,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 - (void)controllerDidConnect:(NSNotification*)notification
 {
 	GCController* Controller = notification.object;
-	DebugLog(@"Controller connected: %@", Controller.vendorName);
+	DebugLogf(OsDebugMessage_Info, "Controller connected: %s", Controller.vendorName.UTF8String);
 	GCExtendedGamepad* Gamepad = Controller.extendedGamepad;
 	Controller.playerIndex = GCControllerPlayerIndex1;
 
@@ -1100,7 +1147,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 		if(GamepadIndex >= MAX_GAMEPADS)
 		{
-			DebugLog(@"Cannot use newly connected gamepad because the maximum number (%i) is already connected", MAX_GAMEPADS);
+			DebugLogf(OsDebugMessage_Warning, "Cannot use newly connected gamepad because the maximum number (%i) is already connected", MAX_GAMEPADS);
 			return;
 		}
 
@@ -1305,7 +1352,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 			}
 			else
 			{
-				DebugLog(@"Unknown gamepad input");
+				DebugLog(OsDebugMessage_Warning, STR("Unknown gamepad input"));
 				return;
 			}
 
@@ -1329,7 +1376,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		}
 	}
 
-	DebugLog(@"Controller disconnected %@", Controller.vendorName);
+	DebugLogf(OsDebugMessage_Info, "Controller disconnected %s", Controller.vendorName.UTF8String);
 }
 
 // Window delegate
@@ -1337,7 +1384,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 - (BOOL)windowShouldClose:(NSWindow*)sender
 {
 	UNUSED(sender);
-	DebugLog(@"Exit requested by attempting to close window");
+	DebugLog(OsDebugMessage_Info, STR("Exit requested by attempting to close window"));
 	App->State = AppState_ExitRequested;
 	return false;
 }
@@ -1485,7 +1532,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 {
 	UNUSED(event);
 	UNUSED(replyEvent);
-	DebugLog(@"Exit requested via quit event");
+	DebugLog(OsDebugMessage_Info, STR("Exit requested via quit event"));
 	App->State = AppState_ExitRequested;
 }
 
@@ -1500,7 +1547,7 @@ static NSWindow* MacOSCreateMainWindow(struct string Title, u32 Width, u32 Heigh
 {
 	@autoreleasepool
 	{
-		DebugLog(@"Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
+		DebugLogf(OsDebugMessage_Info, "Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(Title), Width, Height);
 
 		NSWindow* Window = [[MacOSWindow alloc] initWithApp:App renderer:Renderer width:Width height:Height];
 
@@ -1543,7 +1590,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 		if(ApplicationSupportDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2)
 		{
-			DebugLog(@"Application Support directory path is too long: %@", ApplicationSupportNSString);
+			DebugLogf(OsDebugMessage_Error, "Application Support directory path is too long: %s", ApplicationSupportNSString.UTF8String);
 			return false;
 		}
 
@@ -1559,7 +1606,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 			if(g_UserDirectory.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer))
 			{
-				DebugLog(@"User directory path is too long: %.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName));
+				DebugLogf(OsDebugMessage_Error, "User directory path is too long: %.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName));
 				return false;
 			}
 
@@ -1579,7 +1626,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 			if(g_SaveDirectory.Length + SaveDir.Length + AppName.Length + 2 >= sizeof(g_UserDirectoryBuffer))
 			{
-				DebugLog(@"Save directory path is too long: %.*s%.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName), EXPAND_STRING(SaveDir));
+				DebugLogf(OsDebugMessage_Error, "Save directory path is too long: %.*s%.*s%.*s", EXPAND_STRING(g_UserDirectory), EXPAND_STRING(AppName), EXPAND_STRING(SaveDir));
 				return false;
 			}
 
@@ -1597,7 +1644,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 			if(TempDir.Length >= ARRAY_COUNT(g_UserDirectoryBuffer) - 2)
 			{
-				DebugLog(@"Temp directory path is too long: %@", TempDirNSString);
+				DebugLogf(OsDebugMessage_Error, "Temp directory path is too long: %s", TempDirNSString.UTF8String);
 				return false;
 			}
 
@@ -1610,7 +1657,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 			if(g_TempDirectory.Length + AppName.Length + 2 >= sizeof(g_TempDirectoryBuffer))
 			{
-				DebugLog(@"Temp directory path is too long: %.*s%.*s", EXPAND_STRING(g_TempDirectory), EXPAND_STRING(AppName));
+				DebugLogf(OsDebugMessage_Error, "Temp directory path is too long: %.*s%.*s", EXPAND_STRING(g_TempDirectory), EXPAND_STRING(AppName));
 				return false;
 			}
 
@@ -1626,13 +1673,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 static b32 InitializeMacOSOsLayer(void)
 {
-	/*
-	 * Always enable debug logging during initialization so error messages are not lost.
-	 * This function only writes log messages if an error occurs so this is fine and won't interfere with the regular program output.
-	 * The global value is not reset when the function returns on an error condition so that follow-up errors are also logged.
-	 */
-	b32 OldDebugLog = g_Config.DebugLog;
-	g_Config.DebugLog = true;
+	g_Log = os_log_create("com.lel.macos", "DebugLog");
 
 	// Initialize os interface
 
@@ -1651,6 +1692,7 @@ static b32 InitializeMacOSOsLayer(void)
 		g_MacOS.Sleep             = MacOSSleep;
 		g_MacOS.ConsoleMessage    = MacOSConsoleMessage;
 		g_MacOS.UserMessage       = MacOSUserMessage;
+		g_MacOS.DebugMessage      = MacOSDebugMessage;
 		g_MacOS.CreateDirectory   = MacOSCreateDirectory;
 		g_MacOS.FindFile          = MacOSFindFile;
 		g_MacOS.FindMatchingFiles = MacOSFindMatchingFiles;
@@ -1675,7 +1717,7 @@ static b32 InitializeMacOSOsLayer(void)
 
 			if(ResourcesDir.Length >= ARRAY_COUNT(g_BaseDirectoryBuffer) - 2)
 			{
-				DebugLog(@"Resource directory path is too long: %.*s", EXPAND_STRING(ResourcesDir));
+				DebugLogf(OsDebugMessage_Error, "Resource directory path is too long: %.*s", EXPAND_STRING(ResourcesDir));
 				return false;
 			}
 
@@ -1688,7 +1730,7 @@ static b32 InitializeMacOSOsLayer(void)
 
 			if(_NSGetExecutablePath(g_BaseDirectoryBuffer, &BufferSize) < 0)
 			{
-				DebugLog(@"Path to executable is too long");
+				DebugLog(OsDebugMessage_Error, STR("Path to executable is too long"));
 				return false;
 			}
 
@@ -1700,7 +1742,7 @@ static b32 InitializeMacOSOsLayer(void)
 
 				if(Len >= sizeof(g_BaseDirectoryBuffer) + 2)
 				{
-					DebugLog(@"Path to executable is too long: %s", RealPath);
+					DebugLogf(OsDebugMessage_Error, "Path to executable is too long: %s", RealPath);
 					free(RealPath);
 					return false;
 				}
@@ -1719,7 +1761,7 @@ static b32 InitializeMacOSOsLayer(void)
 
 		if(!getcwd(g_CurrDirectoryBuffer, ARRAY_COUNT(g_CurrDirectoryBuffer) - 2))
 		{
-			DebugLog(@"Current working directory path is too long");
+			DebugLog(OsDebugMessage_Error, STR("Current working directory path is too long"));
 			return false;
 		}
 
@@ -1731,8 +1773,6 @@ static b32 InitializeMacOSOsLayer(void)
 		if(!SetupAppSpecificPaths(STR("DefaultApp")))
 			return false;
 	}
-
-	g_Config.DebugLog = OldDebugLog;
 
 	return true;
 }
@@ -1792,19 +1832,19 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 
 				if(Module->Handle)
 				{
-					DebugLog(@"dlclose %.*s (%p)", EXPAND_STRING(ModulePath), Module->Handle);
+					DebugLogf(OsDebugMessage_Info, "dlclose %.*s (%p)", EXPAND_STRING(ModulePath), Module->Handle);
 					dlclose(Module->Handle);
 				}
 
 				Module->Handle = dlopen((const char*)ModulePath.Data, RTLD_LAZY);
-				DebugLog(@"dlopen %.*s (%p) - error: %s", EXPAND_STRING(ModulePath), Module->Handle, dlerror());
+				DebugLogf(Module->Handle ? OsDebugMessage_Info : OsDebugMessage_Error, "dlopen %.*s (%p) - error: %s", EXPAND_STRING(ModulePath), Module->Handle, dlerror());
 
 				return Module->Handle != NULL;
 			}
 		}
 		else
 		{
-			DebugLog(@"Unable to find module '%.*s' at %.*s", EXPAND_STRING(FileNameWithoutExtension(Module->Name)), EXPAND_STRING(ModulePath));
+			DebugLogf(OsDebugMessage_Error, "Unable to find module '%.*s' at %.*s", EXPAND_STRING(FileNameWithoutExtension(Module->Name)), EXPAND_STRING(ModulePath));
 		}
 	}
 
@@ -1921,11 +1961,11 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	DebugLog(@"Base directory: %.*s", EXPAND_STRING(g_BaseDirectory));
-	DebugLog(@"User directory: %.*s", EXPAND_STRING(g_UserDirectory));
-	DebugLog(@"Save directory: %.*s", EXPAND_STRING(g_SaveDirectory));
-	DebugLog(@"Temp directory: %.*s", EXPAND_STRING(g_TempDirectory));
-	DebugLog(@"Curr directory: %.*s", EXPAND_STRING(g_CurrDirectory));
+	DebugLogf(OsDebugMessage_Info, "Base directory: %.*s", EXPAND_STRING(g_BaseDirectory));
+	DebugLogf(OsDebugMessage_Info, "User directory: %.*s", EXPAND_STRING(g_UserDirectory));
+	DebugLogf(OsDebugMessage_Info, "Save directory: %.*s", EXPAND_STRING(g_SaveDirectory));
+	DebugLogf(OsDebugMessage_Info, "Temp directory: %.*s", EXPAND_STRING(g_TempDirectory));
+	DebugLogf(OsDebugMessage_Info, "Curr directory: %.*s", EXPAND_STRING(g_CurrDirectory));
 
 	// Read config again from the user directory now that the path is initialized
 	InitCfgFile.Prefix = OsDirPrefix_User;
@@ -1953,7 +1993,7 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	DebugLog(@"Total reserved memory: %.2f mb", (f32)MemorySize / MEGABYTES(1));
+	DebugLogf(OsDebugMessage_Info, "Total reserved memory: %.2f mb", (f32)MemorySize / MEGABYTES(1));
 
 	// Initialize application
 
@@ -1979,7 +2019,7 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	DebugLog(@"Memory reserved for app: %.2f mb", (f32)AppMemorySize / MEGABYTES(1));
+	DebugLogf(OsDebugMessage_Info, "Memory reserved for app: %.2f mb", (f32)AppMemorySize / MEGABYTES(1));
 
 	// Run main loop with message pump for GUI apps
 
@@ -2002,7 +2042,7 @@ int main(int argc, char** argv)
 		void* RendererMemory = (u8*)Memory + AppMemorySize;
 		usize RendererMemorySize = MemorySize - AppMemorySize;
 
-		DebugLog(@"Memory available to renderer: %.2f mb", (f32)RendererMemorySize / MEGABYTES(1));
+		DebugLogf(OsDebugMessage_Info, "Memory available to renderer: %.2f mb", (f32)RendererMemorySize / MEGABYTES(1));
 
 		StartupError = (struct string){0};
 
@@ -2015,7 +2055,7 @@ int main(int argc, char** argv)
 		[NSApp finishLaunching];
 		[NSApp activateIgnoringOtherApps:YES];
 
-		DebugLog(@"Entering main loop");
+		DebugLog(OsDebugMessage_Info, STR("Entering main loop"));
 
 		while(App.State == AppState_Running)
 		{
@@ -2038,7 +2078,7 @@ int main(int argc, char** argv)
 
 			if(g_Interrupted)
 			{
-				DebugLog(@"Interrupted");
+				DebugLog(OsDebugMessage_Info, STR("Interrupted"));
 				App.State = AppState_ExitRequested;
 				g_Interrupted = false;
 			}
@@ -2047,12 +2087,12 @@ int main(int argc, char** argv)
 			MainWindow.contentView.needsDisplay = YES;
 		}
 
-		DebugLog(@"Exiting main loop");
+		DebugLog(OsDebugMessage_Info, STR("Exiting main loop"));
 		Renderer.Shutdown(&Renderer);
 		MainWindow = nil;
 	}
 
-	DebugLog(@"Shutting down");
+	DebugLog(OsDebugMessage_Info, STR("Shutting down"));
 	App.Shutdown(&App);
 
 	return App.ExitCode;

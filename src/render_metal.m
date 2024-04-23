@@ -5,20 +5,20 @@
 #import <QuartzCore/CAMetalLayer.h>
 #import "lel/os.h"
 
-static b32 g_ConsoleLogEnabled = false;
-
-static void ConsoleLog(NSString* Fmt, ...)
+static void DebugLog(const struct os_interface* Os, enum_os_debug_message_type Type, const char* Fmt, ...)
 {
-	if(!g_ConsoleLogEnabled)
-		return;
+	char Buffer[1024];
+	va_list ap;
+	va_start(ap, Fmt);
+	int Len = vsnprintf(Buffer, sizeof(Buffer), Fmt, ap);
+	va_end(ap);
 
-	@autoreleasepool
+	if(Len > 0)
 	{
-		va_list ap;
-		va_start(ap, Fmt);
-		NSString* Str = [[NSString alloc] initWithFormat:Fmt arguments:ap];
-		va_end(ap);
-		NSLog(@"%@", Str);
+		if(Len > (int)sizeof(Buffer))
+			Len = sizeof(Buffer);
+
+		Os->DebugMessage(Type, MakeString((const u8*)Buffer, Len));
 	}
 }
 
@@ -113,11 +113,11 @@ static union metal_resource* CreateMetalResource(struct metal_renderer* Metal, e
 		union metal_resource* FirstNewResource = Metal->Resources + Metal->ResourceCount;
 		const usize CommitSize = RESOURCE_ALLOC_COUNT * sizeof(union metal_resource);
 
-		ConsoleLog(@"Committing %.2f kb of resource memory", (f32)CommitSize / KILOBYTES(1));
+		DebugLog(Metal->Os, OsDebugMessage_Info, "Committing %.2f kb of resource memory", (f32)CommitSize / KILOBYTES(1));
 
 		if(Metal->UsedMemory + CommitSize > Metal->MemorySize || !Metal->Os->CommitMemory(FirstNewResource, CommitSize))
 		{
-			ConsoleLog(@"Failed to commit resource memory");
+			DebugLog(Metal->Os, OsDebugMessage_Info, "Failed to commit resource memory");
 			return NULL;
 		}
 
@@ -169,7 +169,7 @@ static void FreeMetalResource(struct metal_renderer* Metal, render_resource_id I
 		Resource->VertexBuffer.Buffer = nil;
 		break;
 	default:
-		ConsoleLog(@"Invalid resource type");
+		DebugLog(Metal->Os, OsDebugMessage_Info, "Invalid resource type");
 		ASSERT(!"Invalid resource type");
 	}
 
@@ -182,15 +182,6 @@ static RENDERER_INITIALIZE(MetalInitialize)
 {
 	@autoreleasepool
 	{
-		for(NSUInteger i = 0; i < NSProcessInfo.processInfo.arguments.count; ++i)
-		{
-			if([NSProcessInfo.processInfo.arguments[i] caseInsensitiveCompare:@"--console-log"] == 0)
-			{
-				g_ConsoleLogEnabled = true;
-				break;
-			}
-		}
-
 		if(MemorySize < sizeof(struct metal_renderer))
 		{
 			if(Error)
@@ -255,7 +246,7 @@ static RENDERER_INITIALIZE(MetalInitialize)
 		if(!Metal->Library)
 			NSLog(@"FAILED TO CREATE SHADER LIBRARY: %@", ShaderError.localizedDescription);
 
-		ConsoleLog(@"Metal device: %@", Metal->Device.name);
+		DebugLog(Metal->Os, OsDebugMessage_Info, "Metal device: %@", Metal->Device.name);
 
 		return true;
 	}
@@ -367,7 +358,7 @@ static RENDERER_DEFINE_VERTEX_FORMAT(MetalDefineVertexFormat)
 		{
 			if(Resource->Type != MetalResource_VertexFormat)
 			{
-				ConsoleLog(@"Id %u does not refer to a vertex format", Id);
+				DebugLog(Metal->Os, OsDebugMessage_Info, "Id %u does not refer to a vertex format", Id);
 				ASSERT(!"Id does not refer to a vertex format");
 				return false;
 			}
@@ -405,7 +396,7 @@ static RENDERER_DEFINE_VERTEX_FORMAT(MetalDefineVertexFormat)
 				Format = MTLVertexFormatFloat3;
 				break;
 			default:
-				ConsoleLog(@"Invalid vertex component type: %i", Desc->Components[i].Type);
+				DebugLog(Metal->Os, OsDebugMessage_Info, "Invalid vertex component type: %i", Desc->Components[i].Type);
 				ASSERT(!"Invalid vertex component type");
 				return;
 			}
@@ -480,7 +471,7 @@ static RENDERER_SET_VERTEX_BUFFERS(MetalSetVertexBuffers)
 
 			if(!Resource || Resource->Type != MetalResource_VertexBuffer)
 			{
-				ConsoleLog(@"Failed to set vertex buffer with id %u", Ids[i]);
+				DebugLog(Metal->Os, OsDebugMessage_Info, "Failed to set vertex buffer with id %u", Ids[i]);
 				ASSERT(!"Invalid vertex buffer id");
 				continue;
 			}
@@ -559,7 +550,7 @@ static RENDERER_DRAW(MetalDraw)
 			MetalPrimitive = MTLPrimitiveTypeTriangleStrip;
 			break;
 		default:
-			ConsoleLog(@"Unsupported primitive type '%i'", Primitive);
+			DebugLog(Metal->Os, OsDebugMessage_Info, "Unsupported primitive type '%i'", Primitive);
 			return;
 		}
 

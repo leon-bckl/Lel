@@ -33,13 +33,43 @@ USER32_FUNCS
 
 // Helpers
 
-#if DEBUG || defined(DEBUG_OUTPUT)
-	#define DEBUG_PRINTW(msg) OutputDebugStringW(msg)
-	#define DEBUG_PRINTA(msg) OutputDebugStringA(msg)
-#else
-	#define DEBUG_PRINTW(msg)
-	#define DEBUG_PRINTA(msg)
-#endif
+static void DebugLog(enum_os_debug_message_type Type, struct string Message)
+{
+	if(Message.Length > 0)
+	{
+		if(Message.Data[Message.Length] == '\0')
+		{
+			OutputDebugStringA((const char*)Message.Data);
+		}
+		else
+		{
+			char Buffer[2048];
+			usize Len = MIN(sizeof(Buffer), Message.Length) - 1;
+
+			CopyMemory(Buffer, Message.Data, Len);
+			Buffer[Len] = '\0';
+			OutputDebugStringA(Buffer);
+		}
+	}
+
+	OutputDebugStringA("\n");
+}
+
+static void DebugLogf(enum_os_debug_message_type Type, struct string Fmt, struct string Arg)
+{
+	u8                   BufferData[2048] = {0};
+	struct string_buffer Buffer = STR_BUFFER(BufferData);
+	DebugLog(Type, FormatString1(&Buffer, Fmt, Arg));
+}
+
+static void DebugLogfW(enum_os_debug_message_type Type, struct string Fmt, const wchar_t* Arg)
+{
+	u8                   Buffer[2048] = {0};
+	int Len = WideCharToMultiByte(CP_UTF8, 0, Arg, -1, (char*)Buffer, (int)ARRAY_COUNT(Buffer), NULL, NULL);
+
+	if(Len > 0)
+		DebugLogf(Type, Fmt, MakeString(Buffer, (usize)Len));
+}
 
 struct window_user_data{
 	struct application_interface* App;
@@ -59,7 +89,7 @@ static b32 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD Buffe
 	}
 	else if(Path.Length >= BufferSize)
 	{
-		DEBUG_PRINTW(L"ConvertToWindowsPath: Buffer size not large enough\n");
+		DebugLog(OsDebugMessage_Error, STR("ConvertToWindowsPath: Buffer size not large enough"));
 		return false;
 	}
 
@@ -78,7 +108,7 @@ static b32 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD Buffe
 		return true;
 	}
 
-	DEBUG_PRINTW(L"ConvertToWindowsPath: MultiByteToWideChar failed\n");
+	DebugLog(OsDebugMessage_Error, STR("ConvertToWindowsPath: MultiByteToWideChar failed"));
 
 	return false;
 }
@@ -98,7 +128,7 @@ static b32 AssemblePath(enum_os_dir_prefix Prefix, struct string Path, wchar_t* 
 	if(Prefix != OsDirPrefix_None && !OsIsSafeRelativePath(Path))
 	{
 		ASSERT(!"Unsafe relative path");
-		DEBUG_PRINTW(L"AssemblePath: Unsafe relative path -");
+		DebugLog(OsDebugMessage_Error, STR("AssemblePath: Unsafe relative path"));
 		return false;
 	}
 
@@ -129,7 +159,7 @@ static b32 AssemblePath(enum_os_dir_prefix Prefix, struct string Path, wchar_t* 
 
 	if(BufferSize <= Len)
 	{
-		DEBUG_PRINTW(L"AssemblePath: Buffer not large enough\n");
+		DebugLog(OsDebugMessage_Error, STR("AssemblePath: Buffer not large enough"));
 		return false;
 	}
 
@@ -638,27 +668,28 @@ static OS_CONSOLE_MESSAGE(Win32ConsoleMessage)
 static OS_USER_MESSAGE(Win32UserMessage)
 {
 	{
-		const struct string MsgTypeStr[] = {
-			CSTR("Info"),
-			CSTR("Warning"),
-			CSTR("Error"),
-			CSTR("Fatal Error")
-		};
+		enum_os_debug_message_type DebugMessageType;
 
-		enum_os_console_out Out = Type >= OsMessage_Warning ? OsConsole_Stderr : OsConsole_Stdout;
-		Win32ConsoleMessage(Out, MsgTypeStr[Type]);
-		Win32ConsoleMessage(Out, STR(": "));
-		Win32ConsoleMessage(Out, Message);
-		Win32ConsoleMessage(Out, STR("\n"));
+		switch(Type)
+		{
+		case OsMessage_Warning:
+			DebugMessageType = OsDebugMessage_Warning;
+			break;
+		case OsMessage_Error:
+		case OsMessage_FatalError:
+			DebugMessageType = OsDebugMessage_Error;
+			break;
+		default:
+			DebugMessageType = OsDebugMessage_Info;
+		}
+
+		DebugLog(DebugMessageType, Message);
 	}
 
 	wchar_t MsgW[1024];
 	int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Message.Data, (int)Message.Length, MsgW, ARRAY_COUNT(MsgW) - 1);
 
 	MsgW[MsgLen] = '\0';
-
-	DEBUG_PRINTW(MsgW);
-	DEBUG_PRINTW(L"\n");
 
 	if(MessageBoxW)
 	{
@@ -686,9 +717,29 @@ static OS_USER_MESSAGE(Win32UserMessage)
 
 		MessageBoxW(NULL, MsgW, MsgTypeStr[Type], MessageBoxType);
 	}
+	else
+	{
+		const struct string MsgTypeStr[] = {
+			CSTR("Info"),
+			CSTR("Warning"),
+			CSTR("Error"),
+			CSTR("Fatal Error")
+		};
+
+		enum_os_console_out Out = Type >= OsMessage_Warning ? OsConsole_Stderr : OsConsole_Stdout;
+		Win32ConsoleMessage(Out, MsgTypeStr[Type]);
+		Win32ConsoleMessage(Out, STR(": "));
+		Win32ConsoleMessage(Out, Message);
+		Win32ConsoleMessage(Out, STR("\n"));
+	}
 
 	if(Type == OsMessage_FatalError)
 		ExitProcess(1);
+}
+
+static OS_DEBUG_MESSAGE(Win32DebugMessage)
+{
+
 }
 
 static OS_CREATE_DIRECTORY(Win32CreateDirectory)
@@ -986,7 +1037,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 	if(!Shell32)
 	{
-		DEBUG_PRINTA("Failed to load Shell32.dll");
+		DebugLog(OsDebugMessage_Error, STR("Failed to load Shell32.dll"));
 		return false;
 	}
 
@@ -1004,7 +1055,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 		if(!Ole32)
 		{
-			DEBUG_PRINTA("Failed to load Ole32.dll");
+			DebugLog(OsDebugMessage_Error, STR("Failed to load Ole32.dll"));
 			return false;
 		}
 
@@ -1012,7 +1063,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 		if(!CoTaskMemFree)
 		{
-			DEBUG_PRINTA("CoTaskMemFree not found");
+			DebugLog(OsDebugMessage_Error, STR("CoTaskMemFree not found"));
 			return false;
 		}
 	}
@@ -1022,7 +1073,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 		if(!SHGetFolderPathW)
 		{
-			DEBUG_PRINTA("SHGetFolderPathW not found");
+			DebugLog(OsDebugMessage_Error, STR("SHGetFolderPathW not found"));
 			return false;
 		}
 	}
@@ -1039,7 +1090,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 			if(SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &Path) != 0)
 			{
-				DEBUG_PRINTA("SHGetKnownFolderPath failed");
+				DebugLog(OsDebugMessage_Error, STR("SHGetKnownFolderPath failed"));
 				return false;
 			}
 		}
@@ -1047,7 +1098,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 		{
 			if(SHGetFolderPathW(NULL, 0x1C, NULL, 0, PathBuffer) != 0)
 			{
-				DEBUG_PRINTA("SHGetFolderPathW failed");
+				DebugLog(OsDebugMessage_Error, STR("SHGetFolderPathW failed"));
 				return false;
 			}
 
@@ -1058,7 +1109,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 		if(PathLength + AppNameLength >= ARRAY_COUNT(g_UserDirectory) - 2)
 		{
-			DEBUG_PRINTA("User directory path too long");
+			DebugLog(OsDebugMessage_Error, STR("User directory path too long"));
 			return false;
 		}
 
@@ -1093,7 +1144,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 		{
 			if(SHGetFolderPathW(NULL, 0x5, NULL, 0, PathBuffer) != 0)
 			{
-				DEBUG_PRINTA("SHGetFolderPathW failed to get ");
+				DebugLog(OsDebugMessage_Error, STR("SHGetFolderPathW failed"));
 				return false;
 			}
 
@@ -1104,7 +1155,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 		if(PathLength + AppNameLength >= ARRAY_COUNT(g_SaveDirectory) - 2)
 		{
-			DEBUG_PRINTA("Save directory path too long");
+			DebugLog(OsDebugMessage_Error, STR("Save directory path too long"));
 			return false;
 		}
 
@@ -1136,7 +1187,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 		if(PathLength + AppNameLength >= ARRAY_COUNT(g_TempDirectory) - 2)
 		{
-			DEBUG_PRINTA("Temp directory path too long");
+			DebugLog(OsDebugMessage_Error, STR("Temp directory path too long"));
 			return false;
 		}
 
@@ -1182,6 +1233,7 @@ static b32 InitializeWin32OsLayer(void)
 	g_Win32.Sleep             = Win32Sleep;
 	g_Win32.ConsoleMessage    = Win32ConsoleMessage;
 	g_Win32.UserMessage       = Win32UserMessage;
+	g_Win32.DebugMessage      = Win32DebugMessage;
 	g_Win32.CreateDirectory   = Win32CreateDirectory;
 	g_Win32.FindFile          = Win32FindFile;
 	g_Win32.FindMatchingFiles = Win32FindMatchingFiles;
@@ -1408,15 +1460,11 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 			{
 				if(Module->Handle)
 				{
-					DEBUG_PRINTW(L"FreeLibrary");
-					DEBUG_PRINTW(DllPathBuffer);
-					DEBUG_PRINTW(L"\n");
+					DebugLogf(OsDebugMessage_Info, STR("FreeLibrary %1"), ModulePath);
 					FreeLibrary(Module->Handle);
 				}
 
-				DEBUG_PRINTW(L"LoadLibrary");
-				DEBUG_PRINTW(DllPathBuffer);
-				DEBUG_PRINTW(L"\n");
+				DebugLogfW(OsDebugMessage_Info, STR("LoadLibrary %1"), DllPathBuffer);
 				Module->Handle = LoadLibraryW(DllPathBuffer);
 				Module->LastModified = FileInfo.LastModified;
 				Loaded = Module->Handle != NULL;
@@ -1424,7 +1472,7 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 		}
 		else
 		{
-			DEBUG_PRINTA("Failed to copy module to temporary location");
+			DebugLog(OsDebugMessage_Error, STR("Failed to copy module to temporary location"));
 		}
 	}
 
@@ -1514,7 +1562,7 @@ static void UpdateAndRenderApplication(struct application_interface* App, struct
 	}
 	else if(g_Interrupted)
 	{
-		DEBUG_PRINTA("Interrupted");
+		DebugLog(OsDebugMessage_Info, STR("Interrupted"));
 		App->State = AppState_ExitRequested;
 		g_Interrupted = false;
 	}
@@ -1616,17 +1664,11 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	DEBUG_PRINTW(L"Data directory: ");
-	DEBUG_PRINTW(g_BaseDirectory);
-	DEBUG_PRINTW(L"\nUser directory: ");
-	DEBUG_PRINTW(g_UserDirectory);
-	DEBUG_PRINTW(L"\nSave directory: ");
-	DEBUG_PRINTW(g_SaveDirectory);
-	DEBUG_PRINTW(L"\nTemp directory: ");
-	DEBUG_PRINTW(g_TempDirectory);
-	DEBUG_PRINTW(L"\nCurr directory: ");
-	DEBUG_PRINTW(g_CurrDirectory);
-	DEBUG_PRINTW(L"\n");
+	DebugLogfW(OsDebugMessage_Info, STR("Data directory: %1"), g_BaseDirectory);
+	DebugLogfW(OsDebugMessage_Info, STR("Data directory: %1"), g_UserDirectory);
+	DebugLogfW(OsDebugMessage_Info, STR("Data directory: %1"), g_SaveDirectory);
+	DebugLogfW(OsDebugMessage_Info, STR("Data directory: %1"), g_TempDirectory);
+	DebugLogfW(OsDebugMessage_Info, STR("Data directory: %1"), g_CurrDirectory);
 
 	// Read config again from the user directory now that the path is initialized
 	InitCfgFile.Prefix = OsDirPrefix_User;
@@ -1705,7 +1747,7 @@ int main(int argc, char** argv)
 			return 1;
 		}
 
-		DEBUG_PRINTA("Entering main loop");
+		DebugLog(OsDebugMessage_Info, STR("Entering main loop"));
 
 		while(App.State == AppState_Running)
 		{
@@ -1732,12 +1774,12 @@ int main(int argc, char** argv)
 				break;
 		}
 
-		DEBUG_PRINTA("Exiting main loop");
+		DebugLog(OsDebugMessage_Info, STR("Exiting main loop"));
 		Renderer.Shutdown(&Renderer);
 		DestroyWindow(g_MainWindow);
 	}
 
-	DEBUG_PRINTA("Shutting down");
+	DebugLog(OsDebugMessage_Info, STR("Shutting down"));
 	App.Shutdown(&App);
 
 	// Clean temporary dlls

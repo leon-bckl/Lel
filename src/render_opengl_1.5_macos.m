@@ -3,21 +3,22 @@
 #define GL_SILENCE_DEPRECATION
 #import <AppKit/AppKit.h>
 #import <dlfcn.h>
+#import "lel/os.h"
 
-static b32 g_DebugLogEnabled = false;
-
-static void DebugLog(NSString* Fmt, ...)
+static void DebugLog(const struct os_interface* Os, enum_os_debug_message_type Type, const char* Fmt, ...)
 {
-	if(!g_DebugLogEnabled)
-		return;
+	char Buffer[1024];
+	va_list ap;
+	va_start(ap, Fmt);
+	int Len = vsnprintf(Buffer, sizeof(Buffer), Fmt, ap);
+	va_end(ap);
 
-	@autoreleasepool
+	if(Len > 0)
 	{
-		va_list ap;
-		va_start(ap, Fmt);
-		NSString* Str = [[NSString alloc] initWithFormat:Fmt arguments:ap];
-		va_end(ap);
-		NSLog(@"%@", Str);
+		if(Len > (int)sizeof(Buffer))
+			Len = sizeof(Buffer);
+
+		Os->DebugMessage(Type, MakeString((const u8*)Buffer, Len));
 	}
 }
 
@@ -25,15 +26,6 @@ b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* 
 {
 	@autoreleasepool
 	{
-		for(NSUInteger i = 0; i < NSProcessInfo.processInfo.arguments.count; ++i)
-		{
-			if([NSProcessInfo.processInfo.arguments[i] caseInsensitiveCompare:@"--debug-log"] == 0)
-			{
-				g_DebugLogEnabled = true;
-				break;
-			}
-		}
-
 		OpenGL->OpenGLModuleHandle = dlopen("/System/Library/Frameworks/OpenGL.framework/Versions/Current/OpenGL", RTLD_LAZY);
 
 		if(!OpenGL->OpenGLModuleHandle)
@@ -101,9 +93,9 @@ b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* 
 		ALL_GL_FUNCS
 #undef GL_FUNC
 
-		DebugLog(@"GL_VENDOR:   %s", OpenGL->glGetString(GL_VENDOR));
-		DebugLog(@"GL_RENDERER: %s", OpenGL->glGetString(GL_RENDERER));
-		DebugLog(@"GL_VERSION:  %s", OpenGL->glGetString(GL_VERSION));
+		DebugLog(OpenGL->Os, OsDebugMessage_Info, "GL_VENDOR:   %s", OpenGL->glGetString(GL_VENDOR));
+		DebugLog(OpenGL->Os, OsDebugMessage_Info, "GL_RENDERER: %s", OpenGL->glGetString(GL_RENDERER));
+		DebugLog(OpenGL->Os, OsDebugMessage_Info, "GL_VERSION:  %s", OpenGL->glGetString(GL_VERSION));
 
 		return true;
 	}

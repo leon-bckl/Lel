@@ -79,7 +79,7 @@ static struct opengl_vertex_format* OpenGLCreateVertexFormat(struct opengl_rende
 	struct opengl_vertex_format* VertexFormat = OpenGL->FirstFreeVertexFormat;
 	OpenGL->FirstFreeVertexFormat = VertexFormat->Next;
 	VertexFormat->Id = Id;
-	u32 LookupIndex = Id & (VERTEX_FORMAT_LOOKUP_SIZE- 1);
+	u32 LookupIndex = Id & (VERTEX_FORMAT_LOOKUP_SIZE - 1);
 	VertexFormat->Next = OpenGL->VertexFormatLookup[LookupIndex];
 	OpenGL->VertexFormatLookup[LookupIndex] = VertexFormat;
 

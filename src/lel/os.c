@@ -304,10 +304,6 @@ void CALL OsReadInitConfig(const struct os_interface* Os,
 								CopyMemory(Config->RendererNameBuffer, Value.Data, Length);
 								Config->Renderer = MakeString(Config->RendererNameBuffer, Length);
 							}
-							else if(StringsAreEqualCaseInsensitive(Key, STR("DebugLog")))
-							{
-								Config->DebugLog = StringsAreEqualCaseInsensitive(Value, STR("true")) || StringToU64(Value, 0, NULL) == 1;
-							}
 						}
 					}
 
@@ -326,7 +322,6 @@ void CALL OsReadInitConfig(const struct os_interface* Os,
 		struct string MemoryArg = STR("--memory=");
 		struct string AppArg = STR("--app=");
 		struct string RendererArg = STR("--renderer=");
-		struct string DebugLogArg = STR("--debug-log");
 
 		for(int i = 1; i < *argc; ++i)
 		{
@@ -346,11 +341,6 @@ void CALL OsReadInitConfig(const struct os_interface* Os,
 			else if(StringStartsWithCaseInsensitive(Arg, RendererArg))
 			{
 				Config->Renderer = TrimString(Substring(Arg, RendererArg.Length, Arg.Length - RendererArg.Length));
-				FoundArg = true;
-			}
-			else if(StringStartsWithCaseInsensitive(Arg, DebugLogArg))
-			{
-				Config->DebugLog = true;
 				FoundArg = true;
 			}
 
@@ -379,10 +369,6 @@ b32 CALL OsWriteInitConfig(const struct os_interface* Os, const struct os_init_c
 
 	u8 BufferData[512];
 	struct string_buffer Buffer = STR_BUFFER(BufferData);
-
-	StringBufferPush(&Buffer, STR("DebugLog="));
-	StringBufferPush(&Buffer, Config->DebugLog ? STR("true") : STR("false"));
-	StringBufferPush(&Buffer, STR("\n"));
 
 	if(Config->Memory > 0)
 	{
