@@ -81,12 +81,12 @@ static void DebugLogf(enum_os_debug_message_type Type, const char* Fmt, ...)
 	}
 }
 
-static b32 AssemblePath(enum_os_dir_prefix Prefix, struct string Path, char* Buffer, usize BufferSize)
+static b32 AssemblePath(enum_os_path_prefix Prefix, struct string Path, char* Buffer, usize BufferSize)
 {
-	if(Prefix != OsDirPrefix_None && !OsIsSafeRelativePath(Path))
+	if(Prefix != OsPathPrefix_None && !OsIsSafeRelativePath(Path))
 	{
 		ASSERT(!"Unsafe relative path");
-		DebugLogf(OsDebugMessage_Error, "AssemblePath: Unsafe relative path - %.*s", EXPAND_STRING(Path));
+		DebugLogf(OsDebugMessage_Error, "Unsafe relative path: %.*s", EXPAND_STRING(Path));
 		return false;
 	}
 
@@ -94,26 +94,26 @@ static b32 AssemblePath(enum_os_dir_prefix Prefix, struct string Path, char* Buf
 
 	switch(Prefix)
 	{
-	case OsDirPrefix_None:
+	case OsPathPrefix_None:
 		BasePath = STR("");
 		break;
-	case OsDirPrefix_Base:
+	case OsPathPrefix_Base:
 		BasePath = g_BaseDirectory;
 		break;
-	case OsDirPrefix_User:
+	case OsPathPrefix_User:
 		BasePath = g_UserDirectory;
 		break;
-	case OsDirPrefix_Save:
+	case OsPathPrefix_Save:
 		BasePath = g_SaveDirectory;
 		break;
-	case OsDirPrefix_Temp:
+	case OsPathPrefix_Temp:
 		BasePath = g_TempDirectory;
 		break;
-	case OsDirPrefix_Curr:
+	case OsPathPrefix_Curr:
 		BasePath = g_CurrDirectory;
 		break;
 	default:
-		ASSERT(!"Invalid directory");
+		ASSERT(!"Invalid path prefix");
 	}
 
 	if(BufferSize <= BasePath.Length + Path.Length + 2)
@@ -422,7 +422,7 @@ static OS_REAL_PATH(MacOSRealPath)
 	char TempPath[MAX_PATH_LENGTH];
 	struct string Result = {0};
 
-	if(Prefix == OsDirPrefix_None || OsIsSafeRelativePath(Path))
+	if(Prefix == OsPathPrefix_None || OsIsSafeRelativePath(Path))
 	{
 		if(AssemblePath(Prefix, Path, TempPath, sizeof(TempPath)))
 		{
@@ -1942,7 +1942,7 @@ int main(int argc, char** argv)
 	}
 
 	struct os_file_info InitCfgFile = {0};
-	InitCfgFile.Prefix = OsDirPrefix_Base;
+	InitCfgFile.Prefix = OsPathPrefix_Base;
 	InitCfgFile.Path = STR("init.cfg");
 	OsReadInitConfig(&g_MacOS, &argc, &argv, &InitCfgFile, &g_Config);
 
@@ -1968,7 +1968,7 @@ int main(int argc, char** argv)
 	DebugLogf(OsDebugMessage_Info, "Curr directory: %.*s", EXPAND_STRING(g_CurrDirectory));
 
 	// Read config again from the user directory now that the path is initialized
-	InitCfgFile.Prefix = OsDirPrefix_User;
+	InitCfgFile.Prefix = OsPathPrefix_User;
 	OsReadInitConfig(&g_MacOS, NULL, NULL, &InitCfgFile, &g_Config);
 
 	if(g_Config.App.Length > 0 && !StringsAreEqualCaseInsensitive(AppModule.Name, g_Config.App)){ // Reload app module if the config overrides the name

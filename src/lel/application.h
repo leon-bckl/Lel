@@ -59,8 +59,8 @@ typedef APPLICATION_ON_EVENT(application_on_event);
 
 ENUM(application_state, u32){
 	AppState_Running,
-	AppState_ExitRequested,
-	AppState_ExitForced
+	AppState_ExitRequested, /* Exit was requested but state can be set back to running if it is not wanted */
+	AppState_ExitForced     /* Not recoverable. App will exit after the current update is finished */
 };
 
 ENUM(application_window_state, u32){

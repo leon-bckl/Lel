@@ -65,16 +65,16 @@ struct os_date_time{
 #define OS_TIME(name) void CALL name(struct os_date_time* DateTime)
 typedef OS_TIME(os_time);
 
-ENUM(os_dir_prefix, u32){
-	OsDirPrefix_Curr, /* Current working directory */
-	OsDirPrefix_Base, /* Usually the directory of the main executable. Should be considered read-only */
-	OsDirPrefix_User, /* e.g. AppData/Local on Windows or Library/Application Support on macOS */
-	OsDirPrefix_Save, /* %USERPROFILE%/Saved Games on Windows. For other oss probably a subdirectory of User */
-	OsDirPrefix_Temp, /* A location where to put temporary files */
-	OsDirPrefix_None  /* No directory prefix. Used for os specific full paths (e.g. C:\... or /usr/... */
+ENUM(os_path_prefix, u32){
+	OsPathPrefix_Curr, /* Current working directory */
+	OsPathPrefix_Base, /* Usually the directory of the main executable. Should be considered read-only */
+	OsPathPrefix_User, /* e.g. AppData/Local on Windows or Library/Application Support on macOS */
+	OsPathPrefix_Save, /* %USERPROFILE%/Saved Games on Windows. For other oss probably a subdirectory of User */
+	OsPathPrefix_Temp, /* A location where to put temporary files */
+	OsPathPrefix_None  /* No directory prefix. Used for os specific full paths (e.g. C:\... or /usr/... */
 };
 
-#define OS_CREATE_DIRECTORY(name) b32 CALL name(enum_os_dir_prefix Prefix, struct string Path)
+#define OS_CREATE_DIRECTORY(name) b32 CALL name(enum_os_path_prefix Prefix, struct string Path)
 typedef OS_CREATE_DIRECTORY(os_create_directory);
 
 ENUM(os_file_info_flags, u32){
@@ -84,23 +84,23 @@ ENUM(os_file_info_flags, u32){
 typedef u64 os_file_time;
 
 struct os_file_info{
-	struct string      Path;
-	enum_os_dir_prefix Prefix;
-	u32                Flags;
-	u64                Size;
-	os_file_time       LastModified;
+	struct string       Path;
+	enum_os_path_prefix Prefix;
+	u32                 Flags;
+	u64                 Size;
+	os_file_time        LastModified;
 };
 
-#define OS_FIND_FILE(name) b32 CALL name(enum_os_dir_prefix Prefix, struct string Path, struct os_file_info* Out)
+#define OS_FIND_FILE(name) b32 CALL name(enum_os_path_prefix Prefix, struct string Path, struct os_file_info* Out)
 typedef OS_FIND_FILE(os_find_file);
 
 #define OS_FILE_INFO_CALLBACK(name) b32 CALL name(const struct os_file_info* FileInfo, void* UserData)
 typedef OS_FILE_INFO_CALLBACK(os_file_info_callback);
 
-#define OS_FIND_MATCHING_FILES(name) void CALL name(enum_os_dir_prefix Prefix, struct string Path, struct string Pattern, os_file_info_callback Callback, void* UserData)
+#define OS_FIND_MATCHING_FILES(name) void CALL name(enum_os_path_prefix Prefix, struct string Path, struct string Pattern, os_file_info_callback Callback, void* UserData)
 typedef OS_FIND_MATCHING_FILES(os_find_matching_files);
 
-#define OS_REAL_PATH(name) struct string CALL name(enum_os_dir_prefix Prefix, struct string Path, struct string_buffer* Buffer)
+#define OS_REAL_PATH(name) struct string CALL name(enum_os_path_prefix Prefix, struct string Path, struct string_buffer* Buffer)
 typedef OS_REAL_PATH(os_real_path);
 
 ENUM(os_file_open_mode, u32){
@@ -114,7 +114,7 @@ struct os_file_handle{
 	b32   IsValid;
 };
 
-#define OS_OPEN_FILE(name) struct os_file_handle CALL name(enum_os_dir_prefix Prefix, struct string Path, enum_os_file_open_mode Mode)
+#define OS_OPEN_FILE(name) struct os_file_handle CALL name(enum_os_path_prefix Prefix, struct string Path, enum_os_file_open_mode Mode)
 typedef OS_OPEN_FILE(os_open_file);
 
 #define OS_CLOSE_FILE(name) void CALL name(struct os_file_handle* File)
@@ -132,10 +132,10 @@ typedef OS_FILE_POS(os_file_pos);
 #define OS_SET_FILE_POS(name) b32 CALL name(struct os_file_handle* File, u64 Pos)
 typedef OS_SET_FILE_POS(os_set_file_pos);
 
-#define OS_COPY_FILE(name) b32 CALL name(enum_os_dir_prefix SrcPrefix, struct string SrcPath, enum_os_dir_prefix DstPrefix, struct string DstPath)
+#define OS_COPY_FILE(name) b32 CALL name(enum_os_path_prefix SrcPrefix, struct string SrcPath, enum_os_path_prefix DstPrefix, struct string DstPath)
 typedef OS_COPY_FILE(os_copy_file);
 
-#define OS_DELETE_FILE(name) b32 CALL name(enum_os_dir_prefix Prefix, struct string Path) /* Must also be able to delete empty directories */
+#define OS_DELETE_FILE(name) b32 CALL name(enum_os_path_prefix Prefix, struct string Path) /* Must also be able to delete empty directories */
 typedef OS_DELETE_FILE(os_delete_file);
 
 #define OS_QUERY_INTERFACE(name) void* CALL name(u64 Id)
@@ -176,13 +176,13 @@ API i32 CALL OsCompareDateTime(const struct os_date_time* A, const struct os_dat
 API b32 CALL OsIsAbsolutePath(struct string Path);
 API b32 CALL OsIsSafeRelativePath(struct string Path); /* Returns false if the path contains enough '..' to navigate back into the parent directory */
 API b32 CALL OsDeleteFileOrDirectory(const struct os_interface* Os,
-                                     enum_os_dir_prefix Prefix,
+                                     enum_os_path_prefix Prefix,
                                      struct string Path);
 /* If DstPath ends with a path separator, the file or directory at SrcPath will be copied into the destination. Otherwise it will be renamed */
 API b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os,
-                                   enum_os_dir_prefix SrcPrefix,
+                                   enum_os_path_prefix SrcPrefix,
                                    struct string SrcPath,
-                                   enum_os_dir_prefix DstPrefix,
+                                   enum_os_path_prefix DstPrefix,
                                    struct string DstPath);
 
 /*

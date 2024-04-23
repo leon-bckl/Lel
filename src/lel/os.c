@@ -118,7 +118,7 @@ static OS_FILE_INFO_CALLBACK(OsDeleteDirectoryContent)
 	return true;
 }
 
-b32 CALL OsDeleteFileOrDirectory(const struct os_interface* Os, enum_os_dir_prefix Prefix, struct string Path)
+b32 CALL OsDeleteFileOrDirectory(const struct os_interface* Os, enum_os_path_prefix Prefix, struct string Path)
 {
 	struct os_file_info FileInfo;
 
@@ -136,11 +136,11 @@ b32 CALL OsDeleteFileOrDirectory(const struct os_interface* Os, enum_os_dir_pref
 
 struct copy_directory_content_data{
 	const struct os_interface* Os;
-	b32                              Success;
-	b32                              CreatedDir;
-	enum_os_dir_prefix         DstPrefix;
-	u32                              DstPathLength;
-	u8                               DstPathBuffer[MAX_PATH_LENGTH];
+	b32                        Success;
+	b32                        CreatedDir;
+	enum_os_path_prefix        DstPrefix;
+	u32                        DstPathLength;
+	u8                         DstPathBuffer[MAX_PATH_LENGTH];
 };
 
 static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
@@ -191,7 +191,7 @@ static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
 	return true;
 }
 
-b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os, enum_os_dir_prefix SrcPrefix, struct string SrcPath, enum_os_dir_prefix DstPrefix, struct string DstPath)
+b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os, enum_os_path_prefix SrcPrefix, struct string SrcPath, enum_os_path_prefix DstPrefix, struct string DstPath)
 {
 	struct os_file_info SrcFileInfo;
 	struct os_file_info DstFileInfo;
@@ -361,8 +361,8 @@ void CALL OsReadInitConfig(const struct os_interface* Os,
 
 b32 CALL OsWriteInitConfig(const struct os_interface* Os, const struct os_init_config* Config)
 {
-	Os->CreateDirectory(OsDirPrefix_User, STR(""));
-	struct os_file_handle File = Os->OpenFile(OsDirPrefix_User, STR("init.cfg"), OsFile_WriteTruncate);
+	Os->CreateDirectory(OsPathPrefix_User, STR(""));
+	struct os_file_handle File = Os->OpenFile(OsPathPrefix_User, STR("init.cfg"), OsFile_WriteTruncate);
 
 	if(!File.IsValid)
 		return false;

@@ -123,36 +123,38 @@ static DWORD WideStringLength(const wchar_t* Str)
 	return Result;
 }
 
-static b32 AssemblePath(enum_os_dir_prefix Prefix, struct string Path, wchar_t* Buffer, DWORD BufferSize)
+static b32 AssemblePath(enum_os_path_prefix Prefix, struct string Path, wchar_t* Buffer, DWORD BufferSize)
 {
-	if(Prefix != OsDirPrefix_None && !OsIsSafeRelativePath(Path))
+	if(Prefix != OsPathPrefix_None && !OsIsSafeRelativePath(Path))
 	{
 		ASSERT(!"Unsafe relative path");
-		DebugLog(OsDebugMessage_Error, STR("AssemblePath: Unsafe relative path"));
+		DebugLogf(OsDebugMessage_Error, STR("Unsafe relative path: "), Path);
 		return false;
 	}
 
-	const wchar_t* BasePath = NULL;
+	const wchar_t* BasePath;
 
 	switch(Prefix)
 	{
-	case OsDirPrefix_None:
+	case OsPathPrefix_None:
 		BasePath = L"";
 		break;
-	case OsDirPrefix_Base:
+	case OsPathPrefix_Base:
 		BasePath = g_BaseDirectory;
 		break;
-	case OsDirPrefix_User:
+	case OsPathPrefix_User:
 		BasePath = g_UserDirectory;
 		break;
-	case OsDirPrefix_Save:
+	case OsPathPrefix_Save:
 		BasePath = g_SaveDirectory;
 		break;
-	case OsDirPrefix_Temp:
+	case OsPathPrefix_Temp:
 		BasePath = g_TempDirectory;
 		break;
-	case OsDirPrefix_Curr:
+	case OsPathPrefix_Curr:
 		BasePath = g_CurrDirectory;
+	default:
+		ASSERT(!"Invalid path prefix");
 	}
 
 	DWORD Len = (DWORD)WideStringLength(BasePath);
@@ -852,7 +854,7 @@ static OS_REAL_PATH(Win32RealPath)
 	wchar_t TempPath[MAX_PATH];
 	struct string Result = {0};
 
-	if(Prefix == OsDirPrefix_None || OsIsSafeRelativePath(Path))
+	if(Prefix == OsPathPrefix_None || OsIsSafeRelativePath(Path))
 	{
 		if(AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
 		{
@@ -1434,7 +1436,7 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 {
 	struct os_file_info FileInfo;
 
-	if(Win32FindFile(OsDirPrefix_Base, STR("tmp.lock"), &FileInfo))
+	if(Win32FindFile(OsPathPrefix_Base, STR("tmp.lock"), &FileInfo))
 		return false;
 
 	u8 ModulePathBufferData[MAX_PATH * 2];
@@ -1442,14 +1444,14 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 	struct string ModuleFileName = ConcatenateStrings(ConcatenateStrings(ModuleNamePrefix, Module->Name, &ModulePathBuffer), STR(".dll"), &ModulePathBuffer);
 	b32 Loaded = false;
 
-	if(Win32FindFile(OsDirPrefix_Base, ModuleFileName, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle))
+	if(Win32FindFile(OsPathPrefix_Base, ModuleFileName, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle))
 	{
 		u8 TempFileNameBufferData[32];
 		struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
 		struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), 10, &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
 
 		struct string ModulePath = ConcatenatePaths(STR("Lel/TmpModules/"), TempFileName, &ModulePathBuffer);
-		enum_os_dir_prefix ModuleDir = OsDirPrefix_Temp;
+		enum_os_path_prefix ModuleDir = OsPathPrefix_Temp;
 
 		Win32CreateDirectory(ModuleDir, PathWithoutFileName(ModulePath));
 		if(Win32CopyFile(FileInfo.Prefix, FileInfo.Path, ModuleDir, ModulePath))
@@ -1645,7 +1647,7 @@ int main(int argc, char** argv)
 	}
 
 	struct os_file_info InitCfgFile = {0};
-	InitCfgFile.Prefix = OsDirPrefix_Base;
+	InitCfgFile.Prefix = OsPathPrefix_Base;
 	InitCfgFile.Path = STR("init.cfg");
 	OsReadInitConfig(&g_Win32, &argc, &argv, &InitCfgFile, &g_Config);
 
@@ -1671,7 +1673,7 @@ int main(int argc, char** argv)
 	DebugLogfW(OsDebugMessage_Info, STR("Data directory: %1"), g_CurrDirectory);
 
 	// Read config again from the user directory now that the path is initialized
-	InitCfgFile.Prefix = OsDirPrefix_User;
+	InitCfgFile.Prefix = OsPathPrefix_User;
 	OsReadInitConfig(&g_Win32, NULL, NULL, &InitCfgFile, &g_Config);
 
 	ASSERT(g_Win32.PhysicalMemory > 0);
@@ -1783,7 +1785,7 @@ int main(int argc, char** argv)
 	App.Shutdown(&App);
 
 	// Clean temporary dlls
-	Win32FindMatchingFiles(OsDirPrefix_Temp, STR("Lel/TmpModules/"), STR("*.dll"), CleanDllsCallback, NULL);
+	Win32FindMatchingFiles(OsPathPrefix_Temp, STR("Lel/TmpModules/"), STR("*.dll"), CleanDllsCallback, NULL);
 	ExitProcess((UINT)App.ExitCode);
 }
 
