@@ -298,7 +298,7 @@ static OS_DEBUG_MESSAGE(MacOSDebugMessage)
 	DebugLog(Type, Message);
 }
 
-static OS_CREATE_DIRECTORY(MacOSCreateDirectory)
+static OS_MAKE_DIRECTORY(MacOSMakeDirectory)
 {
 	char PathBuffer[MAX_PATH_LENGTH];
 
@@ -1693,7 +1693,7 @@ static b32 InitializeMacOSOsLayer(void)
 		g_MacOS.ConsoleMessage    = MacOSConsoleMessage;
 		g_MacOS.UserMessage       = MacOSUserMessage;
 		g_MacOS.DebugMessage      = MacOSDebugMessage;
-		g_MacOS.CreateDirectory   = MacOSCreateDirectory;
+		g_MacOS.MakeDirectory     = MacOSMakeDirectory;
 		g_MacOS.FindFile          = MacOSFindFile;
 		g_MacOS.FindMatchingFiles = MacOSFindMatchingFiles;
 		g_MacOS.RealPath          = MacOSRealPath;

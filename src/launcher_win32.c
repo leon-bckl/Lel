@@ -744,7 +744,7 @@ static OS_DEBUG_MESSAGE(Win32DebugMessage)
 
 }
 
-static OS_CREATE_DIRECTORY(Win32CreateDirectory)
+static OS_MAKE_DIRECTORY(Win32MakeDirectory)
 {
 	wchar_t PathBuffer[MAX_PATH];
 
@@ -1236,7 +1236,7 @@ static b32 InitializeWin32OsLayer(void)
 	g_Win32.ConsoleMessage    = Win32ConsoleMessage;
 	g_Win32.UserMessage       = Win32UserMessage;
 	g_Win32.DebugMessage      = Win32DebugMessage;
-	g_Win32.CreateDirectory   = Win32CreateDirectory;
+	g_Win32.MakeDirectory     = Win32MakeDirectory;
 	g_Win32.FindFile          = Win32FindFile;
 	g_Win32.FindMatchingFiles = Win32FindMatchingFiles;
 	g_Win32.RealPath          = Win32RealPath;
@@ -1453,7 +1453,7 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 		struct string ModulePath = ConcatenatePaths(STR("Lel/TmpModules/"), TempFileName, &ModulePathBuffer);
 		enum_os_path_prefix ModuleDir = OsPathPrefix_Temp;
 
-		Win32CreateDirectory(ModuleDir, PathWithoutFileName(ModulePath));
+		Win32MakeDirectory(ModuleDir, PathWithoutFileName(ModulePath));
 		if(Win32CopyFile(FileInfo.Prefix, FileInfo.Path, ModuleDir, ModulePath))
 		{
 			wchar_t DllPathBuffer[MAX_PATH];

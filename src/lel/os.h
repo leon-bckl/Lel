@@ -74,8 +74,8 @@ ENUM(os_path_prefix, u32){
 	OsPathPrefix_None  /* No directory prefix. Used for os specific full paths (e.g. C:\... or /usr/... */
 };
 
-#define OS_CREATE_DIRECTORY(name) b32 CALL name(enum_os_path_prefix Prefix, struct string Path)
-typedef OS_CREATE_DIRECTORY(os_create_directory);
+#define OS_MAKE_DIRECTORY(name) b32 CALL name(enum_os_path_prefix Prefix, struct string Path)
+typedef OS_MAKE_DIRECTORY(os_make_directory);
 
 ENUM(os_file_info_flags, u32){
 	FileInfo_Directory = 0x1
@@ -153,7 +153,7 @@ struct os_interface{
 	os_console_message*     ConsoleMessage;
 	os_user_message*        UserMessage;
 	os_debug_message*       DebugMessage;
-	os_create_directory*    CreateDirectory;
+	os_make_directory*      MakeDirectory;
 	os_find_file*           FindFile;
 	os_find_matching_files* FindMatchingFiles;
 	os_real_path*           RealPath;

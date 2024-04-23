@@ -169,7 +169,7 @@ static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
 	{
 		Data->DstPathBuffer[Data->DstPathLength] = '/';
 		++Data->DstPathLength;
-		Data->CreatedDir = Data->Os->CreateDirectory(Data->DstPrefix, MakeString(Data->DstPathBuffer, Data->DstPathLength));
+		Data->CreatedDir = Data->Os->MakeDirectory(Data->DstPrefix, MakeString(Data->DstPathBuffer, Data->DstPathLength));
 		Data->Os->FindMatchingFiles(FileInfo->Prefix, FileInfo->Path, STR("*"), OsCopyDirectoryContent, Data);
 		Data->DstPathLength = OldDstPathLength;
 	}
@@ -179,7 +179,7 @@ static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
 
 		if(!Data->CreatedDir)
 		{
-			Data->Os->CreateDirectory(Data->DstPrefix, PathWithoutFileName(DstPath));
+			Data->Os->MakeDirectory(Data->DstPrefix, PathWithoutFileName(DstPath));
 			Data->CreatedDir = true;
 		}
 
@@ -361,7 +361,7 @@ void CALL OsReadInitConfig(const struct os_interface* Os,
 
 b32 CALL OsWriteInitConfig(const struct os_interface* Os, const struct os_init_config* Config)
 {
-	Os->CreateDirectory(OsPathPrefix_User, STR(""));
+	Os->MakeDirectory(OsPathPrefix_User, STR(""));
 	struct os_file_handle File = Os->OpenFile(OsPathPrefix_User, STR("init.cfg"), OsFile_WriteTruncate);
 
 	if(!File.IsValid)
