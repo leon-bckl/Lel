@@ -35,6 +35,8 @@ USER32_FUNCS
 
 static void DebugLog(enum_os_debug_message_type Type, struct string Message)
 {
+	UNUSED(Type);
+
 	if(Message.Length > 0)
 	{
 		if(Message.Data[Message.Length] == '\0')
@@ -742,7 +744,7 @@ static OS_USER_MESSAGE(Win32UserMessage)
 
 static OS_DEBUG_MESSAGE(Win32DebugMessage)
 {
-
+	DebugLog(Type, Message);
 }
 
 static OS_MAKE_DIRECTORY(Win32MakeDirectory)
