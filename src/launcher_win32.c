@@ -12,11 +12,11 @@ static struct os_init_config     g_Config;
 
 static usize                     g_AllocationGranularity;
 
-static wchar_t                   g_BaseDirectory[MAX_PATH];
-static wchar_t                   g_UserDirectory[MAX_PATH];
-static wchar_t                   g_SaveDirectory[MAX_PATH];
-static wchar_t                   g_TempDirectory[MAX_PATH];
-static wchar_t                   g_CurrDirectory[MAX_PATH];
+static wchar_t                   g_BasePath[MAX_PATH];
+static wchar_t                   g_UserPath[MAX_PATH];
+static wchar_t                   g_SavePath[MAX_PATH];
+static wchar_t                   g_TempPath[MAX_PATH];
+static wchar_t                   g_CurrPath[MAX_PATH];
 
 static HKL                       g_USKeyboardLayout;
 static enum_keyboard_key         g_KeysByKeyCode[256]; // Mapping between windows key codes and enum_keyboard_key
@@ -140,21 +140,22 @@ static b32 AssemblePath(enum_os_path_prefix Prefix, struct string Path, wchar_t*
 		BasePath = L"";
 		break;
 	case OsPathPrefix_Base:
-		BasePath = g_BaseDirectory;
+		BasePath = g_BasePath;
 		break;
 	case OsPathPrefix_User:
-		BasePath = g_UserDirectory;
+		BasePath = g_UserPath;
 		break;
 	case OsPathPrefix_Save:
-		BasePath = g_SaveDirectory;
+		BasePath = g_SavePath;
 		break;
 	case OsPathPrefix_Temp:
-		BasePath = g_TempDirectory;
+		BasePath = g_TempPath;
 		break;
 	case OsPathPrefix_Curr:
-		BasePath = g_CurrDirectory;
+		BasePath = g_CurrPath;
 	default:
 		ASSERT(!"Invalid path prefix");
+		return false;
 	}
 
 	DWORD Len = (DWORD)WideStringLength(BasePath);
@@ -1080,7 +1081,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 		}
 	}
 
-	// User directory
+	// User path
 	{
 		wchar_t  PathBuffer[MAX_PATH];
 		wchar_t* Path;
@@ -1109,20 +1110,20 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 		PathLength = WideStringLength(Path);
 
-		if(PathLength + AppNameLength >= ARRAY_COUNT(g_UserDirectory) - 2)
+		if(PathLength + AppNameLength >= ARRAY_COUNT(g_UserPath) - 2)
 		{
-			DebugLog(OsDebugMessage_Error, STR("User directory path too long"));
+			DebugLog(OsDebugMessage_Error, STR("User path too long"));
 			return false;
 		}
 
-		CopyMemory(g_UserDirectory, Path, PathLength * sizeof(wchar_t));
+		CopyMemory(g_UserPath, Path, PathLength * sizeof(wchar_t));
 
 		if(Path[PathLength - 1] != '\\')
-			g_UserDirectory[PathLength++] = '\\';
+			g_UserPath[PathLength++] = '\\';
 
-		CopyMemory(&g_UserDirectory[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
-		g_UserDirectory[PathLength + AppNameLength]     = '\\';
-		g_UserDirectory[PathLength + AppNameLength + 1] = '\0';
+		CopyMemory(&g_UserPath[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
+		g_UserPath[PathLength + AppNameLength]     = '\\';
+		g_UserPath[PathLength + AppNameLength + 1] = '\0';
 
 		if(Path != PathBuffer)
 		{
@@ -1131,7 +1132,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 		}
 	}
 
-	// Save directory
+	// Save path
 	{
 		wchar_t  PathBuffer[MAX_PATH];
 		wchar_t* Path;
@@ -1155,20 +1156,20 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 		PathLength = WideStringLength(Path);
 
-		if(PathLength + AppNameLength >= ARRAY_COUNT(g_SaveDirectory) - 2)
+		if(PathLength + AppNameLength >= ARRAY_COUNT(g_SavePath) - 2)
 		{
-			DebugLog(OsDebugMessage_Error, STR("Save directory path too long"));
+			DebugLog(OsDebugMessage_Error, STR("Save path too long"));
 			return false;
 		}
 
-		CopyMemory(g_SaveDirectory, Path, PathLength * sizeof(wchar_t));
+		CopyMemory(g_SavePath, Path, PathLength * sizeof(wchar_t));
 
 		if(Path[PathLength - 1] != '\\')
-			g_SaveDirectory[PathLength++] = '\\';
+			g_SavePath[PathLength++] = '\\';
 
-		CopyMemory(&g_SaveDirectory[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
-		g_SaveDirectory[PathLength + AppNameLength]     = '\\';
-		g_SaveDirectory[PathLength + AppNameLength + 1] = '\0';
+		CopyMemory(&g_SavePath[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
+		g_SavePath[PathLength + AppNameLength]     = '\\';
+		g_SavePath[PathLength + AppNameLength + 1] = '\0';
 
 		if(Path != PathBuffer)
 		{
@@ -1182,23 +1183,23 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 			FreeLibrary(Ole32);
 	}
 
-	// Temp directory
+	// Temp path
 
 	{
-		DWORD PathLength = GetTempPathW(ARRAY_COUNT(g_TempDirectory), g_TempDirectory);
+		DWORD PathLength = GetTempPathW(ARRAY_COUNT(g_TempPath), g_TempPath);
 
-		if(PathLength + AppNameLength >= ARRAY_COUNT(g_TempDirectory) - 2)
+		if(PathLength + AppNameLength >= ARRAY_COUNT(g_TempPath) - 2)
 		{
-			DebugLog(OsDebugMessage_Error, STR("Temp directory path too long"));
+			DebugLog(OsDebugMessage_Error, STR("Temp path too long"));
 			return false;
 		}
 
-		if(g_TempDirectory[PathLength] != '\\')
-			g_TempDirectory[PathLength] = '\\';
+		if(g_TempPath[PathLength] != '\\')
+			g_TempPath[PathLength] = '\\';
 
-		CopyMemory(&g_TempDirectory[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
-		g_TempDirectory[PathLength + AppNameLength]     = '\\';
-		g_TempDirectory[PathLength + AppNameLength + 1] = '\0';
+		CopyMemory(&g_TempPath[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
+		g_TempPath[PathLength + AppNameLength]     = '\\';
+		g_TempPath[PathLength + AppNameLength + 1] = '\0';
 	}
 
 	return true;
@@ -1249,29 +1250,29 @@ static b32 InitializeWin32OsLayer(void)
 	g_Win32.CopyFile          = Win32CopyFile;
 	g_Win32.DeleteFile        = Win32DeleteFile;
 
-	// Initialize data and current working directory
+	// Initialize base and current working directory
 
-	DWORD ModuleNameLength = GetModuleFileNameW(NULL, g_BaseDirectory, ARRAY_COUNT(g_BaseDirectory));
+	DWORD ModuleNameLength = GetModuleFileNameW(NULL, g_BasePath, ARRAY_COUNT(g_BasePath));
 
 	if(ModuleNameLength == 0)
 		return false;
 
 	for(DWORD i = ModuleNameLength - 1; i > 0; --i)
 	{
-		if(g_BaseDirectory[i] == '\\')
+		if(g_BasePath[i] == '\\')
 		{
-			g_BaseDirectory[i + 1] = '\0';
+			g_BasePath[i + 1] = '\0';
 			break;
 		}
 	}
 
-	DWORD CwdLen = GetCurrentDirectoryW(ARRAY_COUNT(g_CurrDirectory), g_CurrDirectory);
+	DWORD CwdLen = GetCurrentDirectoryW(ARRAY_COUNT(g_CurrPath), g_CurrPath);
 
-	if(CwdLen == 0 || CwdLen >= ARRAY_COUNT(g_CurrDirectory) - 1)
+	if(CwdLen == 0 || CwdLen >= ARRAY_COUNT(g_CurrPath) - 1)
 		return false;
 
-	if(g_CurrDirectory[CwdLen] != '\\')
-		g_CurrDirectory[CwdLen] = '\\';
+	if(g_CurrPath[CwdLen] != '\\')
+		g_CurrPath[CwdLen] = '\\';
 
 	SetupAppSpecificPaths(STR("DefaultApp"));
 
@@ -1666,11 +1667,11 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	DebugLogfW(OsDebugMessage_Info, STR("Data directory: %1"), g_BaseDirectory);
-	DebugLogfW(OsDebugMessage_Info, STR("Data directory: %1"), g_UserDirectory);
-	DebugLogfW(OsDebugMessage_Info, STR("Data directory: %1"), g_SaveDirectory);
-	DebugLogfW(OsDebugMessage_Info, STR("Data directory: %1"), g_TempDirectory);
-	DebugLogfW(OsDebugMessage_Info, STR("Data directory: %1"), g_CurrDirectory);
+	DebugLogfW(OsDebugMessage_Info, STR("Base path: %1"), g_BasePath);
+	DebugLogfW(OsDebugMessage_Info, STR("User path: %1"), g_UserPath);
+	DebugLogfW(OsDebugMessage_Info, STR("Save path: %1"), g_SavePath);
+	DebugLogfW(OsDebugMessage_Info, STR("Temp path: %1"), g_TempPath);
+	DebugLogfW(OsDebugMessage_Info, STR("Curr path: %1"), g_CurrPath);
 
 	// Read config again from the user directory now that the path is initialized
 	InitCfgFile.Prefix = OsPathPrefix_User;

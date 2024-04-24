@@ -814,7 +814,7 @@ struct string CALL ConcatenatePaths(struct string P1, struct string P2, struct s
 	return Result;
 }
 
-struct string CALL ValidDirectoryOrFileName(struct string Name, b32 AllowSpaces, struct string_buffer* Buffer)
+struct string CALL MakeValidDirectoryOrFileName(struct string Name, b32 AllowSpaces, struct string_buffer* Buffer)
 {
 	u8* Chars = StringBufferPushRaw(Buffer, Name.Length);
 
@@ -845,7 +845,7 @@ struct string CALL ValidDirectoryOrFileName(struct string Name, b32 AllowSpaces,
 			if((Name.Data[i] >= 0x01 && Name.Data[i] <= 0x1F) ||
 			   (ASCIIIsWhitespace(Name.Data[i]) && Name.Data[i] != ' ') ||
 			   (!AllowSpaces && ASCIIIsWhitespace(Name.Data[i])))
-			   {
+			{
 				Chars[i] = '_';
 			}
 			else
