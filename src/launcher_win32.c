@@ -155,6 +155,7 @@ static b32 AssemblePath(enum_os_path_prefix Prefix, struct string Path, wchar_t*
 		break;
 	case OsPathPrefix_Curr:
 		BasePath = g_CurrPath;
+		break;
 	default:
 		ASSERT(!"Invalid path prefix");
 		return false;
