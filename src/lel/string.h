@@ -37,13 +37,12 @@ struct string_buffer{
 	usize Used;
 };
 
-INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size){
+INLINE struct string_buffer MakeStringBuffer(void* Data, usize Size)
+{
 	struct string_buffer Result;
-
 	Result.Data = (u8*)Data;
 	Result.Size = Size;
 	Result.Used = 0;
-
 	return Result;
 }
 
@@ -104,7 +103,8 @@ API u32           CALL HashStringCaseInsensitive(struct string Str);
  * File path operations
  */
 
-INLINE b32 IsPathSeparator(u32 C){
+INLINE b32 IsPathSeparator(u32 C)
+{
 #if PLATFORM_WINDOWS
 	return C == '/' || C == '\\';
 #else
@@ -143,24 +143,8 @@ API struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buff
 
 /* Invisible codepoints */
 
-#define CODEPOINT_ZERO_WIDTH_SPACE                0x0000200B
-#define CODEPOINT_ZERO_WIDTH_JOINER               0x0000200D
-#define CODEPOINT_FIRST_VARIATION_SELECTOR        0x0000FE00
-#define CODEPOINT_LAST_VARIATION_SELECTOR         0x0000FE0F
-#define CODEPOINT_FIRST_COMBINING_DIACTRICAL_MARK 0x00000300
-#define CODEPOINT_LAST_COMBINING_DIACTRICAL_MARK  0x0000036F
-#define CODEPOINT_FIRST_COMBINING_HALF_MARK       0x0000FE20
-#define CODEPOINT_LAST_COMBINING_HALF_MARK        0x0000FE2F
-
-INLINE b32 IsInvisibleCodepoint(u32 C){
-	return C == CODEPOINT_ZERO_WIDTH_SPACE ||
-	       C == CODEPOINT_ZERO_WIDTH_JOINER ||
-	       (C >= CODEPOINT_FIRST_VARIATION_SELECTOR && C <= CODEPOINT_LAST_VARIATION_SELECTOR) ||
-	       (C >= CODEPOINT_FIRST_COMBINING_DIACTRICAL_MARK && C <= CODEPOINT_LAST_COMBINING_DIACTRICAL_MARK) ||
-	       (C >= CODEPOINT_FIRST_COMBINING_HALF_MARK && C <= CODEPOINT_LAST_COMBINING_HALF_MARK);
-}
-
-INLINE u32 Utf8CharSize(u8 c){
+INLINE u32 Utf8CharSize(u8 c)
+{
 	if((c & 0xF8) == 0xF0)
 		return 4;
 	else if((c & 0xF0) == 0xE0)
@@ -171,16 +155,8 @@ INLINE u32 Utf8CharSize(u8 c){
 	return 1;
 }
 
-struct utf8_char{
-	u8  C[4];
-	u32 Size;
-};
-
-API struct utf8_char CALL CodepointToUtf8(u32 Codepoint);
-API u32              CALL Utf8ToCodepoint(const u8* Char);
-API b32              CALL IsValidUtf8(const u8* Data, usize Length);
-API u32              CALL Utf8CharCount(struct string Str);
-API u32              CALL Utf8StringLength(struct string Str);
+API u32 CALL CodepointToUtf8(u32 Codepoint, u8* Buffer);
+API u32 CALL Utf8ToCodepoint(const u8* Char);
 
 END_API
 
