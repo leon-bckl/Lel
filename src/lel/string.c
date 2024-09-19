@@ -29,14 +29,14 @@ static inline b32 DigitValueForBase(u8 C, u32 Base, u32* Value)
  * String interface
  */
 
-b32 CALL IsDigitForBase(u32 C, u32 Base)
+b32 CALL AsciiIsDigitForBase(u32 C, u32 Base)
 {
 	if(C >= '0' && C <= '9')
 		return (u32)(C - '0') < Base;
 
 	u32 Upper = Latin1ToUpper(C);
 
-	if(Upper < 128 && ASCIIIsAlpha(Upper))
+	if(Upper < 128 && AsciiIsAlpha(Upper))
 		return Upper - 'A' + 10 < Base;
 
 	return false;
@@ -122,7 +122,7 @@ struct string CALL StringRight(struct string Str, usize Count)
 
 struct string CALL TrimStringLeft(struct string Str)
 {
-	while(Str.Length > 0 && ASCIIIsWhitespace(*Str.Data))
+	while(Str.Length > 0 && AsciiIsWhitespace(*Str.Data))
 	{
 		++Str.Data;
 		--Str.Length;
@@ -133,7 +133,7 @@ struct string CALL TrimStringLeft(struct string Str)
 
 struct string CALL TrimStringRight(struct string Str)
 {
-	while(Str.Length > 0 && ASCIIIsWhitespace(Str.Data[Str.Length - 1]))
+	while(Str.Length > 0 && AsciiIsWhitespace(Str.Data[Str.Length - 1]))
 		--Str.Length;
 
 	return Str;
@@ -654,7 +654,7 @@ struct string CALL FormatString(struct string_buffer* Buffer, struct string Fmt,
 		{
 			u32 ArgIndex = 0;
 
-			for(usize i = (usize)Index + 1; i < Fmt.Length && ASCIIIsDigit(Fmt.Data[i]); ++i)
+			for(usize i = (usize)Index + 1; i < Fmt.Length && AsciiIsDigit(Fmt.Data[i]); ++i)
 			{
 				ArgIndex *= 10;
 				ArgIndex += Fmt.Data[i] - '0';
@@ -841,8 +841,8 @@ struct string CALL MakeValidDirectoryOrFileName(struct string Name, b32 AllowSpa
 			break;
 		default:
 			if((Name.Data[i] >= 0x01 && Name.Data[i] <= 0x1F) ||
-			   (ASCIIIsWhitespace(Name.Data[i]) && Name.Data[i] != ' ') ||
-			   (!AllowSpaces && ASCIIIsWhitespace(Name.Data[i])))
+			   (AsciiIsWhitespace(Name.Data[i]) && Name.Data[i] != ' ') ||
+			   (!AllowSpaces && AsciiIsWhitespace(Name.Data[i])))
 			{
 				Chars[i] = '_';
 			}
@@ -855,10 +855,10 @@ struct string CALL MakeValidDirectoryOrFileName(struct string Name, b32 AllowSpa
 
 	if(Name.Length >= 1)
 	{
-		if(ASCIIIsWhitespace(Name.Data[0]))
+		if(AsciiIsWhitespace(Name.Data[0]))
 			Chars[0] = '_';
 
-		if(ASCIIIsWhitespace(Name.Data[Name.Length - 1]) || Name.Data[Name.Length - 1] == '.')
+		if(AsciiIsWhitespace(Name.Data[Name.Length - 1]) || Name.Data[Name.Length - 1] == '.')
 			Chars[Name.Length - 1] = '_';
 	}
 
@@ -922,7 +922,7 @@ static u64 StringToU64Impl(struct string Str, u32 Base, enum_string_to_number_er
 				Str.Data += 2;
 			}
 		}
-		else if(ASCIIIsDigit(*Str.Data))
+		else if(AsciiIsDigit(*Str.Data))
 		{
 			Base = 10;
 		}
@@ -1047,7 +1047,7 @@ f64 CALL StringToF64(struct string Str, enum_string_to_number_error* Error)
 	usize DigitCount = 0;
 	f64 Result;
 
-	while(DigitCount < Str.Length && ASCIIIsDigit(Str.Data[DigitCount]))
+	while(DigitCount < Str.Length && AsciiIsDigit(Str.Data[DigitCount]))
 		++DigitCount;
 
 	enum_string_to_number_error TempError;
@@ -1075,7 +1075,7 @@ f64 CALL StringToF64(struct string Str, enum_string_to_number_error* Error)
 
 		DigitCount = 0;
 
-		while(DigitCount < Str.Length && ASCIIIsDigit(Str.Data[DigitCount]))
+		while(DigitCount < Str.Length && AsciiIsDigit(Str.Data[DigitCount]))
 			++DigitCount;
 
 		if(DigitCount > 0)
