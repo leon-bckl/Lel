@@ -228,7 +228,7 @@ static void ParseConfigMemory(struct string Value, struct os_init_config* Config
 {
 	usize Factor;
 
-	switch(Latin1ToUpper(Value.Data[Value.Length - 1]))
+	switch(ToUpperAscii(Value.Data[Value.Length - 1]))
 	{
 	case 'K':
 		Factor = KILOBYTES(1);
