@@ -1184,6 +1184,15 @@ struct string CALL U64ToString(u64 Number, u32 Base, struct string_buffer* Buffe
 
 struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buffer* Buffer)
 {
+	// Avoid f64 to u64 conversion on windows x86 which requires __ftoul2_legacy to be defined by using u32 as the max type
+#if OS_WINDOWS && ARCH_X86
+	typedef u32 max_int_type;
+	const   u32 MaxIntValue = U32_MAX;
+#else
+	typedef u64 max_int_type;
+	const   u64 MaxIntValue = U64_MAX;
+#endif
+
 	if(IS_NAN(Number))
 		return StringBufferPush(Buffer, STR("nan"));
 
@@ -1196,7 +1205,7 @@ struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buffer* 
 	}
 
 	// Not correct but it is just assumed that all floats are < U64_MAX which they are in pretty much any real use case
-	if(Number > (f64)U64_MAX)
+	if(Number > (f64)MaxIntValue)
 		return StringBufferPush(Buffer, Signed ? STR("-inf") : STR("inf"));
 
 	struct string Result = MakeString(Buffer->Data, 0);
@@ -1204,22 +1213,22 @@ struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buffer* 
 	if(Signed)
 		Result.Length += StringBufferPush(Buffer, STR("-")).Length;
 
-	Result.Length += U64ToString((u64)Number, 10, Buffer).Length;
+	Result.Length += U64ToString((max_int_type)Number, 10, Buffer).Length;
 
 	if(Precision > 0)
 	{
-		f64 FractionalPart = Number - (f64)(u64)Number;
+		f64 FractionalPart = Number - (f64)(max_int_type)Number;
 
 		Precision = MIN(Precision, 20); // 20 is the max length of U64
 
-		while(Precision > 0 && FractionalPart * 10 < (f64)U64_MAX)
+		while(Precision > 0 && FractionalPart * 10 < (f64)MaxIntValue)
 		{
 			FractionalPart *= 10;
 			--Precision;
 		}
 
 		Result.Length += StringBufferPush(Buffer, STR(".")).Length;
-		Result.Length += U64ToString((u64)FractionalPart, 10, Buffer).Length;
+		Result.Length += U64ToString((max_int_type)FractionalPart, 10, Buffer).Length;
 	}
 
 	return Result;

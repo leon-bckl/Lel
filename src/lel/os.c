@@ -57,7 +57,7 @@ i32 CALL OsCompareDateTime(const struct os_date_time* A, const struct os_date_ti
 b32 CALL OsIsAbsolutePath(struct string Path)
 {
 #if OS_WINDOWS
-	return Path.Length >= 2 && ((ASCIIIsAlpha(Path.Data[0]) && Path.Data[1] == ':') || (Path.Data[0] == '\\' && Path.Data[1] == '\\'));
+	return Path.Length >= 2 && ((IsAlphaAscii(Path.Data[0]) && Path.Data[1] == ':') || (Path.Data[0] == '\\' && Path.Data[1] == '\\'));
 #elif OS_APPLE || OS_LINUX
 	return Path.Length >= 1 && Path.Data[0] == '/';
 #else
@@ -266,8 +266,8 @@ void CALL OsReadInitConfig(const struct os_interface* Os,
 
 		if(File.IsValid)
 		{
-			u8 FileContentBuffer[512];
-			usize FileContentSize = MIN(ARRAY_COUNT(FileContentBuffer), FileInfo.Size);
+			u8  FileContentBuffer[512];
+			u64 FileContentSize = MIN(ARRAY_COUNT(FileContentBuffer), FileInfo.Size);
 
 			if(Os->ReadFile(&File, FileContentBuffer, FileContentSize)){
 				struct string Unparsed = MakeString(FileContentBuffer, FileContentSize);

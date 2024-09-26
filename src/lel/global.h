@@ -508,7 +508,9 @@ INLINE void* FillMemoryImpl(void* Dest, usize Size, u8 Fill)
 			++DestByte;
 		}
 
+		BEGIN_IGNORE_WARNINGS // Cast truncates constant value
 		const WORD FillWord = (WORD)Fill * (WORD)0x0101010101010101;
+		END_IGNORE_WARNINGS
 		WORD*      DestWord = (WORD*)((u8*)Dest + AlignmentOffset);
 
 		while(Size >= sizeof(WORD))

@@ -1681,15 +1681,13 @@ int main(int argc, char** argv)
 	OsReadInitConfig(&g_Win32, NULL, NULL, &InitCfgFile, &g_Config);
 
 	ASSERT(g_Win32.PhysicalMemory > 0);
+#if POINTER_SIZE == 4
 	usize MemorySize =
-#if POINTER_SIZE == 4
-	 (usize)MIN(U32_MAX,
+		(usize)MIN((u64)U32_MAX,
+		           g_Config.Memory > 0 ? g_Config.Memory : g_Win32.PhysicalMemory);
+#else
+	usize MemorySize = g_Config.Memory > 0 ? g_Config.Memory : g_Win32.PhysicalMemory;
 #endif
-	 g_Config.Memory > 0 ? g_Config.Memory : g_Win32.PhysicalMemory
-#if POINTER_SIZE == 4
-	 )
-#endif
-	;
 	void* Memory = NULL;
 
 	do

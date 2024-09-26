@@ -194,7 +194,7 @@ API b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os,
  * This file is called 'init.cfg' and is located in the user directory. The os layer should check for it after the defaults are initialized.
  */
 struct os_init_config{
-	usize         Memory; /* 0 means no limit */
+	u64           Memory; /* 0 means no limit */
 	struct string App;
 	struct string Renderer;
 	u8            AppNameBuffer[64];
