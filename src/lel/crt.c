@@ -9,49 +9,17 @@
 
 	void* CDECL memset(void* Dest, int Fill, usize Size)
 	{
-		const u8 Val = (u8)Fill;
-
-		for(u8* D = Dest; Size; --Size, ++D)
-			*D = Val;
-
-		return Dest;
+		return FillMemoryImpl(Dest, Size, (u8)Fill);
 	}
 
 	void* CDECL memcpy(void* Dest, const void* Src, usize Size)
 	{
-		const u8* SrcByte = Src;
-		u8* DestByte = Dest;
-
-		while(Size)
-		{
-			*DestByte = *SrcByte;
-			++DestByte;
-			++SrcByte;
-			--Size;
-		}
-
-		return Dest;
+		return CopyMemoryImpl(Dest, Src, Size);
 	}
 
 	void* CDECL memmove(void* Dest, const void* Src, usize Size)
 	{
-		if(Dest == Src || Size == 0)
-			return Dest;
-
-		if((u8*)Dest >= (u8*)Src + Size || Dest > Src)
-		{
-			memcpy(Dest, Src, Size);
-		}
-		else
-		{
-			while(Size)
-			{
-				--Size;
-				((u8*)Dest)[Size] = ((u8*)Src)[Size];
-			}
-		}
-
-		return Dest;
+		return MoveMemoryImpl(Dest, Src, Size);
 	}
 
 #if COMPILER_GCC

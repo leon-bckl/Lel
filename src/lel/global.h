@@ -420,32 +420,62 @@ INLINE struct string MakeString(const u8* Data, usize Size)
 
 /* Copy, move, zero and fill memory */
 
+#define WORD uptr
+STATIC_ASSERT(IS_POW2(sizeof(WORD)), WordSize);
+
 #ifndef CopyMemory
+#define CopyMemory CopyMemoryImpl
+#endif
 INLINE void* CopyMemoryImpl(void* Dest, const void* Src, usize Size)
 {
-	const u8* SrcByte = (u8*)Src;
-	u8* DestByte = (u8*)Dest;
+	const u8*  SrcByte         = (u8*)Src;
+	u8*        DestByte        = (u8*)Dest;
+	const uptr AlignmentOffset = (uptr)Dest & (sizeof(WORD) - 1);
+
+	if(Size > sizeof(WORD) && ((uptr)Src & sizeof(WORD) - 1) == AlignmentOffset) // Can only do WORD copy if both dest and src have the same alignment
+	{
+		for(const usize End = Size - AlignmentOffset; Size > End; --Size)
+		{
+			*DestByte = *SrcByte;
+			++SrcByte;
+			++DestByte;
+		}
+
+		const WORD* SrcWord  = (WORD*)((u8*)Src  + AlignmentOffset);
+		WORD*       DestWord = (WORD*)((u8*)Dest + AlignmentOffset);
+
+		while(Size >= sizeof(WORD))
+		{
+			*DestWord = *SrcWord;
+			++SrcWord;
+			++DestWord;
+			Size -= sizeof(WORD);
+		}
+
+		SrcByte  = (u8*)SrcWord;
+		DestByte = (u8*)DestWord;
+	}
 
 	while(Size)
 	{
 		*DestByte = *SrcByte;
-		++DestByte;
 		++SrcByte;
+		++DestByte;
 		--Size;
 	}
 
 	return Dest;
 }
-#define CopyMemory CopyMemoryImpl
-#endif
 
 #ifndef MoveMemory
+#define MoveMemory MoveMemoryImpl
+#endif
 INLINE void* MoveMemoryImpl(void* Dest, const void* Src, usize Size)
 {
 	if(Dest == Src || Size == 0)
 		return Dest;
 
-	if((u8*)Dest >= (u8*)Src + Size || Dest > Src)
+	if((u8*)Src > (u8*)Dest || (u8*)Dest >= (u8*)Src + Size)
 	{
 		CopyMemory(Dest, Src, Size);
 	}
@@ -460,30 +490,36 @@ INLINE void* MoveMemoryImpl(void* Dest, const void* Src, usize Size)
 
 	return Dest;
 }
-#define MoveMemory MoveMemoryImpl
-#endif
-
-#ifndef ZeroMemory
-INLINE void* ZeroMemoryImpl(void* Dest, usize Size)
-{
-	u8* DestByte = (u8*)Dest;
-
-	while(Size)
-	{
-		*DestByte = 0;
-		++DestByte;
-		--Size;
-	}
-
-	return Dest;
-}
-#define ZeroMemory ZeroMemoryImpl
-#endif
 
 #ifndef FillMemory
+#define FillMemory FillMemoryImpl
+#endif
 INLINE void* FillMemoryImpl(void* Dest, usize Size, u8 Fill)
 {
 	u8* DestByte = (u8*)Dest;
+
+	if(Size > sizeof(WORD))
+	{
+		const uptr AlignmentOffset = (uptr)Dest & (sizeof(WORD) - 1);
+
+		for(const usize End = Size - AlignmentOffset; Size > End; --Size)
+		{
+			*DestByte = Fill;
+			++DestByte;
+		}
+
+		const WORD FillWord = (WORD)Fill * (WORD)0x0101010101010101;
+		WORD*      DestWord = (WORD*)((u8*)Dest + AlignmentOffset);
+
+		while(Size >= sizeof(WORD))
+		{
+			*DestWord = FillWord;
+			++DestWord;
+			Size -= sizeof(WORD);
+		}
+
+		DestByte = (u8*)DestWord;
+	}
 
 	while(Size)
 	{
@@ -494,7 +530,15 @@ INLINE void* FillMemoryImpl(void* Dest, usize Size, u8 Fill)
 
 	return Dest;
 }
-#define FillMemory FillMemoryImpl
+
+#ifndef ZeroMemory
+#define ZeroMemory ZeroMemoryImpl
 #endif
+INLINE void* ZeroMemoryImpl(void* Dest, usize Size)
+{
+	return FillMemory(Dest, Size, 0);
+}
+
+#undef WORD
 
 #endif /* LEL_GLOBAL_INCLUDED */
