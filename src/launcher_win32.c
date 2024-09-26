@@ -1652,11 +1652,11 @@ int main(int argc, char** argv)
 
 	struct os_file_info InitCfgFile = {0};
 	InitCfgFile.Prefix = OsPathPrefix_Base;
-	InitCfgFile.Path = STR("init.cfg");
+	InitCfgFile.Path   = STR("init.cfg");
 	OsReadInitConfig(&g_Win32, &argc, &argv, &InitCfgFile, &g_Config);
 
-	struct application_interface App = {0};
-	struct module_info AppModule = {.Name = g_Config.App};
+	struct application_interface App       = {0};
+	struct module_info           AppModule = {.Name = g_Config.App};
 
 	if(!ReloadAppModule(&AppModule, &App))
 	{
@@ -1707,9 +1707,9 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	struct string StartupError = {0};
-	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
-	struct app_os_info OsInfo = {&g_Win32, argv, (u32)argc, Memory, MemorySize};
+	struct string           StartupError = {0};
+	struct app_startup_info StartupInfo  = {.WindowWidth = 800, .WindowHeight = 600};
+	struct app_os_info      OsInfo       = {&g_Win32, argv, (u32)argc, Memory, MemorySize};
 
 	if(!App.Startup(&App, &OsInfo, &StartupInfo, &StartupError))
 	{
@@ -1717,7 +1717,7 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	usize AppMemorySize = ALIGN_UP(StartupInfo.MemoryBudget, g_Win32.PageSize);
+	const usize AppMemorySize = ALIGN_UP(StartupInfo.MemoryBudget, g_Win32.PageSize);
 
 	if(AppMemorySize > MemorySize)
 	{
@@ -1732,16 +1732,16 @@ int main(int argc, char** argv)
 #endif
 		LoadUser32Functions();
 
-		struct input_state Input = {0};
-		struct render_interface Renderer = {0};
-		struct module_info RenderModule = {.Name = g_Config.Renderer};
-		struct window_user_data WindowData = {.App = &App, .Input = &Input, .Renderer = &Renderer};
+		struct input_state      Input        = {0};
+		struct render_interface Renderer     = {0};
+		struct module_info      RenderModule = {.Name = g_Config.Renderer};
+		struct window_user_data WindowData   = {.App = &App, .Input = &Input, .Renderer = &Renderer};
 		g_MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, &WindowData);
 
 		ReloadRenderModule(&RenderModule, &Renderer);
 
-		usize RendererMemorySize = MemorySize - AppMemorySize;
-		void* RendererMemory = (u8*)Memory + AppMemorySize;
+		const usize RendererMemorySize = MemorySize - AppMemorySize;
+		void*       RendererMemory     = (u8*)Memory + AppMemorySize;
 
 		StartupError = (struct string){0};
 
@@ -1755,7 +1755,7 @@ int main(int argc, char** argv)
 
 		while(App.State == AppState_Running)
 		{
-			App.WasReloaded = ReloadAppModule(&AppModule, &App);
+			App.WasReloaded      = ReloadAppModule(&AppModule, &App);
 			Renderer.WasReloaded = ReloadRenderModule(&RenderModule, &Renderer);
 
 			MSG Msg;

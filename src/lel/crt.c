@@ -43,7 +43,7 @@ int STDCALL _DllMainCRTStartup(void* hDllHandle, unsigned long dwReason, void* l
 	return true;
 }
 
-#if COMPILER_MSVC  && ARCH_X86
+#if COMPILER_MSVC && ARCH_X86
 __declspec(naked) void _ftol2(void)
 {
 	__asm

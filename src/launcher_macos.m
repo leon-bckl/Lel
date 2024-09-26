@@ -61,6 +61,7 @@ static void DebugLog(enum_os_debug_message_type Type, struct string Message)
 		LogType = OS_LOG_TYPE_DEBUG;
 	}
 
+	printf("%.*s\n", EXPAND_STRING(Message));
 	os_log_with_type(g_Log, LogType, "%{public}.*s", EXPAND_STRING(Message));
 }
 
@@ -1985,7 +1986,7 @@ int main(int argc, char** argv)
 
 	ASSERT(g_MacOS.PhysicalMemory > 0);
 	usize MemorySize = g_Config.Memory > 0 ? g_Config.Memory : g_MacOS.PhysicalMemory;
-	void* Memory = mmap(NULL, MemorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	void* Memory     = mmap(NULL, MemorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
 	if(Memory == MAP_FAILED)
 	{
@@ -1997,10 +1998,10 @@ int main(int argc, char** argv)
 
 	// Initialize application
 
-	struct string StartupError = {0};
-	struct app_startup_info StartupInfo = {.WindowWidth = 800, .WindowHeight = 600};
-	struct app_os_info OsInfo = {&g_MacOS, argv, (u32)argc, Memory, MemorySize};
-	b32 AppInitialized = App.Startup(&App, &OsInfo, &StartupInfo, &StartupError);
+	struct string           StartupError   = {0};
+	struct app_startup_info StartupInfo    = {.WindowWidth = 800, .WindowHeight = 600};
+	struct app_os_info      OsInfo         = {&g_MacOS, argv, (u32)argc, Memory, MemorySize};
+	b32                     AppInitialized = App.Startup(&App, &OsInfo, &StartupInfo, &StartupError);
 
 	if(StartupInfo.AppType == App_GUI)
 		InitGuiApp(App.AppName); // Initialize gui even if app failed to initialize so a message box can be shown
@@ -2011,7 +2012,7 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	usize AppMemorySize = ALIGN_UP(StartupInfo.MemoryBudget, g_MacOS.PageSize);
+	const usize AppMemorySize = ALIGN_UP(StartupInfo.MemoryBudget, g_MacOS.PageSize);
 
 	if(AppMemorySize > MemorySize)
 	{
@@ -2028,8 +2029,8 @@ int main(int argc, char** argv)
 		signal(SIGINT, SignalHandler);
 		signal(SIGTERM, SignalHandler);
 
-		struct render_interface Renderer = {0};
-		struct module_info RenderModule = {.Name = g_Config.Renderer};
+		struct render_interface Renderer     = {0};
+		struct module_info      RenderModule = {.Name = g_Config.Renderer};
 
 		if(!ReloadRenderModule(&RenderModule, &Renderer))
 		{
@@ -2039,8 +2040,8 @@ int main(int argc, char** argv)
 
 		NSWindow* MainWindow = MacOSCreateMainWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, DEBUG, &App, &Renderer);
 
-		void* RendererMemory = (u8*)Memory + AppMemorySize;
-		usize RendererMemorySize = MemorySize - AppMemorySize;
+		const usize RendererMemorySize = MemorySize - AppMemorySize;
+		void*       RendererMemory     = (u8*)Memory + AppMemorySize;
 
 		DebugLogf(OsDebugMessage_Info, "Memory available to renderer: %.2f mb", (f32)RendererMemorySize / MEGABYTES(1));
 
@@ -2060,14 +2061,14 @@ int main(int argc, char** argv)
 		while(App.State == AppState_Running)
 		{
 #if !defined(STATIC_BUILD) && !defined(SHIPPING_BUILD)
-			App.WasReloaded = ReloadAppModule(&AppModule, &App);
+			App.WasReloaded      = ReloadAppModule(&AppModule, &App);
 			Renderer.WasReloaded = ReloadRenderModule(&RenderModule, &Renderer);
 #endif
 
 			@autoreleasepool
 			{
 				NSEvent* Event;
-				NSDate* UntilDate = App.WaitEvents ? NSDate.distantFuture : nil;
+				NSDate*  UntilDate = App.WaitEvents ? NSDate.distantFuture : nil;
 
 				while((Event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:UntilDate inMode:NSDefaultRunLoopMode dequeue:YES]))
 				{

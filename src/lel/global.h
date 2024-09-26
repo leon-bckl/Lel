@@ -421,7 +421,8 @@ INLINE struct string MakeString(const u8* Data, usize Size)
 /* Copy, move, zero and fill memory */
 
 #define WORD uptr
-STATIC_ASSERT(IS_POW2(sizeof(WORD)), WordSize);
+STATIC_ASSERT(sizeof(WORD) <= 8, WordSize);
+STATIC_ASSERT(IS_POW2(sizeof(WORD)), WordSizePow2);
 
 #ifndef CopyMemory
 #define CopyMemory CopyMemoryImpl
@@ -430,19 +431,21 @@ INLINE void* CopyMemoryImpl(void* Dest, const void* Src, usize Size)
 {
 	const u8*  SrcByte         = (u8*)Src;
 	u8*        DestByte        = (u8*)Dest;
-	const uptr AlignmentOffset = (uptr)Dest & (sizeof(WORD) - 1);
+	uptr       AlignmentOffset = (uptr)Dest & (sizeof(WORD) - 1);
 
 	if(Size > sizeof(WORD) && ((uptr)Src & sizeof(WORD) - 1) == AlignmentOffset) // Can only do WORD copy if both dest and src have the same alignment
 	{
-		for(const usize End = Size - AlignmentOffset; Size > End; --Size)
+		Size -= AlignmentOffset;
+		while(AlignmentOffset)
 		{
 			*DestByte = *SrcByte;
 			++SrcByte;
 			++DestByte;
+			--AlignmentOffset;
 		}
 
-		const WORD* SrcWord  = (WORD*)((u8*)Src  + AlignmentOffset);
-		WORD*       DestWord = (WORD*)((u8*)Dest + AlignmentOffset);
+		const WORD* SrcWord  = (WORD*)SrcByte;
+		WORD*       DestWord = (WORD*)DestByte;
 
 		while(Size >= sizeof(WORD))
 		{
@@ -500,18 +503,20 @@ INLINE void* FillMemoryImpl(void* Dest, usize Size, u8 Fill)
 
 	if(Size > sizeof(WORD))
 	{
-		const uptr AlignmentOffset = (uptr)Dest & (sizeof(WORD) - 1);
+		uptr AlignmentOffset = (uptr)Dest & (sizeof(WORD) - 1);
+		Size -= AlignmentOffset;
 
-		for(const usize End = Size - AlignmentOffset; Size > End; --Size)
+		while(AlignmentOffset)
 		{
 			*DestByte = Fill;
 			++DestByte;
+			--AlignmentOffset;
 		}
 
 		BEGIN_IGNORE_WARNINGS // Cast truncates constant value
 		const WORD FillWord = (WORD)Fill * (WORD)0x0101010101010101;
 		END_IGNORE_WARNINGS
-		WORD*      DestWord = (WORD*)((u8*)Dest + AlignmentOffset);
+		WORD*      DestWord = (WORD*)DestByte;
 
 		while(Size >= sizeof(WORD))
 		{
