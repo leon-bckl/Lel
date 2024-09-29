@@ -1,5 +1,6 @@
 #include "lel/input.h"
 #include "lel/win32.h"
+#include "lel/memory.h"
 #include "lel/render.h"
 #include "lel/string.h"
 #include "lel/application.h"

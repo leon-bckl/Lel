@@ -5,6 +5,157 @@
 
 BEGIN_API
 
+#if COMPILER_MSVC
+	/* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
+	void* CDECL memset(void* Dest, int Fill, usize Size);
+	void* CDECL memcpy(void* Dest, const void* Src, usize Size);
+	void* CDECL memmove(void* Dest, const void* Src, usize Size);
+	#pragma intrinsic(memset,memcpy,memmove)
+
+	#ifndef CopyMemory
+		#define CopyMemory(dest, src, size) memcpy(dest, src, size)
+	#endif
+	#ifndef MoveMemory
+		#define MoveMemory(dest, src, size) memmove(dest, src, size)
+	#endif
+	#ifndef ZeroMemory
+		#define ZeroMemory(dest, size) memset(dest, 0, size)
+	#endif
+	#ifndef FillMemory
+		#define FillMemory(dest, size, fill) memset(dest, fill, size)
+	#endif
+#endif
+
+/* Copy, move, zero and fill memory */
+
+#define WORD uptr
+STATIC_ASSERT(sizeof(WORD) <= 8, WordSize);
+STATIC_ASSERT(IS_POW2(sizeof(WORD)), WordSizePow2);
+
+#ifndef CopyMemory
+#define CopyMemory CopyMemoryImpl
+#endif
+INLINE void* CopyMemoryImpl(void* Dest, const void* Src, usize Size)
+{
+	const u8*  SrcByte         = (u8*)Src;
+	u8*        DestByte        = (u8*)Dest;
+	uptr       AlignmentOffset = (uptr)Dest & (sizeof(WORD) - 1);
+
+	if(Size > sizeof(WORD) && ((uptr)Src & sizeof(WORD) - 1) == AlignmentOffset) // Can only do WORD copy if both dest and src have the same alignment
+	{
+		Size -= AlignmentOffset;
+		while(AlignmentOffset)
+		{
+			*DestByte = *SrcByte;
+			++SrcByte;
+			++DestByte;
+			--AlignmentOffset;
+		}
+
+		const WORD* SrcWord  = (WORD*)SrcByte;
+		WORD*       DestWord = (WORD*)DestByte;
+
+		while(Size >= sizeof(WORD))
+		{
+			*DestWord = *SrcWord;
+			++SrcWord;
+			++DestWord;
+			Size -= sizeof(WORD);
+		}
+
+		SrcByte  = (u8*)SrcWord;
+		DestByte = (u8*)DestWord;
+	}
+
+	while(Size)
+	{
+		*DestByte = *SrcByte;
+		++SrcByte;
+		++DestByte;
+		--Size;
+	}
+
+	return Dest;
+}
+
+#ifndef MoveMemory
+#define MoveMemory MoveMemoryImpl
+#endif
+INLINE void* MoveMemoryImpl(void* Dest, const void* Src, usize Size)
+{
+	if(Dest == Src || Size == 0)
+		return Dest;
+
+	if((u8*)Src > (u8*)Dest || (u8*)Dest >= (u8*)Src + Size)
+	{
+		CopyMemory(Dest, Src, Size);
+	}
+	else
+	{
+		while(Size)
+		{
+			--Size;
+			((u8*)Dest)[Size] = ((u8*)Src)[Size];
+		}
+	}
+
+	return Dest;
+}
+
+#ifndef FillMemory
+#define FillMemory FillMemoryImpl
+#endif
+INLINE void* FillMemoryImpl(void* Dest, usize Size, u8 Fill)
+{
+	u8* DestByte = (u8*)Dest;
+
+	if(Size > sizeof(WORD))
+	{
+		uptr AlignmentOffset = (uptr)Dest & (sizeof(WORD) - 1);
+		Size -= AlignmentOffset;
+
+		while(AlignmentOffset)
+		{
+			*DestByte = Fill;
+			++DestByte;
+			--AlignmentOffset;
+		}
+
+		BEGIN_IGNORE_WARNINGS // Cast truncates constant value
+		const WORD FillWord = (WORD)Fill * (WORD)0x0101010101010101;
+		END_IGNORE_WARNINGS
+		WORD*      DestWord = (WORD*)DestByte;
+
+		while(Size >= sizeof(WORD))
+		{
+			*DestWord = FillWord;
+			++DestWord;
+			Size -= sizeof(WORD);
+		}
+
+		DestByte = (u8*)DestWord;
+	}
+
+	while(Size)
+	{
+		*DestByte = Fill;
+		++DestByte;
+		--Size;
+	}
+
+	return Dest;
+}
+
+#ifndef ZeroMemory
+#define ZeroMemory ZeroMemoryImpl
+#endif
+INLINE void* ZeroMemoryImpl(void* Dest, usize Size)
+{
+	return FillMemory(Dest, Size, 0);
+}
+
+#undef WORD
+
 /* Arena */
 
 struct memory_arena{

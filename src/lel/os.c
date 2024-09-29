@@ -1,4 +1,5 @@
 #include "os.h"
+#include "memory.h"
 #include "string.h"
 
 i32 CALL OsCompareDateTime(const struct os_date_time* A, const struct os_date_time* B)
