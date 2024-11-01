@@ -35,14 +35,15 @@ STATIC_ASSERT(IS_POW2(sizeof(WORD)), WordSizePow2);
 #ifndef CopyMemory
 #define CopyMemory CopyMemoryImpl
 #endif
-INLINE void* CopyMemoryImpl(void* Dest, const void* Src, usize Size)
+INLINE void* CopyMemoryImpl(void* restrict Dest, const void* restrict Src, usize Size)
 {
-	const u8*  SrcByte         = (u8*)Src;
-	u8*        DestByte        = (u8*)Dest;
-	uptr       AlignmentOffset = (uptr)Dest & (sizeof(WORD) - 1);
+	const u8* restrict SrcByte         = (const u8*)Src;
+	u8*       restrict DestByte        = (u8*)Dest;
 
-	if(Size > sizeof(WORD) && ((uptr)Src & sizeof(WORD) - 1) == AlignmentOffset) // Can only do WORD copy if both dest and src have the same alignment
+	// Can only do WORD copy if both dest and src have the same alignment
+	if(Size > sizeof(WORD) && ((uptr)Dest & (sizeof(WORD) - 1)) == ((uptr)Src & (sizeof(WORD) - 1)))
 	{
+		uptr AlignmentOffset = (sizeof(WORD) - ((usize)Dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
 		Size -= AlignmentOffset;
 		while(AlignmentOffset)
 		{
@@ -52,8 +53,8 @@ INLINE void* CopyMemoryImpl(void* Dest, const void* Src, usize Size)
 			--AlignmentOffset;
 		}
 
-		const WORD* SrcWord  = (WORD*)SrcByte;
-		WORD*       DestWord = (WORD*)DestByte;
+		const WORD* restrict SrcWord  = (const WORD*)SrcByte;
+		WORD*       restrict DestWord = (WORD*)DestByte;
 
 		while(Size >= sizeof(WORD))
 		{
@@ -63,7 +64,7 @@ INLINE void* CopyMemoryImpl(void* Dest, const void* Src, usize Size)
 			Size -= sizeof(WORD);
 		}
 
-		SrcByte  = (u8*)SrcWord;
+		SrcByte  = (const u8*)SrcWord;
 		DestByte = (u8*)DestWord;
 	}
 
@@ -86,7 +87,7 @@ INLINE void* MoveMemoryImpl(void* Dest, const void* Src, usize Size)
 	if(Dest == Src || Size == 0)
 		return Dest;
 
-	if((u8*)Src > (u8*)Dest || (u8*)Dest >= (u8*)Src + Size)
+	if((const u8*)Src > (u8*)Dest || (u8*)Dest >= (const u8*)Src + Size)
 	{
 		CopyMemory(Dest, Src, Size);
 	}
@@ -95,7 +96,7 @@ INLINE void* MoveMemoryImpl(void* Dest, const void* Src, usize Size)
 		while(Size)
 		{
 			--Size;
-			((u8*)Dest)[Size] = ((u8*)Src)[Size];
+			((u8*)Dest)[Size] = ((const u8*)Src)[Size];
 		}
 	}
 
@@ -111,9 +112,8 @@ INLINE void* FillMemoryImpl(void* Dest, usize Size, u8 Fill)
 
 	if(Size > sizeof(WORD))
 	{
-		uptr AlignmentOffset = (uptr)Dest & (sizeof(WORD) - 1);
+		uptr AlignmentOffset = (sizeof(WORD) - ((usize)Dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
 		Size -= AlignmentOffset;
-
 		while(AlignmentOffset)
 		{
 			*DestByte = Fill;
