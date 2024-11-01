@@ -104,7 +104,7 @@ b32 CALL OsIsSafeRelativePath(struct string Path)
 
 struct delete_directory_content_data{
 	const struct os_interface* Os;
-	b32                              Success;
+	b32                        Success;
 };
 
 static OS_FILE_INFO_CALLBACK(OsDeleteDirectoryContent)

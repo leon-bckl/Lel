@@ -729,7 +729,8 @@ static RENDERER_STARTUP(D3D11Startup)
 			else // Windows 7 or Vista
 				SwapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
 		}
-		else if(VersionInfo.dwMajorVersion < 6){ // Windows versions lower than 6 do not support d3d11 and we shouldn't even have gotten this far
+		else if(VersionInfo.dwMajorVersion < 6) // Windows versions lower than 6 do not support d3d11 and we shouldn't even have gotten this far
+		{
 			SwapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
 		}
 	}

@@ -288,7 +288,8 @@ struct input_state{
 };
 
 /* Called by the platform layer before processing new input */
-INLINE void InputStateNewFrame(struct input_state* Input){
+INLINE void InputStateNewFrame(struct input_state* Input)
+{
 	for(u32 i = 0; i < Key_MAX; ++i)
 		Input->Keyboard.Keys[i].TransitionCount = 0;
 
@@ -303,8 +304,10 @@ INLINE void InputStateNewFrame(struct input_state* Input){
 	Input->Mouse.VerticalScroll = 0.0f;
 	Input->Mouse.Magnification = 0.0f;
 
-	for(u32 i = 0; i < MAX_GAMEPADS; ++i){
-		if(Input->Gamepads[i].IsActive){
+	for(u32 i = 0; i < MAX_GAMEPADS; ++i)
+	{
+		if(Input->Gamepads[i].IsActive)
+		{
 			for(u32 b = 0; b < GamepadButton_MAX; ++b)
 				Input->Gamepads[i].Buttons[b].TransitionCount = 0;
 		}

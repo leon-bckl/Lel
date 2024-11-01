@@ -1737,7 +1737,12 @@ int main(int argc, char** argv)
 		struct render_interface Renderer     = {0};
 		struct module_info      RenderModule = {.Name = g_Config.Renderer};
 		struct window_user_data WindowData   = {.App = &App, .Input = &Input, .Renderer = &Renderer};
-		g_MainWindow = CreateWindow(StartupInfo.WindowTitle, StartupInfo.WindowWidth, StartupInfo.WindowHeight, &WindowData);
+
+		g_MainWindow = CreateWindow(
+			StartupInfo.WindowTitle.Length > 0 ? StartupInfo.WindowTitle : App.AppName,
+			StartupInfo.WindowWidth,
+			StartupInfo.WindowHeight,
+			&WindowData);
 
 		ReloadRenderModule(&RenderModule, &Renderer);
 
