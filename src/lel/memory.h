@@ -28,123 +28,20 @@ BEGIN_API
 
 /* Copy, move, zero and fill memory */
 
-#define WORD uptr
-STATIC_ASSERT(sizeof(WORD) <= 8, WordSize);
-STATIC_ASSERT(IS_POW2(sizeof(WORD)), WordSizePow2);
-
 #ifndef CopyMemory
 #define CopyMemory CopyMemoryImpl
 #endif
-INLINE void* CopyMemoryImpl(void* restrict Dest, const void* restrict Src, usize Size)
-{
-	const u8* restrict SrcByte         = (const u8*)Src;
-	u8*       restrict DestByte        = (u8*)Dest;
-
-	// Can only do WORD copy if both dest and src have the same alignment
-	if(Size > sizeof(WORD) && ((uptr)Dest & (sizeof(WORD) - 1)) == ((uptr)Src & (sizeof(WORD) - 1)))
-	{
-		uptr AlignmentOffset = (sizeof(WORD) - ((usize)Dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
-		Size -= AlignmentOffset;
-		while(AlignmentOffset)
-		{
-			*DestByte = *SrcByte;
-			++SrcByte;
-			++DestByte;
-			--AlignmentOffset;
-		}
-
-		const WORD* restrict SrcWord  = (const WORD*)SrcByte;
-		WORD*       restrict DestWord = (WORD*)DestByte;
-
-		while(Size >= sizeof(WORD))
-		{
-			*DestWord = *SrcWord;
-			++SrcWord;
-			++DestWord;
-			Size -= sizeof(WORD);
-		}
-
-		SrcByte  = (const u8*)SrcWord;
-		DestByte = (u8*)DestWord;
-	}
-
-	while(Size)
-	{
-		*DestByte = *SrcByte;
-		++SrcByte;
-		++DestByte;
-		--Size;
-	}
-
-	return Dest;
-}
+void* CALL CopyMemoryImpl(void* restrict Dest, const void* restrict Src, usize Size);
 
 #ifndef MoveMemory
 #define MoveMemory MoveMemoryImpl
 #endif
-INLINE void* MoveMemoryImpl(void* Dest, const void* Src, usize Size)
-{
-	if(Dest == Src || Size == 0)
-		return Dest;
-
-	if((const u8*)Src > (u8*)Dest || (u8*)Dest >= (const u8*)Src + Size)
-	{
-		CopyMemory(Dest, Src, Size);
-	}
-	else
-	{
-		while(Size)
-		{
-			--Size;
-			((u8*)Dest)[Size] = ((const u8*)Src)[Size];
-		}
-	}
-
-	return Dest;
-}
+void* CALL MoveMemoryImpl(void* Dest, const void* Src, usize Size);
 
 #ifndef FillMemory
 #define FillMemory FillMemoryImpl
 #endif
-INLINE void* FillMemoryImpl(void* Dest, usize Size, u8 Fill)
-{
-	u8* DestByte = (u8*)Dest;
-
-	if(Size > sizeof(WORD))
-	{
-		uptr AlignmentOffset = (sizeof(WORD) - ((usize)Dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
-		Size -= AlignmentOffset;
-		while(AlignmentOffset)
-		{
-			*DestByte = Fill;
-			++DestByte;
-			--AlignmentOffset;
-		}
-
-		BEGIN_IGNORE_WARNINGS // Cast truncates constant value
-		const WORD FillWord = (WORD)Fill * (WORD)0x0101010101010101;
-		END_IGNORE_WARNINGS
-		WORD*      DestWord = (WORD*)DestByte;
-
-		while(Size >= sizeof(WORD))
-		{
-			*DestWord = FillWord;
-			++DestWord;
-			Size -= sizeof(WORD);
-		}
-
-		DestByte = (u8*)DestWord;
-	}
-
-	while(Size)
-	{
-		*DestByte = Fill;
-		++DestByte;
-		--Size;
-	}
-
-	return Dest;
-}
+void* CALL FillMemoryImpl(void* Dest, usize Size, u8 Fill);
 
 #ifndef ZeroMemory
 #define ZeroMemory ZeroMemoryImpl
@@ -153,8 +50,6 @@ INLINE void* ZeroMemoryImpl(void* Dest, usize Size)
 {
 	return FillMemory(Dest, Size, 0);
 }
-
-#undef WORD
 
 /* Arena */
 

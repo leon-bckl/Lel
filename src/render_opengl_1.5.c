@@ -603,3 +603,8 @@ EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface)
 	Renderer->RendererName = STR("OpenGL 1.5");
 	INITIALIZE_RENDER_INTERFACE_FUNCTIONS(OpenGL);
 }
+
+
+#ifndef STATIC_BUILD
+#include "lel/memory.c"
+#endif
