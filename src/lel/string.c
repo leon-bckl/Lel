@@ -14,7 +14,7 @@ static inline b32 DigitValueForBase(u8 C, u32 Base, u32* Value)
 		return *Value < Base;
 	}
 
-	u32 Upper = ToUpperLatin1(C);
+	const u32 Upper = ToUpperLatin1(C);
 
 	if(Upper >= 'A' && Upper <= 'Z')
 	{
@@ -35,9 +35,9 @@ b32 CALL IsDigitForBaseAscii(u32 C, u32 Base)
 	if(C >= '0' && C <= '9')
 		return (u32)(C - '0') < Base;
 
-	u32 Upper = ToUpperLatin1(C);
+	const u32 Upper = ToUpperAscii(C);
 
-	if(Upper < 128 && IsAlphaAscii(Upper))
+	if(IsAlphaAscii(Upper))
 		return Upper - 'A' + 10 < Base;
 
 	return false;
@@ -86,10 +86,8 @@ usize CALL CStringLength(const char* Str)
 struct string CALL StringFromCString(const char* CStr)
 {
 	struct string Result;
-
-	Result.Data = (const u8*)CStr;
+	Result.Data   = (const u8*)CStr;
 	Result.Length = CStringLength(CStr);
-
 	return Result;
 }
 
@@ -98,7 +96,7 @@ struct string CALL Substring(struct string Str, usize First, usize Count)
 	if(First >= Str.Length)
 		return MakeString(Str.Data + Str.Length, 0);
 
-	Str.Data += First;
+	Str.Data  += First;
 	Str.Length = Str.Length - First;
 	Str.Length = MIN(Str.Length, Count);
 
@@ -113,11 +111,9 @@ struct string CALL StringLeft(struct string Str, usize Count)
 
 struct string CALL StringRight(struct string Str, usize Count)
 {
-	usize Length = MIN(Str.Length, Count);
-
+	const usize Length = MIN(Str.Length, Count);
 	Str.Data += Str.Length - Length;
 	Str.Length = Length;
-
 	return Str;
 }
 
@@ -252,8 +248,8 @@ isize CALL FindStringIndex(struct string Haystack, struct string Needle)
 	if(Needle.Length == 0)
 		return 0;
 
-	u8 First = Needle.Data[0];
-	u8 Last  = Needle.Data[Needle.Length - 1];
+	const u8 First = Needle.Data[0];
+	const u8 Last  = Needle.Data[Needle.Length - 1];
 
 	for(usize i = 0; i <= Haystack.Length - Needle.Length; i += Utf8CharSize(*(Haystack.Data + i)))
 	{
@@ -261,7 +257,7 @@ isize CALL FindStringIndex(struct string Haystack, struct string Needle)
 		   (Needle.Length == 1 || (Haystack.Data[i + Needle.Length - 1] == Last &&
 		                           (Needle.Length == 2 || StringsAreEqual(Needle, MakeString(Haystack.Data + i, Needle.Length))))
 		   ))
-		   {
+		{
 			return (isize)i;
 		}
 	}
@@ -277,16 +273,16 @@ isize CALL FindStringIndexCaseInsensitive(struct string Haystack, struct string 
 	if(Needle.Length == 0)
 		return 0;
 
-	u32 First = ToLowerLatin1(Utf8ToCodepoint(Needle.Data));
-	u32 Last  = ToLowerLatin1(Utf8ToCodepoint(Needle.Data + Needle.Length - 1));
+	const u32 First = ToLowerLatin1(Utf8ToCodepoint(Needle.Data));
+	const u32 Last  = ToLowerLatin1(Utf8ToCodepoint(Needle.Data + Needle.Length - 1));
 
 	for(usize i = 0; i <= Haystack.Length - Needle.Length; i += Utf8CharSize(*(Haystack.Data + i)))
 	{
 		if(ToLowerLatin1(Utf8ToCodepoint(Haystack.Data + i)) == First &&
 		   (Needle.Length == 1 || (ToLowerLatin1(Utf8ToCodepoint(Haystack.Data + i + Needle.Length - 1)) == Last &&
 		                           (Needle.Length == 2 || StringsAreEqualCaseInsensitive(Needle, MakeString(Haystack.Data + i, Needle.Length))))
-		   ))
-		   {
+		  ))
+		{
 			return (isize)i;
 		}
 	}
@@ -308,7 +304,9 @@ struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer
 		if(Buffer->Used + Utf8CharSize >= Buffer->Size)
 			break;
 
-		CopyMemory(&Buffer->Data[Length], Utf8Char, Utf8CharSize);
+		for(usize c = 0; c < Utf8CharSize; ++c)
+			Buffer->Data[Length + c] = Utf8Char[c];
+
 		Length       += Utf8CharSize;
 		Buffer->Used += Utf8CharSize;
 	}
@@ -330,7 +328,9 @@ struct string CALL StringToLower(struct string Str, struct string_buffer* Buffer
 		if(Buffer->Used + Utf8CharSize >= Buffer->Size)
 			break;
 
-		CopyMemory(&Buffer->Data[Length], Utf8Char, Utf8CharSize);
+		for(usize c = 0; c < Utf8CharSize; ++c)
+			Buffer->Data[Length + c] = Utf8Char[c];
+
 		Length       += Utf8CharSize;
 		Buffer->Used += Utf8CharSize;
 	}
@@ -465,7 +465,7 @@ struct string CALL EscapeString(struct string Str, struct string_buffer* Buffer)
 				break; // Ran out of space in the buffer so just return
 
 			BufferSize += ExtraChars;
-			ExtraChars = 0;
+			ExtraChars  = 0;
 		}
 
 		if(Char)
@@ -491,7 +491,7 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 
 	BufferSize = MIN(BufferSize, Str.Length);
 
-	u8* Dest = StringBufferPushRaw(Buffer, BufferSize);
+	u8*   Dest      = StringBufferPushRaw(Buffer, BufferSize);
 	usize DestIndex = 0;
 
 	for(usize i = 0; i < Str.Length; ++i)
@@ -515,8 +515,8 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 			case '7':
 				{
 					u32 DigitValue = 0;
-					u32 CharValue = 0;
-					u32 MaxDigits = 3;
+					u32 CharValue  = 0;
+					u32 MaxDigits  = 3;
 
 					while(MaxDigits > 0 && i < Str.Length && DigitValueForBase(Str.Data[i], 8, &DigitValue))
 					{
@@ -563,7 +563,6 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 				Chars[0] = 0x5c;
 				break;
 			case 'x':
-
 			{
 					u32 DigitValue;
 
@@ -590,7 +589,6 @@ struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffe
 				}
 			case 'u':
 			case 'U':
-
 			{
 					u32 DigitValue;
 
@@ -647,7 +645,8 @@ struct string CALL FormatString(struct string_buffer* Buffer, struct string Fmt,
 	{
 		u32 DigitCount = 0;
 
-		if((usize)Index + 1 < Fmt.Length && Fmt.Data[Index + 1] == '%'){ // '%%' is expanded to a single '%'
+		if((usize)Index + 1 < Fmt.Length && Fmt.Data[Index + 1] == '%') // '%%' is expanded to a single '%'
+		{
 			++Index;
 			Result.Length += StringBufferPush(Buffer, StringLeft(Fmt, Index)).Length;
 		}
@@ -689,33 +688,27 @@ struct string CALL FormatString1(struct string_buffer* Buffer, struct string Fmt
 struct string CALL FormatString2(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2)
 {
 	struct string Args[2];
-
 	Args[0] = Arg1;
 	Args[1] = Arg2;
-
 	return FormatString(Buffer, Fmt, Args, 2);
 }
 
 struct string CALL FormatString3(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2, struct string Arg3)
 {
 	struct string Args[3];
-
 	Args[0] = Arg1;
 	Args[1] = Arg2;
 	Args[2] = Arg3;
-
 	return FormatString(Buffer, Fmt, Args, 3);
 }
 
 struct string CALL FormatString4(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2, struct string Arg3, struct string Arg4)
 {
 	struct string Args[4];
-
 	Args[0] = Arg1;
 	Args[1] = Arg2;
 	Args[2] = Arg3;
 	Args[3] = Arg4;
-
 	return FormatString(Buffer, Fmt, Args, 4);
 }
 
@@ -1141,12 +1134,12 @@ static struct string U64ToStringImpl(u64 Number, u32 Base, struct string_buffer*
 	if(Base < 2 || Base > 36)
 		return StringBufferPush(Buffer, STR(""));
 
-	u8 TempBuffer[65]; // Worst-case scenario: base 2 + sign = 65 chars
+	u8  TempBuffer[65]; // Worst-case scenario: base 2 + sign = 65 chars
 	u32 Size = 0;
 
 	do
 	{
-		u64 Remainder = Number % Base;
+		const u64 Remainder = Number % Base;
 		Number /= Base;
 		TempBuffer[ARRAY_COUNT(TempBuffer) - 1 - Size] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Remainder];
 		++Size;
@@ -1159,8 +1152,8 @@ static struct string U64ToStringImpl(u64 Number, u32 Base, struct string_buffer*
 		++Size;
 	}
 
-	struct string Result = {0};
-	u8* ResultBuffer = StringBufferPushRaw(Buffer, Size);
+	struct string Result       = {0};
+	u8*           ResultBuffer = StringBufferPushRaw(Buffer, Size);
 
 	if(ResultBuffer)
 	{
@@ -1173,8 +1166,7 @@ static struct string U64ToStringImpl(u64 Number, u32 Base, struct string_buffer*
 
 struct string CALL I64ToString(i64 Number, u32 Base, struct string_buffer* Buffer)
 {
-	b32 Signed = Number < 0;
-
+	const b32 Signed = Number < 0;
 	return U64ToStringImpl(Signed ? (u64)-Number : (u64)Number, Base, Buffer, Signed);
 }
 
