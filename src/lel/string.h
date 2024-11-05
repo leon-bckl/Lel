@@ -144,8 +144,6 @@ API struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buff
  * UTF-8
  */
 
-/* Invisible codepoints */
-
 INLINE u32 Utf8CharSize(u8 c)
 {
 	if((c & 0xF8) == 0xF0)

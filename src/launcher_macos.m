@@ -23,27 +23,27 @@
 
 // Globals
 
-static struct os_interface       g_MacOs;
-static struct os_init_config     g_Config;
+static struct os_interface   g_MacOs;
+static struct os_init_config g_Config;
 
-static char                      g_BasePathBuffer[MAX_PATH_LENGTH];
-static struct string             g_BasePath;
-static char                      g_UserPathBuffer[MAX_PATH_LENGTH];
-static struct string             g_UserPath;
-static char                      g_SavePathBuffer[MAX_PATH_LENGTH];
-static struct string             g_SavePath;
-static char                      g_TempPathBuffer[MAX_PATH_LENGTH];
-static struct string             g_TempPath;
-static char                      g_CurrPathBuffer[MAX_PATH_LENGTH];
-static struct string             g_CurrPath;
+static char                  g_BasePathBuffer[MAX_PATH_LENGTH];
+static struct string         g_BasePath;
+static char                  g_UserPathBuffer[MAX_PATH_LENGTH];
+static struct string         g_UserPath;
+static char                  g_SavePathBuffer[MAX_PATH_LENGTH];
+static struct string         g_SavePath;
+static char                  g_TempPathBuffer[MAX_PATH_LENGTH];
+static struct string         g_TempPath;
+static char                  g_CurrPathBuffer[MAX_PATH_LENGTH];
+static struct string         g_CurrPath;
 
-static volatile sig_atomic_t     g_Interrupted = false;
-static b32                       g_ErrorMessageBox = true;
+static volatile sig_atomic_t g_Interrupted     = false;
+static b32                   g_ErrorMessageBox = true;
 
-static NSWindow*                 g_CursorCaptureWindow;
-static b32                       g_CapturingCursor = false;
+static NSWindow*             g_CursorCaptureWindow;
+static b32                   g_CapturingCursor = false;
 
-static os_log_t                  g_Log = OS_LOG_DEFAULT;
+static os_log_t              g_Log = OS_LOG_DEFAULT;
 
 // Helpers
 
@@ -67,10 +67,10 @@ static void DebugLog(enum_os_debug_message_type Type, struct string Message)
 
 static void DebugLogf(enum_os_debug_message_type Type, const char* Fmt, ...)
 {
-	char Buffer[1024];
+	char    Buffer[1024];
 	va_list ap;
 	va_start(ap, Fmt);
-	int Len = vsnprintf(Buffer, sizeof(Buffer), Fmt, ap);
+	int     Len = vsnprintf(Buffer, sizeof(Buffer), Fmt, ap);
 	va_end(ap);
 
 	if(Len > 0)
@@ -125,8 +125,8 @@ static b32 AssemblePath(enum_os_path_prefix Prefix, struct string Path, char* Bu
 		return false;
 	}
 
-	struct string_buffer StringBuffer = MakeStringBuffer(Buffer, BufferSize);
-	struct string AssembledPath = ConcatenatePaths(BasePath, Path, &StringBuffer);
+	struct string_buffer StringBuffer  = MakeStringBuffer(Buffer, BufferSize);
+	const struct string  AssembledPath = ConcatenatePaths(BasePath, Path, &StringBuffer);
 
 	Buffer[AssembledPath.Length] = '\0';
 
@@ -135,7 +135,7 @@ static b32 AssemblePath(enum_os_path_prefix Prefix, struct string Path, char* Bu
 
 static b32 IsDebuggerPresent(void)
 {
-	int mib[4];
+	int    mib[4];
 	struct kinfo_proc info;
 	size_t size;
 
@@ -157,17 +157,17 @@ static b32 IsDebuggerPresent(void)
 
 static OS_COMMIT_MEMORY(MacOsCommitMemory)
 {
-	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOs.PageSize);
-	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
-	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOs.PageSize);
+	void*       PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOs.PageSize);
+	const usize AlignmentOffset   = (uptr)Memory - (uptr)PageAlignedMemory;
+	const usize PageAlignedSize   = ALIGN_UP(Size + AlignmentOffset, g_MacOs.PageSize);
 	return mprotect(PageAlignedMemory, PageAlignedSize, PROT_READ | PROT_WRITE) != -1;
 }
 
 static OS_DECOMMIT_MEMORY(MacOsDecommitMemory)
 {
-	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOs.PageSize);
-	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
-	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_MacOs.PageSize);
+	void*       PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOs.PageSize);
+	const usize AlignmentOffset   = (uptr)Memory - (uptr)PageAlignedMemory;
+	const usize PageAlignedSize   = ALIGN_UP(Size + AlignmentOffset, g_MacOs.PageSize);
 	mprotect(PageAlignedMemory, PageAlignedSize, PROT_NONE);
 }
 
@@ -179,7 +179,7 @@ static OS_NANOSECONDS(MacOsNanoseconds)
 static OS_TIME(MacOsLocalTime)
 {
 	struct timespec TimeSpec;
-	u16 Milliseconds;
+	u16             Milliseconds;
 
 	clock_gettime(CLOCK_REALTIME, &TimeSpec);
 
@@ -212,7 +212,7 @@ static OS_TIME(MacOsLocalTime)
 
 static OS_SLEEP(MacOsSleep)
 {
-	long Nanoseconds = Milliseconds * 1000000l;
+	const long      Nanoseconds = Milliseconds * 1000000l;
 	struct timespec TimeSpec;
 
 	TimeSpec.tv_nsec = Nanoseconds % 1000000000l;
@@ -256,7 +256,6 @@ static OS_USER_MESSAGE(MacOsUserMessage)
 			"Error",
 			"Fatal Error"
 		};
-
 
 		if(g_ErrorMessageBox)
 		{
@@ -312,7 +311,7 @@ static OS_MAKE_DIRECTORY(MacOsMakeDirectory)
 		while(*c && *c != '/')
 			++c;
 
-		char curr = *c;
+		const char curr = *c;
 
 		*c = '\0';
 
@@ -356,8 +355,8 @@ static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
 	if(!AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
 		return;
 
-	usize DirPathLen = CStringLength(TempPath);
-	usize RelativePathStart = DirPathLen - Path.Length;
+	usize       DirPathLen        = CStringLength(TempPath);
+	const usize RelativePathStart = DirPathLen - Path.Length;
 
 	if(!IsPathSeparator(TempPath[DirPathLen - 1]))
 	{
@@ -392,7 +391,7 @@ static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
 		if(fnmatch(PatternBuffer, Entry->d_name, FNM_CASEFOLD) != 0)
 			continue;
 
-		struct string FileName = StringFromCString(Entry->d_name);
+		const struct string FileName = StringFromCString(Entry->d_name);
 
 		if(DirPathLen + FileName.Length + 1 >= ARRAY_COUNT(TempPath))
 			continue;
@@ -421,7 +420,7 @@ static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
 
 static OS_REAL_PATH(MacOsRealPath)
 {
-	char TempPath[MAX_PATH_LENGTH];
+	char          TempPath[MAX_PATH_LENGTH];
 	struct string Result = {0};
 
 	if(Prefix == OsPathPrefix_None || OsIsSafeRelativePath(Path))
@@ -447,7 +446,7 @@ static OS_REAL_PATH(MacOsRealPath)
 
 static OS_OPEN_FILE(MacOsOpenFile)
 {
-	char TempPath[MAX_PATH_LENGTH];
+	char                  TempPath[MAX_PATH_LENGTH];
 	struct os_file_handle File = {0};
 
 	if(AssemblePath(Prefix, Path, TempPath, ARRAY_COUNT(TempPath)))
@@ -457,7 +456,7 @@ static OS_OPEN_FILE(MacOsOpenFile)
 		if(Mode == OsFile_WriteTruncate)
 			Flags |= O_TRUNC;
 
-		int FileHandle = open(TempPath, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
+		const int FileHandle = open(TempPath, Flags, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
 
 		if(FileHandle >= 0)
 		{
@@ -547,9 +546,9 @@ static OS_QUERY_INTERFACE(MacOsQueryInterface)
 
 static void MoveCursorToWindow(NSWindow* Window)
 {
-	NSRect WindowRect = Window.frame;
-	CGPoint ScreenPoint = CGPointMake(CGRectGetMidX(WindowRect), Window.screen.frame.size.height - CGRectGetMidY(WindowRect));
-	NSNumber* DisplayId = Window.screen.deviceDescription[@"NSScreenNumber"];
+	const NSRect  WindowRect  = Window.frame;
+	const CGPoint ScreenPoint = CGPointMake(CGRectGetMidX(WindowRect), Window.screen.frame.size.height - CGRectGetMidY(WindowRect));
+	NSNumber*     DisplayId   = Window.screen.deviceDescription[@"NSScreenNumber"];
 	CGDisplayMoveCursorToPoint(DisplayId.unsignedIntValue, ScreenPoint);
 }
 
@@ -593,117 +592,117 @@ static void CaptureCursorInWindow(b32 Capture, b32 CurrentlyHidden, NSWindow* Wi
  */
 
 static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key codes and enum_keyboard_key
-	[kVK_Escape] = Key_Escape,
-	[kVK_Delete] = Key_Backspace,
-	[kVK_Tab] = Key_Tab,
-	[kVK_ANSI_Grave] = Key_Grave,
-	[kVK_ANSI_Minus] = Key_Minus,
-	[kVK_ANSI_Equal] = Key_Plus,
-	[kVK_ANSI_LeftBracket] = Key_LeftBracket,
-	[kVK_ANSI_RightBracket] = Key_RightBracket,
-	[kVK_ANSI_Backslash] = Key_Backslash,
-	[kVK_ANSI_Semicolon] = Key_Semicolon,
-	[kVK_ANSI_Quote] = Key_Apostrophe,
-	[kVK_ANSI_Period] = Key_Period,
-	[kVK_ANSI_Comma] = Key_Comma,
-	[kVK_ANSI_Slash] = Key_Slash,
-	[kVK_ISO_Section] = Key_NonUsBackslash,
-	[kVK_Return] = Key_Enter,
-	[kVK_Space] = Key_Space,
-	[kVK_ANSI_A] = Key_A,
-	[kVK_ANSI_B] = Key_B,
-	[kVK_ANSI_C] = Key_C,
-	[kVK_ANSI_D] = Key_D,
-	[kVK_ANSI_E] = Key_E,
-	[kVK_ANSI_F] = Key_F,
-	[kVK_ANSI_G] = Key_G,
-	[kVK_ANSI_H] = Key_H,
-	[kVK_ANSI_I] = Key_I,
-	[kVK_ANSI_J] = Key_J,
-	[kVK_ANSI_K] = Key_K,
-	[kVK_ANSI_L] = Key_L,
-	[kVK_ANSI_M] = Key_M,
-	[kVK_ANSI_N] = Key_N,
-	[kVK_ANSI_O] = Key_O,
-	[kVK_ANSI_P] = Key_P,
-	[kVK_ANSI_Q] = Key_Q,
-	[kVK_ANSI_R] = Key_R,
-	[kVK_ANSI_S] = Key_S,
-	[kVK_ANSI_T] = Key_T,
-	[kVK_ANSI_U] = Key_U,
-	[kVK_ANSI_V] = Key_V,
-	[kVK_ANSI_W] = Key_W,
-	[kVK_ANSI_X] = Key_X,
-	[kVK_ANSI_Y] = Key_Y,
-	[kVK_ANSI_Z] = Key_Z,
-	[kVK_ANSI_1] = Key_1,
-	[kVK_ANSI_2] = Key_2,
-	[kVK_ANSI_3] = Key_3,
-	[kVK_ANSI_4] = Key_4,
-	[kVK_ANSI_5] = Key_5,
-	[kVK_ANSI_6] = Key_6,
-	[kVK_ANSI_7] = Key_7,
-	[kVK_ANSI_8] = Key_8,
-	[kVK_ANSI_9] = Key_9,
-	[kVK_ANSI_0] = Key_0,
-	[kVK_LeftArrow] = Key_Left,
-	[kVK_RightArrow] = Key_Right,
-	[kVK_UpArrow] = Key_Up,
-	[kVK_DownArrow] = Key_Down,
-	[kVK_CapsLock] = Key_CapsLock,
-	[kVK_Shift] = Key_LeftShift,
-	[kVK_RightShift] = Key_RightShift,
-	[kVK_Control] = Key_LeftControl,
-	[kVK_RightControl] = Key_RightControl,
-	[kVK_Command] = Key_LeftCommand,
-	[kVK_RightCommand] = Key_RightCommand,
-	[kVK_Option] = Key_LeftAlt,
-	[kVK_RightOption] = Key_RightAlt,
-	[0x6e] = Key_Menu,
-	[kVK_F1] = Key_F1,
-	[kVK_F2] = Key_F2,
-	[kVK_F3] = Key_F3,
-	[kVK_F4] = Key_F4,
-	[kVK_F5] = Key_F5,
-	[kVK_F6] = Key_F6,
-	[kVK_F7] = Key_F7,
-	[kVK_F8] = Key_F8,
-	[kVK_F9] = Key_F9,
-	[kVK_F10] = Key_F10,
-	[kVK_F11] = Key_F11,
-	[kVK_F12] = Key_F12,
-	[kVK_F13] = Key_F13,
-	[kVK_F14] = Key_F14,
-	[kVK_F15] = Key_F15,
-	[kVK_F16] = Key_F16,
-	[kVK_F17] = Key_F17,
-	[kVK_F18] = Key_F18,
-	[kVK_F19] = Key_F19,
-	[kVK_F20] = Key_F20,
-	[kVK_Help] = Key_Insert,
-	[kVK_ForwardDelete] = Key_Delete,
-	[kVK_Home] = Key_Home,
-	[kVK_End] = Key_End,
-	[kVK_PageUp] = Key_PageUp,
-	[kVK_PageDown] = Key_PageDown,
-	[kVK_ANSI_KeypadClear] = Key_NumLock,
-	[kVK_ANSI_KeypadEquals] = Key_NumEquals,
-	[kVK_ANSI_KeypadDivide] = Key_NumDivide,
+	[kVK_Escape]              = Key_Escape,
+	[kVK_Delete]              = Key_Backspace,
+	[kVK_Tab]                 = Key_Tab,
+	[kVK_ANSI_Grave]          = Key_Grave,
+	[kVK_ANSI_Minus]          = Key_Minus,
+	[kVK_ANSI_Equal]          = Key_Plus,
+	[kVK_ANSI_LeftBracket]    = Key_LeftBracket,
+	[kVK_ANSI_RightBracket]   = Key_RightBracket,
+	[kVK_ANSI_Backslash]      = Key_Backslash,
+	[kVK_ANSI_Semicolon]      = Key_Semicolon,
+	[kVK_ANSI_Quote]          = Key_Apostrophe,
+	[kVK_ANSI_Period]         = Key_Period,
+	[kVK_ANSI_Comma]          = Key_Comma,
+	[kVK_ANSI_Slash]          = Key_Slash,
+	[kVK_ISO_Section]         = Key_NonUsBackslash,
+	[kVK_Return]              = Key_Enter,
+	[kVK_Space]               = Key_Space,
+	[kVK_ANSI_A]              = Key_A,
+	[kVK_ANSI_B]              = Key_B,
+	[kVK_ANSI_C]              = Key_C,
+	[kVK_ANSI_D]              = Key_D,
+	[kVK_ANSI_E]              = Key_E,
+	[kVK_ANSI_F]              = Key_F,
+	[kVK_ANSI_G]              = Key_G,
+	[kVK_ANSI_H]              = Key_H,
+	[kVK_ANSI_I]              = Key_I,
+	[kVK_ANSI_J]              = Key_J,
+	[kVK_ANSI_K]              = Key_K,
+	[kVK_ANSI_L]              = Key_L,
+	[kVK_ANSI_M]              = Key_M,
+	[kVK_ANSI_N]              = Key_N,
+	[kVK_ANSI_O]              = Key_O,
+	[kVK_ANSI_P]              = Key_P,
+	[kVK_ANSI_Q]              = Key_Q,
+	[kVK_ANSI_R]              = Key_R,
+	[kVK_ANSI_S]              = Key_S,
+	[kVK_ANSI_T]              = Key_T,
+	[kVK_ANSI_U]              = Key_U,
+	[kVK_ANSI_V]              = Key_V,
+	[kVK_ANSI_W]              = Key_W,
+	[kVK_ANSI_X]              = Key_X,
+	[kVK_ANSI_Y]              = Key_Y,
+	[kVK_ANSI_Z]              = Key_Z,
+	[kVK_ANSI_1]              = Key_1,
+	[kVK_ANSI_2]              = Key_2,
+	[kVK_ANSI_3]              = Key_3,
+	[kVK_ANSI_4]              = Key_4,
+	[kVK_ANSI_5]              = Key_5,
+	[kVK_ANSI_6]              = Key_6,
+	[kVK_ANSI_7]              = Key_7,
+	[kVK_ANSI_8]              = Key_8,
+	[kVK_ANSI_9]              = Key_9,
+	[kVK_ANSI_0]              = Key_0,
+	[kVK_LeftArrow]           = Key_Left,
+	[kVK_RightArrow]          = Key_Right,
+	[kVK_UpArrow]             = Key_Up,
+	[kVK_DownArrow]           = Key_Down,
+	[kVK_CapsLock]            = Key_CapsLock,
+	[kVK_Shift]               = Key_LeftShift,
+	[kVK_RightShift]          = Key_RightShift,
+	[kVK_Control]             = Key_LeftControl,
+	[kVK_RightControl]        = Key_RightControl,
+	[kVK_Command]             = Key_LeftCommand,
+	[kVK_RightCommand]        = Key_RightCommand,
+	[kVK_Option]              = Key_LeftAlt,
+	[kVK_RightOption]         = Key_RightAlt,
+	[0x6e]                    = Key_Menu,
+	[kVK_F1]                  = Key_F1,
+	[kVK_F2]                  = Key_F2,
+	[kVK_F3]                  = Key_F3,
+	[kVK_F4]                  = Key_F4,
+	[kVK_F5]                  = Key_F5,
+	[kVK_F6]                  = Key_F6,
+	[kVK_F7]                  = Key_F7,
+	[kVK_F8]                  = Key_F8,
+	[kVK_F9]                  = Key_F9,
+	[kVK_F10]                 = Key_F10,
+	[kVK_F11]                 = Key_F11,
+	[kVK_F12]                 = Key_F12,
+	[kVK_F13]                 = Key_F13,
+	[kVK_F14]                 = Key_F14,
+	[kVK_F15]                 = Key_F15,
+	[kVK_F16]                 = Key_F16,
+	[kVK_F17]                 = Key_F17,
+	[kVK_F18]                 = Key_F18,
+	[kVK_F19]                 = Key_F19,
+	[kVK_F20]                 = Key_F20,
+	[kVK_Help]                = Key_Insert,
+	[kVK_ForwardDelete]       = Key_Delete,
+	[kVK_Home]                = Key_Home,
+	[kVK_End]                 = Key_End,
+	[kVK_PageUp]              = Key_PageUp,
+	[kVK_PageDown]            = Key_PageDown,
+	[kVK_ANSI_KeypadClear]    = Key_NumLock,
+	[kVK_ANSI_KeypadEquals]   = Key_NumEquals,
+	[kVK_ANSI_KeypadDivide]   = Key_NumDivide,
 	[kVK_ANSI_KeypadMultiply] = Key_NumMultiply,
-	[kVK_ANSI_KeypadMinus] = Key_NumSubtract,
-	[kVK_ANSI_KeypadPlus] = Key_NumAdd,
-	[kVK_ANSI_KeypadEnter] = Key_NumEnter,
-	[kVK_ANSI_KeypadDecimal] = Key_NumDecimal,
-	[kVK_ANSI_Keypad0] = Key_Num0,
-	[kVK_ANSI_Keypad1] = Key_Num1,
-	[kVK_ANSI_Keypad2] = Key_Num2,
-	[kVK_ANSI_Keypad3] = Key_Num3,
-	[kVK_ANSI_Keypad4] = Key_Num4,
-	[kVK_ANSI_Keypad5] = Key_Num5,
-	[kVK_ANSI_Keypad6] = Key_Num6,
-	[kVK_ANSI_Keypad7] = Key_Num7,
-	[kVK_ANSI_Keypad8] = Key_Num8,
-	[kVK_ANSI_Keypad9] = Key_Num9
+	[kVK_ANSI_KeypadMinus]    = Key_NumSubtract,
+	[kVK_ANSI_KeypadPlus]     = Key_NumAdd,
+	[kVK_ANSI_KeypadEnter]    = Key_NumEnter,
+	[kVK_ANSI_KeypadDecimal]  = Key_NumDecimal,
+	[kVK_ANSI_Keypad0]        = Key_Num0,
+	[kVK_ANSI_Keypad1]        = Key_Num1,
+	[kVK_ANSI_Keypad2]        = Key_Num2,
+	[kVK_ANSI_Keypad3]        = Key_Num3,
+	[kVK_ANSI_Keypad4]        = Key_Num4,
+	[kVK_ANSI_Keypad5]        = Key_Num5,
+	[kVK_ANSI_Keypad6]        = Key_Num6,
+	[kVK_ANSI_Keypad7]        = Key_Num7,
+	[kVK_ANSI_Keypad8]        = Key_Num8,
+	[kVK_ANSI_Keypad9]        = Key_Num9
 };
 
 @interface MacOsWindowContentView : NSView<NSWindowDelegate>
@@ -860,7 +859,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 - (void)keyDown:(NSEvent*)event
 {
-	unsigned short KeyCode = event.keyCode;
+	const unsigned short KeyCode = event.keyCode;
 
 	if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
 		return;
@@ -911,7 +910,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 - (void)keyUp:(NSEvent*)event
 {
-	unsigned short KeyCode = event.keyCode;
+	const unsigned short KeyCode = event.keyCode;
 
 	if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
 		return;
@@ -925,14 +924,14 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 - (void)flagsChanged:(NSEvent*)event
 {
-	unsigned short KeyCode = event.keyCode;
+	const unsigned short KeyCode = event.keyCode;
 
 	if(KeyCode >= ARRAY_COUNT(KeyCodeMap))
 		return;
 
-	enum_keyboard_key Key = KeyCodeMap[KeyCode];
-	NSEventModifierFlags ModFlags = event.modifierFlags;
-	b8 Pressed = false;
+	const enum_keyboard_key    Key      = KeyCodeMap[KeyCode];
+	const NSEventModifierFlags ModFlags = event.modifierFlags;
+	b8                         Pressed  = false;
 
 	// The flags used to check the left/right modifier key state can be found in IOKit/hidsystem/IOLLEvent.h
 	switch(Key)
@@ -977,7 +976,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 - (void)updateMousePos:(NSEvent*)event
 {
-	NSPoint LocationInWindow = event.locationInWindow;
+	const NSPoint LocationInWindow = event.locationInWindow;
 	Input.Mouse.XPos = (u32)MAX((i32)LocationInWindow.x, 0);
 	Input.Mouse.YPos = (u32)MAX((i32)(self.frame.size.height - LocationInWindow.y), 0);
 }
@@ -1131,7 +1130,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	GCController* Controller = notification.object;
 	DebugLogf(OsDebugMessage_Info, "Controller connected: %s", Controller.vendorName.UTF8String);
 	GCExtendedGamepad* Gamepad = Controller.extendedGamepad;
-	Controller.playerIndex = GCControllerPlayerIndex1;
+	Controller.playerIndex     = GCControllerPlayerIndex1;
 
 	if(Gamepad)
 	{
@@ -1158,7 +1157,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		Gamepad.valueChangedHandler = ^(GCExtendedGamepad* gamepad, GCControllerElement* element)
 		{
 			enum_gamepad_button Button;
-			b32 Pressed;
+			b32                 Pressed;
 
 			if(element == gamepad.buttonA)
 			{
@@ -1397,10 +1396,10 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 	if(g_CursorCaptureWindow == self.window)
 	{
-		NSPoint WindowLocation = [self.window convertPointFromScreen:NSEvent.mouseLocation];
-		NSPoint ViewLocation = [self convertPoint:WindowLocation fromView:nil];
-		BOOL InWindow = NSPointInRect(NSEvent.mouseLocation, self.frame);
-		BOOL InContentView = NSPointInRect(ViewLocation, self.bounds);
+		const NSPoint WindowLocation = [self.window convertPointFromScreen:NSEvent.mouseLocation];
+		const NSPoint ViewLocation   = [self convertPoint:WindowLocation fromView:nil];
+		const BOOL    InWindow       = NSPointInRect(NSEvent.mouseLocation, self.frame);
+		const BOOL    InContentView  = NSPointInRect(ViewLocation, self.bounds);
 
 		if(!InWindow || InContentView)
 			CaptureCursorInWindow(true, App->HideCursor, self.window); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
@@ -1587,8 +1586,8 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 		if(AppName.Length == 0)
 			AppName = STR("DefaultApp");
 
-		NSString* ApplicationSupportNSString = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).lastObject;
-		struct string ApplicationSupportDir = StringFromCString(ApplicationSupportNSString.UTF8String);
+		NSString*           ApplicationSupportNSString = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).lastObject;
+		const struct string ApplicationSupportDir      = StringFromCString(ApplicationSupportNSString.UTF8String);
 
 		if(ApplicationSupportDir.Length >= ARRAY_COUNT(g_UserPathBuffer) - 2)
 		{
@@ -1624,7 +1623,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 			CopyMemory(g_SavePathBuffer, g_UserPathBuffer, ARRAY_COUNT(g_UserPathBuffer));
 			g_SavePath = MakeString((const u8*)g_SavePathBuffer, g_UserPath.Length);
 
-			struct string SaveDir = STR("Saves/");
+			const struct string SaveDir = STR("Saves/");
 
 			if(g_SavePath.Length + SaveDir.Length + 2 >= ARRAY_COUNT(g_UserPathBuffer))
 			{
@@ -1640,8 +1639,8 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 		// Temp path
 
 		{
-			NSString* TempDirNSString = NSTemporaryDirectory();
-			struct string TempDir = StringFromCString(TempDirNSString.UTF8String);
+			NSString*           TempDirNSString = NSTemporaryDirectory();
+			const struct string TempDir         = StringFromCString(TempDirNSString.UTF8String);
 
 			if(TempDir.Length + AppName.Length + 2 >= ARRAY_COUNT(g_UserPathBuffer))
 			{
@@ -1666,10 +1665,28 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 	}
 }
 
-static b32 InitializeMacOsOsLayer(void)
+static b32 InitializeMacOsLayer(void)
 {
 	@autoreleasepool
 	{
+		/*
+		 * The cwd is "/" by default if the app is started via Finder.
+		 * This is not ideal because it would give the filesystem functions access to the entire system.
+		 * So just chdir to the executable directory.
+		 */
+		{
+			char Buffer[MAX_PATH_LENGTH];
+			if(getcwd(Buffer, ARRAY_COUNT(Buffer)) && strcmp(Buffer, "/") == 0)
+			{
+				uint32_t BufferSize = ARRAY_COUNT(Buffer);
+				if(_NSGetExecutablePath(Buffer, &BufferSize) >= 0)
+				{
+					Buffer[PathWithoutFileName(StringFromCString(Buffer)).Length] = '\0';
+					chdir(Buffer);
+				}
+			}
+		}
+
 		g_Log = os_log_create("com.lel.macos", "DebugLog");
 
 		NSProcessInfo* processInfo = NSProcessInfo.processInfo;
@@ -1714,7 +1731,7 @@ static b32 InitializeMacOsOsLayer(void)
 
 		if(Bundle && Bundle.bundleIdentifier)
 		{
-			struct string ResourcesDir = StringFromCString(Bundle.resourcePath.UTF8String);
+			const struct string ResourcesDir = StringFromCString(Bundle.resourcePath.UTF8String);
 
 			if(ResourcesDir.Length >= ARRAY_COUNT(g_BasePathBuffer) - 2)
 			{
@@ -1739,7 +1756,7 @@ static b32 InitializeMacOsOsLayer(void)
 
 			if(RealPath)
 			{
-				usize Len = CStringLength(RealPath);
+				const usize Len = CStringLength(RealPath);
 
 				if(Len >= sizeof(g_BasePathBuffer) + 2)
 				{
@@ -1748,7 +1765,7 @@ static b32 InitializeMacOsOsLayer(void)
 					return false;
 				}
 
-				struct string ExecutableDir = PathWithoutFileName(StringFromCString(RealPath));
+				const struct string ExecutableDir = PathWithoutFileName(StringFromCString(RealPath));
 				CopyMemory(g_BasePathBuffer, ExecutableDir.Data, ExecutableDir.Length);
 				g_BasePathBuffer[ExecutableDir.Length] = '\0';
 				free(RealPath);
@@ -1789,10 +1806,10 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 {
 	@autoreleasepool
 	{
-		u8 ModulePathBufferData[MAX_PATH_LENGTH * 2];
+		u8                   ModulePathBufferData[MAX_PATH_LENGTH * 2];
 		struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
-		NSBundle* Bundle = NSBundle.mainBundle;
-		struct string ModulePath;
+		NSBundle*            Bundle           = NSBundle.mainBundle;
+		struct string        ModulePath;
 
 		if(Bundle && Bundle.bundleIdentifier)
 		{
@@ -1936,7 +1953,7 @@ static void InitGuiApp(struct string AppName)
 
 int main(int argc, char** argv)
 {
-	if(!InitializeMacOsOsLayer())
+	if(!InitializeMacOsLayer())
 	{
 		MacOsUserMessage(OsMessage_FatalError, STR("Failed to initialize platform"));
 		return 1;
@@ -1944,7 +1961,7 @@ int main(int argc, char** argv)
 
 	struct os_file_info InitCfgFile = {0};
 	InitCfgFile.Prefix = OsPathPrefix_Base;
-	InitCfgFile.Path = STR("init.cfg");
+	InitCfgFile.Path   = STR("init.cfg");
 	OsReadInitConfig(&g_MacOs, &argc, &argv, &InitCfgFile, &g_Config);
 
 	struct application_interface App = {0};
@@ -1962,17 +1979,13 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	DebugLogf(OsDebugMessage_Info, "Base path: %.*s", EXPAND_STRING(g_BasePath));
-	DebugLogf(OsDebugMessage_Info, "User path: %.*s", EXPAND_STRING(g_UserPath));
-	DebugLogf(OsDebugMessage_Info, "Save path: %.*s", EXPAND_STRING(g_SavePath));
-	DebugLogf(OsDebugMessage_Info, "Temp path: %.*s", EXPAND_STRING(g_TempPath));
-	DebugLogf(OsDebugMessage_Info, "Curr path: %.*s", EXPAND_STRING(g_CurrPath));
-
 	// Read config again from the user directory now that the path is initialized
 	InitCfgFile.Prefix = OsPathPrefix_User;
 	OsReadInitConfig(&g_MacOs, NULL, NULL, &InitCfgFile, &g_Config);
 
-	if(g_Config.App.Length > 0 && !StringsAreEqualCaseInsensitive(AppModule.Name, g_Config.App)){ // Reload app module if the config overrides the name
+	// Reload app module if the config overrides the name
+	if(g_Config.App.Length > 0 && !StringsAreEqualCaseInsensitive(AppModule.Name, g_Config.App))
+	{
 		AppModule.Name = g_Config.App;
 
 		if(!ReloadAppModule(&AppModule, &App))
@@ -1980,15 +1993,23 @@ int main(int argc, char** argv)
 			MacOsUserMessage(OsMessage_FatalError, STR("Failed to load app"));
 			return 1;
 		}
+
+		SetupAppSpecificPaths(App.AppName);
 	}
+
+	DebugLogf(OsDebugMessage_Info, "Base path: %.*s", EXPAND_STRING(g_BasePath));
+	DebugLogf(OsDebugMessage_Info, "User path: %.*s", EXPAND_STRING(g_UserPath));
+	DebugLogf(OsDebugMessage_Info, "Save path: %.*s", EXPAND_STRING(g_SavePath));
+	DebugLogf(OsDebugMessage_Info, "Temp path: %.*s", EXPAND_STRING(g_TempPath));
+	DebugLogf(OsDebugMessage_Info, "Curr path: %.*s", EXPAND_STRING(g_CurrPath));
 
 	// Allocate application memory
 
 	ASSERT(g_MacOs.PhysicalMemory > 0);
-	usize MemorySize = g_Config.Memory > 0 ? g_Config.Memory : g_MacOs.PhysicalMemory;
-	void* Memory     = mmap(NULL, MemorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	const usize MemorySize = g_Config.Memory > 0 ? g_Config.Memory : g_MacOs.PhysicalMemory;
+	void*       Memory     = mmap(NULL, MemorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
-	if(Memory == MAP_FAILED)
+	if(!Memory || Memory == MAP_FAILED)
 	{
 		MacOsUserMessage(OsMessage_FatalError, STR("Failed to reserve memory"));
 		return 1;

@@ -246,7 +246,7 @@ static RENDERER_INITIALIZE(MetalInitialize)
 		if(!Metal->Library)
 			NSLog(@"FAILED TO CREATE SHADER LIBRARY: %@", ShaderError.localizedDescription);
 
-		DebugLog(Metal->Os, OsDebugMessage_Info, "Metal device: %@", Metal->Device.name);
+		DebugLog(Metal->Os, OsDebugMessage_Info, "Metal device: %s", Metal->Device.name.UTF8String);
 
 		return true;
 	}
