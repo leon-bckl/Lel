@@ -5,7 +5,7 @@
  * Helpers
  */
 
-static inline b32 DigitValueForBase(u8 C, u32 Base, u32* Value)
+static b32 DigitValueForBase(u8 C, u32 Base, u32* Value)
 {
 	if(C >= '0' && C <= '9')
 	{

@@ -176,14 +176,14 @@ API i32 CALL OsCompareDateTime(const struct os_date_time* A, const struct os_dat
 API b32 CALL OsIsAbsolutePath(struct string Path);
 API b32 CALL OsIsSafeRelativePath(struct string Path); /* Returns false if the path contains enough '..' to navigate back into the parent directory */
 API b32 CALL OsDeleteFileOrDirectory(const struct os_interface* Os,
-                                     enum_os_path_prefix Prefix,
-                                     struct string Path);
+                                     enum_os_path_prefix        Prefix,
+                                     struct string              Path);
 /* If DstPath ends with a path separator, the file or directory at SrcPath will be copied into the destination. Otherwise it will be renamed */
 API b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os,
-                                   enum_os_path_prefix SrcPrefix,
-                                   struct string SrcPath,
-                                   enum_os_path_prefix DstPrefix,
-                                   struct string DstPath);
+                                   enum_os_path_prefix        SrcPrefix,
+                                   struct string              SrcPath,
+                                   enum_os_path_prefix        DstPrefix,
+                                   struct string              DstPath);
 
 /*
  * Basic os layer initialization options can be controlled by the command line and a config file.
@@ -206,10 +206,10 @@ struct os_init_config{
  * Command line arguments override values read from the file if argc and argv are not NULL. Os specific arguments are removed from argv.
  */
 API void CALL OsReadInitConfig(const struct os_interface* Os,
-                               int* argc,
-                               char*** argv,
+                               int*                       argc,
+                               char***                    argv,
                                const struct os_file_info* ConfigFile,
-                               struct os_init_config* Config);
+                               struct os_init_config*     Config);
 
 /*
  * Writes an override init.cfg file to the user directory

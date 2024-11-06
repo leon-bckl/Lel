@@ -4,53 +4,55 @@
 
 i32 CALL OsCompareDateTime(const struct os_date_time* A, const struct os_date_time* B)
 {
-	if(A->Year < B->Year)
-		return -1;
+	if(A->Year != B->Year)
+	{
+		if(A->Year < B->Year)
+			return -1;
 
-	if(A->Year > B->Year)
 		return 1;
+	}
+	else if(A->Month != B->Month)
+	{
+		if(A->Month < B->Month)
+			return -1;
 
-	if(A->Month < B->Month)
-		return -1;
-
-	if(A->Month > B->Month)
 		return 1;
+	}
+	else if(A->Day != B->Day)
+	{
+		if(A->Day < B->Day)
+			return -1;
 
-	if(A->Day < B->Day)
-		return -1;
-
-	if(A->Day > B->Day)
 		return 1;
+	}
+	else if(A->Hour != B->Hour)
+	{
+		if(A->Hour < B->Hour)
+			return -1;
 
-	if(A->Day < B->Day)
-		return -1;
-
-	if(A->Day > B->Day)
 		return 1;
+	}
+	else if(A->Minute != B->Minute)
+	{
+		if(A->Minute < B->Minute)
+			return -1;
 
-	if(A->Hour < B->Hour)
-		return -1;
-
-	if(A->Hour > B->Hour)
 		return 1;
+	}
+	else if(A->Second != B->Second)
+	{
+		if(A->Second < B->Second)
+			return -1;
 
-	if(A->Minute < B->Minute)
-		return -1;
-
-	if(A->Minute > B->Minute)
 		return 1;
+	}
+	else if(A->Millisecond != B->Millisecond)
+	{
+		if(A->Millisecond < B->Millisecond)
+			return -1;
 
-	if(A->Second < B->Second)
-		return -1;
-
-	if(A->Second > B->Second)
 		return 1;
-
-	if(A->Millisecond < B->Millisecond)
-		return -1;
-
-	if(A->Millisecond > B->Millisecond)
-		return 1;
+	}
 
 	return 0;
 }
@@ -127,7 +129,7 @@ b32 CALL OsDeleteFileOrDirectory(const struct os_interface* Os, enum_os_path_pre
 		return true;
 
 	struct delete_directory_content_data Data;
-	Data.Os = Os;
+	Data.Os      = Os;
 	Data.Success = true;
 
 	OsDeleteDirectoryContent(&FileInfo, &Data);
@@ -146,7 +148,7 @@ struct copy_directory_content_data{
 
 static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
 {
-	struct string FileName = FileNameFromPath(FileInfo->Path);
+	const struct string FileName = FileNameFromPath(FileInfo->Path);
 	ASSERT(FileName.Length > 0);
 	struct copy_directory_content_data* Data = UserData;
 	ASSERT(Data->DstPathLength > 0);
@@ -157,7 +159,7 @@ static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
 		return true;
 	}
 
-	u32 OldDstPathLength = Data->DstPathLength;
+	const u32 OldDstPathLength = Data->DstPathLength;
 
 	// Rename copied file or directory to destination if destination does not end with '/'
 	if(IsPathSeparator(Data->DstPathBuffer[Data->DstPathLength - 1]))
@@ -176,7 +178,7 @@ static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
 	}
 	else
 	{
-		struct string DstPath = MakeString(Data->DstPathBuffer, Data->DstPathLength);
+		const struct string DstPath = MakeString(Data->DstPathBuffer, Data->DstPathLength);
 
 		if(!Data->CreatedDir)
 		{
@@ -210,10 +212,10 @@ b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os, enum_os_path_prefi
 		if(DstPath.Length >= ARRAY_COUNT(Data.DstPathBuffer))
 			return false;
 
-		Data.Os = Os;
-		Data.Success = true;
-		Data.CreatedDir = false;
-		Data.DstPrefix = DstPrefix;
+		Data.Os            = Os;
+		Data.Success       = true;
+		Data.CreatedDir    = false;
+		Data.DstPrefix     = DstPrefix;
 		Data.DstPathLength = (u32)DstPath.Length;
 		CopyMemory(Data.DstPathBuffer, DstPath.Data, DstPath.Length);
 
@@ -245,17 +247,17 @@ static void ParseConfigMemory(struct string Value, struct os_init_config* Config
 	}
 
 	enum_string_to_number_error Error;
-	u64 Memory = StringToU64(Value, 0, &Error);
+	const u64                   Memory = StringToU64(Value, 0, &Error);
 
 	if(Error == StringToNumberError_NoError)
 		Config->Memory = Memory * Factor;
 }
 
-void CALL OsReadInitConfig(const struct os_interface* Os,
-                           int* argc,
-                           char*** argv,
+void CALL OsReadInitConfig(const struct               os_interface* Os,
+                           int*                       argc,
+                           char***                    argv,
                            const struct os_file_info* ConfigFile,
-                           struct os_init_config* Config)
+                           struct                     os_init_config* Config)
 {
 	// Read config file if one exists
 
@@ -267,8 +269,8 @@ void CALL OsReadInitConfig(const struct os_interface* Os,
 
 		if(File.IsValid)
 		{
-			u8  FileContentBuffer[512];
-			u64 FileContentSize = MIN(ARRAY_COUNT(FileContentBuffer), FileInfo.Size);
+			u8        FileContentBuffer[512];
+			const u64 FileContentSize = MIN(ARRAY_COUNT(FileContentBuffer), FileInfo.Size);
 
 			if(Os->ReadFile(&File, FileContentBuffer, FileContentSize)){
 				struct string Unparsed = MakeString(FileContentBuffer, FileContentSize);
@@ -280,11 +282,11 @@ void CALL OsReadInitConfig(const struct os_interface* Os,
 					if(LineLength < 0)
 						LineLength = (isize)Unparsed.Length;
 
-					struct string Line = MakeString(Unparsed.Data, (usize)LineLength);
-					isize Eq = FindStringIndex(Line, STR("="));
+					const struct string Line = MakeString(Unparsed.Data, (usize)LineLength);
+					const isize         Eq   = FindStringIndex(Line, STR("="));
 
 					if(Eq > 0){
-						struct string Key = TrimString(StringLeft(Line, (usize)Eq));
+						struct string Key   = TrimString(StringLeft(Line, (usize)Eq));
 						struct string Value = TrimString(Substring(Line, (usize)Eq + 1, Line.Length - (usize)Eq));
 
 						if(Key.Length > 0 && Value.Length > 0)
@@ -295,13 +297,13 @@ void CALL OsReadInitConfig(const struct os_interface* Os,
 							}
 							else if(StringsAreEqualCaseInsensitive(Key, STR("App")))
 							{
-								usize Length = MIN(ARRAY_COUNT(Config->AppNameBuffer), Value.Length);
+								const usize Length = MIN(ARRAY_COUNT(Config->AppNameBuffer), Value.Length);
 								CopyMemory(Config->AppNameBuffer, Value.Data, Length);
 								Config->App = MakeString(Config->AppNameBuffer, Length);
 							}
 							else if(StringsAreEqualCaseInsensitive(Key, STR("Renderer")))
 							{
-								usize Length = MIN(ARRAY_COUNT(Config->RendererNameBuffer), Value.Length);
+								const usize Length = MIN(ARRAY_COUNT(Config->RendererNameBuffer), Value.Length);
 								CopyMemory(Config->RendererNameBuffer, Value.Data, Length);
 								Config->Renderer = MakeString(Config->RendererNameBuffer, Length);
 							}
@@ -320,14 +322,14 @@ void CALL OsReadInitConfig(const struct os_interface* Os,
 
 	if(argc && argv)
 	{
-		struct string MemoryArg = STR("--memory=");
-		struct string AppArg = STR("--app=");
-		struct string RendererArg = STR("--renderer=");
+		const struct string MemoryArg   = STR("--memory=");
+		const struct string AppArg      = STR("--app=");
+		const struct string RendererArg = STR("--renderer=");
 
 		for(int i = 1; i < *argc; ++i)
 		{
-			struct string Arg = StringFromCString((*argv)[i]);
-			b32 FoundArg = false;
+			const struct string Arg      = StringFromCString((*argv)[i]);
+			b32                 FoundArg = false;
 
 			if(StringStartsWithCaseInsensitive(Arg, MemoryArg))
 			{
@@ -368,7 +370,7 @@ b32 CALL OsWriteInitConfig(const struct os_interface* Os, const struct os_init_c
 	if(!File.IsValid)
 		return false;
 
-	u8 BufferData[512];
+	u8                   BufferData[512];
 	struct string_buffer Buffer = STR_BUFFER(BufferData);
 
 	if(Config->Memory > 0)
@@ -409,7 +411,7 @@ b32 CALL OsWriteInitConfig(const struct os_interface* Os, const struct os_init_c
 		StringBufferPush(&Buffer, STR("\n"));
 	}
 
-	b32 Success = Os->WriteFile(&File, Buffer.Data, Buffer.Used);
+	const b32 Success = Os->WriteFile(&File, Buffer.Data, Buffer.Used);
 	Os->CloseFile(&File);
 
 	return Success;
