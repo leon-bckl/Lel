@@ -22,8 +22,7 @@ static void DebugLog(const struct os_interface* Os, enum_os_debug_message_type T
 	}
 }
 
-ENUM(metal_resource_type, u16)
-{
+ENUM(metal_resource_type, u16){
 	MetalResource_Invalid,
 	MetalResource_VertexFormat,
 	MetalResource_VertexBuffer
@@ -580,7 +579,5 @@ static RENDERER_QUERY_INTERFACE(MetalQueryInterface)
 
 EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface)
 {
-	Renderer->RendererName = STR("Metal");
-	INITIALIZE_RENDER_INTERFACE_FUNCTIONS(Metal);
+	INITIALIZE_RENDER_INTERFACE_FUNCTIONS(Metal, "Metal");
 }
-

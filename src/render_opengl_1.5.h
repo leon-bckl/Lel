@@ -15,17 +15,19 @@ typedef void NSOpenGLView;
 
 struct os_interface;
 
+struct opengl_vertex_component{
+	u32                        Offset;
+	u32                        Stride;
+	enum_vertex_component_type Type;
+};
+
 struct opengl_vertex_format{
 	struct opengl_vertex_format* Next;
 	render_resource_id           Id;
 	u32                          BufferCount;
 	struct{
-		u32 ComponentCount;
-		struct{
-			u32                        Offset;
-			u32                        Stride;
-			enum_vertex_component_type Type;
-		} Components[VertexComponent_MAX];
+		u32                            ComponentCount;
+		struct opengl_vertex_component Components[VertexComponent_MAX];
 	} ComponentsByBufferIndex[MAX_VERTEX_BUFFERS];
 };
 
@@ -150,9 +152,9 @@ struct opengl_renderer{
 	struct opengl_resource*       ResourceLookup[RESOURCE_LOOKUP_SIZE];
 };
 
-b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* Error);
+b32  OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* Error);
 void OpenGLOsShutdown(struct opengl_renderer* OpenGL);
-b32 OpenGLOsBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor);
+b32  OpenGLOsBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor);
 void OpenGLOsEndFrame(struct opengl_renderer* OpenGL);
 void OpenGLOsPresent(struct opengl_renderer* OpenGL);
 

@@ -212,7 +212,8 @@ struct render_interface{
 #define RendererQueryInterface(renderer, id) \
 	((renderer)->QueryInterface((renderer), (id)))
 
-#define INITIALIZE_RENDER_INTERFACE_FUNCTIONS(prefix) \
+#define INITIALIZE_RENDER_INTERFACE_FUNCTIONS(prefix, name) \
+	Renderer->RendererName       = STR(name); \
 	Renderer->Initialize         = prefix ## Initialize; \
 	Renderer->Shutdown           = prefix ## Shutdown; \
 	Renderer->BeginFrame         = prefix ## BeginFrame; \
