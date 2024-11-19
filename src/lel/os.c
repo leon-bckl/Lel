@@ -227,7 +227,7 @@ b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os, enum_os_path_prefi
 	return Os->CopyFile(SrcFileInfo.Prefix, SrcFileInfo.Path, DstFileInfo.Prefix, DstFileInfo.Path);
 }
 
-static void ParseConfigMemory(struct string Value, struct os_init_config* Config)
+static void SetConfigMemoryFromString(struct string Value, struct os_init_config* Config)
 {
 	usize Factor;
 
@@ -253,6 +253,105 @@ static void ParseConfigMemory(struct string Value, struct os_init_config* Config
 		Config->Memory = Memory * Factor;
 }
 
+static b32 SetConfigValue(struct string Key, struct string Value, struct os_init_config* Config)
+{
+	if(StringsAreEqualCaseInsensitive(Key, STR("Memory")))
+	{
+		SetConfigMemoryFromString(Value, Config);
+	}
+	else if(StringsAreEqualCaseInsensitive(Key, STR("App")))
+	{
+		const usize Length = MIN(ARRAY_COUNT(Config->AppNameBuffer), Value.Length);
+		CopyMemory(Config->AppNameBuffer, Value.Data, Length);
+		Config->App = MakeString(Config->AppNameBuffer, Length);
+	}
+	else if(StringsAreEqualCaseInsensitive(Key, STR("Renderer")))
+	{
+		const usize Length = MIN(ARRAY_COUNT(Config->RendererNameBuffer), Value.Length);
+		CopyMemory(Config->RendererNameBuffer, Value.Data, Length);
+		Config->Renderer = MakeString(Config->RendererNameBuffer, Length);
+	}
+	else
+	{
+		return false;
+	}
+
+	return true;
+}
+
+static void ReadConfigFromFile(const struct os_interface* Os, const struct os_file_info* FileInfo, struct os_init_config* Config)
+{
+	struct os_file_handle File = Os->OpenFile(FileInfo->Prefix, FileInfo->Path, OsFile_Read);
+
+	if(!File.IsValid)
+		return;
+
+	u8        FileContentBuffer[512];
+	const u64 FileContentSize = MIN(ARRAY_COUNT(FileContentBuffer), FileInfo->Size);
+	const b32 ReadSuccessful = Os->ReadFile(&File, FileContentBuffer, FileContentSize);
+	Os->CloseFile(&File);
+
+	if(!ReadSuccessful)
+		return;
+
+	struct string Unparsed = MakeString(FileContentBuffer, FileContentSize);
+
+	while(Unparsed.Length > 0)
+	{
+		isize LineLength = FindStringIndex(Unparsed, STR("\n"));
+
+		if(LineLength < 0)
+			LineLength = (isize)Unparsed.Length;
+
+		const struct string Line = MakeString(Unparsed.Data, (usize)LineLength);
+		const isize         Eq   = FindStringIndex(Line, STR("="));
+
+		if(Eq > 0){
+			struct string Key   = TrimString(StringLeft(Line, (usize)Eq));
+			struct string Value = TrimString(Substring(Line, (usize)Eq + 1, Line.Length - (usize)Eq));
+
+			if(Key.Length > 0 && Value.Length > 0)
+				SetConfigValue(Key, Value, Config);
+		}
+
+		Unparsed = Substring(Unparsed, LineLength + 1, Unparsed.Length);
+	}
+}
+
+static void InitConfigFromArgs(int* argc, char*** argv, struct os_init_config* Config)
+{
+	const struct string ArgPrefix = STR("--");
+
+	for(int i = 1; i < *argc; ++i)
+	{
+		struct string Arg = TrimStringLeft(StringFromCString((*argv)[i]));
+
+		if(!StringStartsWith(Arg, ArgPrefix))
+		 continue;
+
+		Arg = Substring(Arg, ArgPrefix.Length, Arg.Length - ArgPrefix.Length);
+		const isize Idx = FindStringIndex(Arg, STR("="));
+
+		if(Idx < 0)
+			continue;
+
+		const struct string Key   = TrimString(Substring(Arg, 0, Idx));
+		const struct string Value = TrimString(Substring(Arg, Idx + 1, Arg.Length - Idx - 1));
+
+		if(SetConfigValue(Key, Value, Config))
+		{
+			(*argv)[i] = (*argv)[0];
+			--i;
+			--(*argc);
+			++(*argv);
+		}
+		else
+		{
+			break;
+		}
+	}
+}
+
 void CALL OsReadInitConfig(const struct               os_interface* Os,
                            int*                       argc,
                            char***                    argv,
@@ -264,102 +363,12 @@ void CALL OsReadInitConfig(const struct               os_interface* Os,
 	struct os_file_info FileInfo;
 
 	if((ConfigFile && Os->FindFile(ConfigFile->Prefix, ConfigFile->Path, &FileInfo)))
-	{
-		struct os_file_handle File = Os->OpenFile(FileInfo.Prefix, FileInfo.Path, OsFile_Read);
-
-		if(File.IsValid)
-		{
-			u8        FileContentBuffer[512];
-			const u64 FileContentSize = MIN(ARRAY_COUNT(FileContentBuffer), FileInfo.Size);
-
-			if(Os->ReadFile(&File, FileContentBuffer, FileContentSize)){
-				struct string Unparsed = MakeString(FileContentBuffer, FileContentSize);
-
-				while(Unparsed.Length > 0)
-				{
-					isize LineLength = FindStringIndex(Unparsed, STR("\n"));
-
-					if(LineLength < 0)
-						LineLength = (isize)Unparsed.Length;
-
-					const struct string Line = MakeString(Unparsed.Data, (usize)LineLength);
-					const isize         Eq   = FindStringIndex(Line, STR("="));
-
-					if(Eq > 0){
-						struct string Key   = TrimString(StringLeft(Line, (usize)Eq));
-						struct string Value = TrimString(Substring(Line, (usize)Eq + 1, Line.Length - (usize)Eq));
-
-						if(Key.Length > 0 && Value.Length > 0)
-						{
-							if(StringsAreEqualCaseInsensitive(Key, STR("Memory")))
-							{
-								ParseConfigMemory(Value, Config);
-							}
-							else if(StringsAreEqualCaseInsensitive(Key, STR("App")))
-							{
-								const usize Length = MIN(ARRAY_COUNT(Config->AppNameBuffer), Value.Length);
-								CopyMemory(Config->AppNameBuffer, Value.Data, Length);
-								Config->App = MakeString(Config->AppNameBuffer, Length);
-							}
-							else if(StringsAreEqualCaseInsensitive(Key, STR("Renderer")))
-							{
-								const usize Length = MIN(ARRAY_COUNT(Config->RendererNameBuffer), Value.Length);
-								CopyMemory(Config->RendererNameBuffer, Value.Data, Length);
-								Config->Renderer = MakeString(Config->RendererNameBuffer, Length);
-							}
-						}
-					}
-
-					Unparsed = Substring(Unparsed, LineLength + 1, Unparsed.Length);
-				}
-			}
-
-			Os->CloseFile(&File);
-		}
-	}
+		ReadConfigFromFile(Os, &FileInfo, Config);
 
 	// Check command line options
 
 	if(argc && argv)
-	{
-		const struct string MemoryArg   = STR("--memory=");
-		const struct string AppArg      = STR("--app=");
-		const struct string RendererArg = STR("--renderer=");
-
-		for(int i = 1; i < *argc; ++i)
-		{
-			const struct string Arg      = StringFromCString((*argv)[i]);
-			b32                 FoundArg = false;
-
-			if(StringStartsWithCaseInsensitive(Arg, MemoryArg))
-			{
-				ParseConfigMemory(TrimString(Substring(Arg, MemoryArg.Length, Arg.Length - MemoryArg.Length)), Config);
-				FoundArg = true;
-			}
-			else if(StringStartsWithCaseInsensitive(Arg, AppArg))
-			{
-				Config->App = TrimString(Substring(Arg, AppArg.Length, Arg.Length - AppArg.Length));
-				FoundArg = true;
-			}
-			else if(StringStartsWithCaseInsensitive(Arg, RendererArg))
-			{
-				Config->Renderer = TrimString(Substring(Arg, RendererArg.Length, Arg.Length - RendererArg.Length));
-				FoundArg = true;
-			}
-
-			if(FoundArg)
-			{
-				(*argv)[i] = (*argv)[0];
-				--i;
-				--(*argc);
-				++(*argv);
-			}
-			else
-			{
-				break;
-			}
-		}
-	}
+		InitConfigFromArgs(argc, argv, Config);
 }
 
 b32 CALL OsWriteInitConfig(const struct os_interface* Os, const struct os_init_config* Config)
