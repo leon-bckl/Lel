@@ -1613,7 +1613,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 			struct string_buffer TempBuffer = MakeStringBuffer(g_UserPathBuffer, sizeof(g_UserPathBuffer));
 			TempBuffer.Used = g_UserPath.Length;
-			g_UserPath.Length += MakeValidDirectoryOrFileName(AppName, true, &TempBuffer).Length;
+			g_UserPath.Length += OsMakeValidDirectoryOrFileName(AppName, true, &TempBuffer).Length;
 			g_UserPath.Length += StringBufferPush(&TempBuffer, STR("/")).Length;
 		}
 
@@ -1657,7 +1657,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 
 			struct string_buffer TempBuffer = MakeStringBuffer(g_TempPathBuffer, sizeof(g_TempPathBuffer));
 			TempBuffer.Used = g_TempPath.Length;
-			g_TempPath.Length += MakeValidDirectoryOrFileName(AppName, false, &TempBuffer).Length;
+			g_TempPath.Length += OsMakeValidDirectoryOrFileName(AppName, false, &TempBuffer).Length;
 			g_TempPath.Length += StringBufferPush(&TempBuffer, STR("/")).Length;
 		}
 

@@ -806,59 +806,6 @@ struct string CALL ConcatenatePaths(struct string P1, struct string P2, struct s
 	return Result;
 }
 
-struct string CALL MakeValidDirectoryOrFileName(struct string Name, b32 AllowSpaces, struct string_buffer* Buffer)
-{
-	u8* Chars = StringBufferPushRaw(Buffer, Name.Length);
-
-	if(!Chars)
-		return (struct string){0};
-
-	for(u32 i = 0; i < Name.Length; ++i)
-	{
-		switch(Name.Data[i])
-		{
-		case ':':
-		case '/':
-		case '\\':
-		case '?':
-		case '\"':
-		case '*':
-		case '|':
-		case '<':
-		case '>':
-		case '+':
-		case ',':
-		case ';':
-		case '=':
-		case '\0':
-			Chars[i] = '_';
-			break;
-		default:
-			if((Name.Data[i] >= 0x01 && Name.Data[i] <= 0x1F) ||
-			   (IsWhitespaceAscii(Name.Data[i]) && Name.Data[i] != ' ') ||
-			   (!AllowSpaces && IsWhitespaceAscii(Name.Data[i])))
-			{
-				Chars[i] = '_';
-			}
-			else
-			{
-				Chars[i] = Name.Data[i];
-			}
-		}
-	}
-
-	if(Name.Length >= 1)
-	{
-		if(IsWhitespaceAscii(Name.Data[0]))
-			Chars[0] = '_';
-
-		if(IsWhitespaceAscii(Name.Data[Name.Length - 1]) || Name.Data[Name.Length - 1] == '.')
-			Chars[Name.Length - 1] = '_';
-	}
-
-	return MakeString(Chars, Name.Length);
-}
-
 static u64 StringToU64Impl(struct string Str, u32 Base, enum_string_to_number_error* Error, b32 IsSigned)
 {
 	Str = TrimStringLeft(Str);

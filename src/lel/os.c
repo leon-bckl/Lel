@@ -227,6 +227,61 @@ b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os, enum_os_path_prefi
 	return Os->CopyFile(SrcFileInfo.Prefix, SrcFileInfo.Path, DstFileInfo.Prefix, DstFileInfo.Path);
 }
 
+struct string CALL OsMakeValidDirectoryOrFileName(struct string Name,
+                                                  b32 AllowSpaces,
+                                                  struct string_buffer* Buffer)
+{
+	u8* Chars = StringBufferPushRaw(Buffer, Name.Length);
+
+	if(!Chars)
+		return (struct string){0};
+
+	for(u32 i = 0; i < Name.Length; ++i)
+	{
+		switch(Name.Data[i])
+		{
+		case ':':
+		case '/':
+		case '\\':
+		case '?':
+		case '\"':
+		case '*':
+		case '|':
+		case '<':
+		case '>':
+		case '+':
+		case ',':
+		case ';':
+		case '=':
+		case '\0':
+			Chars[i] = '_';
+			break;
+		default:
+			if((Name.Data[i] >= 0x01 && Name.Data[i] <= 0x1F) ||
+			   (IsWhitespaceAscii(Name.Data[i]) && Name.Data[i] != ' ') ||
+			   (!AllowSpaces && IsWhitespaceAscii(Name.Data[i])))
+			{
+				Chars[i] = '_';
+			}
+			else
+			{
+				Chars[i] = Name.Data[i];
+			}
+		}
+	}
+
+	if(Name.Length >= 1)
+	{
+		if(IsWhitespaceAscii(Name.Data[0]))
+			Chars[0] = '_';
+
+		if(IsWhitespaceAscii(Name.Data[Name.Length - 1]) || Name.Data[Name.Length - 1] == '.')
+			Chars[Name.Length - 1] = '_';
+	}
+
+	return MakeString(Chars, Name.Length);
+}
+
 static void SetConfigMemoryFromString(struct string Value, struct os_init_config* Config)
 {
 	usize Factor;

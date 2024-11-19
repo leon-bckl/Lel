@@ -185,6 +185,10 @@ API b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os,
                                    enum_os_path_prefix        DstPrefix,
                                    struct string              DstPath);
 
+API struct string CALL OsMakeValidDirectoryOrFileName(struct string Name,
+                                                      b32 AllowSpaces,
+                                                      struct string_buffer* Buffer);
+
 /*
  * Basic os layer initialization options can be controlled by the command line and a config file.
  * The os layer should call OsReadInitConfig at startup to get the initialization options.
