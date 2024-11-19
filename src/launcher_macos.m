@@ -274,6 +274,7 @@ static OS_USER_MESSAGE(MacOsUserMessage)
 				Alert.alertStyle = NSAlertStyleInformational;
 			}
 
+			Alert.window.level = NSModalPanelWindowLevel;
 			Alert.messageText = [[NSString alloc] initWithUTF8String:MsgTypeStr[Type]];
 			Alert.informativeText = [[NSString alloc] initWithBytes:Message.Data length:Message.Length encoding:NSUTF8StringEncoding];
 			[Alert addButtonWithTitle:@"OK"];
