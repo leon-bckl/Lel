@@ -1,6 +1,6 @@
 #include "indexhash.h"
 
-void CALL InitializeIndexHash(struct index_hash* Hash, i32* HashIndices, u32 HashCount, i32* Indices, u32 IndexCount)
+void CALL IndexHashInit(struct index_hash* Hash, i32* HashIndices, u32 HashCount, i32* Indices, u32 IndexCount)
 {
 	ASSERT(IS_POW2(HashCount));
 
@@ -13,7 +13,7 @@ void CALL InitializeIndexHash(struct index_hash* Hash, i32* HashIndices, u32 Has
 		Hash->HashIndices[i] = INVALID_INDEX;
 }
 
-void CALL InsertHashIndex(struct index_hash* Hash, u64 HashValue, i32 Index)
+void CALL IndexHashInsert(struct index_hash* Hash, u64 HashValue, i32 Index)
 {
 	ASSERT(Hash->IndexCount > (u32)Index);
 
@@ -22,7 +22,7 @@ void CALL InsertHashIndex(struct index_hash* Hash, u64 HashValue, i32 Index)
 	Hash->HashIndices[HashIndex] = Index;
 }
 
-void CALL AppendHashIndex(struct index_hash* Hash, u64 HashValue, i32 Index)
+void CALL IndexHashAppend(struct index_hash* Hash, u64 HashValue, i32 Index)
 {
 	ASSERT(Hash->IndexCount > (u32)Index);
 
@@ -44,7 +44,7 @@ void CALL AppendHashIndex(struct index_hash* Hash, u64 HashValue, i32 Index)
 	}
 }
 
-void CALL RemoveHashIndex(struct index_hash* Hash, i32 Index)
+void CALL IndexHashRemove(struct index_hash* Hash, i32 Index)
 {
 	i32* Tmp = NULL;
 

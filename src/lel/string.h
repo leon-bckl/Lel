@@ -17,22 +17,22 @@ BEGIN_API
  * Chars
  */
 
-INLINE b32 IsUpperAscii(u32 C){ return C >= 'A' && C <= 'Z'; }
-INLINE b32 IsLowerAscii(u32 C){ return C >= 'a' && C <= 'z'; }
-INLINE u32 ToUpperAscii(u32 C){ return IsLowerAscii(C) ? C - 32 : C; }
-INLINE u32 ToLowerAscii(u32 C){ return IsUpperAscii(C) ? C + 32 : C; }
-INLINE b32 IsPrintableAscii(u32 C){ return C >= 0x20 && C <= 0x7E; }
-INLINE b32 IsWhitespaceAscii(u32 C){ return C == ' ' || C == '\t' || C == '\n' || C == '\r' || C == '\v' || C == '\f'; }
-INLINE b32 IsDigitAscii(u32 C){ return C >= '0' && C <= '9'; }
-INLINE b32 IsAlphaAscii(u32 C){ return (C >= 'a' && C <= 'z') || (C >= 'A' && C <= 'Z'); }
-INLINE b32 IsAlphanumericAscii(u32 C){ return IsAlphaAscii(C) || IsDigitAscii(C); }
-INLINE b32 IsUpperLatin1(u32 C){ return C >= 0xC0 && C <= 0xDE && C != 0xD7; }
-INLINE b32 IsLowerLatin1(u32 C){ return C >= 0xE0 && C <= 0xFE && C != 0xF7; }
-INLINE u32 ToUpperLatin1(u32 C){ return IsLowerAscii(C) || IsLowerLatin1(C) ? C - 32 : C; }
-INLINE u32 ToLowerLatin1(u32 C){ return IsUpperAscii(C) || IsUpperLatin1(C) ? C + 32 : C; }
-INLINE b32 IsPrintableLatin1(u32 C){ return IsPrintableAscii(C) || (C >= 0xA1 && C <= 0xFF); }
+INLINE b32 AsciiIsUpper(u32 C){ return C >= 'A' && C <= 'Z'; }
+INLINE b32 AsciiIsLower(u32 C){ return C >= 'a' && C <= 'z'; }
+INLINE u32 AsciiToUpper(u32 C){ return AsciiIsLower(C) ? C - 32 : C; }
+INLINE u32 AsciiToLower(u32 C){ return AsciiIsUpper(C) ? C + 32 : C; }
+INLINE b32 AsciiIsPrintable(u32 C){ return C >= 0x20 && C <= 0x7E; }
+INLINE b32 AsciiIsWhitespace(u32 C){ return C == ' ' || C == '\t' || C == '\n' || C == '\r' || C == '\v' || C == '\f'; }
+INLINE b32 AsciiIsDigit(u32 C){ return C >= '0' && C <= '9'; }
+INLINE b32 AsciiIsAlpha(u32 C){ return (C >= 'a' && C <= 'z') || (C >= 'A' && C <= 'Z'); }
+INLINE b32 AsciiIsAlphanumeric(u32 C){ return AsciiIsAlpha(C) || AsciiIsDigit(C); }
+INLINE b32 Latin1IsUpper(u32 C){ return C >= 0xC0 && C <= 0xDE && C != 0xD7; }
+INLINE b32 Latin1IsLower(u32 C){ return C >= 0xE0 && C <= 0xFE && C != 0xF7; }
+INLINE u32 Latin1ToUpper(u32 C){ return AsciiIsLower(C) || Latin1IsLower(C) ? C - 32 : C; }
+INLINE u32 Latin1ToLower(u32 C){ return AsciiIsUpper(C) || Latin1IsUpper(C) ? C + 32 : C; }
+INLINE b32 Latin1IsPrintable(u32 C){ return AsciiIsPrintable(C) || (C >= 0xA1 && C <= 0xFF); }
 
-API b32 CALL IsDigitForBaseAscii(u32 C, u32 Base);
+API b32 CALL AsciiIsDigitForBase(u32 C, u32 Base);
 
 /*
  * String buffer
@@ -76,35 +76,35 @@ API struct string CALL StringFromCString(const char* CStr);
 API struct string CALL Substring(struct string Str, usize First, usize Count);
 API struct string CALL StringLeft(struct string Str, usize Count);
 API struct string CALL StringRight(struct string Str, usize Count);
-API struct string CALL TrimStringLeft(struct string Str);
-API struct string CALL TrimStringRight(struct string Str);
-API struct string CALL TrimString(struct string Str);
-API i32           CALL CompareStrings(struct string S1, struct string S2);
-API i32           CALL CompareStringsCaseInsensitive(struct string S1, struct string S2);
-API b32           CALL StringsAreEqual(struct string S1, struct string S2);
-API b32           CALL StringsAreEqualCaseInsensitive(struct string S1, struct string S2);
+API struct string CALL StringTrimLeft(struct string Str);
+API struct string CALL StringTrimRight(struct string Str);
+API struct string CALL StringTrim(struct string Str);
+API i32           CALL StringCompare(struct string S1, struct string S2);
+API i32           CALL StringCompareCaseInsensitive(struct string S1, struct string S2);
+API b32           CALL StringEqual(struct string S1, struct string S2);
+API b32           CALL StringEqualCaseInsensitive(struct string S1, struct string S2);
 API b32           CALL StringStartsWith(struct string Str, struct string Start);
 API b32           CALL StringStartsWithCaseInsensitive(struct string Str, struct string Start);
 API b32           CALL StringEndsWith(struct string Str, struct string End);
 API b32           CALL StringEndsWithCaseInsensitive(struct string Str, struct string End);
 API b32           CALL StringContains(struct string S1, struct string S2);
 API b32           CALL StringContainsCaseInsensitive(struct string S1, struct string S2);
-API isize         CALL FindStringIndex(struct string Haystack, struct string Needle);
-API isize         CALL FindStringIndexCaseInsensitive(struct string Haystack, struct string Needle);
+API isize         CALL StringFind(struct string Haystack, struct string Needle);
+API isize         CALL StringFindCaseInsensitive(struct string Haystack, struct string Needle);
 API struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer);
 API struct string CALL StringToLower(struct string Str, struct string_buffer* Buffer);
-API struct string CALL ConcatenateStrings(struct string S1, struct string S2, struct string_buffer* Buffer);
-API struct string CALL ReplaceString(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
-API struct string CALL ReplaceStringCaseInsensitive(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
-API struct string CALL EscapeString(struct string Str, struct string_buffer* Buffer);
-API struct string CALL UnescapeString(struct string Str, struct string_buffer* Buffer);
-API struct string CALL FormatString(struct string_buffer* Buffer, struct string Fmt, struct string* Args, u32 ArgCount);
-API struct string CALL FormatString1(struct string_buffer* Buffer, struct string Fmt, struct string Arg);
-API struct string CALL FormatString2(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2);
-API struct string CALL FormatString3(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2, struct string Arg3);
-API struct string CALL FormatString4(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2, struct string Arg3, struct string Arg4);
-API u32           CALL HashString(struct string Str);
-API u32           CALL HashStringCaseInsensitive(struct string Str);
+API struct string CALL StringConcat(struct string S1, struct string S2, struct string_buffer* Buffer);
+API struct string CALL StringReplace(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
+API struct string CALL StringReplaceCaseInsensitive(struct string Pattern, struct string Replacement, struct string Str, struct string_buffer* Buffer);
+API struct string CALL StringEscape(struct string Str, struct string_buffer* Buffer);
+API struct string CALL StringUnescape(struct string Str, struct string_buffer* Buffer);
+API struct string CALL StringFormat(struct string_buffer* Buffer, struct string Fmt, struct string* Args, u32 ArgCount);
+API struct string CALL StringFormat1(struct string_buffer* Buffer, struct string Fmt, struct string Arg);
+API struct string CALL StringFormat2(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2);
+API struct string CALL StringFormat3(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2, struct string Arg3);
+API struct string CALL StringFormat4(struct string_buffer* Buffer, struct string Fmt, struct string Arg1, struct string Arg2, struct string Arg3, struct string Arg4);
+API u32           CALL StringHash(struct string Str);
+API u32           CALL StringHashCaseInsensitive(struct string Str);
 
 /*
  * File path operations

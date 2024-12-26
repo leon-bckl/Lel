@@ -1825,7 +1825,7 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 		if(ModuleNamePrefix.Length > 0 && !StringStartsWithCaseInsensitive(Module->Name, ModuleNamePrefix))
 		{
 			ModulePath = ConcatenatePaths(ModulePath, ModuleNamePrefix, &ModulePathBuffer);
-			ModulePath = ConcatenateStrings(ModulePath, Module->Name, &ModulePathBuffer);
+			ModulePath = StringConcat(ModulePath, Module->Name, &ModulePathBuffer);
 		}
 		else
 		{
@@ -1835,7 +1835,7 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 		const struct string ModuleExt = STR(".dylib");
 
 		if(!StringEndsWithCaseInsensitive(ModulePath, ModuleExt))
-			ModulePath = ConcatenateStrings(ModulePath, ModuleExt, &ModulePathBuffer);
+			ModulePath = StringConcat(ModulePath, ModuleExt, &ModulePathBuffer);
 
 		// Add zero terminator so ModulePath.Data can be used directly instead of having to copy to a separate temporary buffer
 		ASSERT(ModulePathBuffer.Used < ModulePathBuffer.Size);
@@ -1985,7 +1985,7 @@ int main(int argc, char** argv)
 	OsReadInitConfig(&g_MacOs, NULL, NULL, &InitCfgFile, &g_Config);
 
 	// Reload app module if the config overrides the name
-	if(g_Config.App.Length > 0 && !StringsAreEqualCaseInsensitive(AppModule.Name, g_Config.App))
+	if(g_Config.App.Length > 0 && !StringEqualCaseInsensitive(AppModule.Name, g_Config.App))
 	{
 		AppModule.Name = g_Config.App;
 

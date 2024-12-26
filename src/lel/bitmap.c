@@ -119,7 +119,7 @@ static b32 IsValidTga(const void* Data, usize Size)
 	return true;
 }
 
-static b32 TgaGetBitmapInfo(const void* Data, usize Size, struct bitmap_info* Bitmap)
+static b32 TgaBitmapGetInfo(const void* Data, usize Size, struct bitmap_info* Bitmap)
 {
 	if(!IsValidTga(Data, Size))
 		return false;
@@ -539,12 +539,12 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
  * Bitmap interface
  */
 
-b32 CALL GetBitmapInfo(const void* Data, usize Size, struct bitmap_info* Bitmap)
+b32 CALL BitmapGetInfo(const void* Data, usize Size, struct bitmap_info* Bitmap)
 {
-	return TgaGetBitmapInfo(Data, Size, Bitmap);
+	return TgaBitmapGetInfo(Data, Size, Bitmap);
 }
 
-void CALL LoadBitmap(const void* Data, usize Size, void* Buffer)
+void CALL BitmapLoad(const void* Data, usize Size, void* Buffer)
 {
 	if(IsValidTga(Data, Size))
 		TgaLoad(Data, Size, Buffer);

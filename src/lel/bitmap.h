@@ -49,8 +49,8 @@ INLINE usize BitmapDataSize(const struct bitmap_info* Bitmap)
 	return Bitmap->Width * Bitmap->Height * BytesPerPixel;
 }
 
-API b32 CALL GetBitmapInfo(const void* Data, usize Size, struct bitmap_info* Bitmap);
-API void CALL LoadBitmap(const void* Data, usize Size, void* Dest);
+API b32 CALL BitmapGetInfo(const void* Data, usize Size, struct bitmap_info* Bitmap);
+API void CALL BitmapLoad(const void* Data, usize Size, void* Dest);
 
 END_API
 

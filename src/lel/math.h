@@ -38,14 +38,14 @@ API f64 CALL Cosine(f64 X);
 API f32 CALL Vec2Length(struct vec2 V);
 API f32 CALL Vec3Length(struct vec3 V);
 
-API void CALL IdentityMatrix(struct mat4* M);
-API void CALL TranslationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
-API void CALL ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
-API void CALL RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z);
-API void CALL PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV);
-API void CALL OrthographicMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio);
-API void CALL MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* Out);
-API void CALL TransformVec4(const struct mat4* M, struct vec4* V);
+API void CALL Mat4InitIdentity(struct mat4* M);
+API void CALL Mat4InitTranslation(struct mat4* M, f32 X, f32 Y, f32 Z);
+API void CALL Mat4InitScale(struct mat4* M, f32 X, f32 Y, f32 Z);
+API void CALL Mat4InitRotation(struct mat4* M, f32 X, f32 Y, f32 Z);
+API void CALL Mat4InitPerspective(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV);
+API void CALL Mat4InitOrtho(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio);
+API void CALL Mat4Mul(const struct mat4* A, const struct mat4* B, struct mat4* Out);
+API void CALL Mat4TransformVec4(const struct mat4* M, struct vec4* V);
 
 /*
  * Inlines
@@ -108,7 +108,7 @@ INLINE f32 Vec2LengthSquared(struct vec2 v){
 	return v.X * v.X + v.Y * v.Y;
 }
 
-INLINE struct vec2 NormalizeVec2(struct vec2 v){
+INLINE struct vec2 Vec2Normalize(struct vec2 v){
 	f32 length = Vec2Length(v);
 
 	v.X /= length;
@@ -121,42 +121,42 @@ INLINE f32 Vec2Dot(struct vec2 a, struct vec2 b){
 	return a.X * b.X + a.Y * b.Y;
 }
 
-INLINE struct vec2 AddVec2(struct vec2 a, struct vec2 b){
+INLINE struct vec2 Vec2Add(struct vec2 a, struct vec2 b){
 	a.X += b.X;
 	a.Y += b.Y;
 
 	return a;
 }
 
-INLINE struct vec2 SubtractVec2(struct vec2 a, struct vec2 b){
+INLINE struct vec2 Vec2Sub(struct vec2 a, struct vec2 b){
 	a.X -= b.X;
 	a.Y -= b.Y;
 
 	return a;
 }
 
-INLINE struct vec2 MultiplyVec2(struct vec2 a, struct vec2 b){
+INLINE struct vec2 Vec2Mul(struct vec2 a, struct vec2 b){
 	a.X *= b.X;
 	a.Y *= b.Y;
 
 	return a;
 }
 
-INLINE struct vec2 MultiplyVec2f32(struct vec2 a, f32 f){
+INLINE struct vec2 Vec2Mulf32(struct vec2 a, f32 f){
 	a.X *= f;
 	a.Y *= f;
 
 	return a;
 }
 
-INLINE struct vec2 DivideVec2(struct vec2 a, struct vec2 b){
+INLINE struct vec2 Vec2Div(struct vec2 a, struct vec2 b){
 	a.X /= b.X;
 	a.Y /= b.Y;
 
 	return a;
 }
 
-INLINE struct vec2 DivideVec2f32(struct vec2 a, f32 f){
+INLINE struct vec2 Vec2Divf32(struct vec2 a, f32 f){
 	a.X /= f;
 	a.Y /= f;
 
@@ -171,7 +171,7 @@ INLINE f32 Vec3LengthSquared(struct vec3 v){
 	return v.X * v.X + v.Y * v.Y + v.Z * v.Z;
 }
 
-INLINE struct vec3 NormalizeVec3(struct vec3 v){
+INLINE struct vec3 Vec3Normalize(struct vec3 v){
 	f32 length = Vec3Length(v);
 
 	v.X /= length;
@@ -195,7 +195,7 @@ INLINE struct vec3 Vec3Cross(struct vec3 a, struct vec3 b){
 	return result;
 }
 
-INLINE struct vec3 AddVec3(struct vec3 a, struct vec3 b){
+INLINE struct vec3 Vec3Add(struct vec3 a, struct vec3 b){
 	a.X += b.X;
 	a.Y += b.Y;
 	a.Z += b.Z;
@@ -203,7 +203,7 @@ INLINE struct vec3 AddVec3(struct vec3 a, struct vec3 b){
 	return a;
 }
 
-INLINE struct vec3 SubtractVec3(struct vec3 a, struct vec3 b){
+INLINE struct vec3 Vec3Sub(struct vec3 a, struct vec3 b){
 	a.X -= b.X;
 	a.Y -= b.Y;
 	a.Z -= b.Z;
@@ -211,7 +211,7 @@ INLINE struct vec3 SubtractVec3(struct vec3 a, struct vec3 b){
 	return a;
 }
 
-INLINE struct vec3 MultiplyVec3(struct vec3 a, struct vec3 b){
+INLINE struct vec3 Vec3Mul(struct vec3 a, struct vec3 b){
 	a.X *= b.X;
 	a.Y *= b.Y;
 	a.Z *= b.Z;
@@ -219,7 +219,7 @@ INLINE struct vec3 MultiplyVec3(struct vec3 a, struct vec3 b){
 	return a;
 }
 
-INLINE struct vec3 MultiplyVec3Float(struct vec3 a, f32 f){
+INLINE struct vec3 Vec3MulFloat(struct vec3 a, f32 f){
 	a.X *= f;
 	a.Y *= f;
 	a.Z *= f;
@@ -227,7 +227,7 @@ INLINE struct vec3 MultiplyVec3Float(struct vec3 a, f32 f){
 	return a;
 }
 
-INLINE struct vec3 DivideVec3(struct vec3 a, struct vec3 b){
+INLINE struct vec3 Vec3Div(struct vec3 a, struct vec3 b){
 	a.X /= b.X;
 	a.Y /= b.Y;
 	a.Z /= b.Z;
@@ -235,7 +235,7 @@ INLINE struct vec3 DivideVec3(struct vec3 a, struct vec3 b){
 	return a;
 }
 
-INLINE struct vec3 DivideVec3Float(struct vec3 a, f32 f){
+INLINE struct vec3 Vec3DivFloat(struct vec3 a, f32 f){
 	a.X /= f;
 	a.Y /= f;
 	a.Z /= f;
@@ -247,7 +247,7 @@ INLINE struct vec3 DivideVec3Float(struct vec3 a, f32 f){
  * Vec4 inlines
  */
 
-INLINE struct vec4 AddVec4(struct vec4 a, struct vec4 b){
+INLINE struct vec4 Vec4Add(struct vec4 a, struct vec4 b){
 	a.X += b.X;
 	a.Y += b.Y;
 	a.Z += b.Z;
@@ -256,7 +256,7 @@ INLINE struct vec4 AddVec4(struct vec4 a, struct vec4 b){
 	return a;
 }
 
-INLINE struct vec4 SubtractVec4(struct vec4 a, struct vec4 b){
+INLINE struct vec4 Vec4Sub(struct vec4 a, struct vec4 b){
 	a.X -= b.X;
 	a.Y -= b.Y;
 	a.Z -= b.Z;
@@ -265,7 +265,7 @@ INLINE struct vec4 SubtractVec4(struct vec4 a, struct vec4 b){
 	return a;
 }
 
-INLINE struct vec4 MultiplyVec4(struct vec4 a, struct vec4 b){
+INLINE struct vec4 Vec4Mul(struct vec4 a, struct vec4 b){
 	a.X *= b.X;
 	a.Y *= b.Y;
 	a.Z *= b.Z;
@@ -274,7 +274,7 @@ INLINE struct vec4 MultiplyVec4(struct vec4 a, struct vec4 b){
 	return a;
 }
 
-INLINE struct vec4 MultiplyVec4Float(struct vec4 a, f32 f){
+INLINE struct vec4 Vec4MulFloat(struct vec4 a, f32 f){
 	a.X *= f;
 	a.Y *= f;
 	a.Z *= f;
@@ -283,7 +283,7 @@ INLINE struct vec4 MultiplyVec4Float(struct vec4 a, f32 f){
 	return a;
 }
 
-INLINE struct vec4 DivideVec4(struct vec4 a, struct vec4 b){
+INLINE struct vec4 Vec4Div(struct vec4 a, struct vec4 b){
 	a.X /= b.X;
 	a.Y /= b.Y;
 	a.Z /= b.Z;
@@ -292,7 +292,7 @@ INLINE struct vec4 DivideVec4(struct vec4 a, struct vec4 b){
 	return a;
 }
 
-INLINE struct vec4 DivideVec4Float(struct vec4 a, f32 f){
+INLINE struct vec4 Vec4DivFloat(struct vec4 a, f32 f){
 	a.X /= f;
 	a.Y /= f;
 	a.Z /= f;

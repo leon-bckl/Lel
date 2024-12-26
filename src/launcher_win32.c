@@ -62,7 +62,7 @@ static void DebugLogf(enum_os_debug_message_type Type, struct string Fmt, struct
 {
 	u8                   BufferData[2048] = {0};
 	struct string_buffer Buffer = STR_BUFFER(BufferData);
-	DebugLog(Type, FormatString1(&Buffer, Fmt, Arg));
+	DebugLog(Type, StringFormat1(&Buffer, Fmt, Arg));
 }
 
 static void DebugLogfW(enum_os_debug_message_type Type, struct string Fmt, const wchar_t* Arg)
@@ -1446,14 +1446,14 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 
 	u8 ModulePathBufferData[MAX_PATH * 2];
 	struct string_buffer ModulePathBuffer = STR_BUFFER(ModulePathBufferData);
-	struct string ModuleFileName = ConcatenateStrings(ConcatenateStrings(ModuleNamePrefix, Module->Name, &ModulePathBuffer), STR(".dll"), &ModulePathBuffer);
+	struct string ModuleFileName = StringConcat(StringConcat(ModuleNamePrefix, Module->Name, &ModulePathBuffer), STR(".dll"), &ModulePathBuffer);
 	b32 Loaded = false;
 
 	if(Win32FindFile(OsPathPrefix_Base, ModuleFileName, &FileInfo) && (Module->LastModified != FileInfo.LastModified || !Module->Handle))
 	{
 		u8 TempFileNameBufferData[32];
 		struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
-		struct string TempFileName = ConcatenateStrings(U64ToString(Win32Nanoseconds(), 10, &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
+		struct string TempFileName = StringConcat(U64ToString(Win32Nanoseconds(), 10, &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
 
 		struct string ModulePath = ConcatenatePaths(STR("Lel/TmpModules/"), TempFileName, &ModulePathBuffer);
 		enum_os_path_prefix ModuleDir = OsPathPrefix_Temp;

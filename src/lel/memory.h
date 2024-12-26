@@ -69,7 +69,7 @@ INLINE struct memory_arena MakeArena(void* Mem, usize Size)
 	return Arena;
 }
 
-INLINE void* PushMemory(struct memory_arena* Arena, usize Size)
+INLINE void* ArenaPush(struct memory_arena* Arena, usize Size)
 {
 	if(Arena->Size - Arena->Used < Size)
 		return NULL;
@@ -80,7 +80,7 @@ INLINE void* PushMemory(struct memory_arena* Arena, usize Size)
 	return Result;
 }
 
-INLINE void* PushMemoryAligned(struct memory_arena* Arena, usize Size, usize Alignment)
+INLINE void* ArenaPushAligned(struct memory_arena* Arena, usize Size, usize Alignment)
 {
 	ASSERT(IS_POW2(Alignment));
 	u8* Ptr = (u8*)Arena->Memory + Arena->Used;
@@ -97,9 +97,9 @@ INLINE void* PushMemoryAligned(struct memory_arena* Arena, usize Size, usize Ali
 	return Result;
 }
 
-INLINE void* PushMemoryZeroed(struct memory_arena* Arena, usize Size)
+INLINE void* ArenaPushZeroed(struct memory_arena* Arena, usize Size)
 {
-	void* Result = PushMemory(Arena, Size);
+	void* Result = ArenaPush(Arena, Size);
 
 	if(Result)
 		ZeroMemory(Result, Size);
@@ -107,9 +107,9 @@ INLINE void* PushMemoryZeroed(struct memory_arena* Arena, usize Size)
 	return Result;
 }
 
-INLINE void* PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Size, usize Alignment)
+INLINE void* ArenaPushAlignedZeroed(struct memory_arena* Arena, usize Size, usize Alignment)
 {
-	void* Result = PushMemoryAligned(Arena, Size, Alignment);
+	void* Result = ArenaPushAligned(Arena, Size, Alignment);
 
 	if(Result)
 		ZeroMemory(Result, Size);
@@ -117,14 +117,14 @@ INLINE void* PushMemoryAlignedZeroed(struct memory_arena* Arena, usize Size, usi
 	return Result;
 }
 
-INLINE void PopMemory(struct memory_arena* Arena, usize Size)
+INLINE void ArenaPop(struct memory_arena* Arena, usize Size)
 {
 	Arena->Used -= Size;
 }
 
-INLINE struct string PushString(struct memory_arena* Arena, struct string Str)
+INLINE struct string ArenaPushString(struct memory_arena* Arena, struct string Str)
 {
-	u8* Buffer = (u8*)PushMemory(Arena, Str.Length);
+	u8* Buffer = (u8*)ArenaPush(Arena, Str.Length);
 	struct string Result;
 
 	if(Buffer)
@@ -142,25 +142,25 @@ INLINE struct string PushString(struct memory_arena* Arena, struct string Str)
 	return Result;
 }
 
-#define PUSH_TYPE(arena, type)                (type*)PushMemoryAligned((arena), sizeof(type), ALIGNOF(type))
-#define PUSH_TYPE_ZEROED(arena, type)         (type*)PushMemoryAlignedZeroed((arena), sizeof(type), ALIGNOF(type))
-#define PUSH_ARRAY(arena, type, count)        (type*)PushMemoryAligned((arena), (count) * sizeof(type), ALIGNOF(type))
-#define PUSH_ARRAY_ZEROED(arena, type, count) (type*)PushMemoryAligned((arena), (count) * sizeof(type), ALIGNOF(type))
+#define PUSH_TYPE(arena, type)                (type*)ArenaPushAligned((arena), sizeof(type), ALIGNOF(type))
+#define PUSH_TYPE_ZEROED(arena, type)         (type*)ArenaPushAlignedZeroed((arena), sizeof(type), ALIGNOF(type))
+#define PUSH_ARRAY(arena, type, count)        (type*)ArenaPushAligned((arena), (count) * sizeof(type), ALIGNOF(type))
+#define PUSH_ARRAY_ZEROED(arena, type, count) (type*)ArenaPushAligned((arena), (count) * sizeof(type), ALIGNOF(type))
 
 /* Temporary memory */
 
-struct temporary_memory{
+struct arena_temp{
 	struct memory_arena* Arena;
 	usize                Used;
 };
 
-INLINE void BeginTemporaryMemory(struct temporary_memory* TempMem, struct memory_arena* Arena)
+INLINE void ArenaBeginTemp(struct arena_temp* TempMem, struct memory_arena* Arena)
 {
 	TempMem->Arena = Arena;
 	TempMem->Used = Arena->Used;
 }
 
-INLINE void EndTemporaryMemory(struct temporary_memory* TempMem)
+INLINE void ArenaEndTemp(struct arena_temp* TempMem)
 {
 	if(!TempMem->Arena)
 		return;
@@ -168,7 +168,7 @@ INLINE void EndTemporaryMemory(struct temporary_memory* TempMem)
 	TempMem->Arena->Used = TempMem->Used;
 }
 
-INLINE void KeepTemporaryMemory(struct temporary_memory* TempMem)
+INLINE void ArenaKeepTemp(struct arena_temp* TempMem)
 {
 	TempMem->Arena = NULL;
 	TempMem->Used = 0;
@@ -176,8 +176,7 @@ INLINE void KeepTemporaryMemory(struct temporary_memory* TempMem)
 
 /* Heap Allocator */
 
-enum
-{
+enum{
 	Heap_NoShrink      = BIT(0), /* Realloc will not shrink allocations */
 	Heap_DynamicExpand = BIT(1)  /* A new block is allocated if the current one is exhausted */
 };
@@ -189,14 +188,14 @@ struct memory_heap{
 	u32                       Flags;
 };
 
-API void  CALL InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags);
-API void  CALL InitializeStaticHeap(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags);
-API void* CALL AllocateHeapMemory(struct memory_heap* Heap, usize Size);
-API void* CALL ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize);
-API void* CALL AllocateZeroedHeapMemory(struct memory_heap* Heap, usize Size);
-API void* CALL ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize);
-API void  CALL FreeHeapMemory(struct memory_heap*, void* Ptr);
-API void* CALL AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size);
+API void          CALL HeapInit(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags);
+API void          CALL HeapInitStatic(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags);
+API void*         CALL HeapAllocate(struct memory_heap* Heap, usize Size);
+API void*         CALL HeapRealloc(struct memory_heap* Heap, void* Ptr, usize NewSize);
+API void*         CALL HeapAllocateZeroed(struct memory_heap* Heap, usize Size);
+API void*         CALL HeapReallocZeroed(struct memory_heap* Heap, void* Ptr, usize NewSize);
+API void          CALL HeapFree(struct memory_heap*, void* Ptr);
+API void*         CALL HeapAllocateMax(struct memory_heap* Heap, usize* Size);
 API struct string CALL HeapAllocateString(struct memory_heap* Heap, struct string Str);
 
 END_API

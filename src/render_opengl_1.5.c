@@ -6,7 +6,7 @@
 static void* OpenGLPushMem(struct opengl_renderer* OpenGL, usize Size, usize Alignment)
 {
 	ASSERT(IS_POW2(Alignment));
-	void* Result = PushMemoryAligned(&OpenGL->Memory, Size, Alignment);
+	void* Result = ArenaPushAligned(&OpenGL->Memory, Size, Alignment);
 
 	if(!Result && OpenGL->Memory.Size < OpenGL->MaxMemory)
 	{
@@ -16,7 +16,7 @@ static void* OpenGLPushMem(struct opengl_renderer* OpenGL, usize Size, usize Ali
 		if(OpenGL->Os->CommitMemory((u8*)OpenGL->Memory.Memory + OpenGL->Memory.Size, NewMemorySize - OpenGL->Memory.Size))
 		{
 			OpenGL->Memory.Size = NewMemorySize;
-			Result = PushMemoryAligned(&OpenGL->Memory, Size, Alignment);
+			Result = ArenaPushAligned(&OpenGL->Memory, Size, Alignment);
 		}
 		else
 		{

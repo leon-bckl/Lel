@@ -209,11 +209,11 @@ void* CALL FillMemoryImpl(void* Dest, usize Size, u8 Fill)
 
 #undef WORD
 
-void CALL InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags)
+void CALL HeapInit(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags)
 {
 	ASSERT(InitialSize > ALLOCATION_HEADER_SIZE);
 
-	struct allocation_header* Header = PushMemoryAligned(Arena, InitialSize, MAX_ALIGN);
+	struct allocation_header* Header = ArenaPushAligned(Arena, InitialSize, MAX_ALIGN);
 
 	Heap->Arena = Arena;
 	Heap->FreeList = Header;
@@ -222,7 +222,7 @@ void CALL InitializeHeap(struct memory_heap* Heap, struct memory_arena* Arena, u
 	Heap->Flags = Flags;
 }
 
-void CALL InitializeStaticHeap(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags)
+void CALL HeapInitStatic(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags)
 {
 	ASSERT(Size > ALLOCATION_HEADER_SIZE);
 
@@ -233,7 +233,7 @@ void CALL InitializeStaticHeap(struct memory_heap* Heap, void* Memory, usize Siz
 	Heap->Flags = Flags;
 }
 
-void* CALL AllocateHeapMemory(struct memory_heap* Heap, usize Size)
+void* CALL HeapAllocate(struct memory_heap* Heap, usize Size)
 {
 	ASSERT(Size > 0);
 
@@ -256,7 +256,7 @@ void* CALL AllocateHeapMemory(struct memory_heap* Heap, usize Size)
 		if(!Heap->Arena || (Heap->Flags & Heap_DynamicExpand) == 0)
 			return NULL;
 
-		Header = PushMemoryAligned(Heap->Arena, ALLOCATION_HEADER_SIZE + MAX(Size, MIN_ALLOCATION_SIZE), MAX_ALIGN);
+		Header = ArenaPushAligned(Heap->Arena, ALLOCATION_HEADER_SIZE + MAX(Size, MIN_ALLOCATION_SIZE), MAX_ALIGN);
 
 		if(!Header)
 			return NULL;
@@ -270,14 +270,14 @@ void* CALL AllocateHeapMemory(struct memory_heap* Heap, usize Size)
 	return POINTER_FROM_HEADER(Header);
 }
 
-void* CALL ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize)
+void* CALL HeapRealloc(struct memory_heap* Heap, void* Ptr, usize NewSize)
 {
 	if(!Ptr)
-		return AllocateHeapMemory(Heap, NewSize);
+		return HeapAllocate(Heap, NewSize);
 
 	if(NewSize == 0)
 	{
-		FreeHeapMemory(Heap, Ptr);
+		HeapFree(Heap, Ptr);
 
 		return NULL;
 	}
@@ -297,12 +297,12 @@ void* CALL ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSi
 			SplitHeader(Heap, Header, NewSize);
 		}
 		else{ // Allocate new block and copy bytes over
-			void* Tmp = AllocateHeapMemory(Heap, NewSize);
+			void* Tmp = HeapAllocate(Heap, NewSize);
 
 			if(Tmp)
 				CopyMemory(Tmp, Ptr, Header->Size);
 
-			FreeHeapMemory(Heap, Ptr);
+			HeapFree(Heap, Ptr);
 			Ptr = Tmp;
 		}
 	}
@@ -314,9 +314,9 @@ void* CALL ReallocateHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSi
 }
 
 
-void* CALL AllocateZeroedHeapMemory(struct memory_heap* Heap, usize Size)
+void* CALL HeapAllocateZeroed(struct memory_heap* Heap, usize Size)
 {
-	void* Result = AllocateHeapMemory(Heap, Size);
+	void* Result = HeapAllocate(Heap, Size);
 
 	if(Result)
 		ZeroMemory(Result, Size);
@@ -324,13 +324,13 @@ void* CALL AllocateZeroedHeapMemory(struct memory_heap* Heap, usize Size)
 	return Result;
 }
 
-void* CALL ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, usize NewSize)
+void* CALL HeapReallocZeroed(struct memory_heap* Heap, void* Ptr, usize NewSize)
 {
 	if(!Ptr)
-		return AllocateZeroedHeapMemory(Heap, NewSize);
+		return HeapAllocateZeroed(Heap, NewSize);
 
 	usize OldSize = HEADER_FROM_POINTER(Ptr)->Size;
-	void* Result = ReallocateHeapMemory(Heap, Ptr, NewSize);
+	void* Result = HeapRealloc(Heap, Ptr, NewSize);
 
 	if(Result && NewSize > OldSize)
 		ZeroMemory((u8*)Result + OldSize, NewSize - OldSize);
@@ -338,7 +338,7 @@ void* CALL ReallocateZeroedHeapMemory(struct memory_heap* Heap, void* Ptr, usize
 	return Result;
 }
 
-void CALL FreeHeapMemory(struct memory_heap* Heap, void* Ptr)
+void CALL HeapFree(struct memory_heap* Heap, void* Ptr)
 {
 	if(!Ptr)
 		return;
@@ -353,7 +353,7 @@ void CALL FreeHeapMemory(struct memory_heap* Heap, void* Ptr)
 	MergeConsecutiveFreeHeaders(Heap, Header);
 }
 
-void* CALL AllocateMaxHeapMemory(struct memory_heap* Heap, usize* Size)
+void* CALL HeapAllocateMax(struct memory_heap* Heap, usize* Size)
 {
 	struct allocation_header* Max = Heap->FreeList;
 	void* Result = NULL;
@@ -386,7 +386,7 @@ struct string CALL HeapAllocateString(struct memory_heap* Heap, struct string St
 
 	if(Str.Length > 0)
 	{
-		u8* Data = (u8*)AllocateHeapMemory(Heap, Str.Length);
+		u8* Data = (u8*)HeapAllocate(Heap, Str.Length);
 
 		if(Data)
 		{

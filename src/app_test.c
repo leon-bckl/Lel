@@ -147,15 +147,16 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
 		}
 
 		static f32 Counter = 0.0f;
+		static f32 Counter2 = 0.0f;
 		struct mat4 Perspective;
-		PerspectiveMatrix(&Perspective, 0.1f, 1000.0f, (f32)Display->Width / Display->Height, 90.0f);
+		Mat4InitPerspective(&Perspective, 0.1f, 1000.0f, (f32)Display->Width / Display->Height, 90.0f);
 		struct mat4 Rotation;
-		RotationMatrix(&Rotation, 0.0f, Counter, 0.0f);
+		Mat4InitRotation(&Rotation, Counter2, Counter, 0.0f);
 		struct mat4 Translation;
-		TranslationMatrix(&Translation, 0.0f, 0.0f, -1.0f);
+		Mat4InitTranslation(&Translation, 0.0f, 0.0f, -1.0f);
 		struct mat4 Transform;
-		MultiplyMatrices(&Translation, &Rotation, &Transform);
-		MultiplyMatrices(&Perspective, &Transform, &Transform);
+		Mat4Mul(&Translation, &Rotation, &Transform);
+		Mat4Mul(&Perspective, &Transform, &Transform);
 		RendererSetTransform(Renderer, &Transform.M[0][0]);
 
 		if(Input->Keyboard.Keys[Key_Left].IsPressed)
@@ -164,12 +165,24 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
 		if(Input->Keyboard.Keys[Key_Right].IsPressed)
 			Counter += 4;
 
+		if(Input->Keyboard.Keys[Key_Down].IsPressed)
+			Counter2 -= 4;
+
+		if(Input->Keyboard.Keys[Key_Up].IsPressed)
+			Counter2 += 4;
+
+		if(Input->Keyboard.Keys[Key_Space].IsPressed)
+		{
+			Counter = 0;
+			Counter2 = 0;
+		}
+
 		RendererSetVertexFormat(Renderer, 0);
 		const render_resource_id Buffers[] = {1, 2, 3};
 		RendererSetVertexBuffers(Renderer, Buffers, ARRAY_COUNT(Buffers));
 		RendererSetIndexBuffer(Renderer, 4, IndexBuffer_U16);
-		/* RendererDrawIndexed(Renderer, RenderPrimitive_Triangles, 0, 3); */
-		RendererDraw(Renderer, RenderPrimitive_Triangles, 0, 3);
+		RendererDrawIndexed(Renderer, RenderPrimitive_Triangles, 0, 3);
+		/* RendererDraw(Renderer, RenderPrimitive_Triangles, 0, 3); */
 		RendererPresent(Renderer);
 	}
 }
@@ -196,7 +209,6 @@ INITIALIZE_APPLICATION_INTERFACE("Test App", TestApp)
 
 #if !defined(STATIC_BUILD)
 #include "lel/math.c"
-#include "lel/memory.c"
 #ifdef NO_CRT
 #define NO_DLLMAIN
 #include "lel/crt.c"

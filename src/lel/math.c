@@ -85,7 +85,7 @@ f32 CALL Vec3Length(struct vec3 V)
 	return SquareRoot(V.X * V.X + V.Y * V.Y + V.Z * V.Z);
 }
 
-void CALL IdentityMatrix(struct mat4* M)
+void CALL Mat4InitIdentity(struct mat4* M)
 {
 	M->M[0][0] = 1.0f; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = 0.0f;
 	M->M[0][1] = 0.0f; M->M[1][1] = 1.0f; M->M[2][1] = 0.0f; M->M[3][1] = 0.0f;
@@ -93,7 +93,7 @@ void CALL IdentityMatrix(struct mat4* M)
 	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
 }
 
-void CALL TranslationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z)
+void CALL Mat4InitTranslation(struct mat4* M, f32 X, f32 Y, f32 Z)
 {
 	M->M[0][0] = 1.0f; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = X;
 	M->M[0][1] = 0.0f; M->M[1][1] = 1.0f; M->M[2][1] = 0.0f; M->M[3][1] = Y;
@@ -101,7 +101,7 @@ void CALL TranslationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z)
 	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
 }
 
-void CALL ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z)
+void CALL Mat4InitScale(struct mat4* M, f32 X, f32 Y, f32 Z)
 {
 	M->M[0][0] = X;    M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = 0.0f;
 	M->M[0][1] = 0.0f; M->M[1][1] = Y;    M->M[2][1] = 0.0f; M->M[3][1] = 0.0f;
@@ -109,7 +109,7 @@ void CALL ScaleMatrix(struct mat4* M, f32 X, f32 Y, f32 Z)
 	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
 }
 
-void CALL RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z)
+void CALL Mat4InitRotation(struct mat4* M, f32 X, f32 Y, f32 Z)
 {
 	struct mat4 Tmp;
 	f32 XRad = ToRadians(X);
@@ -132,17 +132,17 @@ void CALL RotationMatrix(struct mat4* M, f32 X, f32 Y, f32 Z)
 	Tmp.M[0][2] = -SinY; Tmp.M[1][2] = 0.0f; Tmp.M[2][2] = CosY; Tmp.M[3][2] = 0.0f;
 	Tmp.M[0][3] = 0.0f;  Tmp.M[1][3] = 0.0f; Tmp.M[2][3] = 0.0f; Tmp.M[3][3] = 1.0f;
 
-	MultiplyMatrices(M, &Tmp, M);
+	Mat4Mul(M, &Tmp, M);
 
 	Tmp.M[0][0] = CosZ; Tmp.M[1][0] = -SinZ; Tmp.M[2][0] = 0.0f; Tmp.M[3][0] = 0.0f;
 	Tmp.M[0][1] = SinZ; Tmp.M[1][1] = CosZ;  Tmp.M[2][1] = 0.0f; Tmp.M[3][1] = 0.0f;
 	Tmp.M[0][2] = 0.0f; Tmp.M[1][2] = 0.0f;  Tmp.M[2][2] = 1.0f; Tmp.M[3][2] = 0.0f;
 	Tmp.M[0][3] = 0.0f; Tmp.M[1][3] = 0.0f;  Tmp.M[2][3] = 0.0f; Tmp.M[3][3] = 1.0f;
 
-	MultiplyMatrices(M, &Tmp, M);
+	Mat4Mul(M, &Tmp, M);
 }
 
-void CALL PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV)
+void CALL Mat4InitPerspective(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV)
 {
 	f32 S = 1.0f / (f32)Tangent(ToRadians(FOV / 2.0f));
 	f32 Range = Far - Near;
@@ -153,7 +153,7 @@ void CALL PerspectiveMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, 
 	M->M[0][3] = 0.0f;            M->M[1][3] = 0.0f; M->M[2][3] = -1.0f;       M->M[3][3] = 0.0f;
 }
 
-void CALL OrthographicMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio)
+void CALL Mat4InitOrtho(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio)
 {
 	f32 Range = Far - Near;
 
@@ -163,7 +163,7 @@ void CALL OrthographicMatrix(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio)
 	M->M[0][3] = 0.0f;               M->M[1][3] = 0.0f; M->M[2][3] = 0.0f;       M->M[3][3] = 1.0f;
 }
 
-void CALL MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct mat4* Out)
+void CALL Mat4Mul(const struct mat4* A, const struct mat4* B, struct mat4* Out)
 {
 	struct mat4 Result;
 
@@ -181,7 +181,7 @@ void CALL MultiplyMatrices(const struct mat4* A, const struct mat4* B, struct ma
 	*Out = Result;
 }
 
-void CALL TransformVec4(const struct mat4* M, struct vec4* V)
+void CALL Mat4TransformVec4(const struct mat4* M, struct vec4* V)
 {
 	struct vec4 T = *V;
 

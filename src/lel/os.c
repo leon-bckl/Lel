@@ -258,8 +258,8 @@ struct string CALL OsMakeValidDirectoryOrFileName(struct string Name,
 			break;
 		default:
 			if((Name.Data[i] >= 0x01 && Name.Data[i] <= 0x1F) ||
-			   (IsWhitespaceAscii(Name.Data[i]) && Name.Data[i] != ' ') ||
-			   (!AllowSpaces && IsWhitespaceAscii(Name.Data[i])))
+			   (AsciiIsWhitespace(Name.Data[i]) && Name.Data[i] != ' ') ||
+			   (!AllowSpaces && AsciiIsWhitespace(Name.Data[i])))
 			{
 				Chars[i] = '_';
 			}
@@ -272,10 +272,10 @@ struct string CALL OsMakeValidDirectoryOrFileName(struct string Name,
 
 	if(Name.Length >= 1)
 	{
-		if(IsWhitespaceAscii(Name.Data[0]))
+		if(AsciiIsWhitespace(Name.Data[0]))
 			Chars[0] = '_';
 
-		if(IsWhitespaceAscii(Name.Data[Name.Length - 1]) || Name.Data[Name.Length - 1] == '.')
+		if(AsciiIsWhitespace(Name.Data[Name.Length - 1]) || Name.Data[Name.Length - 1] == '.')
 			Chars[Name.Length - 1] = '_';
 	}
 
@@ -286,7 +286,7 @@ static void SetConfigMemoryFromString(struct string Value, struct os_init_config
 {
 	usize Factor;
 
-	switch(ToUpperAscii(Value.Data[Value.Length - 1]))
+	switch(AsciiToUpper(Value.Data[Value.Length - 1]))
 	{
 	case 'K':
 		Factor = KILOBYTES(1);
@@ -310,17 +310,17 @@ static void SetConfigMemoryFromString(struct string Value, struct os_init_config
 
 static b32 SetConfigValue(struct string Key, struct string Value, struct os_init_config* Config)
 {
-	if(StringsAreEqualCaseInsensitive(Key, STR("Memory")))
+	if(StringEqualCaseInsensitive(Key, STR("Memory")))
 	{
 		SetConfigMemoryFromString(Value, Config);
 	}
-	else if(StringsAreEqualCaseInsensitive(Key, STR("App")))
+	else if(StringEqualCaseInsensitive(Key, STR("App")))
 	{
 		const usize Length = MIN(ARRAY_COUNT(Config->AppNameBuffer), Value.Length);
 		CopyMemory(Config->AppNameBuffer, Value.Data, Length);
 		Config->App = MakeString(Config->AppNameBuffer, Length);
 	}
-	else if(StringsAreEqualCaseInsensitive(Key, STR("Renderer")))
+	else if(StringEqualCaseInsensitive(Key, STR("Renderer")))
 	{
 		const usize Length = MIN(ARRAY_COUNT(Config->RendererNameBuffer), Value.Length);
 		CopyMemory(Config->RendererNameBuffer, Value.Data, Length);
@@ -353,17 +353,17 @@ static void ReadConfigFromFile(const struct os_interface* Os, const struct os_fi
 
 	while(Unparsed.Length > 0)
 	{
-		isize LineLength = FindStringIndex(Unparsed, STR("\n"));
+		isize LineLength = StringFind(Unparsed, STR("\n"));
 
 		if(LineLength < 0)
 			LineLength = (isize)Unparsed.Length;
 
 		const struct string Line = MakeString(Unparsed.Data, (usize)LineLength);
-		const isize         Eq   = FindStringIndex(Line, STR("="));
+		const isize         Eq   = StringFind(Line, STR("="));
 
 		if(Eq > 0){
-			struct string Key   = TrimString(StringLeft(Line, (usize)Eq));
-			struct string Value = TrimString(Substring(Line, (usize)Eq + 1, Line.Length - (usize)Eq));
+			struct string Key   = StringTrim(StringLeft(Line, (usize)Eq));
+			struct string Value = StringTrim(Substring(Line, (usize)Eq + 1, Line.Length - (usize)Eq));
 
 			if(Key.Length > 0 && Value.Length > 0)
 				SetConfigValue(Key, Value, Config);
@@ -379,19 +379,19 @@ static void InitConfigFromArgs(int* argc, char*** argv, struct os_init_config* C
 
 	for(int i = 1; i < *argc; ++i)
 	{
-		struct string Arg = TrimStringLeft(StringFromCString((*argv)[i]));
+		struct string Arg = StringTrimLeft(StringFromCString((*argv)[i]));
 
 		if(!StringStartsWith(Arg, ArgPrefix))
 		 continue;
 
 		Arg = Substring(Arg, ArgPrefix.Length, Arg.Length - ArgPrefix.Length);
-		const isize Idx = FindStringIndex(Arg, STR("="));
+		const isize Idx = StringFind(Arg, STR("="));
 
 		if(Idx < 0)
 			continue;
 
-		const struct string Key   = TrimString(Substring(Arg, 0, Idx));
-		const struct string Value = TrimString(Substring(Arg, Idx + 1, Arg.Length - Idx - 1));
+		const struct string Key   = StringTrim(Substring(Arg, 0, Idx));
+		const struct string Value = StringTrim(Substring(Arg, Idx + 1, Arg.Length - Idx - 1));
 
 		if(SetConfigValue(Key, Value, Config))
 		{
