@@ -148,7 +148,7 @@ struct copy_directory_content_data{
 
 static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
 {
-	const struct string FileName = FileNameFromPath(FileInfo->Path);
+	const struct string FileName = PathFileName(FileInfo->Path);
 	ASSERT(FileName.Length > 0);
 	struct copy_directory_content_data* Data = UserData;
 	ASSERT(Data->DstPathLength > 0);
@@ -164,7 +164,7 @@ static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
 	// Rename copied file or directory to destination if destination does not end with '/'
 	if(IsPathSeparator(Data->DstPathBuffer[Data->DstPathLength - 1]))
 	{
-		CopyMemory(Data->DstPathBuffer + Data->DstPathLength, FileName.Data, FileName.Length);
+		MemoryCopy(Data->DstPathBuffer + Data->DstPathLength, FileName.Data, FileName.Length);
 		Data->DstPathLength += (u32)FileName.Length;
 	}
 
@@ -217,7 +217,7 @@ b32 CALL OsCopyFileOrDirectory(const struct os_interface* Os, enum_os_path_prefi
 		Data.CreatedDir    = false;
 		Data.DstPrefix     = DstPrefix;
 		Data.DstPathLength = (u32)DstPath.Length;
-		CopyMemory(Data.DstPathBuffer, DstPath.Data, DstPath.Length);
+		MemoryCopy(Data.DstPathBuffer, DstPath.Data, DstPath.Length);
 
 		OsCopyDirectoryContent(&SrcFileInfo, &Data);
 
@@ -317,13 +317,13 @@ static b32 SetConfigValue(struct string Key, struct string Value, struct os_init
 	else if(StringEqualCaseInsensitive(Key, STR("App")))
 	{
 		const usize Length = MIN(ARRAY_COUNT(Config->AppNameBuffer), Value.Length);
-		CopyMemory(Config->AppNameBuffer, Value.Data, Length);
+		MemoryCopy(Config->AppNameBuffer, Value.Data, Length);
 		Config->App = MakeString(Config->AppNameBuffer, Length);
 	}
 	else if(StringEqualCaseInsensitive(Key, STR("Renderer")))
 	{
 		const usize Length = MIN(ARRAY_COUNT(Config->RendererNameBuffer), Value.Length);
-		CopyMemory(Config->RendererNameBuffer, Value.Data, Length);
+		MemoryCopy(Config->RendererNameBuffer, Value.Data, Length);
 		Config->Renderer = MakeString(Config->RendererNameBuffer, Length);
 	}
 	else
@@ -363,13 +363,13 @@ static void ReadConfigFromFile(const struct os_interface* Os, const struct os_fi
 
 		if(Eq > 0){
 			struct string Key   = StringTrim(StringLeft(Line, (usize)Eq));
-			struct string Value = StringTrim(Substring(Line, (usize)Eq + 1, Line.Length - (usize)Eq));
+			struct string Value = StringTrim(StringMid(Line, (usize)Eq + 1, Line.Length - (usize)Eq));
 
 			if(Key.Length > 0 && Value.Length > 0)
 				SetConfigValue(Key, Value, Config);
 		}
 
-		Unparsed = Substring(Unparsed, LineLength + 1, Unparsed.Length);
+		Unparsed = StringMid(Unparsed, LineLength + 1, Unparsed.Length);
 	}
 }
 
@@ -384,14 +384,14 @@ static void InitConfigFromArgs(int* argc, char*** argv, struct os_init_config* C
 		if(!StringStartsWith(Arg, ArgPrefix))
 		 continue;
 
-		Arg = Substring(Arg, ArgPrefix.Length, Arg.Length - ArgPrefix.Length);
+		Arg = StringMid(Arg, ArgPrefix.Length, Arg.Length - ArgPrefix.Length);
 		const isize Idx = StringFind(Arg, STR("="));
 
 		if(Idx < 0)
 			continue;
 
-		const struct string Key   = StringTrim(Substring(Arg, 0, Idx));
-		const struct string Value = StringTrim(Substring(Arg, Idx + 1, Arg.Length - Idx - 1));
+		const struct string Key   = StringTrim(StringMid(Arg, 0, Idx));
+		const struct string Value = StringTrim(StringMid(Arg, Idx + 1, Arg.Length - Idx - 1));
 
 		if(SetConfigValue(Key, Value, Config))
 		{

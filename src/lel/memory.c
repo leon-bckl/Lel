@@ -153,7 +153,7 @@ void* CALL MoveMemoryImpl(void* Dest, const void* Src, usize Size)
 
 	if((const u8*)Src > (u8*)Dest || (u8*)Dest >= (const u8*)Src + Size)
 	{
-		CopyMemory(Dest, Src, Size);
+		MemoryCopy(Dest, Src, Size);
 	}
 	else
 	{
@@ -300,7 +300,7 @@ void* CALL HeapRealloc(struct memory_heap* Heap, void* Ptr, usize NewSize)
 			void* Tmp = HeapAllocate(Heap, NewSize);
 
 			if(Tmp)
-				CopyMemory(Tmp, Ptr, Header->Size);
+				MemoryCopy(Tmp, Ptr, Header->Size);
 
 			HeapFree(Heap, Ptr);
 			Ptr = Tmp;
@@ -319,7 +319,7 @@ void* CALL HeapAllocateZeroed(struct memory_heap* Heap, usize Size)
 	void* Result = HeapAllocate(Heap, Size);
 
 	if(Result)
-		ZeroMemory(Result, Size);
+		MemoryZero(Result, Size);
 
 	return Result;
 }
@@ -333,7 +333,7 @@ void* CALL HeapReallocZeroed(struct memory_heap* Heap, void* Ptr, usize NewSize)
 	void* Result = HeapRealloc(Heap, Ptr, NewSize);
 
 	if(Result && NewSize > OldSize)
-		ZeroMemory((u8*)Result + OldSize, NewSize - OldSize);
+		MemoryZero((u8*)Result + OldSize, NewSize - OldSize);
 
 	return Result;
 }
@@ -390,7 +390,7 @@ struct string CALL HeapAllocateString(struct memory_heap* Heap, struct string St
 
 		if(Data)
 		{
-			CopyMemory(Data, Str.Data, Str.Length);
+			MemoryCopy(Data, Str.Data, Str.Length);
 			Result.Data = Data;
 			Result.Length = Str.Length;
 		}

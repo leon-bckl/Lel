@@ -10,7 +10,7 @@ BEGIN_API
  *   - All strings are utf-8
  *   - Anything called 'case insensitive' only works correctly in the Latin-1 range
  *   - Functions that take a string_buffer will always push their result into it so multiple calls can be used to concatenate the resulting strings
- *   - The only exception are the ConcatenateStrings and ConcantenatePaths functions which might only push the second string if the first is the one that was most recently pushed for more efficient buffer usage
+ *   - The only exception are the StringConcat and PathConcat functions which might only push the second string if the first is the one that was most recently pushed for more efficient buffer usage
  */
 
 /*
@@ -73,7 +73,7 @@ API void          CALL StringBufferClear(struct string_buffer* Buffer);
 
 API usize         CALL CStringLength(const char* Str);
 API struct string CALL StringFromCString(const char* CStr);
-API struct string CALL Substring(struct string Str, usize First, usize Count);
+API struct string CALL StringMid(struct string Str, usize First, usize Count);
 API struct string CALL StringLeft(struct string Str, usize Count);
 API struct string CALL StringRight(struct string Str, usize Count);
 API struct string CALL StringTrimLeft(struct string Str);
@@ -119,11 +119,11 @@ INLINE b32 IsPathSeparator(u32 C)
 #endif
 }
 
-API struct string CALL FileExtensionFromPath(struct string Path);
-API struct string CALL FileNameFromPath(struct string Path);
-API struct string CALL FileNameWithoutExtension(struct string Path);
+API struct string CALL PathFileExtension(struct string Path);
+API struct string CALL PathFileName(struct string Path);
+API struct string CALL PathBaseName(struct string Path);
 API struct string CALL PathWithoutFileName(struct string Path);
-API struct string CALL ConcatenatePaths(struct string P1, struct string P2, struct string_buffer* Buffer);
+API struct string CALL PathConcat(struct string P1, struct string P2, struct string_buffer* Buffer);
 
 /*
  * Conversion
@@ -159,8 +159,8 @@ INLINE u32 Utf8CharSize(u8 c)
 	return 1;
 }
 
-API u32 CALL CodepointToUtf8(u32 Codepoint, u8* Buffer);
 API u32 CALL Utf8ToCodepoint(const u8* Char);
+API u32 CALL Utf8FromCodepoint(u32 Codepoint, u8* Buffer);
 
 END_API
 

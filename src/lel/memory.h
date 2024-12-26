@@ -12,43 +12,43 @@ BEGIN_API
 	void* CDECL memmove(void* Dest, const void* Src, usize Size);
 	#pragma intrinsic(memset,memcpy,memmove)
 
-	#ifndef CopyMemory
-		#define CopyMemory(dest, src, size) memcpy(dest, src, size)
+	#ifndef MemoryCopy
+		#define MemoryCopy(dest, src, size) memcpy(dest, src, size)
 	#endif
-	#ifndef MoveMemory
-		#define MoveMemory(dest, src, size) memmove(dest, src, size)
+	#ifndef MemoryMove
+		#define MemoryMove(dest, src, size) memmove(dest, src, size)
 	#endif
-	#ifndef ZeroMemory
-		#define ZeroMemory(dest, size) memset(dest, 0, size)
+	#ifndef MemoryZero
+		#define MemoryZero(dest, size) memset(dest, 0, size)
 	#endif
-	#ifndef FillMemory
-		#define FillMemory(dest, size, fill) memset(dest, fill, size)
+	#ifndef MemoryFill
+		#define MemoryFill(dest, size, fill) memset(dest, fill, size)
 	#endif
 #endif
 
 /* Copy, move, zero and fill memory */
 
-#ifndef CopyMemory
-#define CopyMemory CopyMemoryImpl
+#ifndef MemoryCopy
+#define MemoryCopy CopyMemoryImpl
 #endif
 void* CALL CopyMemoryImpl(void* restrict Dest, const void* restrict Src, usize Size);
 
-#ifndef MoveMemory
-#define MoveMemory MoveMemoryImpl
+#ifndef MemoryMove
+#define MemoryMove MoveMemoryImpl
 #endif
 void* CALL MoveMemoryImpl(void* Dest, const void* Src, usize Size);
 
-#ifndef FillMemory
-#define FillMemory FillMemoryImpl
+#ifndef MemoryFill
+#define MemoryFill FillMemoryImpl
 #endif
 void* CALL FillMemoryImpl(void* Dest, usize Size, u8 Fill);
 
-#ifndef ZeroMemory
-#define ZeroMemory ZeroMemoryImpl
+#ifndef MemoryZero
+#define MemoryZero ZeroMemoryImpl
 #endif
 INLINE void* ZeroMemoryImpl(void* Dest, usize Size)
 {
-	return FillMemory(Dest, Size, 0);
+	return MemoryFill(Dest, Size, 0);
 }
 
 /* Arena */
@@ -102,7 +102,7 @@ INLINE void* ArenaPushZeroed(struct memory_arena* Arena, usize Size)
 	void* Result = ArenaPush(Arena, Size);
 
 	if(Result)
-		ZeroMemory(Result, Size);
+		MemoryZero(Result, Size);
 
 	return Result;
 }
@@ -112,7 +112,7 @@ INLINE void* ArenaPushAlignedZeroed(struct memory_arena* Arena, usize Size, usiz
 	void* Result = ArenaPushAligned(Arena, Size, Alignment);
 
 	if(Result)
-		ZeroMemory(Result, Size);
+		MemoryZero(Result, Size);
 
 	return Result;
 }
@@ -129,7 +129,7 @@ INLINE struct string ArenaPushString(struct memory_arena* Arena, struct string S
 
 	if(Buffer)
 	{
-		CopyMemory(Buffer, Str.Data, Str.Length);
+		MemoryCopy(Buffer, Str.Data, Str.Length);
 		Result.Data = Buffer;
 		Result.Length = Str.Length;
 	}

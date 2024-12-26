@@ -136,7 +136,7 @@ static void FreeCachedIndexBuffer(struct opengl* OpenGL, struct opengl_index_buf
 	// Invalidate handle by incrementing the revision
 	IncrementHandleRevision(&Handle);
 	// Zero everything except handle
-	ZeroMemory(IndexBuffer, sizeof(struct opengl_index_buffer));
+	MemoryZero(IndexBuffer, sizeof(struct opengl_index_buffer));
 	IndexBuffer->Handle = Handle;
 }
 
@@ -223,7 +223,7 @@ static void FreeCachedVertexBuffer(struct opengl* OpenGL, struct opengl_vertex_b
 	// Invalidate handle by incrementing the revision
 	IncrementHandleRevision(&Handle);
 	// Zero everything except handle
-	ZeroMemory(VertexBuffer, sizeof(struct opengl_vertex_buffer));
+	MemoryZero(VertexBuffer, sizeof(struct opengl_vertex_buffer));
 	VertexBuffer->Handle = Handle;
 }
 
@@ -298,7 +298,7 @@ static void FreeCachedVertexArray(struct opengl* OpenGL, struct opengl_vertex_ar
 	// Invalidate handle by incrementing revision
 	IncrementHandleRevision(&Handle);
 	// Zero everything except handle
-	ZeroMemory(VertexArray, sizeof(struct opengl_vertex_array));
+	MemoryZero(VertexArray, sizeof(struct opengl_vertex_array));
 }
 
 static struct opengl_vertex_array* GetCachedVertexArray(struct opengl* OpenGL, struct vertex_buffer_desc* VertexBufferDesc)
@@ -387,12 +387,12 @@ static RENDERER_STARTUP(OpenGLStartup)
 	if(!OsWindow)
 		return false;
 
-	struct opengl* OpenGL = Os->ReserveMemory(sizeof(struct opengl));
+	struct opengl* OpenGL = Os->MemoryReserve(sizeof(struct opengl));
 
 	if(!OpenGL)
 		return false;
 
-	Os->CommitMemory(OpenGL, sizeof(struct opengl));
+	Os->MemoryCommit(OpenGL, sizeof(struct opengl));
 
 	OpenGL->Os = Os;
 	OpenGL->Window = OsWindow;
@@ -619,7 +619,7 @@ static RENDERER_SHUTDOWN(OpenGLShutdown)
 	if(OpenGL->OpenGL32Dll)
 		FreeLibrary(OpenGL->OpenGL32Dll);
 
-	OpenGL->Os->FreeMemory(OpenGL, sizeof(struct opengl));
+	OpenGL->Os->MemoryFree(OpenGL, sizeof(struct opengl));
 
 	Renderer->Data = NULL;
 }

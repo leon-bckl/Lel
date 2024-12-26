@@ -126,7 +126,7 @@ static b32 AssemblePath(enum_os_path_prefix Prefix, struct string Path, char* Bu
 	}
 
 	struct string_buffer StringBuffer  = MakeStringBuffer(Buffer, BufferSize);
-	const struct string  AssembledPath = ConcatenatePaths(BasePath, Path, &StringBuffer);
+	const struct string  AssembledPath = PathConcat(BasePath, Path, &StringBuffer);
 
 	Buffer[AssembledPath.Length] = '\0';
 
@@ -157,18 +157,18 @@ static b32 IsDebuggerPresent(void)
 
 static OS_COMMIT_MEMORY(MacOsCommitMemory)
 {
-	void*       PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOs.PageSize);
-	const usize AlignmentOffset   = (uptr)Memory - (uptr)PageAlignedMemory;
+	void*       MemoryPageAligned = (void*)ALIGN_DOWN((uptr)Memory, g_MacOs.PageSize);
+	const usize AlignmentOffset   = (uptr)Memory - (uptr)MemoryPageAligned;
 	const usize PageAlignedSize   = ALIGN_UP(Size + AlignmentOffset, g_MacOs.PageSize);
-	return mprotect(PageAlignedMemory, PageAlignedSize, PROT_READ | PROT_WRITE) != -1;
+	return mprotect(MemoryPageAligned, PageAlignedSize, PROT_READ | PROT_WRITE) != -1;
 }
 
 static OS_DECOMMIT_MEMORY(MacOsDecommitMemory)
 {
-	void*       PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_MacOs.PageSize);
-	const usize AlignmentOffset   = (uptr)Memory - (uptr)PageAlignedMemory;
+	void*       MemoryPageAligned = (void*)ALIGN_DOWN((uptr)Memory, g_MacOs.PageSize);
+	const usize AlignmentOffset   = (uptr)Memory - (uptr)MemoryPageAligned;
 	const usize PageAlignedSize   = ALIGN_UP(Size + AlignmentOffset, g_MacOs.PageSize);
-	mprotect(PageAlignedMemory, PageAlignedSize, PROT_NONE);
+	mprotect(MemoryPageAligned, PageAlignedSize, PROT_NONE);
 }
 
 static OS_NANOSECONDS(MacOsNanoseconds)
@@ -378,7 +378,7 @@ static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
 	if(Pattern.Length >= ARRAY_COUNT(PatternBuffer))
 		return;
 
-	CopyMemory(PatternBuffer, Pattern.Data, Pattern.Length);
+	MemoryCopy(PatternBuffer, Pattern.Data, Pattern.Length);
 	PatternBuffer[Pattern.Length] = '\0';
 
 	for(struct dirent* Entry = readdir(Dir); Entry; Entry = readdir(Dir))
@@ -397,7 +397,7 @@ static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
 		if(DirPathLen + FileName.Length + 1 >= ARRAY_COUNT(TempPath))
 			continue;
 
-		CopyMemory(TempPath + DirPathLen, FileName.Data, FileName.Length);
+		MemoryCopy(TempPath + DirPathLen, FileName.Data, FileName.Length);
 		TempPath[DirPathLen + FileName.Length] = '\0';
 
 		struct stat sb;
@@ -1372,7 +1372,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	{
 		if(ConnectedGamepads[i] == Controller.extendedGamepad)
 		{
-			ZeroMemory(&Input.Gamepads[i], sizeof(struct gamepad_state));
+			MemoryZero(&Input.Gamepads[i], sizeof(struct gamepad_state));
 			ConnectedGamepads[i] = nil;
 			break;
 		}
@@ -1599,7 +1599,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 		// User path
 
 		{
-			CopyMemory(g_UserPathBuffer, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
+			MemoryCopy(g_UserPathBuffer, ApplicationSupportDir.Data, ApplicationSupportDir.Length);
 			g_UserPathBuffer[ApplicationSupportDir.Length] = '\0';
 			g_UserPath = StringFromCString(g_UserPathBuffer);
 
@@ -1621,7 +1621,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 		// Save path
 
 		{
-			CopyMemory(g_SavePathBuffer, g_UserPathBuffer, ARRAY_COUNT(g_UserPathBuffer));
+			MemoryCopy(g_SavePathBuffer, g_UserPathBuffer, ARRAY_COUNT(g_UserPathBuffer));
 			g_SavePath = MakeString((const u8*)g_SavePathBuffer, g_UserPath.Length);
 
 			const struct string SaveDir = STR("Saves/");
@@ -1649,7 +1649,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 				return false;
 			}
 
-			CopyMemory(g_TempPathBuffer, TempDir.Data, TempDir.Length);
+			MemoryCopy(g_TempPathBuffer, TempDir.Data, TempDir.Length);
 			g_TempPathBuffer[TempDir.Length] = '\0';
 			g_TempPath = StringFromCString(g_TempPathBuffer);
 
@@ -1740,7 +1740,7 @@ static b32 InitializeMacOsLayer(void)
 				return false;
 			}
 
-			CopyMemory(g_BasePathBuffer, ResourcesDir.Data, ResourcesDir.Length);
+			MemoryCopy(g_BasePathBuffer, ResourcesDir.Data, ResourcesDir.Length);
 			g_BasePathBuffer[ResourcesDir.Length] = '\0';
 		}
 		else
@@ -1767,7 +1767,7 @@ static b32 InitializeMacOsLayer(void)
 				}
 
 				const struct string ExecutableDir = PathWithoutFileName(StringFromCString(RealPath));
-				CopyMemory(g_BasePathBuffer, ExecutableDir.Data, ExecutableDir.Length);
+				MemoryCopy(g_BasePathBuffer, ExecutableDir.Data, ExecutableDir.Length);
 				g_BasePathBuffer[ExecutableDir.Length] = '\0';
 				free(RealPath);
 			}
@@ -1819,17 +1819,17 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 		else
 		{
 			ModulePath = g_BasePath;
-			ModulePath = ConcatenatePaths(ModulePath, STR("Modules"), &ModulePathBuffer);
+			ModulePath = PathConcat(ModulePath, STR("Modules"), &ModulePathBuffer);
 		}
 
 		if(ModuleNamePrefix.Length > 0 && !StringStartsWithCaseInsensitive(Module->Name, ModuleNamePrefix))
 		{
-			ModulePath = ConcatenatePaths(ModulePath, ModuleNamePrefix, &ModulePathBuffer);
+			ModulePath = PathConcat(ModulePath, ModuleNamePrefix, &ModulePathBuffer);
 			ModulePath = StringConcat(ModulePath, Module->Name, &ModulePathBuffer);
 		}
 		else
 		{
-			ModulePath = ConcatenatePaths(ModulePath, Module->Name, &ModulePathBuffer);
+			ModulePath = PathConcat(ModulePath, Module->Name, &ModulePathBuffer);
 		}
 
 		const struct string ModuleExt = STR(".dylib");
@@ -1863,7 +1863,7 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 		}
 		else
 		{
-			DebugLogf(OsDebugMessage_Error, "Unable to find module '%.*s' at %.*s", EXPAND_STRING(FileNameWithoutExtension(Module->Name)), EXPAND_STRING(ModulePath));
+			DebugLogf(OsDebugMessage_Error, "Unable to find module '%.*s' at %.*s", EXPAND_STRING(PathBaseName(Module->Name)), EXPAND_STRING(ModulePath));
 		}
 	}
 
@@ -2069,13 +2069,13 @@ int main(int argc, char** argv)
 			&Renderer);
 
 		const usize RendererMemorySize = MemorySize - AppMemorySize;
-		void*       RendererMemory     = (u8*)Memory + AppMemorySize;
+		void*       MemoryRenderer     = (u8*)Memory + AppMemorySize;
 
 		DebugLogf(OsDebugMessage_Info, "Memory available to renderer: %.2f mb", (f32)RendererMemorySize / MEGABYTES(1));
 
 		StartupError = (struct string){0};
 
-		if(!Renderer.Initialize(&Renderer, (__bridge void*)MainWindow, RendererMemory, RendererMemorySize, &g_MacOs, &StartupError))
+		if(!Renderer.Initialize(&Renderer, (__bridge void*)MainWindow, MemoryRenderer, RendererMemorySize, &g_MacOs, &StartupError))
 		{
 			MacOsUserMessage(OsMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 			return 1;

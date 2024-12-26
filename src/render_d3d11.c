@@ -577,7 +577,7 @@ static HMODULE LoadD3DCompilerDll(const wchar_t* DllName)
 	if(PathLen + NameLen + 2 < ARRAY_COUNT(Buffer))
 	{
 		Buffer[PathLen] = L'\\';
-		CopyMemory(Buffer + PathLen + 1, DllName, NameLen);
+		MemoryCopy(Buffer + PathLen + 1, DllName, NameLen);
 		Buffer[PathLen + 1 + NameLen] = '\0';
 		Handle = LoadLibraryW(Buffer);
 	}
@@ -600,12 +600,12 @@ static RENDERER_STARTUP(D3D11Startup)
 	if(!PlatformWindow)
 		return false;
 
-	struct d3d11* D3D11 = Platform->ReserveMemory(sizeof(struct d3d11));
+	struct d3d11* D3D11 = Platform->MemoryReserve(sizeof(struct d3d11));
 
 	if(!D3D11)
 		return false;
 
-	Platform->CommitMemory(D3D11, sizeof(struct d3d11));
+	Platform->MemoryCommit(D3D11, sizeof(struct d3d11));
 
 	D3D11->Platform = Platform;
 	D3D11->Window = PlatformWindow;
@@ -983,7 +983,7 @@ static RENDERER_SHUTDOWN(D3D11Shutdown)
 	if(D3D11->D3D11Dll)
 		FreeLibrary(D3D11->D3D11Dll);
 
-	D3D11->Platform->FreeMemory(D3D11, sizeof(struct d3d11));
+	D3D11->Platform->MemoryFree(D3D11, sizeof(struct d3d11));
 
 	Renderer->Data = NULL;
 }

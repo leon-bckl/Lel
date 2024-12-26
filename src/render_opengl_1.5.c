@@ -242,7 +242,7 @@ static RENDERER_DEFINE_VERTEX_FORMAT(OpenGLDefineVertexFormat)
 	if(VertexFormat)
 	{
 		VertexFormat->BufferCount = 0;
-		ZeroMemory(VertexFormat->ComponentsByBufferIndex, sizeof(VertexFormat->ComponentsByBufferIndex));
+		MemoryZero(VertexFormat->ComponentsByBufferIndex, sizeof(VertexFormat->ComponentsByBufferIndex));
 		OpenGLInitVertexFormat(VertexFormat, Desc);
 	}
 	else

@@ -49,7 +49,7 @@ static void DebugLog(enum_os_debug_message_type Type, struct string Message)
 			char Buffer[2048];
 			usize Len = MIN(sizeof(Buffer), Message.Length) - 1;
 
-			CopyMemory(Buffer, Message.Data, Len);
+			MemoryCopy(Buffer, Message.Data, Len);
 			Buffer[Len] = '\0';
 			OutputDebugStringA(Buffer);
 		}
@@ -170,7 +170,7 @@ static b32 AssemblePath(enum_os_path_prefix Prefix, struct string Path, wchar_t*
 		return false;
 	}
 
-	CopyMemory(Buffer, BasePath, Len * sizeof(wchar_t));
+	MemoryCopy(Buffer, BasePath, Len * sizeof(wchar_t));
 	Buffer[Len] = '\0';
 
 	if(!ConvertToWindowsPath(Path, Buffer + Len, BufferSize - Len))
@@ -593,18 +593,18 @@ static HWND CreateWindow(struct string Title, u32 Width, u32 Height, struct wind
 
 static OS_COMMIT_MEMORY(Win32CommitMemory)
 {
-	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_Win32.PageSize);
-	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
+	void* MemoryPageAligned = (void*)ALIGN_DOWN((uptr)Memory, g_Win32.PageSize);
+	usize AlignmentOffset = (uptr)Memory - (uptr)MemoryPageAligned;
 	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_Win32.PageSize);
-	return VirtualAlloc(PageAlignedMemory, PageAlignedSize, MEM_COMMIT, PAGE_READWRITE) != NULL;
+	return VirtualAlloc(MemoryPageAligned, PageAlignedSize, MEM_COMMIT, PAGE_READWRITE) != NULL;
 }
 
 static OS_DECOMMIT_MEMORY(Win32DecommitMemory)
 {
-	void* PageAlignedMemory = (void*)ALIGN_DOWN((uptr)Memory, g_Win32.PageSize);
-	usize AlignmentOffset = (uptr)Memory - (uptr)PageAlignedMemory;
+	void* MemoryPageAligned = (void*)ALIGN_DOWN((uptr)Memory, g_Win32.PageSize);
+	usize AlignmentOffset = (uptr)Memory - (uptr)MemoryPageAligned;
 	usize PageAlignedSize = ALIGN_UP(Size + AlignmentOffset, g_Win32.PageSize);
-	VirtualFree(PageAlignedMemory, PageAlignedSize, MEM_DECOMMIT);
+	VirtualFree(MemoryPageAligned, PageAlignedSize, MEM_DECOMMIT);
 }
 
 static OS_NANOSECONDS(Win32Nanoseconds)
@@ -828,7 +828,7 @@ static OS_FIND_MATCHING_FILES(Win32FindMatchingFiles)
 	{
 		u8 FilePathBufferData[MAX_PATH];
 		struct string_buffer FilePathBuffer = STR_BUFFER(FilePathBufferData);
-		struct string BasePath = ConcatenatePaths(Path, STR(""), &FilePathBuffer);
+		struct string BasePath = PathConcat(Path, STR(""), &FilePathBuffer);
 
 		do
 		{
@@ -1120,12 +1120,12 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 			return false;
 		}
 
-		CopyMemory(g_UserPath, Path, PathLength * sizeof(wchar_t));
+		MemoryCopy(g_UserPath, Path, PathLength * sizeof(wchar_t));
 
 		if(Path[PathLength - 1] != '\\')
 			g_UserPath[PathLength++] = '\\';
 
-		CopyMemory(&g_UserPath[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
+		MemoryCopy(&g_UserPath[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
 		g_UserPath[PathLength + AppNameLength]     = '\\';
 		g_UserPath[PathLength + AppNameLength + 1] = '\0';
 
@@ -1166,12 +1166,12 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 			return false;
 		}
 
-		CopyMemory(g_SavePath, Path, PathLength * sizeof(wchar_t));
+		MemoryCopy(g_SavePath, Path, PathLength * sizeof(wchar_t));
 
 		if(Path[PathLength - 1] != '\\')
 			g_SavePath[PathLength++] = '\\';
 
-		CopyMemory(&g_SavePath[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
+		MemoryCopy(&g_SavePath[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
 		g_SavePath[PathLength + AppNameLength]     = '\\';
 		g_SavePath[PathLength + AppNameLength + 1] = '\0';
 
@@ -1201,7 +1201,7 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 		if(g_TempPath[PathLength] != '\\')
 			g_TempPath[PathLength] = '\\';
 
-		CopyMemory(&g_TempPath[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
+		MemoryCopy(&g_TempPath[PathLength], AppNameBuffer, AppNameLength * sizeof(wchar_t));
 		g_TempPath[PathLength + AppNameLength]     = '\\';
 		g_TempPath[PathLength + AppNameLength + 1] = '\0';
 	}
@@ -1455,7 +1455,7 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 		struct string_buffer TempFileNameBuffer = STR_BUFFER(TempFileNameBufferData);
 		struct string TempFileName = StringConcat(U64ToString(Win32Nanoseconds(), 10, &TempFileNameBuffer), STR(".dll"), &TempFileNameBuffer);
 
-		struct string ModulePath = ConcatenatePaths(STR("Lel/TmpModules/"), TempFileName, &ModulePathBuffer);
+		struct string ModulePath = PathConcat(STR("Lel/TmpModules/"), TempFileName, &ModulePathBuffer);
 		enum_os_path_prefix ModuleDir = OsPathPrefix_Temp;
 
 		Win32MakeDirectory(ModuleDir, PathWithoutFileName(ModulePath));
@@ -1685,7 +1685,7 @@ int main(int argc, char** argv)
 #if POINTER_SIZE == 4
 	usize MemorySize =
 		(usize)MIN((u64)U32_MAX,
-		           g_Config.Memory > 0 ? g_Config.Memory : g_Win32.PhysicalMemory);
+		           g_Config.Memory > 0 ? g_Config.Memory : g_Win32.MemoryPhysical);
 #else
 	usize MemorySize = g_Config.Memory > 0 ? g_Config.Memory : g_Win32.PhysicalMemory;
 #endif
@@ -1747,11 +1747,11 @@ int main(int argc, char** argv)
 		ReloadRenderModule(&RenderModule, &Renderer);
 
 		const usize RendererMemorySize = MemorySize - AppMemorySize;
-		void*       RendererMemory     = (u8*)Memory + AppMemorySize;
+		void*       MemoryRenderer     = (u8*)Memory + AppMemorySize;
 
 		StartupError = (struct string){0};
 
-		if(!Renderer.Initialize(&Renderer, g_MainWindow, RendererMemory, RendererMemorySize, &g_Win32, &StartupError))
+		if(!Renderer.Initialize(&Renderer, g_MainWindow, MemoryRenderer, RendererMemorySize, &g_Win32, &StartupError))
 		{
 			Win32UserMessage(OsMessage_FatalError, StartupError.Length > 0 ? StartupError : STR("Failed to initialize renderer"));
 			return 1;

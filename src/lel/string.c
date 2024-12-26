@@ -1,5 +1,5 @@
 #include "string.h"
-#include "memory.h" // CopyMemory
+#include "memory.h" // MemoryCopy
 
 /*
  * Helpers
@@ -62,7 +62,7 @@ struct string CALL StringBufferPush(struct string_buffer* Buffer, struct string 
 	PushSize = MIN(Str.Length, PushSize);
 	ASSERT(PushSize == Str.Length);
 
-	CopyMemory(Buffer->Data + Buffer->Used, Str.Data, PushSize);
+	MemoryCopy(Buffer->Data + Buffer->Used, Str.Data, PushSize);
 	Buffer->Used += PushSize;
 
 	return MakeString(Buffer->Data + Buffer->Used - PushSize, PushSize);
@@ -91,7 +91,7 @@ struct string CALL StringFromCString(const char* CStr)
 	return Result;
 }
 
-struct string CALL Substring(struct string Str, usize First, usize Count)
+struct string CALL StringMid(struct string Str, usize First, usize Count)
 {
 	if(First >= Str.Length)
 		return MakeString(Str.Data + Str.Length, 0);
@@ -299,7 +299,7 @@ struct string CALL StringToUpper(struct string Str, struct string_buffer* Buffer
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize)
 	{
-		Utf8CharSize = CodepointToUtf8(Latin1ToUpper(Utf8ToCodepoint(Str.Data + i)), Utf8Char);
+		Utf8CharSize = Utf8FromCodepoint(Latin1ToUpper(Utf8ToCodepoint(Str.Data + i)), Utf8Char);
 
 		if(Buffer->Used + Utf8CharSize >= Buffer->Size)
 			break;
@@ -323,7 +323,7 @@ struct string CALL StringToLower(struct string Str, struct string_buffer* Buffer
 
 	for(usize i = 0; i < Str.Length; i += Utf8CharSize)
 	{
-		Utf8CharSize = CodepointToUtf8(Latin1ToLower(Utf8ToCodepoint(Str.Data + i)), Utf8Char);
+		Utf8CharSize = Utf8FromCodepoint(Latin1ToLower(Utf8ToCodepoint(Str.Data + i)), Utf8Char);
 
 		if(Buffer->Used + Utf8CharSize >= Buffer->Size)
 			break;
@@ -347,7 +347,7 @@ struct string CALL StringConcat(struct string S1, struct string S2, struct strin
 	{
 		CopySize = Buffer->Size - Buffer->Used;
 		CopySize = MIN(S1.Length, CopySize);
-		CopyMemory(Buffer->Data + Buffer->Used, S1.Data, CopySize);
+		MemoryCopy(Buffer->Data + Buffer->Used, S1.Data, CopySize);
 		Buffer->Used += CopySize;
 		ResultSize = CopySize;
 	}
@@ -358,7 +358,7 @@ struct string CALL StringConcat(struct string S1, struct string S2, struct strin
 
 	CopySize = Buffer->Size - Buffer->Used;
 	CopySize = MIN(S2.Length, CopySize);
-	CopyMemory(Buffer->Data + Buffer->Used, S2.Data, CopySize);
+	MemoryCopy(Buffer->Data + Buffer->Used, S2.Data, CopySize);
 	Buffer->Used += CopySize;
 	ResultSize += CopySize;
 
@@ -606,7 +606,7 @@ struct string CALL StringUnescape(struct string Str, struct string_buffer* Buffe
 						}
 						while(RemainingDigits > 0 && i + 1 < Str.Length && DigitValueForBase(Str.Data[i + 1], 16, &DigitValue));
 
-						CharCount = CodepointToUtf8(Codepoint, Chars);
+						CharCount = Utf8FromCodepoint(Codepoint, Chars);
 					}
 					else
 					{
@@ -630,7 +630,7 @@ struct string CALL StringUnescape(struct string Str, struct string_buffer* Buffe
 				break;
 		}
 
-		CopyMemory(Dest + DestIndex, Chars, CharCount);
+		MemoryCopy(Dest + DestIndex, Chars, CharCount);
 		DestIndex += CharCount;
 	}
 
@@ -735,7 +735,7 @@ u32 CALL StringHashCaseInsensitive(struct string Str)
 	return Hash;
 }
 
-struct string CALL FileExtensionFromPath(struct string Path)
+struct string CALL PathFileExtension(struct string Path)
 {
 	for(usize i = Path.Length; i > 0; --i)
 	{
@@ -749,7 +749,7 @@ struct string CALL FileExtensionFromPath(struct string Path)
 	return MakeString(Path.Data + Path.Length, 0);
 }
 
-struct string CALL FileNameFromPath(struct string Path)
+struct string CALL PathFileName(struct string Path)
 {
 	for(usize i = Path.Length; i > 0; --i)
 	{
@@ -760,7 +760,7 @@ struct string CALL FileNameFromPath(struct string Path)
 	return Path;
 }
 
-struct string CALL FileNameWithoutExtension(struct string Path)
+struct string CALL PathBaseName(struct string Path)
 {
 	for(usize i = Path.Length; i > 0; --i)
 	{
@@ -785,7 +785,7 @@ struct string CALL PathWithoutFileName(struct string Path)
 	return MakeString(Path.Data, 0);
 }
 
-struct string CALL ConcatenatePaths(struct string P1, struct string P2, struct string_buffer* Buffer)
+struct string CALL PathConcat(struct string P1, struct string P2, struct string_buffer* Buffer)
 {
 	struct string Result;
 
@@ -1104,7 +1104,7 @@ static struct string U64ToStringImpl(u64 Number, u32 Base, struct string_buffer*
 
 	if(ResultBuffer)
 	{
-		CopyMemory(ResultBuffer, &TempBuffer[ARRAY_COUNT(TempBuffer) - Size], Size);
+		MemoryCopy(ResultBuffer, &TempBuffer[ARRAY_COUNT(TempBuffer) - Size], Size);
 		Result = MakeString(ResultBuffer, Size);
 	}
 
@@ -1174,7 +1174,33 @@ struct string CALL F64ToString(f64 Number, u32 Precision, struct string_buffer* 
 	return Result;
 }
 
-u32 CALL CodepointToUtf8(u32 Codepoint, u8* Buffer)
+u32 CALL Utf8ToCodepoint(const u8* Char)
+{
+	u32 Size = Utf8CharSize(*Char);
+	u32 Result;
+
+	switch(Size)
+	{
+	case 1:
+		Result = *Char;
+		break;
+	case 2:
+		Result = (Char[0] & 0x1F) << 6 | (Char[1] & 0x3F);
+		break;
+	case 3:
+		Result = (Char[0] & 0xF) << 12 | (Char[1] & 0x3F) << 6 | (Char[2] & 0x3F);
+		break;
+	case 4:
+		Result = (Char[0] & 0x7) << 18 | (Char[1] & 0x3F) << 12 | (Char[2] & 0x3F) << 6 | (Char[3] & 0x3F);
+		break;
+	default:
+		Result = '?';
+	}
+
+	return Result;
+}
+
+u32 CALL Utf8FromCodepoint(u32 Codepoint, u8* Buffer)
 {
 	u32 Size;
 
@@ -1211,30 +1237,4 @@ u32 CALL CodepointToUtf8(u32 Codepoint, u8* Buffer)
 	}
 
 	return Size;
-}
-
-u32 CALL Utf8ToCodepoint(const u8* Char)
-{
-	u32 Size = Utf8CharSize(*Char);
-	u32 Result;
-
-	switch(Size)
-	{
-	case 1:
-		Result = *Char;
-		break;
-	case 2:
-		Result = (Char[0] & 0x1F) << 6 | (Char[1] & 0x3F);
-		break;
-	case 3:
-		Result = (Char[0] & 0xF) << 12 | (Char[1] & 0x3F) << 6 | (Char[2] & 0x3F);
-		break;
-	case 4:
-		Result = (Char[0] & 0x7) << 18 | (Char[1] & 0x3F) << 12 | (Char[2] & 0x3F) << 6 | (Char[3] & 0x3F);
-		break;
-	default:
-		Result = '?';
-	}
-
-	return Result;
 }
