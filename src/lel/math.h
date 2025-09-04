@@ -51,6 +51,28 @@ API void CALL Mat4TransformVec4(const struct mat4* M, struct vec4* V);
  * Inlines
  */
 
+INLINE u32 RandomU32(u32* State)
+{
+	ASSERT(*State > 0);
+	u32 x = *State;
+	x ^= x << 13;
+	x ^= x >> 17;
+	x ^= x << 5;
+	*State = x;
+	return x;
+}
+
+INLINE u64 Random64(u64* State)
+{
+	ASSERT(*State > 0);
+	u64 x = *State;
+	x ^= x << 13;
+	x ^= x >> 7;
+	x ^= x << 17;
+	*State = x;
+	return x;
+}
+
 INLINE f64 Abs(f64 X){
 	return X < 0 ? -X : X;
 }

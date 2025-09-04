@@ -47,7 +47,7 @@ static void DebugLog(enum_os_debug_message_type Type, struct string Message)
 		else
 		{
 			char Buffer[2048];
-			usize Len = MIN(sizeof(Buffer), Message.Length) - 1;
+			const usize Len = MIN(sizeof(Buffer), Message.Length) - 1;
 
 			MemoryCopy(Buffer, Message.Data, Len);
 			Buffer[Len] = '\0';
@@ -67,8 +67,8 @@ static void DebugLogf(enum_os_debug_message_type Type, struct string Fmt, struct
 
 static void DebugLogfW(enum_os_debug_message_type Type, struct string Fmt, const wchar_t* Arg)
 {
-	u8                   Buffer[2048] = {0};
-	int Len = WideCharToMultiByte(CP_UTF8, 0, Arg, -1, (char*)Buffer, (int)ARRAY_COUNT(Buffer), NULL, NULL);
+	u8        Buffer[2048] = {0};
+	const int Len = WideCharToMultiByte(CP_UTF8, 0, Arg, -1, (char*)Buffer, (int)ARRAY_COUNT(Buffer), NULL, NULL);
 
 	if(Len > 0)
 		DebugLogf(Type, Fmt, MakeString(Buffer, (usize)Len));
@@ -96,7 +96,7 @@ static b32 ConvertToWindowsPath(struct string Path, wchar_t* Buffer, DWORD Buffe
 		return false;
 	}
 
-	int PathLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Path.Data, (int)Path.Length, Buffer, BufferSize);
+	const int PathLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Path.Data, (int)Path.Length, Buffer, BufferSize);
 
 	if(PathLen)
 	{
@@ -299,65 +299,68 @@ static WINDOW_PROC(WindowProc)
 
 					// Buttons
 
-					if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_DOWN)
+					if(Mouse->usButtonFlags)
 					{
-						Input->Mouse.Buttons[MouseButton_Left].IsPressed = true;
-						++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
-					}
-					else if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_UP)
-					{
-						Input->Mouse.Buttons[MouseButton_Left].IsPressed = false;
-						++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
-					}
+						if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_DOWN)
+						{
+							Input->Mouse.Buttons[MouseButton_Left].IsPressed = true;
+							++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
+						}
+						else if(Mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_UP)
+						{
+							Input->Mouse.Buttons[MouseButton_Left].IsPressed = false;
+							++Input->Mouse.Buttons[MouseButton_Left].TransitionCount;
+						}
 
-					if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_DOWN)
-					{
-						Input->Mouse.Buttons[MouseButton_Right].IsPressed = true;
-						++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
-					}
-					else if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_UP)
-					{
-						Input->Mouse.Buttons[MouseButton_Right].IsPressed = false;
-						++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
-					}
+						if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_DOWN)
+						{
+							Input->Mouse.Buttons[MouseButton_Right].IsPressed = true;
+							++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
+						}
+						else if(Mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_UP)
+						{
+							Input->Mouse.Buttons[MouseButton_Right].IsPressed = false;
+							++Input->Mouse.Buttons[MouseButton_Right].TransitionCount;
+						}
 
-					if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_DOWN)
-					{
-						Input->Mouse.Buttons[MouseButton_Middle].IsPressed = true;
-						++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
-					}
-					else if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_UP)
-					{
-						Input->Mouse.Buttons[MouseButton_Middle].IsPressed = false;
-						++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
-					}
+						if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_DOWN)
+						{
+							Input->Mouse.Buttons[MouseButton_Middle].IsPressed = true;
+							++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
+						}
+						else if(Mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_UP)
+						{
+							Input->Mouse.Buttons[MouseButton_Middle].IsPressed = false;
+							++Input->Mouse.Buttons[MouseButton_Middle].TransitionCount;
+						}
 
-					if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_DOWN)
-					{
-						Input->Mouse.Buttons[MouseButton_Extra1].IsPressed = true;
-						++Input->Mouse.Buttons[MouseButton_Extra1].TransitionCount;
-					}
-					else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_UP)
-					{
-						Input->Mouse.Buttons[MouseButton_Extra1].IsPressed = false;
-						++Input->Mouse.Buttons[MouseButton_Extra1].TransitionCount;
-					}
+						if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_DOWN)
+						{
+							Input->Mouse.Buttons[MouseButton_Extra1].IsPressed = true;
+							++Input->Mouse.Buttons[MouseButton_Extra1].TransitionCount;
+						}
+						else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_4_UP)
+						{
+							Input->Mouse.Buttons[MouseButton_Extra1].IsPressed = false;
+							++Input->Mouse.Buttons[MouseButton_Extra1].TransitionCount;
+						}
 
-					if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_DOWN)
-					{
-						Input->Mouse.Buttons[MouseButton_Extra2].IsPressed = true;
-						++Input->Mouse.Buttons[MouseButton_Extra2].TransitionCount;
-					}
-					else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_UP)
-					{
-						Input->Mouse.Buttons[MouseButton_Extra2].IsPressed = false;
-						++Input->Mouse.Buttons[MouseButton_Extra2].TransitionCount;
-					}
+						if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_DOWN)
+						{
+							Input->Mouse.Buttons[MouseButton_Extra2].IsPressed = true;
+							++Input->Mouse.Buttons[MouseButton_Extra2].TransitionCount;
+						}
+						else if(Mouse->usButtonFlags & RI_MOUSE_BUTTON_5_UP)
+						{
+							Input->Mouse.Buttons[MouseButton_Extra2].IsPressed = false;
+							++Input->Mouse.Buttons[MouseButton_Extra2].TransitionCount;
+						}
 
-					// Wheel
+						// Wheel
 
-					if(Mouse->usButtonFlags & RI_MOUSE_WHEEL)
-						Input->Mouse.VerticalScroll += (f32)(SHORT)Mouse->usButtonData / (f32)WHEEL_DELTA;
+						if(Mouse->usButtonFlags & RI_MOUSE_WHEEL)
+							Input->Mouse.VerticalScroll += (f32)(SHORT)Mouse->usButtonData / (f32)WHEEL_DELTA;
+					}
 
 					// Movement
 
@@ -637,9 +640,9 @@ static OS_SLEEP(Win32Sleep)
 
 static OS_CONSOLE_MESSAGE(Win32ConsoleMessage)
 {
-	HANDLE OutHandle = GetStdHandle(Type == OsConsole_Stdout ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE);
+	const HANDLE OutHandle = GetStdHandle(Type == OsConsole_Stdout ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE);
 	DWORD Mode;
-	BOOL RedirectedToFile = !GetConsoleMode(OutHandle, &Mode);
+	const BOOL RedirectedToFile = !GetConsoleMode(OutHandle, &Mode);
 
 	if(RedirectedToFile)
 	{
@@ -648,7 +651,7 @@ static OS_CONSOLE_MESSAGE(Win32ConsoleMessage)
 	else
 	{
 		wchar_t MsgW[4096];
-		usize BufferSize = ARRAY_COUNT(MsgW);
+		const usize BufferSize = ARRAY_COUNT(MsgW);
 
 		while(Message.Length > 0)
 		{
@@ -661,7 +664,7 @@ static OS_CONSOLE_MESSAGE(Win32ConsoleMessage)
 					--TempLen;
 			}
 
-			int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Message.Data, (int)Message.Length, MsgW, ARRAY_COUNT(MsgW));
+			const int MsgLen = MultiByteToWideChar(CP_UTF8, 0, (const char*)Message.Data, (int)Message.Length, MsgW, ARRAY_COUNT(MsgW));
 
 			if(MsgLen > 0)
 				WriteConsoleW(OutHandle, MsgW, MsgLen, NULL, NULL);
@@ -1188,7 +1191,6 @@ static b32 SetupAppSpecificPaths(struct string AppName)
 	}
 
 	// Temp path
-
 	{
 		DWORD PathLength = GetTempPathW(ARRAY_COUNT(g_TempPath), g_TempPath);
 
@@ -1630,10 +1632,10 @@ static void MakeArgv(int* argc, char*** argv)
 }
 
 #if COMPILER_MSVC
-int STDCALL mainCRTStartup()
+int STDCALL mainCRTStartup(void)
 {
 #elif COMPILER_GCC
-int __main()
+int __main(void)
 {
 #endif
 	int argc = 0;

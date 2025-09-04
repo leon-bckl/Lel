@@ -1863,7 +1863,7 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 		}
 		else
 		{
-			DebugLogf(OsDebugMessage_Error, "Unable to find module '%.*s' at %.*s", EXPAND_STRING(PathBaseName(Module->Name)), EXPAND_STRING(ModulePath));
+			DebugLogf(OsDebugMessage_Error, "Unable to find module '%.*s' at %.*s", EXPAND_STRING(Module->Name), EXPAND_STRING(ModulePath));
 		}
 	}
 

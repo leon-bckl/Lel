@@ -79,7 +79,7 @@ typedef RENDERER_DEFINE_VERTEX_FORMAT(renderer_define_vertex_format);
 #define RENDERER_SET_VERTEX_FORMAT(name) void CALL name(struct render_interface* Renderer, render_resource_id Id)
 typedef RENDERER_SET_VERTEX_FORMAT(renderer_set_vertex_format);
 
-#define RENDERER_VERTEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, void* Data, usize Size, enum_render_storage_hint Storage)
+#define RENDERER_VERTEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, const void* Data, usize Size, enum_render_storage_hint Storage)
 typedef RENDERER_VERTEX_BUFFER_DATA(renderer_vertex_buffer_data);
 
 #define RENDERER_SET_VERTEX_BUFFERS(name) void CALL name(struct render_interface* Renderer, const render_resource_id* Ids, u32 Count)
@@ -90,7 +90,7 @@ ENUM(render_index_buffer_type, u32){
 	IndexBuffer_U32
 };
 
-#define RENDERER_INDEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, void* Data, usize Size, enum_render_storage_hint Storage)
+#define RENDERER_INDEX_BUFFER_DATA(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, const void* Data, usize Size, enum_render_storage_hint Storage)
 typedef RENDERER_INDEX_BUFFER_DATA(renderer_index_buffer_data);
 
 #define RENDERER_SET_INDEX_BUFFER(name) void CALL name(struct render_interface* Renderer, render_resource_id Id, enum_render_index_buffer_type Type)

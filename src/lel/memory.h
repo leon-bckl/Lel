@@ -29,24 +29,24 @@ BEGIN_API
 /* Copy, move, zero and fill memory */
 
 #ifndef MemoryCopy
-#define MemoryCopy CopyMemoryImpl
+#define MemoryCopy MemoryCopyImpl
 #endif
-void* CALL CopyMemoryImpl(void* restrict Dest, const void* restrict Src, usize Size);
+void* CALL MemoryCopyImpl(void* restrict Dest, const void* restrict Src, usize Size);
 
 #ifndef MemoryMove
-#define MemoryMove MoveMemoryImpl
+#define MemoryMove MemoryMoveImpl
 #endif
-void* CALL MoveMemoryImpl(void* Dest, const void* Src, usize Size);
+void* CALL MemoryMoveImpl(void* Dest, const void* Src, usize Size);
 
 #ifndef MemoryFill
-#define MemoryFill FillMemoryImpl
+#define MemoryFill MemoryFillImpl
 #endif
-void* CALL FillMemoryImpl(void* Dest, usize Size, u8 Fill);
+void* CALL MemoryFillImpl(void* Dest, usize Size, u8 Fill);
 
 #ifndef MemoryZero
-#define MemoryZero ZeroMemoryImpl
+#define MemoryZero MemoryZeroImpl
 #endif
-INLINE void* ZeroMemoryImpl(void* Dest, usize Size)
+INLINE void* MemoryZeroImpl(void* Dest, usize Size)
 {
 	return MemoryFill(Dest, Size, 0);
 }

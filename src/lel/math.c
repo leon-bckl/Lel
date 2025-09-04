@@ -23,15 +23,15 @@ f64 CALL Cosine(f64 X)
 {
 	// Normalize the input angle between -pi and pi
 
-  if(X > PI)
-  {
-		u32 NumPi = (u32)(X / (PI * 2));
+	if(X > PI)
+	{
+		const u32 NumPi = (u32)(X / (PI * 2));
 		X -= NumPi * PI * 2;
 	}
 
-  if(X < -PI)
-  {
-		u32 NumPi = (u32)(X / (-PI * 2));
+	if(X < -PI)
+	{
+		const u32 NumPi = (u32)(X / (-PI * 2));
 		X += NumPi * -PI * 2;
 	}
 
@@ -50,13 +50,13 @@ f64 CALL Tangent(f64 X)
 
 	if(X > HALF_PI)
 	{
-		u32 NumPi = (u32)(X / PI);
+		const u32 NumPi = (u32)(X / PI);
 		X -= NumPi * PI;
 	}
 
 	if(X < -HALF_PI)
 	{
-		u32 NumPi = (u32)(X / -PI);
+		const u32 NumPi = (u32)(X / -PI);
 		X -= NumPi * -PI;
 	}
 
@@ -112,15 +112,15 @@ void CALL Mat4InitScale(struct mat4* M, f32 X, f32 Y, f32 Z)
 void CALL Mat4InitRotation(struct mat4* M, f32 X, f32 Y, f32 Z)
 {
 	struct mat4 Tmp;
-	f32 XRad = ToRadians(X);
-	f32 SinX = (f32)Sine(XRad);
-	f32 CosX = (f32)Cosine(XRad);
-	f32 YRad = ToRadians(Y);
-	f32 SinY = (f32)Sine(YRad);
-	f32 CosY = (f32)Cosine(YRad);
-	f32 ZRad = ToRadians(Z);
-	f32 SinZ = (f32)Sine(ZRad);
-	f32 CosZ = (f32)Cosine(ZRad);
+	const f32 XRad = ToRadians(X);
+	const f32 SinX = (f32)Sine(XRad);
+	const f32 CosX = (f32)Cosine(XRad);
+	const f32 YRad = ToRadians(Y);
+	const f32 SinY = (f32)Sine(YRad);
+	const f32 CosY = (f32)Cosine(YRad);
+	const f32 ZRad = ToRadians(Z);
+	const f32 SinZ = (f32)Sine(ZRad);
+	const f32 CosZ = (f32)Cosine(ZRad);
 
 	M->M[0][0] = 1.0f; M->M[1][0] = 0.0f;  M->M[2][0] = 0.0f; M->M[3][0] = 0.0f;
 	M->M[0][1] = 0.0f; M->M[1][1] = CosX;  M->M[2][1] = SinX; M->M[3][1] = 0.0f;
@@ -144,8 +144,8 @@ void CALL Mat4InitRotation(struct mat4* M, f32 X, f32 Y, f32 Z)
 
 void CALL Mat4InitPerspective(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV)
 {
-	f32 S = 1.0f / (f32)Tangent(ToRadians(FOV / 2.0f));
-	f32 Range = Far - Near;
+	const f32 S = 1.0f / (f32)Tangent(ToRadians(FOV / 2.0f));
+	const f32 Range = Far - Near;
 
 	M->M[0][0] = S / AspectRatio; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f;        M->M[3][0] = 0.0f;
 	M->M[0][1] = 0.0f;            M->M[1][1] = S;    M->M[2][1] = 0.0f;        M->M[3][1] = 0.0f;
@@ -155,7 +155,7 @@ void CALL Mat4InitPerspective(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio
 
 void CALL Mat4InitOrtho(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio)
 {
-	f32 Range = Far - Near;
+	const f32 Range = Far - Near;
 
 	M->M[0][0] = 2.0f / AspectRatio; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f;       M->M[3][0] = 0.0f;
 	M->M[0][1] = 0.0f;               M->M[1][1] = 2.0f; M->M[2][1] = 0.0f;       M->M[3][1] = 0.0f;

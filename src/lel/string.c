@@ -7,18 +7,18 @@
 
 static b32 DigitValueForBase(u8 C, u32 Base, u32* Value)
 {
-	if(C >= '0' && C <= '9')
+	ASSERT(Base <= 36);
+
+	if(AsciiIsDigit(C))
 	{
 		*Value = C - '0';
 
 		return *Value < Base;
 	}
 
-	const u32 Upper = Latin1ToUpper(C);
-
-	if(Upper >= 'A' && Upper <= 'Z')
+	if(AsciiIsAlpha(C))
 	{
-		*Value = Upper - 'A' + 10;
+		*Value = AsciiToUpper(C) - 'A' + 10;
 
 		return *Value < Base;
 	}
@@ -32,13 +32,13 @@ static b32 DigitValueForBase(u8 C, u32 Base, u32* Value)
 
 b32 CALL AsciiIsDigitForBase(u32 C, u32 Base)
 {
-	if(C >= '0' && C <= '9')
-		return (u32)(C - '0') < Base;
+	ASSERT(Base <= 36);
 
-	const u32 Upper = AsciiToUpper(C);
+	if(AsciiIsDigit(C))
+		return C - '0' < Base;
 
-	if(AsciiIsAlpha(Upper))
-		return Upper - 'A' + 10 < Base;
+	if(AsciiIsAlpha(C))
+		return AsciiToUpper(C) - 'A' + 10 < Base;
 
 	return false;
 }

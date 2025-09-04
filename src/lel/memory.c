@@ -102,7 +102,7 @@ static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Head
 STATIC_ASSERT(sizeof(WORD) <= 8, WordSize);
 STATIC_ASSERT(IS_POW2(sizeof(WORD)), WordSizePow2);
 
-void* CALL CopyMemoryImpl(void* restrict Dest, const void* restrict Src, usize Size)
+void* CALL MemoryCopyImpl(void* restrict Dest, const void* restrict Src, usize Size)
 {
 	const u8* restrict SrcByte         = (const u8*)Src;
 	u8*       restrict DestByte        = (u8*)Dest;
@@ -146,7 +146,7 @@ void* CALL CopyMemoryImpl(void* restrict Dest, const void* restrict Src, usize S
 	return Dest;
 }
 
-void* CALL MoveMemoryImpl(void* Dest, const void* Src, usize Size)
+void* CALL MemoryMoveImpl(void* Dest, const void* Src, usize Size)
 {
 	if(Dest == Src || Size == 0)
 		return Dest;
@@ -167,7 +167,7 @@ void* CALL MoveMemoryImpl(void* Dest, const void* Src, usize Size)
 	return Dest;
 }
 
-void* CALL FillMemoryImpl(void* Dest, usize Size, u8 Fill)
+void* CALL MemoryFillImpl(void* Dest, usize Size, u8 Fill)
 {
 	u8* DestByte = (u8*)Dest;
 

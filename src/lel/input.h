@@ -10,29 +10,27 @@ struct button_state{
 	u8 TransitionCount; /* Sum of presses and releases since the last update */
 };
 
+#define ButtonDown(button) \
+	((button).IsPressed)
+
+#define ButtonIsRepeat(button) \
+	((button).IsPressed && (button).TransitionCount == 0)
+
 /* Checks whether the button was pressed at any time since the last update */
-INLINE b32 ButtonWasPressed(struct button_state Button){
-	return (Button.IsPressed && Button.TransitionCount >= 1) ||
-	       (!Button.IsPressed && Button.TransitionCount >= 2);
-}
+#define ButtonWasPressed(button) \
+	(((button).IsPressed && (button).TransitionCount >= 1) || \
+	 (!(button).IsPressed && (button).TransitionCount >= 2))
 
 /* Checks whether the button was released at any time since the last update */
-INLINE b32 ButtonWasReleased(struct button_state Button){
-	return (Button.IsPressed && Button.TransitionCount >= 2) ||
-	       (!Button.IsPressed && Button.TransitionCount >= 1);
-}
+#define ButtonWasReleased(button) \
+	(((button).IsPressed && (button).TransitionCount >= 2) || \
+	 (!(button).IsPressed && (button).TransitionCount >= 1))
 
-INLINE u32 ButtonPressCount(struct button_state Button){
-	return (Button.TransitionCount + ((Button.TransitionCount & 0x1) == Button.IsPressed)) / 2;
-}
+#define ButtonPressCount(button) \
+	(((button).TransitionCount + (((button).TransitionCount & 0x1) == (button).IsPressed)) / 2)
 
-INLINE u32 ButtonReleaseCount(struct button_state Button){
-	return (Button.TransitionCount + ((Button.TransitionCount & 0x1) != Button.IsPressed)) / 2;
-}
-
-INLINE b32 ButtonIsRepeat(struct button_state Button){
-	return Button.IsPressed && Button.TransitionCount == 0;
-}
+#define ButtonReleaseCount(button) \
+	(((button).TransitionCount + (((button).TransitionCount & 0x1) != (button).IsPressed)) / 2)
 
 /* Keyboard */
 
@@ -191,11 +189,35 @@ struct keyboard_state{
 	struct input_char   Chars[MAX_INPUT_CHARS];
 };
 
-#define KeyWasPressed   ButtonWasPressed
-#define KeyWasReleased  ButtonWasReleased
-#define KeyPressCount   ButtonPressCount
-#define KeyReleaseCount ButtonReleaseCount
-#define KeyIsRepeat     ButtonIsRepeat
+INLINE b32 KeyDown(const struct keyboard_state* Keyboard, enum_keyboard_key Key)
+{
+	return ButtonDown(Keyboard->Keys[Key]);
+}
+
+INLINE b32 KeyIsRepeat(const struct keyboard_state* Keyboard, enum_keyboard_key Key)
+{
+	return ButtonIsRepeat(Keyboard->Keys[Key]);
+}
+
+INLINE b32 KeyWasPressed(const struct keyboard_state* Keyboard, enum_keyboard_key Key)
+{
+	return ButtonWasPressed(Keyboard->Keys[Key]);
+}
+
+INLINE b32 KeyWasReleased(const struct keyboard_state* Keyboard, enum_keyboard_key Key)
+{
+	return ButtonWasReleased(Keyboard->Keys[Key]);
+}
+
+INLINE u32 KeyPressCount(const struct keyboard_state* Keyboard, enum_keyboard_key Key)
+{
+	return ButtonPressCount(Keyboard->Keys[Key]);
+}
+
+INLINE u32 KeyReleaseCount(const struct keyboard_state* Keyboard, enum_keyboard_key Key)
+{
+	return ButtonReleaseCount(Keyboard->Keys[Key]);
+}
 
 /* Mouse */
 
@@ -225,6 +247,36 @@ struct mouse_state{
 	f32                 Magnification; /* For trackpads that support the two-finger zoom gesture */
 	struct button_state Buttons[MouseButton_MAX];
 };
+
+INLINE b32 MouseButtonDown(const struct mouse_state* Mouse, enum_mouse_button Button)
+{
+	return ButtonDown(Mouse->Buttons[Button]);
+}
+
+INLINE b32 MouseButtonIsRepeat(const struct mouse_state* Mouse, enum_mouse_button Button)
+{
+	return ButtonIsRepeat(Mouse->Buttons[Button]);
+}
+
+INLINE b32 MouseButtonWasPressed(const struct mouse_state* Mouse, enum_mouse_button Button)
+{
+	return ButtonWasPressed(Mouse->Buttons[Button]);
+}
+
+INLINE b32 MouseButtonWasReleased(const struct mouse_state* Mouse, enum_mouse_button Button)
+{
+	return ButtonWasReleased(Mouse->Buttons[Button]);
+}
+
+INLINE u32 MouseButtonPressCount(const struct mouse_state* Mouse, enum_mouse_button Button)
+{
+	return ButtonPressCount(Mouse->Buttons[Button]);
+}
+
+INLINE u32 MouseButtonReleaseCount(const struct mouse_state* Mouse, enum_mouse_button Button)
+{
+	return ButtonReleaseCount(Mouse->Buttons[Button]);
+}
 
 /* Gamepad */
 
@@ -276,6 +328,36 @@ struct gamepad_state{
 	f32                 LeftStickYAxis;
 	struct button_state Buttons[GamepadButton_MAX];
 };
+
+INLINE b32 GamepadButtonDown(const struct gamepad_state* Gamepad, enum_gamepad_button Button)
+{
+	return ButtonDown(Gamepad->Buttons[Button]);
+}
+
+INLINE b32 GamepadButtonIsRepeat(const struct gamepad_state* Gamepad, enum_gamepad_button Button)
+{
+	return ButtonIsRepeat(Gamepad->Buttons[Button]);
+}
+
+INLINE b32 GamepadButtonWasPressed(const struct gamepad_state* Gamepad, enum_gamepad_button Button)
+{
+	return ButtonWasPressed(Gamepad->Buttons[Button]);
+}
+
+INLINE b32 GamepadButtonWasReleased(const struct gamepad_state* Gamepad, enum_gamepad_button Button)
+{
+	return ButtonWasReleased(Gamepad->Buttons[Button]);
+}
+
+INLINE u32 GamepadButtonPressCount(const struct gamepad_state* Gamepad, enum_gamepad_button Button)
+{
+	return ButtonPressCount(Gamepad->Buttons[Button]);
+}
+
+INLINE u32 GamepadButtonReleaseCount(const struct gamepad_state* Gamepad, enum_gamepad_button Button)
+{
+	return ButtonReleaseCount(Gamepad->Buttons[Button]);
+}
 
 /* Combined input */
 
