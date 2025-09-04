@@ -1,8 +1,6 @@
 #include "lel/application.h"
-#include "lel/memory.h"
 #include "lel/render.h"
 #include "lel/input.h"
-#include "lel/string.h"
 #include "lel/math.h"
 #include "lel/os.h"
 
@@ -50,10 +48,10 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
 	struct test_app* TestApp = App->Data;
 	UNUSED(TestApp);
 
-	if(KeyWasPressed(Input->Keyboard.Keys[Key_Escape]))
+	if(KeyWasPressed(&Input->Keyboard, Key_Escape))
 		App->State = AppState_ExitRequested;
 
-	if(KeyWasPressed(Input->Keyboard.Keys[Key_F11]))
+	if(KeyWasPressed(&Input->Keyboard, Key_F11))
 	{
 		if(App->WindowState != AppWindow_Fullscreen)
 			App->WindowState = AppWindow_Fullscreen;

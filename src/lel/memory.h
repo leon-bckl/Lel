@@ -188,15 +188,15 @@ struct memory_heap{
 	u32                       Flags;
 };
 
-API void          CALL HeapInit(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags);
-API void          CALL HeapInitStatic(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags);
-API void*         CALL HeapAllocate(struct memory_heap* Heap, usize Size);
-API void*         CALL HeapRealloc(struct memory_heap* Heap, void* Ptr, usize NewSize);
-API void*         CALL HeapAllocateZeroed(struct memory_heap* Heap, usize Size);
-API void*         CALL HeapReallocZeroed(struct memory_heap* Heap, void* Ptr, usize NewSize);
-API void          CALL HeapFree(struct memory_heap*, void* Ptr);
-API void*         CALL HeapAllocateMax(struct memory_heap* Heap, usize* Size);
-API struct string CALL HeapAllocateString(struct memory_heap* Heap, struct string Str);
+API void          CALL MemoryHeapInit(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags);
+API void          CALL MemoryHeapInitStatic(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags);
+API void*         CALL MemoryHeapAllocate(struct memory_heap* Heap, usize Size);
+API void*         CALL MemoryHeapRealloc(struct memory_heap* Heap, void* Ptr, usize NewSize);
+API void*         CALL MemoryHeapAllocateZeroed(struct memory_heap* Heap, usize Size);
+API void*         CALL MemoryHeapReallocZeroed(struct memory_heap* Heap, void* Ptr, usize NewSize);
+API void          CALL MemoryHeapFree(struct memory_heap*, void* Ptr);
+API void*         CALL MemoryHeapAllocateMax(struct memory_heap* Heap, usize* Size);
+API struct string CALL MemoryHeapAllocateString(struct memory_heap* Heap, struct string Str);
 
 END_API
 
