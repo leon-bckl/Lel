@@ -207,6 +207,7 @@ INITIALIZE_APPLICATION_INTERFACE("Test App", TestApp)
 
 #if !defined(STATIC_BUILD)
 #include "lel/math.c"
+#include "lel/input.c"
 #ifdef NO_CRT
 #define NO_DLLMAIN
 #include "lel/crt.c"

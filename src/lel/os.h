@@ -1,5 +1,5 @@
-#ifndef LEL_OS_INCLUDED
-#define LEL_OS_INCLUDED
+#ifndef LEL_OS_H
+#define LEL_OS_H
 
 #include "global.h"
 
@@ -67,10 +67,10 @@ typedef OS_TIME(os_time);
 
 ENUM(os_path_prefix, u32){
 	OsPathPrefix_Curr, /* Current working directory */
-	OsPathPrefix_Base, /* Usually the directory of the main executable. Should be considered read-only */
+	OsPathPrefix_Base, /* Usually the directory of the executable. Should be considered read-only */
 	OsPathPrefix_User, /* e.g. AppData/Local on Windows or Library/Application Support on macOS */
-	OsPathPrefix_Save, /* %USERPROFILE%/Saved Games on Windows. For other oss probably a subdirectory of User */
-	OsPathPrefix_Temp, /* A location where to put temporary files */
+	OsPathPrefix_Save, /* %USERPROFILE%/Saved Games on Windows. For other platforms probably a subdirectory of User */
+	OsPathPrefix_Temp, /* A location where for temporary files. It should not be assumed that they are deleted automatically */
 	OsPathPrefix_None  /* No directory prefix. Used for os specific full paths (e.g. C:\... or /usr/... */
 };
 
@@ -193,9 +193,9 @@ API struct string CALL OsMakeValidDirectoryOrFileName(struct string Name,
  * Basic os layer initialization options can be controlled by the command line and a config file.
  * The os layer should call OsReadInitConfig at startup to get the initialization options.
  * All settings should be considered suggestions as the os implementation is free to ignore them.
- * Only values found in the file or the command line are updated. The others are left untouched so defaults can be specified.
- * Applications are allowed to override values specified in the default config by another file.
- * This file is called 'init.cfg' and is located in the user directory. The os layer should check for it after the defaults are initialized.
+ * Only values found in the file or the command line are updated by OsReadInitConfig. The others are left untouched so defaults can be specified.
+ * Applications are allowed to override values specified in the default config by another file called 'init.cfg' in the user directory.
+ * The os layer should read it after the defaults are initialized.
  */
 struct os_init_config{
 	u64           Memory; /* 0 means no limit */
@@ -222,4 +222,4 @@ API b32 CALL OsWriteInitConfig(const struct os_interface* Os, const struct os_in
 
 END_API
 
-#endif /* LEL_OS_INCLUDED */
+#endif /* LEL_OS_H */

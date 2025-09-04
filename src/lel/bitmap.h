@@ -1,5 +1,5 @@
-#ifndef LEL_BITMAP_INCLUDED
-#define LEL_BITMAP_INCLUDED
+#ifndef LEL_BITMAP_H
+#define LEL_BITMAP_H
 
 #include "global.h"
 
@@ -23,35 +23,10 @@ struct bitmap_info{
 	enum_bitmap_format Format;
 };
 
-INLINE usize BitmapDataSize(const struct bitmap_info* Bitmap)
-{
-	usize BytesPerPixel;
-
-	switch(Bitmap->Format)
-	{
-	case BitmapFormat_L8:
-		BytesPerPixel = 1;
-		break;
-	case BitmapFormat_RGB5:
-		BytesPerPixel = 2;
-		break;
-	case BitmapFormat_RGB8:
-		BytesPerPixel = 3;
-		break;
-	case BitmapFormat_RGBA8:
-		BytesPerPixel = 4;
-		break;
-	default:
-		ASSERT(!"Invalid bitmap format");
-		return 0;
-	}
-
-	return Bitmap->Width * Bitmap->Height * BytesPerPixel;
-}
-
-API b32 CALL BitmapGetInfo(const void* Data, usize Size, struct bitmap_info* Bitmap);
-API void CALL BitmapLoad(const void* Data, usize Size, void* Dest);
+API usize CALL BitmapPixelDataSize(const struct bitmap_info* Bitmap);
+API b32   CALL BitmapInfo(const void* Data, usize Size, struct bitmap_info* Bitmap);
+API void  CALL BitmapLoad(const void* Data, usize Size, void* Dest);
 
 END_API
 
-#endif /* LEL_BITMAP_INCLUDED */
+#endif /* LEL_BITMAP_H */

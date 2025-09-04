@@ -723,7 +723,7 @@ static RENDERER_SET_VERTEX_BUFFERS(OpenGLSetVertexBuffers)
 	}
 }
 
-INLINE GLenum GetOpenGLPrimitive(enum_render_primitive Primitive)
+static GLenum GetOpenGLPrimitive(enum_render_primitive Primitive)
 {
 	switch(Primitive)
 	{

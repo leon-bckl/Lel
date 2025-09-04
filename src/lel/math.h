@@ -1,5 +1,5 @@
-#ifndef LEL_MATH_INCLUDED
-#define LEL_MATH_INCLUDED
+#ifndef LEL_MATH_H
+#define LEL_MATH_H
 
 #include "global.h"
 
@@ -32,6 +32,9 @@ struct mat4{
 	f32 M[4][4];
 };
 
+API u32 CALL RandomU32(u32* State);
+API u64 CALL Random64(u64* State);
+
 API f64 CALL Sine(f64 X);
 API f64 CALL Cosine(f64 X);
 
@@ -47,31 +50,13 @@ API void CALL Mat4InitOrtho(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio);
 API void CALL Mat4Mul(const struct mat4* A, const struct mat4* B, struct mat4* Out);
 API void CALL Mat4TransformVec4(const struct mat4* M, struct vec4* V);
 
+API u32 CALL NextPowerOfTwo(u32 V);
+API u32 CALL PreviousPowerOfTwo(u32 V);
+API u32 CALL NearestPowerOfTwo(u32 V);
+
 /*
  * Inlines
  */
-
-INLINE u32 RandomU32(u32* State)
-{
-	ASSERT(*State > 0);
-	u32 x = *State;
-	x ^= x << 13;
-	x ^= x >> 17;
-	x ^= x << 5;
-	*State = x;
-	return x;
-}
-
-INLINE u64 Random64(u64* State)
-{
-	ASSERT(*State > 0);
-	u64 x = *State;
-	x ^= x << 13;
-	x ^= x >> 7;
-	x ^= x << 17;
-	*State = x;
-	return x;
-}
 
 INLINE f64 Abs(f64 X){
 	return X < 0 ? -X : X;
@@ -80,34 +65,6 @@ INLINE f64 Abs(f64 X){
 INLINE f64 Floor(f64 X){
 	i64 Trunc = (i64)X;
 	return X < (f64)Trunc ? (f64)(Trunc - 1) : (f64)Trunc;
-}
-
-INLINE u32 NextPowerOfTwo(u32 V){
-	V--;
-	V |= V >> 1;
-	V |= V >> 2;
-	V |= V >> 4;
-	V |= V >> 8;
-	V |= V >> 16;
-	V++;
-
-	return V + (V == 0);
-}
-
-INLINE u32 PreviousPowerOfTwo(u32 V){
-	V = NextPowerOfTwo(V);
-
-	if(V != 1) /* We don't want this to create super high values when v == 1 */
-		V >>= 1;
-
-	return V;
-}
-
-INLINE u32 NearestPowerOfTwo(u32 V){
-	u32 a = PreviousPowerOfTwo(V);
-	u32 b = NextPowerOfTwo(V);
-
-	return (V - a) < (b - V) ? a : b;
 }
 
 INLINE f32 FMod(f32 X, f32 Y){
@@ -241,7 +198,7 @@ INLINE struct vec3 Vec3Mul(struct vec3 a, struct vec3 b){
 	return a;
 }
 
-INLINE struct vec3 Vec3MulFloat(struct vec3 a, f32 f){
+INLINE struct vec3 Vec3MulF32(struct vec3 a, f32 f){
 	a.X *= f;
 	a.Y *= f;
 	a.Z *= f;
@@ -257,7 +214,7 @@ INLINE struct vec3 Vec3Div(struct vec3 a, struct vec3 b){
 	return a;
 }
 
-INLINE struct vec3 Vec3DivFloat(struct vec3 a, f32 f){
+INLINE struct vec3 Vec3DivF32(struct vec3 a, f32 f){
 	a.X /= f;
 	a.Y /= f;
 	a.Z /= f;
@@ -296,7 +253,7 @@ INLINE struct vec4 Vec4Mul(struct vec4 a, struct vec4 b){
 	return a;
 }
 
-INLINE struct vec4 Vec4MulFloat(struct vec4 a, f32 f){
+INLINE struct vec4 Vec4MulF32(struct vec4 a, f32 f){
 	a.X *= f;
 	a.Y *= f;
 	a.Z *= f;
@@ -314,7 +271,7 @@ INLINE struct vec4 Vec4Div(struct vec4 a, struct vec4 b){
 	return a;
 }
 
-INLINE struct vec4 Vec4DivFloat(struct vec4 a, f32 f){
+INLINE struct vec4 Vec4DivF32(struct vec4 a, f32 f){
 	a.X /= f;
 	a.Y /= f;
 	a.Z /= f;
@@ -325,4 +282,4 @@ INLINE struct vec4 Vec4DivFloat(struct vec4 a, f32 f){
 
 END_API
 
-#endif /* LEL_MATH_INCLUDED */
+#endif /* LEL_MATH_H */

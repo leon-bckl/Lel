@@ -209,6 +209,109 @@ void* CALL MemoryFillImpl(void* Dest, usize Size, u8 Fill)
 
 #undef WORD
 
+struct memory_arena CALL MakeArena(void* Mem, usize Size)
+{
+	ASSERT(Mem || Size == 0);
+	struct memory_arena Arena;
+	Arena.Memory = Mem;
+	Arena.Size = Size;
+	Arena.Used = 0;
+	return Arena;
+}
+
+void* CALL ArenaPush(struct memory_arena* Arena, usize Size)
+{
+	if(Arena->Size - Arena->Used < Size)
+		return NULL;
+
+	void* Result = (u8*)Arena->Memory + Arena->Used;
+	Arena->Used += Size;
+
+	return Result;
+}
+
+void* CALL ArenaPushAligned(struct memory_arena* Arena, usize Size, usize Alignment)
+{
+	ASSERT(IS_POW2(Alignment));
+	u8* Ptr = (u8*)Arena->Memory + Arena->Used;
+	usize AlignmentOffset = ALIGN_POW2_UP((uptr)Ptr, (uptr)Alignment) - (uptr)Ptr;
+	Size += AlignmentOffset;
+
+	if(Arena->Size - Arena->Used < Size)
+		return NULL;
+
+	void* Result = (u8*)Arena->Memory + Arena->Used + AlignmentOffset;
+	Arena->Used += Size;
+	ASSERT(((uptr)Result & ((uptr)Alignment - 1)) == 0);
+
+	return Result;
+}
+
+void* CALL ArenaPushZeroed(struct memory_arena* Arena, usize Size)
+{
+	void* Result = ArenaPush(Arena, Size);
+
+	if(Result)
+		MemoryZero(Result, Size);
+
+	return Result;
+}
+
+void* CALL ArenaPushAlignedZeroed(struct memory_arena* Arena, usize Size, usize Alignment)
+{
+	void* Result = ArenaPushAligned(Arena, Size, Alignment);
+
+	if(Result)
+		MemoryZero(Result, Size);
+
+	return Result;
+}
+
+void CALL ArenaPop(struct memory_arena* Arena, usize Size)
+{
+	Arena->Used -= Size;
+}
+
+struct string CALL ArenaPushString(struct memory_arena* Arena, struct string Str)
+{
+	u8* Buffer = (u8*)ArenaPush(Arena, Str.Length);
+	struct string Result;
+
+	if(Buffer)
+	{
+		MemoryCopy(Buffer, Str.Data, Str.Length);
+		Result.Data = Buffer;
+		Result.Length = Str.Length;
+	}
+	else
+	{
+		Result.Data = NULL;
+		Result.Length = 0;
+	}
+
+	return Result;
+}
+
+void CALL ArenaBeginTemp(struct arena_temp* TempMem, struct memory_arena* Arena)
+{
+	TempMem->Arena = Arena;
+	TempMem->Used = Arena->Used;
+}
+
+void CALL ArenaEndTemp(struct arena_temp* TempMem)
+{
+	if(!TempMem->Arena)
+		return;
+
+	TempMem->Arena->Used = TempMem->Used;
+}
+
+void CALL ArenaKeepTemp(struct arena_temp* TempMem)
+{
+	TempMem->Arena = NULL;
+	TempMem->Used = 0;
+}
+
 void CALL MemoryHeapInit(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags)
 {
 	ASSERT(InitialSize > ALLOCATION_HEADER_SIZE);

@@ -1803,6 +1803,7 @@ int main(int argc, char** argv)
 #include "lel/build.c"
 #else
 #include "lel/os.c"
+#include "lel/input.c"
 #include "lel/string.c"
 #endif
 

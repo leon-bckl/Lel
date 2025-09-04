@@ -955,11 +955,10 @@ f64 CALL StringToF64(struct string Str, enum_string_to_number_error* Error)
 		return 0.0;
 	}
 
-	b32 Signed = false;
+	const b32 Signed = Str.Data[0] == '-';
 
-	if(Str.Data[0] == '-')
+	if(Signed)
 	{
-		Signed = true;
 		++Str.Data;
 		--Str.Length;
 	}
@@ -986,7 +985,7 @@ f64 CALL StringToF64(struct string Str, enum_string_to_number_error* Error)
 		return NAN;
 
 	usize DigitCount = 0;
-	f64 Result;
+	f64   Result;
 
 	while(DigitCount < Str.Length && AsciiIsDigit(Str.Data[DigitCount]))
 		++DigitCount;

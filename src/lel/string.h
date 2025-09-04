@@ -1,5 +1,5 @@
-#ifndef LEL_STRING_INCLUDED
-#define LEL_STRING_INCLUDED
+#ifndef LEL_STRING_H
+#define LEL_STRING_H
 
 #include "global.h"
 
@@ -7,10 +7,10 @@ BEGIN_API
 
 /*
  * NOTE:
- *   - All strings are utf-8
- *   - Anything called 'case insensitive' only works correctly in the Latin-1 range
- *   - Functions that take a string_buffer will always push their result into it so multiple calls can be used to concatenate the resulting strings
- *   - The only exception are the StringConcat and PathConcat functions which might only push the second string if the first is the one that was most recently pushed for more efficient buffer usage
+ *  - All strings are utf-8
+ *  - Anything called 'case insensitive' only works correctly in the Latin-1 range
+ *  - Functions that take a string_buffer will always push their result into it so multiple calls can be used to concatenate the resulting strings
+ *  - The only exception are the StringConcat and PathConcat functions which might not push the first string again if it is the last one that was pushed to the buffer.
  */
 
 /*
@@ -164,4 +164,4 @@ API u32 CALL Utf8FromCodepoint(u32 Codepoint, u8* Buffer);
 
 END_API
 
-#endif /* LEL_STRING_INCLUDED */
+#endif /* LEL_STRING_H */

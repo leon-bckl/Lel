@@ -1,5 +1,5 @@
-#ifndef LEL_APPLICATION_INCLUDED
-#define LEL_APPLICATION_INCLUDED
+#ifndef LEL_APPLICATION_H
+#define LEL_APPLICATION_H
 
 #include "global.h"
 
@@ -102,4 +102,4 @@ typedef void CDECL initialize_application_interface(struct application_interface
 
 END_API
 
-#endif /* LEL_APPLICATION_INCLUDED */
+#endif /* LEL_APPLICATION_H */

@@ -1,5 +1,5 @@
-#ifndef LEL_GLOBAL_INCLUDED
-#define LEL_GLOBAL_INCLUDED
+#ifndef LEL_GLOBAL_H
+#define LEL_GLOBAL_H
 
 /* Platform detection */
 
@@ -395,4 +395,12 @@ INLINE struct string MakeString(const u8* Data, usize Size)
 	#define ASSERT(expr) (void)(0)
 #endif
 
-#endif /* LEL_GLOBAL_INCLUDED */
+#if COMPILER_MSVC
+/* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
+void* CDECL memset(void* Dest, int Fill, usize Size);
+void* CDECL memcpy(void* Dest, const void* Src, usize Size);
+void* CDECL memmove(void* Dest, const void* Src, usize Size);
+#pragma intrinsic(memset,memcpy,memmove)
+#endif
+
+#endif /* LEL_GLOBAL_H */

@@ -1,17 +1,11 @@
-#ifndef LEL_MEMORY_INCLUDED
-#define LEL_MEMORY_INCLUDED
+#ifndef LEL_MEMORY_H
+#define LEL_MEMORY_H
 
 #include "global.h"
 
 BEGIN_API
 
 #if COMPILER_MSVC
-	/* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
-	void* CDECL memset(void* Dest, int Fill, usize Size);
-	void* CDECL memcpy(void* Dest, const void* Src, usize Size);
-	void* CDECL memmove(void* Dest, const void* Src, usize Size);
-	#pragma intrinsic(memset,memcpy,memmove)
-
 	#ifndef MemoryCopy
 		#define MemoryCopy(dest, src, size) memcpy(dest, src, size)
 	#endif
@@ -46,10 +40,7 @@ void* CALL MemoryFillImpl(void* Dest, usize Size, u8 Fill);
 #ifndef MemoryZero
 #define MemoryZero MemoryZeroImpl
 #endif
-INLINE void* MemoryZeroImpl(void* Dest, usize Size)
-{
-	return MemoryFill(Dest, Size, 0);
-}
+#define MemoryZeroImpl(dest, size) (MemoryFill(dest, size, 0))
 
 /* Arena */
 
@@ -59,88 +50,13 @@ struct memory_arena{
 	usize Used;
 };
 
-INLINE struct memory_arena MakeArena(void* Mem, usize Size)
-{
-	ASSERT(Mem || Size == 0);
-	struct memory_arena Arena;
-	Arena.Memory = Mem;
-	Arena.Size = Size;
-	Arena.Used = 0;
-	return Arena;
-}
-
-INLINE void* ArenaPush(struct memory_arena* Arena, usize Size)
-{
-	if(Arena->Size - Arena->Used < Size)
-		return NULL;
-
-	void* Result = (u8*)Arena->Memory + Arena->Used;
-	Arena->Used += Size;
-
-	return Result;
-}
-
-INLINE void* ArenaPushAligned(struct memory_arena* Arena, usize Size, usize Alignment)
-{
-	ASSERT(IS_POW2(Alignment));
-	u8* Ptr = (u8*)Arena->Memory + Arena->Used;
-	usize AlignmentOffset = ALIGN_POW2_UP((uptr)Ptr, (uptr)Alignment) - (uptr)Ptr;
-	Size += AlignmentOffset;
-
-	if(Arena->Size - Arena->Used < Size)
-		return NULL;
-
-	void* Result = (u8*)Arena->Memory + Arena->Used + AlignmentOffset;
-	Arena->Used += Size;
-	ASSERT(((uptr)Result & ((uptr)Alignment - 1)) == 0);
-
-	return Result;
-}
-
-INLINE void* ArenaPushZeroed(struct memory_arena* Arena, usize Size)
-{
-	void* Result = ArenaPush(Arena, Size);
-
-	if(Result)
-		MemoryZero(Result, Size);
-
-	return Result;
-}
-
-INLINE void* ArenaPushAlignedZeroed(struct memory_arena* Arena, usize Size, usize Alignment)
-{
-	void* Result = ArenaPushAligned(Arena, Size, Alignment);
-
-	if(Result)
-		MemoryZero(Result, Size);
-
-	return Result;
-}
-
-INLINE void ArenaPop(struct memory_arena* Arena, usize Size)
-{
-	Arena->Used -= Size;
-}
-
-INLINE struct string ArenaPushString(struct memory_arena* Arena, struct string Str)
-{
-	u8* Buffer = (u8*)ArenaPush(Arena, Str.Length);
-	struct string Result;
-
-	if(Buffer)
-	{
-		MemoryCopy(Buffer, Str.Data, Str.Length);
-		Result.Data = Buffer;
-		Result.Length = Str.Length;
-	}
-	else
-	{
-		Result.Data = NULL;
-		Result.Length = 0;
-	}
-
-	return Result;
-}
+API struct memory_arena CALL MakeArena(void* Mem, usize Size);
+API void*               CALL ArenaPush(struct memory_arena* Arena, usize Size);
+API void*               CALL ArenaPushAligned(struct memory_arena* Arena, usize Size, usize Alignment);
+API void*               CALL ArenaPushZeroed(struct memory_arena* Arena, usize Size);
+API void*               CALL ArenaPushAlignedZeroed(struct memory_arena* Arena, usize Size, usize Alignment);
+void                    CALL ArenaPop(struct memory_arena* Arena, usize Size);
+struct string           CALL ArenaPushString(struct memory_arena* Arena, struct string Str);
 
 #define PUSH_TYPE(arena, type)                (type*)ArenaPushAligned((arena), sizeof(type), ALIGNOF(type))
 #define PUSH_TYPE_ZEROED(arena, type)         (type*)ArenaPushAlignedZeroed((arena), sizeof(type), ALIGNOF(type))
@@ -154,25 +70,9 @@ struct arena_temp{
 	usize                Used;
 };
 
-INLINE void ArenaBeginTemp(struct arena_temp* TempMem, struct memory_arena* Arena)
-{
-	TempMem->Arena = Arena;
-	TempMem->Used = Arena->Used;
-}
-
-INLINE void ArenaEndTemp(struct arena_temp* TempMem)
-{
-	if(!TempMem->Arena)
-		return;
-
-	TempMem->Arena->Used = TempMem->Used;
-}
-
-INLINE void ArenaKeepTemp(struct arena_temp* TempMem)
-{
-	TempMem->Arena = NULL;
-	TempMem->Used = 0;
-}
+API void CALL ArenaBeginTemp(struct arena_temp* TempMem, struct memory_arena* Arena);
+API void CALL ArenaEndTemp(struct arena_temp* TempMem);
+API void CALL ArenaKeepTemp(struct arena_temp* TempMem);
 
 /* Heap Allocator */
 
@@ -200,4 +100,4 @@ API struct string CALL MemoryHeapAllocateString(struct memory_heap* Heap, struct
 
 END_API
 
-#endif /* LEL_MEMORY_INCLUDED */
+#endif /* LEL_MEMORY_H */

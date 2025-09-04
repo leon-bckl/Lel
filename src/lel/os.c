@@ -257,7 +257,7 @@ struct string CALL OsMakeValidDirectoryOrFileName(struct string Name,
 			Chars[i] = '_';
 			break;
 		default:
-			if((Name.Data[i] >= 0x01 && Name.Data[i] <= 0x1F) ||
+			if((Name.Data[i] <= 0x1F) ||
 			   (AsciiIsWhitespace(Name.Data[i]) && Name.Data[i] != ' ') ||
 			   (!AllowSpaces && AsciiIsWhitespace(Name.Data[i])))
 			{
@@ -270,6 +270,7 @@ struct string CALL OsMakeValidDirectoryOrFileName(struct string Name,
 		}
 	}
 
+	// File names should not start or end with whitespace
 	if(Name.Length >= 1)
 	{
 		if(AsciiIsWhitespace(Name.Data[0]))
@@ -382,7 +383,7 @@ static void InitConfigFromArgs(int* argc, char*** argv, struct os_init_config* C
 		struct string Arg = StringTrimLeft(StringFromCString((*argv)[i]));
 
 		if(!StringStartsWith(Arg, ArgPrefix))
-		 continue;
+			continue;
 
 		Arg = StringMid(Arg, ArgPrefix.Length, Arg.Length - ArgPrefix.Length);
 		const isize Idx = StringFind(Arg, STR("="));

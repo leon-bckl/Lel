@@ -4,12 +4,6 @@
 #if COMPILER_MSVC
 	int _fltused = 1;
 
-	/* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
-	void* CDECL memset(void* Dest, int Fill, usize Size);
-	void* CDECL memcpy(void* Dest, const void* Src, usize Size);
-	void* CDECL memmove(void* Dest, const void* Src, usize Size);
-	#pragma intrinsic(memset,memcpy,memmove)
-
 	#pragma function(memset,memcpy,memmove)
 #endif
 

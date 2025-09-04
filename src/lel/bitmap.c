@@ -4,9 +4,9 @@
  * Tga
  */
 
-typedef u8 byte;
+typedef u8 tga_byte;
 
-ENUM(tga_image_type, byte){
+ENUM(tga_image_type, tga_byte){
 	TgaImageType_None               = 0,
 	TgaImageType_ColorMapped        = 1,
 	TgaImageType_TrueColor          = 2,
@@ -31,24 +31,24 @@ static b32 TgaIsRle(enum_tga_image_type Type)
 typedef struct{ /* To avoid having to mess with structure packing */
 	u8 Lo;
 	u8 Hi;
-} word;
+} tga_word;
 
-#define WORD16(w) ((u16)((w).Hi << 8 | (w).Lo))
+#define TGA_WORD16(w) ((u16)((w).Hi << 8 | (w).Lo))
 
 struct tga_header
 {
-  byte IDLength;
-  byte ColorMapType;
-  byte ImageType;
-  word CMapStart;
-  word CMapLength;
-  byte CMapDepth;
-  word XOffset;
-  word YOffset;
-  word Width;
-  word Height;
-  byte PixelDepth;
-  byte ImageDescriptor;
+  tga_byte IDLength;
+  tga_byte ColorMapType;
+  tga_byte ImageType;
+  tga_word CMapStart;
+  tga_word CMapLength;
+  tga_byte CMapDepth;
+  tga_word XOffset;
+  tga_word YOffset;
+  tga_word Width;
+  tga_word Height;
+  tga_byte PixelDepth;
+  tga_byte ImageDescriptor;
 };
 
 STATIC_ASSERT(sizeof(struct tga_header) == 18, TgaHeaderSize);
@@ -125,8 +125,8 @@ static b32 TgaBitmapGetInfo(const void* Data, usize Size, struct bitmap_info* Bi
 		return false;
 
 	const struct tga_header* Header = Data;
-	Bitmap->Width = WORD16(Header->Width);
-	Bitmap->Height = WORD16(Header->Height);
+	Bitmap->Width = TGA_WORD16(Header->Width);
+	Bitmap->Height = TGA_WORD16(Header->Height);
 
 	u32 PixelDepth;
 
@@ -188,8 +188,8 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 	const struct tga_header* Header = Data;
 
 	const enum_tga_origin Origin   = TgaOrigin(Header);
-	const u32             Width    = WORD16(Header->Width);
-	const u32             Height   = WORD16(Header->Height);
+	const u32             Width    = TGA_WORD16(Header->Width);
+	const u32             Height   = TGA_WORD16(Header->Height);
 	const u8              AlphaBit = (Header->ImageDescriptor & 0xF) == 0; // Only used for 16-bit images
 
 	i32 SrcXStart = 0;
@@ -215,7 +215,7 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 		SrcYStep = -1;
 	}
 
-	const u8* Pixels = (u8*)Header + sizeof(*Header) + Header->IDLength + (Header->ColorMapType == 1 ? WORD16(Header->CMapLength) * Header->CMapDepth / 8 : 0);
+	const u8* Pixels = (u8*)Header + sizeof(*Header) + Header->IDLength + (Header->ColorMapType == 1 ? TGA_WORD16(Header->CMapLength) * Header->CMapDepth / 8 : 0);
 
 	// TODO: Support RLE with an origin other than top left
 	if(TgaIsRle(Header->ImageType))
@@ -539,7 +539,33 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
  * Bitmap interface
  */
 
-b32 CALL BitmapGetInfo(const void* Data, usize Size, struct bitmap_info* Bitmap)
+usize CALL BitmapPixelDataSize(const struct bitmap_info* Bitmap)
+{
+	usize BytesPerPixel;
+
+	switch(Bitmap->Format)
+	{
+	case BitmapFormat_L8:
+		BytesPerPixel = 1;
+		break;
+	case BitmapFormat_RGB5:
+		BytesPerPixel = 2;
+		break;
+	case BitmapFormat_RGB8:
+		BytesPerPixel = 3;
+		break;
+	case BitmapFormat_RGBA8:
+		BytesPerPixel = 4;
+		break;
+	default:
+		ASSERT(!"Invalid bitmap format");
+		return 0;
+	}
+
+	return Bitmap->Width * Bitmap->Height * BytesPerPixel;
+}
+
+b32 CALL BitmapInfo(const void* Data, usize Size, struct bitmap_info* Bitmap)
 {
 	return TgaBitmapGetInfo(Data, Size, Bitmap);
 }

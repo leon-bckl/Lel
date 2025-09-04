@@ -1,5 +1,5 @@
-#ifndef LEL_OPENGL_INCLUDED
-#define LEL_OPENGL_INCLUDED
+#ifndef LEL_OPENGL_H
+#define LEL_OPENGL_H
 
 /*
  * OpenGL function prototypes for version 1.5 or 4.5
@@ -415,4 +415,4 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 #define GL_EXT_FUNCS \
 	GL_FUNC(CompressedTextureImage2DEXT, void, (GLuint Texture, GLenum Target, GLint Level, GLenum InternalFormat, GLsizei Width, GLsizei Height, GLint Border, GLsizei ImageSize, const void* Data))
 
-#endif /* LEL_OPENGL_INCLUDED */
+#endif /* LEL_OPENGL_H */

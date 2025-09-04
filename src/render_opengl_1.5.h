@@ -1,5 +1,5 @@
-#ifndef LEL_RENDER_OPENGL15_INCLUDED
-#define LEL_RENDER_OPENGL15_INCLUDED
+#ifndef LEL_RENDER_OPENGL15_H
+#define LEL_RENDER_OPENGL15_H
 
 #include "lel/memory.h"
 #include "lel/opengl.h"
@@ -158,4 +158,4 @@ b32  OpenGLOsBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f
 void OpenGLOsEndFrame(struct opengl_renderer* OpenGL);
 void OpenGLOsPresent(struct opengl_renderer* OpenGL);
 
-#endif /* LEL_RENDER_OPENGL15_INCLUDED */
+#endif /* LEL_RENDER_OPENGL15_H */

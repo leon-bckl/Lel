@@ -1,5 +1,5 @@
-#ifndef LEL_RENDER_INCLUDED
-#define LEL_RENDER_INCLUDED
+#ifndef LEL_RENDER_H
+#define LEL_RENDER_H
 
 #include "global.h"
 
@@ -236,4 +236,4 @@ struct render_interface{
 
 END_API
 
-#endif /* LEL_RENDER_INCLUDED */
+#endif /* LEL_RENDER_H */

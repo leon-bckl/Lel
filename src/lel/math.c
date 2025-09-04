@@ -14,6 +14,28 @@ f32 SquareRoot(f32 X)
  * Math interface
  */
 
+u32 CALL RandomU32(u32* State)
+{
+	ASSERT(*State > 0);
+	u32 x = *State;
+	x ^= x << 13;
+	x ^= x >> 17;
+	x ^= x << 5;
+	*State = x;
+	return x;
+}
+
+u64 CALL Random64(u64* State)
+{
+	ASSERT(*State > 0);
+	u64 x = *State;
+	x ^= x << 13;
+	x ^= x >> 7;
+	x ^= x << 17;
+	*State = x;
+	return x;
+}
+
 f64 CALL Sine(f64 X)
 {
 	return Cosine(X - HALF_PI);
@@ -21,8 +43,6 @@ f64 CALL Sine(f64 X)
 
 f64 CALL Cosine(f64 X)
 {
-	// Normalize the input angle between -pi and pi
-
 	if(X > PI)
 	{
 		const u32 NumPi = (u32)(X / (PI * 2));
@@ -46,8 +66,6 @@ f64 CALL Cosine(f64 X)
 
 f64 CALL Tangent(f64 X)
 {
-	// Reduce the input angle to the range [-PI/2, PI/2]
-
 	if(X > HALF_PI)
 	{
 		const u32 NumPi = (u32)(X / PI);
@@ -60,7 +78,6 @@ f64 CALL Tangent(f64 X)
 		X -= NumPi * -PI;
 	}
 
-	// Use the Taylor Series expansion to calculate the tangent
 	f64 Result = X;
 	f64 Term = X;
 	f64 Denominator = 1.0;
@@ -189,4 +206,35 @@ void CALL Mat4TransformVec4(const struct mat4* M, struct vec4* V)
 	V->Y = T.X * M->M[0][1] + T.Y * M->M[1][1] + T.Z * M->M[2][1] + T.W * M->M[3][1];
 	V->Z = T.X * M->M[0][2] + T.Y * M->M[1][2] + T.Z * M->M[2][2] + T.W * M->M[3][2];
 	V->W = T.X * M->M[0][3] + T.Y * M->M[1][3] + T.Z * M->M[2][3] + T.W * M->M[3][3];
+}
+
+u32 CALL NextPowerOfTwo(u32 V)
+{
+	V--;
+	V |= V >> 1;
+	V |= V >> 2;
+	V |= V >> 4;
+	V |= V >> 8;
+	V |= V >> 16;
+	V++;
+
+	return V + (V == 0);
+}
+
+u32 CALL PreviousPowerOfTwo(u32 V)
+{
+	V = NextPowerOfTwo(V);
+
+	if(V != 1) /* We don't want this to create super high values when v == 1 */
+		V >>= 1;
+
+	return V;
+}
+
+u32 CALL NearestPowerOfTwo(u32 V)
+{
+	u32 a = PreviousPowerOfTwo(V);
+	u32 b = NextPowerOfTwo(V);
+
+	return (V - a) < (b - V) ? a : b;
 }

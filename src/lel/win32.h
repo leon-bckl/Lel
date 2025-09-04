@@ -1,5 +1,5 @@
-#ifndef LEL_WIN32_INCLUDED
-#define LEL_WIN32_INCLUDED
+#ifndef LEL_WIN32_H
+#define LEL_WIN32_H
 
 #if defined(__GNUC__) || defined(__clang__)
 	#pragma GCC diagnostic push
@@ -774,4 +774,4 @@ typedef struct{
 	#pragma warning(pop)
 #endif
 
-#endif /* LEL_WIN32_INCLUDED */
+#endif /* LEL_WIN32_H */
