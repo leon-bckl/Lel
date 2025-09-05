@@ -1,6 +1,29 @@
 #ifndef LEL_GLOBAL_H
 #define LEL_GLOBAL_H
 
+/* Compiler detection */
+
+#define COMPILER_CLANG 0
+#define COMPILER_MSVC 0
+#define COMPILER_GCC 0
+#define COMPILER_TCC 0
+
+#if defined(__clang__)
+	#undef COMPILER_CLANG
+	#define COMPILER_CLANG 1
+#elif defined(_MSC_VER)
+	#undef COMPILER_MSVC
+	#define COMPILER_MSVC 1
+#elif defined(__TINYC__)
+	#undef COMPILER_TCC
+	#define COMPILER_TCC 1
+#elif defined(__GNUC__)
+	#undef COMPILER_GCC
+	#define COMPILER_GCC 1
+#else
+	#error "Unsupported compiler"
+#endif
+
 /* Platform detection */
 
 #define OS_APPLE 0
@@ -10,19 +33,25 @@
 #define OS_LINUX 0
 
 #ifdef __APPLE__
-	#include <TargetConditionals.h>
-
 	#undef OS_APPLE
 	#define OS_APPLE 1
 
-	#if TARGET_OS_OSX
+	/* tcc has trouble with TargetConditionals.h so just assume macOS */
+	#if COMPILER_TCC
 		#undef OS_MACOS
 		#define OS_MACOS 1
-	/*#elif TARGET_OS_IOS
-		#undef OS_IOS
-		#define OS_IOS 1*/
 	#else
-		#error "Unsupported Apple platform"
+		#include <TargetConditionals.h>
+
+		#if TARGET_OS_OSX
+			#undef OS_MACOS
+			#define OS_MACOS 1
+		/*#elif TARGET_OS_IOS
+			#undef OS_IOS
+			#define OS_IOS 1*/
+		#else
+			#error "Unsupported Apple platform"
+		#endif
 	#endif
 #elif defined(_WIN32)
 	#undef OS_WINDOWS
@@ -32,25 +61,6 @@
 	#define OS_LINUX 1
 #else
 	#error "Unsupported platform or missing defines"
-#endif
-
-/* Compiler detection */
-
-#define COMPILER_CLANG 0
-#define COMPILER_MSVC 0
-#define COMPILER_GCC 0
-
-#if defined(__clang__)
-	#undef COMPILER_CLANG
-	#define COMPILER_CLANG 1
-#elif defined(_MSC_VER)
-	#undef COMPILER_MSVC
-	#define COMPILER_MSVC 1
-#elif defined(__GNUC__)
-	#undef COMPILER_GCC
-	#define COMPILER_GCC 1
-#else
-	#error "Unsupported compiler"
 #endif
 
 /* Architecture detection */
@@ -137,6 +147,9 @@
 		_Pragma("warning(push, 0)")
 	#define END_IGNORE_WARNINGS \
 		_Pragma("warning pop")
+#else
+	#define BEGIN_IGNORE_WARNINGS
+	#define END_IGNORE_WARNINGS
 #endif
 
 #ifdef __cplusplus
