@@ -354,23 +354,19 @@ static void ReadConfigFromFile(const struct os_interface* Os, const struct os_fi
 
 	while(Unparsed.Length > 0)
 	{
-		isize LineLength = StringFind(Unparsed, STR("\n"));
+		const isize         EndOfLinePos = StringFind(Unparsed, STR("\n"));
+		const struct string Line         = MakeString(Unparsed.Data, EndOfLinePos < 0 ? Unparsed.Length : (usize)EndOfLinePos);
+		const isize         EqPos        = StringFind(Line, STR("="));
 
-		if(LineLength < 0)
-			LineLength = (isize)Unparsed.Length;
-
-		const struct string Line = MakeString(Unparsed.Data, (usize)LineLength);
-		const isize         Eq   = StringFind(Line, STR("="));
-
-		if(Eq > 0){
-			struct string Key   = StringTrim(StringLeft(Line, (usize)Eq));
-			struct string Value = StringTrim(StringMid(Line, (usize)Eq + 1, Line.Length - (usize)Eq));
+		if(EqPos > 0){
+			struct string Key   = StringTrim(StringLeft(Line, (usize)EqPos));
+			struct string Value = StringTrim(StringMid(Line, (usize)EqPos + 1, Line.Length - (usize)EqPos));
 
 			if(Key.Length > 0 && Value.Length > 0)
 				SetConfigValue(Key, Value, Config);
 		}
 
-		Unparsed = StringMid(Unparsed, LineLength + 1, Unparsed.Length);
+		Unparsed = StringMid(Unparsed, Line.Length + 1, Unparsed.Length);
 	}
 }
 
@@ -386,13 +382,13 @@ static void InitConfigFromArgs(int* argc, char*** argv, struct os_init_config* C
 			continue;
 
 		Arg = StringMid(Arg, ArgPrefix.Length, Arg.Length - ArgPrefix.Length);
-		const isize Idx = StringFind(Arg, STR("="));
+		const isize EqPos = StringFind(Arg, STR("="));
 
-		if(Idx < 0)
+		if(EqPos < 0)
 			continue;
 
-		const struct string Key   = StringTrim(StringMid(Arg, 0, Idx));
-		const struct string Value = StringTrim(StringMid(Arg, Idx + 1, Arg.Length - Idx - 1));
+		const struct string Key   = StringTrim(StringMid(Arg, 0, (usize)EqPos));
+		const struct string Value = StringTrim(StringMid(Arg, (usize)EqPos + 1, Arg.Length - (usize)EqPos - 1));
 
 		if(SetConfigValue(Key, Value, Config))
 		{

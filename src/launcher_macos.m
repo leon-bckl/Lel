@@ -78,7 +78,7 @@ static void DebugLogf(enum_os_debug_message_type Type, const char* Fmt, ...)
 		if(Len > (int)sizeof(Buffer))
 			Len = sizeof(Buffer);
 
-		DebugLog(Type, MakeString((const u8*)Buffer, Len));
+		DebugLog(Type, MakeString((const u8*)Buffer, (usize)Len));
 	}
 }
 
@@ -343,8 +343,8 @@ static OS_FIND_FILE(MacOsFindFile)
 	Out->Prefix = Prefix;
 	Out->Path = Path;
 	Out->Flags = S_ISDIR(sb.st_mode) ? FileInfo_Directory : 0;
-	Out->Size = sb.st_size;
-	Out->LastModified = sb.st_mtime;
+	Out->Size = (u64)sb.st_size;
+	Out->LastModified = (os_file_time)sb.st_mtime;
 
 	return true;
 }
@@ -359,7 +359,7 @@ static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
 	usize       DirPathLen        = CStringLength(TempPath);
 	const usize RelativePathStart = DirPathLen - Path.Length;
 
-	if(!IsPathSeparator(TempPath[DirPathLen - 1]))
+	if(!IsPathSeparator((u32)TempPath[DirPathLen - 1]))
 	{
 		if(DirPathLen + 2 >= ARRAY_COUNT(TempPath))
 			return;
@@ -409,8 +409,8 @@ static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
 		FileInfo.Prefix = Prefix;
 		FileInfo.Path = MakeString((u8*)TempPath + RelativePathStart, DirPathLen - RelativePathStart + FileName.Length);
 		FileInfo.Flags = S_ISDIR(sb.st_mode) ? FileInfo_Directory : 0;
-		FileInfo.Size = sb.st_size;
-		FileInfo.LastModified = sb.st_mtime;
+		FileInfo.Size = (u64)sb.st_size;
+		FileInfo.LastModified = (os_file_time)sb.st_mtime;
 
 		if(!Callback(&FileInfo, UserData))
 			break;
@@ -502,7 +502,7 @@ static OS_FILE_POS(MacOsFilePos)
 	if(!File->IsValid)
 		return false;
 
-	return lseek((int)(iptr)File->OsHandle, 0, SEEK_CUR);
+	return (u64)lseek((int)(iptr)File->OsHandle, 0, SEEK_CUR);
 }
 
 static OS_SET_FILE_POS(MacOsSetFilePos)
@@ -749,9 +749,9 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 	UNUSED(dirtyRect);
 	struct app_display_info Display;
 
-	Display.Width = (u32)self.frame.size.width;
-	Display.Height = (u32)self.frame.size.height;
-	Display.ScaleFactor = self.window.backingScaleFactor;
+	Display.Width       = (u32)self.frame.size.width;
+	Display.Height      = (u32)self.frame.size.height;
+	Display.ScaleFactor = (f32)self.window.backingScaleFactor;
 
 	const b32 SkipRendering = (NSApp.occlusionState & NSApplicationOcclusionStateVisible) == 0 ||
 	                          !Renderer->BeginFrame(Renderer, Display.Width, Display.Height, Display.ScaleFactor);
@@ -900,7 +900,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 			++Input.Keyboard.CharCount;
 		}
 
-		Chars += Utf8CharSize(*Chars);
+		Chars += Utf8CharSize((u8)*Chars);
 	}
 
 	if(!Input.Keyboard.Keys[KeyCodeMap[KeyCode]].IsPressed){ // Ignore repeat
@@ -978,8 +978,8 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 - (void)updateMousePos:(NSEvent*)event
 {
 	const NSPoint LocationInWindow = event.locationInWindow;
-	Input.Mouse.XPos = (u32)MAX((i32)LocationInWindow.x, 0);
-	Input.Mouse.YPos = (u32)MAX((i32)(self.frame.size.height - LocationInWindow.y), 0);
+	Input.Mouse.XPos = MAX((i32)LocationInWindow.x, 0);
+	Input.Mouse.YPos = MAX((i32)(self.frame.size.height - LocationInWindow.y), 0);
 }
 
 /*
@@ -1083,15 +1083,15 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 
 - (void)magnifyWithEvent:(NSEvent*)event
 {
-	Input.Mouse.Magnification += event.magnification;
+	Input.Mouse.Magnification += (f32)event.magnification;
 	[self updateMousePos:event];
 }
 
 - (void)mouseMoved:(NSEvent*)event
 {
 	Input.Mouse.IsInside = true;
-	Input.Mouse.RelXPos += event.deltaX;
-	Input.Mouse.RelYPos += event.deltaY;
+	Input.Mouse.RelXPos += (f32)event.deltaX;
+	Input.Mouse.RelYPos += (f32)event.deltaY;
 	[self updateMousePos:event];
 }
 
@@ -1158,7 +1158,7 @@ static const enum_keyboard_key KeyCodeMap[] = { // Mapping between carbon key co
 		Gamepad.valueChangedHandler = ^(GCExtendedGamepad* gamepad, GCControllerElement* element)
 		{
 			enum_gamepad_button Button;
-			b32                 Pressed;
+			b8                  Pressed;
 
 			if(element == gamepad.buttonA)
 			{
@@ -1701,9 +1701,9 @@ static b32 InitializeMacOsLayer(void)
 		// If we're an app bundle, we're a GUI app and display user messages using a message box (might be overridden if the app reports itself as a console app in its Startup function)
 		g_ErrorMessageBox = NSBundle.mainBundle && NSBundle.mainBundle.bundleIdentifier;
 
-		g_MacOs.ProcessorCount    = processInfo.activeProcessorCount;
+		g_MacOs.ProcessorCount    = (u32)processInfo.activeProcessorCount;
 		g_MacOs.PhysicalMemory    = processInfo.physicalMemory;
-		g_MacOs.PageSize          = getpagesize();
+		g_MacOs.PageSize          = (usize)getpagesize();
 		g_MacOs.CommitMemory      = MacOsCommitMemory;
 		g_MacOs.DecommitMemory    = MacOsDecommitMemory;
 		g_MacOs.Nanoseconds       = MacOsNanoseconds;
@@ -1847,7 +1847,7 @@ static b32 ReloadModule(struct module_info* Module, struct string ModuleNamePref
 		{
 			if(Module->LastModified != (u64)sb.st_mtime || !Module->Handle)
 			{
-				Module->LastModified = sb.st_mtime;
+				Module->LastModified = (u64)sb.st_mtime;
 
 				if(Module->Handle)
 				{

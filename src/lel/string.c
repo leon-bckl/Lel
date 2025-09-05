@@ -374,9 +374,9 @@ struct string CALL StringReplace(struct string Str, struct string Pattern, struc
 
 	for(isize Index = StringFind(Str, Pattern); Index >= 0; Index = StringFind(Str, Pattern))
 	{
-		Result.Length += StringBufferPush(Buffer, StringLeft(Str, Index)).Length;
+		Result.Length += StringBufferPush(Buffer, StringLeft(Str, (usize)Index)).Length;
 		Result.Length += StringBufferPush(Buffer, Replacement).Length;
-		Str = StringRight(Str, Str.Length - Index - Pattern.Length);
+		Str = StringRight(Str, Str.Length - (usize)Index - Pattern.Length);
 	}
 
 	Result.Length += StringBufferPush(Buffer, Str).Length;
@@ -393,9 +393,9 @@ struct string CALL StringReplaceCaseInsensitive(struct string Str, struct string
 
 	for(isize Index = StringFindCaseInsensitive(Str, Pattern); Index >= 0; Index = StringFindCaseInsensitive(Str, Pattern))
 	{
-		Result.Length += StringBufferPush(Buffer, StringLeft(Str, Index)).Length;
+		Result.Length += StringBufferPush(Buffer, StringLeft(Str, (usize)Index)).Length;
 		Result.Length += StringBufferPush(Buffer, Replacement).Length;
-		Str = StringRight(Str, Str.Length - Index - Pattern.Length);
+		Str = StringRight(Str, Str.Length - (usize)Index - Pattern.Length);
 	}
 
 	Result.Length += StringBufferPush(Buffer, Str).Length;
@@ -648,7 +648,7 @@ struct string CALL StringFormat(struct string_buffer* Buffer, struct string Fmt,
 		if((usize)Index + 1 < Fmt.Length && Fmt.Data[Index + 1] == '%') // '%%' is expanded to a single '%'
 		{
 			++Index;
-			Result.Length += StringBufferPush(Buffer, StringLeft(Fmt, Index)).Length;
+			Result.Length += StringBufferPush(Buffer, StringLeft(Fmt, (usize)Index)).Length;
 		}
 		else
 		{
@@ -663,16 +663,16 @@ struct string CALL StringFormat(struct string_buffer* Buffer, struct string Fmt,
 
 			if(ArgIndex >= 1 && ArgIndex <= ArgCount)
 			{
-				Result.Length += StringBufferPush(Buffer, StringLeft(Fmt, Index)).Length;
+				Result.Length += StringBufferPush(Buffer, StringLeft(Fmt, (usize)Index)).Length;
 				Result.Length += StringBufferPush(Buffer, Args[ArgIndex - 1]).Length;
 			}
 			else
 			{
-				Result.Length += StringBufferPush(Buffer, StringLeft(Fmt, Index + DigitCount + 1)).Length;
+				Result.Length += StringBufferPush(Buffer, StringLeft(Fmt, (usize)Index + DigitCount + 1)).Length;
 			}
 		}
 
-		Fmt = StringRight(Fmt, Fmt.Length - Index - DigitCount - 1);
+		Fmt = StringRight(Fmt, Fmt.Length - (usize)Index - DigitCount - 1);
 	}
 
 	Result.Length += StringBufferPush(Buffer, Fmt).Length;
@@ -1087,7 +1087,7 @@ static struct string U64ToStringImpl(u64 Number, u32 Base, struct string_buffer*
 	{
 		const u64 Remainder = Number % Base;
 		Number /= Base;
-		TempBuffer[ARRAY_COUNT(TempBuffer) - 1 - Size] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Remainder];
+		TempBuffer[ARRAY_COUNT(TempBuffer) - 1 - Size] = (u8)"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Remainder];
 		++Size;
 	}
 	while(Number > 0);
@@ -1184,13 +1184,13 @@ u32 CALL Utf8ToCodepoint(const u8* Char)
 		Result = *Char;
 		break;
 	case 2:
-		Result = (Char[0] & 0x1F) << 6 | (Char[1] & 0x3F);
+		Result = (u32)((Char[0] & 0x1F) << 6 | (Char[1] & 0x3F));
 		break;
 	case 3:
-		Result = (Char[0] & 0xF) << 12 | (Char[1] & 0x3F) << 6 | (Char[2] & 0x3F);
+		Result = (u32)((Char[0] & 0xF) << 12 | (Char[1] & 0x3F) << 6 | (Char[2] & 0x3F));
 		break;
 	case 4:
-		Result = (Char[0] & 0x7) << 18 | (Char[1] & 0x3F) << 12 | (Char[2] & 0x3F) << 6 | (Char[3] & 0x3F);
+		Result = (u32)((Char[0] & 0x7) << 18 | (Char[1] & 0x3F) << 12 | (Char[2] & 0x3F) << 6 | (Char[3] & 0x3F));
 		break;
 	default:
 		Result = '?';

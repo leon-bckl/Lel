@@ -1,2 +1,10 @@
 -DDEBUG=1
 -DDO_ASSERT=1
+-Wall
+-Wextra
+-pedantic
+-Wint-conversion
+-Wsign-conversion
+-Wimplicit-int-conversion
+-Wfloat-conversion
+-Wimplicit-float-conversion

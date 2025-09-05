@@ -18,7 +18,7 @@ static void DebugLog(const struct os_interface* Os, enum_os_debug_message_type T
 		if(Len > (int)sizeof(Buffer))
 			Len = sizeof(Buffer);
 
-		Os->DebugMessage(Type, MakeString((const u8*)Buffer, Len));
+		Os->DebugMessage(Type, MakeString((const u8*)Buffer, (usize)Len));
 	}
 }
 
@@ -74,7 +74,7 @@ struct metal_renderer{
 	resource_index        ResourceLookup[RESOURCE_LOOKUP_SIZE];
 	resource_index        FirstFreeResource;
 	union metal_resource* Resources;
-	u32                   ResourceCount;
+	resource_index        ResourceCount;
 };
 
 static union metal_resource* GetMetalResource(struct metal_renderer* Metal, render_resource_id Id)
@@ -174,7 +174,7 @@ static void FreeMetalResource(struct metal_renderer* Metal, render_resource_id I
 
 	Resource->Type = MetalResource_Invalid;
 	Resource->Next = Metal->FirstFreeResource;
-	Metal->FirstFreeResource = ((uptr)Resource - (uptr)Metal->Resources) / sizeof(union metal_resource);
+	Metal->FirstFreeResource = (resource_index)((uptr)Resource - (uptr)Metal->Resources) / sizeof(union metal_resource);
 }
 
 static RENDERER_INITIALIZE(MetalInitialize)

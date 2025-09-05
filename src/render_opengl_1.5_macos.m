@@ -18,7 +18,7 @@ static void DebugLog(const struct os_interface* Os, enum_os_debug_message_type T
 		if(Len > (int)sizeof(Buffer))
 			Len = sizeof(Buffer);
 
-		Os->DebugMessage(Type, MakeString((const u8*)Buffer, Len));
+		Os->DebugMessage(Type, MakeString((const u8*)Buffer, (usize)Len));
 	}
 }
 

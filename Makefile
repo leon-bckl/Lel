@@ -15,7 +15,16 @@ endif
 $(info build type: $(BUILD_TYPE))
 
 # Common compiler flags for all configurations
-CFLAGS := -g -Wall -Wextra -pedantic -fvisibility=hidden
+CFLAGS := -g \
+          -Wall \
+          -Wextra \
+          -Wfloat-conversion \
+          -Wimplicit-float-conversion \
+          -Wint-conversion \
+          -Wimplicit-int-conversion \
+          -Wsign-conversion \
+          -pedantic \
+          -fvisibility=hidden
 
 ARCH := $(shell uname -m)
 HOST := $(shell uname -s)

@@ -158,13 +158,13 @@ static b32 TgaBitmapGetInfo(const void* Data, usize Size, struct bitmap_info* Bi
 
 FORCE_INLINE void TgaCopyPixel16(const u8* Src, u8* Dest, u8 AlphaBit)
 {
-	const u8 A = Src[1] >> 7 | AlphaBit;
-	const u8 R = (Src[1] >> 2) & 0x1F;
-	const u8 G = ((Src[1] & 0x3) << 3) | ((Src[0] >> 5) & 0x7);
-	const u8 B = Src[0] & 0x1F;
+	const u8 A = (u8)(Src[1] >> 7 | AlphaBit);
+	const u8 R = (u8)((Src[1] >> 2) & 0x1F);
+	const u8 G = (u8)(((Src[1] & 0x3) << 3) | ((Src[0] >> 5) & 0x7));
+	const u8 B = (u8)(Src[0] & 0x1F);
 
-	Dest[1] = (R << 3) | (G >> 2);
-	Dest[0] = (G << 6) | (B << 1) | A;
+	Dest[1] = (u8)((R << 3) | (G >> 2));
+	Dest[0] = (u8)((G << 6) | (B << 1) | A);
 }
 
 FORCE_INLINE void TgaCopyPixel24(const u8* Src, u8* Dest)
@@ -192,8 +192,8 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 	const u32             Height   = TGA_WORD16(Header->Height);
 	const u8              AlphaBit = (Header->ImageDescriptor & 0xF) == 0; // Only used for 16-bit images
 
-	i32 SrcXStart = 0;
-	i32 SrcYStart = 0;
+	u32 SrcXStart = 0;
+	u32 SrcYStart = 0;
 	i32 SrcXStep = 1;
 	i32 SrcYStep = 1;
 
@@ -415,7 +415,7 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 	}
 	else // Uncompressed
 	{
-		i32 SrcY = SrcYStart;
+		u32 SrcY = SrcYStart;
 
 		if(Header->PixelDepth == 32)
 		{
@@ -430,10 +430,10 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 					const u8* Src = Pixels + (SrcY * Width + SrcX) * 4;
 					TgaCopyPixel32(Src, Dest);
 					Dest += 4;
-					SrcX += SrcXStep;
+					SrcX = (u32)((i32)SrcX + SrcXStep);
 				}
 
-				SrcY += SrcYStep;
+				SrcY = (u32)((i32)SrcY + SrcYStep);
 			}
 		}
 		else if(Header->PixelDepth == 24)
@@ -442,17 +442,17 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 
 			for(u32 Y = 0; Y < Height; ++Y)
 			{
-				i32 SrcX = SrcXStart;
+				u32 SrcX = SrcXStart;
 
 				for(u32 X = 0; X < Width; ++X)
 				{
 					const u8* Src = Pixels + (SrcY * Width + SrcX) * 3;
 					TgaCopyPixel24(Src, Dest);
 					Dest += 3;
-					SrcX += SrcXStep;
+					SrcX = (u32)((i32)SrcX + SrcXStep);
 				}
 
-				SrcY += SrcYStep;
+				SrcY = (u32)((i32)SrcY + SrcYStep);
 			}
 		}
 		else if(Header->PixelDepth == 16)
@@ -461,17 +461,17 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 
 			for(u32 Y = 0; Y < Height; ++Y)
 			{
-				i32 SrcX = SrcXStart;
+				u32 SrcX = SrcXStart;
 
 				for(u32 X = 0; X < Width; ++X)
 				{
 					const u8* Src = Pixels + (SrcY * Width + SrcX) * 2;
 					TgaCopyPixel16(Src, Dest, AlphaBit);
 					Dest += 2;
-					SrcX += SrcXStep;
+					SrcX = (u32)((i32)SrcX + SrcXStep);
 				}
 
-				SrcY += SrcYStep;
+				SrcY = (u32)((i32)SrcY + SrcYStep);
 			}
 		}
 		else
@@ -483,17 +483,17 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 			{
 				for(u32 Y = 0; Y < Height; ++Y)
 				{
-					i32 SrcX = SrcXStart;
+					u32 SrcX = SrcXStart;
 
 					for(u32 X = 0; X < Width; ++X)
 					{
 						const u8* Src = Pixels + SrcY * Width + SrcX;
 						Dest[0] = Src[0];
 						++Dest;
-						SrcX += SrcXStep;
+						SrcX = (u32)((i32)SrcX + SrcXStep);
 					}
 
-					SrcY += SrcYStep;
+					SrcY = (u32)((i32)SrcY + SrcYStep);
 				}
 			}
 			else
@@ -503,7 +503,7 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 
 				for(u32 Y = 0; Y < Height; ++Y)
 				{
-					i32 SrcX = SrcXStart;
+					u32 SrcX = SrcXStart;
 
 					for(u32 X = 0; X < Width; ++X)
 					{
@@ -525,10 +525,10 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 						}
 
 						Dest += Header->CMapDepth / 8;
-						SrcX += SrcXStep;
+						SrcX = (u32)((i32)SrcX + SrcXStep);
 					}
 
-					SrcY += SrcYStep;
+					SrcY = (u32)((i32)SrcY + SrcYStep);
 				}
 			}
 		}

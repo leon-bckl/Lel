@@ -19,7 +19,7 @@ struct allocation_header{
 #pragma warning(pop)
 #endif
 
-#define ALLOCATION_HEADER_SIZE ALIGN_POW2_UP(OFFSETOF(struct allocation_header, PrevFree), MAX_ALIGN)
+#define ALLOCATION_HEADER_SIZE ALIGN_POW2_UP(OFFSETOF(struct allocation_header, PrevFree), (usize)MAX_ALIGN)
 #define POINTER_FROM_HEADER(header) (void*)((u8*)(header) + ALLOCATION_HEADER_SIZE)
 #define HEADER_FROM_POINTER(ptr) ((struct allocation_header*)((u8*)(ptr) - ALLOCATION_HEADER_SIZE))
 
@@ -73,7 +73,7 @@ static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Head
 {
 	ASSERT(Header->IsAllocated);
 
-	usize NewHeaderOffset = ALIGN_POW2_UP(UsedSize, MAX_ALIGN);
+	usize NewHeaderOffset = ALIGN_POW2_UP(UsedSize, (usize)MAX_ALIGN);
 	usize NewHeaderSize = Header->Size - NewHeaderOffset - ALLOCATION_HEADER_SIZE;
 
 	if(NewHeaderOffset >= Header->Size || NewHeaderSize < MIN_ALLOCATION_SIZE)
