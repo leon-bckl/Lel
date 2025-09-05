@@ -4,6 +4,7 @@
 
 #include "bitmap.c"
 #include "indexhash.c"
+#include "input.c"
 #include "math.c"
 #include "memory.c"
 #include "os.c"
