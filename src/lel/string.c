@@ -594,7 +594,7 @@ struct string CALL StringUnescape(struct string Str, struct string_buffer* Buffe
 
 					if(i + 1 < Str.Length && DigitValueForBase(Str.Data[i + 1], 16, &DigitValue))
 					{
-						u32 RemainingDigits = Str.Data[i] == 'u' ? 3 : 7; // Initial digit was already parsed so start at max - 1
+						u32 RemainingDigits = Str.Data[i] == 'u' ? 4 : 8;
 						u32 Codepoint = 0;
 
 						do
