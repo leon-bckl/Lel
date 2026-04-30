@@ -283,7 +283,7 @@ typedef u8  b8;
 typedef u32 b32;
 
 #ifndef __cplusplus
-	#define true 1
+	#define true  1
 	#define false 0
 #endif
 
@@ -291,40 +291,38 @@ typedef u32 b32;
 
 #if defined(__cplusplus) && __cplusplus >= 201103L /* C++11 */
 	#define ENUM(name, type) \
-		enum name : type; \
-		using enum_ ## name = name; \
 		enum name : type
 #else
 	#define ENUM(name, type) \
-		typedef type enum_ ## name; \
-		enum
+		typedef type name; \
+		enum name
 #endif
 
 /* Common Types */
 
-typedef void(CDECL*void_func)(void);
+typedef void(CDECL*VoidFunc)(void);
 
-struct string{
-	const u8* Data;
-	usize     Length;
-};
+typedef struct{
+	const u8* data;
+	usize     len;
+} String;
 
-INLINE struct string MakeString(const u8* Data, usize Size)
+INLINE String MakeString(const u8* data, usize size)
 {
-	struct string Result;
-	Result.Data = Data;
-	Result.Length = Size;
-	return Result;
+	String result;
+	result.data = data;
+	result.len = size;
+	return result;
 }
 
 #ifdef __cplusplus
 	#define STR(str) MakeString(reinterpret_cast<const u8*>(str), sizeof(str) - 1)
 #else
 	#define CSTR(str) {(const u8*)(str), sizeof(str) - 1} /* Can be used to initialize struct fields where STR would produce an error because it is not compile time constant */
-	#define STR(str) (struct string)CSTR(str)
+	#define STR(str) (String)CSTR(str)
 #endif
 
-#define EXPAND_STRING(str) (int)(str).Length, (str).Data
+#define EXPAND_STRING(str) (int)(str).len, (str).data
 
 /* Misc */
 
@@ -410,9 +408,9 @@ INLINE struct string MakeString(const u8* Data, usize Size)
 
 #if COMPILER_MSVC
 /* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
-void* CDECL memset(void* Dest, int Fill, usize Size);
-void* CDECL memcpy(void* Dest, const void* Src, usize Size);
-void* CDECL memmove(void* Dest, const void* Src, usize Size);
+void* CDECL memset(void* dest, int fill, usize size);
+void* CDECL memcpy(void* dest, const void* src, usize size);
+void* CDECL memmove(void* dest, const void* src, usize size);
 #pragma intrinsic(memset,memcpy,memmove)
 #endif
 

@@ -1,57 +1,57 @@
 #include "render_opengl_1.5.h"
 #include "lel/win32.h"
 
-b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* Error)
+b32 OpenGLOsInit(OpenGLRenderer* openGL, void* osWindow, String* error)
 {
-	UNUSED(OpenGL);
-	UNUSED(OsWindow);
-	UNUSED(Error);
+	UNUSED(openGL);
+	UNUSED(osWindow);
+	UNUSED(error);
 
-	HMODULE User32Dll = GetModuleHandleW(L"user32.dll");
-	ASSERT(User32Dll); // User32.dll must always be loaded at this point since a window was created
+	HMODULE user32Dll = GetModuleHandleW(L"user32.dll");
+	ASSERT(user32Dll); // User32.dll must always be loaded at this point since a window was created
 
 #define WIN32_FUNC(name, ret, args) \
-	OpenGL->name = (ret(WINAPI*)args)GetProcAddress(User32Dll, #name); \
-	ASSERT(OpenGL->name);
+	openGL->name = (ret(WINAPI*)args)GetProcAddress(user32Dll, #name); \
+	ASSERT(openGL->name);
 	USER32_FUNCS
 #undef WIN32_FUNC
 
-	OpenGL->Gdi32Dll = LoadLibraryW(L"gdi32.dll");
+	openGL->gdi32Dll = LoadLibraryW(L"gdi32.dll");
 
-	if(!OpenGL->Gdi32Dll)
+	if(!openGL->gdi32Dll)
 	{
-		if(Error)
-			*Error = STR("Failed to load gdi32.dll");
+		if(error)
+			*error = STR("Failed to load gdi32.dll");
 
 		return false;
 	}
 
 #define WIN32_FUNC(name, ret, args) \
-	OpenGL->name = (ret(WINAPI*)args)GetProcAddress(OpenGL->Gdi32Dll, #name); \
-	if(!OpenGL->name){ \
-		if(Error) \
-			*Error = STR("Failed to load function '" #name "' from gdi32.dll"); \
+	openGL->name = (ret(WINAPI*)args)GetProcAddress(openGL->gdi32Dll, #name); \
+	if(!openGL->name){ \
+		if(error) \
+			*error = STR("Failed to load function '" #name "' from gdi32.dll"); \
 		return false; \
 	}
 
 	GDI32_FUNCS
 #undef WIN32_FUNC
 
-	OpenGL->OpenGLModuleHandle = LoadLibraryW(L"opengl32.dll");
+	openGL->openGLModuleHandle = LoadLibraryW(L"opengl32.dll");
 
-	if(!OpenGL->OpenGLModuleHandle)
+	if(!openGL->openGLModuleHandle)
 	{
-		if(Error)
-			*Error = STR("Failed to load opengl32.dll");
+		if(error)
+			*error = STR("Failed to load opengl32.dll");
 
 		return false;
 	}
 
 #define WGL_FUNC(name, ret, args) \
-	OpenGL->wgl ## name = (ret(OPENGL_CALL*)args)GetProcAddress(OpenGL->OpenGLModuleHandle, "wgl" # name); \
-	if(!OpenGL->wgl ## name){ \
-		if(Error) \
-			*Error = STR("Failed to load function 'wgl" #name "' from opengl32.dll"); \
+	openGL->wgl ## name = (ret(OPENGL_CALL*)args)GetProcAddress(openGL->openGLModuleHandle, "wgl" # name); \
+	if(!openGL->wgl ## name){ \
+		if(error) \
+			*error = STR("Failed to load function 'wgl" #name "' from opengl32.dll"); \
 		return false; \
 	}
 
@@ -59,10 +59,10 @@ b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* 
 #undef WGL_FUNC
 
 #define GL_FUNC(name, ret, args) \
-	OpenGL->gl ## name = (ret(OPENGL_CALL*)args)GetProcAddress(OpenGL->OpenGLModuleHandle, "gl" # name); \
-	if(!OpenGL->gl ## name){ \
-		if(Error) \
-			*Error= STR("Failed to load function 'gl" #name "' from opengl32.dll"); \
+	openGL->gl ## name = (ret(OPENGL_CALL*)args)GetProcAddress(openGL->openGLModuleHandle, "gl" # name); \
+	if(!openGL->gl ## name){ \
+		if(error) \
+			*error= STR("Failed to load function 'gl" #name "' from opengl32.dll"); \
 		return false; \
 	}
 
@@ -70,17 +70,17 @@ b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* 
 	GL_15_BASE_FUNCS
 #undef GL_FUNC
 
-	OpenGL->DeviceContext = OpenGL->GetDC(OsWindow);
+	openGL->deviceContext = openGL->GetDC(osWindow);
 
-	if(!OpenGL->DeviceContext)
+	if(!openGL->deviceContext)
 	{
-		if(Error)
-			*Error = STR("Failed to get device context");
+		if(error)
+			*error = STR("Failed to get device context");
 
 		return false;
 	}
 
-	PIXELFORMATDESCRIPTOR Pfd =
+	PIXELFORMATDESCRIPTOR pfd =
 	{
 		sizeof(PIXELFORMATDESCRIPTOR), // size
 		1,                             // version
@@ -100,47 +100,47 @@ b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* 
 		0, 0, 0,                       // layer, visible, damage masks
 	};
 
-	int PixelFormat = OpenGL->ChoosePixelFormat(OpenGL->DeviceContext, &Pfd);
+	int pixelFormat = openGL->ChoosePixelFormat(openGL->deviceContext, &pfd);
 
-	if(PixelFormat == 0)
+	if(pixelFormat == 0)
 	{
-		if(Error)
-			*Error = STR("Failed to find matching pixel format");
+		if(error)
+			*error = STR("Failed to find matching pixel format");
 
 		return false;
 	}
 
-	if(!OpenGL->SetPixelFormat(OpenGL->DeviceContext, PixelFormat, &Pfd))
+	if(!openGL->SetPixelFormat(openGL->deviceContext, pixelFormat, &pfd))
 	{
-		if(Error)
-			*Error = STR("Failed to set pixel format");
+		if(error)
+			*error = STR("Failed to set pixel format");
 
 		return false;
 	}
 
-	OpenGL->OpenGLContext = OpenGL->wglCreateContext(OpenGL->DeviceContext);
+	openGL->openGLContext = openGL->wglCreateContext(openGL->deviceContext);
 
-	if(!OpenGL->OpenGLContext)
+	if(!openGL->openGLContext)
 	{
-		if(Error)
-			*Error = STR("Failed to create OpenGL context");
+		if(error)
+			*error = STR("Failed to create OpenGL context");
 
 		return false;
 	}
 
-	if(!OpenGL->wglMakeCurrent(OpenGL->DeviceContext, OpenGL->OpenGLContext))
+	if(!openGL->wglMakeCurrent(openGL->deviceContext, openGL->openGLContext))
 	{
-		if(Error)
-			*Error = STR("Failed to make OpenGL context current");
+		if(error)
+			*error = STR("Failed to make OpenGL context current");
 
 		return false;
 	}
 
 #define GL_FUNC(name, ret, args) \
-	OpenGL->gl ## name = (ret(OPENGL_CALL*)args)OpenGL->wglGetProcAddress("gl" # name); \
-	if(!OpenGL->gl ## name){ \
-		if(Error) \
-			*Error = STR("Unable to load required OpenGL function 'gl" #name "'"); \
+	openGL->gl ## name = (ret(OPENGL_CALL*)args)openGL->wglGetProcAddress("gl" # name); \
+	if(!openGL->gl ## name){ \
+		if(error) \
+			*error = STR("Unable to load required OpenGL function 'gl" #name "'"); \
 		return false; \
 	}
 
@@ -150,30 +150,30 @@ b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* 
 	return true;
 }
 
-void OpenGLOsShutdown(struct opengl_renderer* OpenGL)
+void OpenGLOsShutdown(OpenGLRenderer* openGL)
 {
-	FreeLibrary(OpenGL->Gdi32Dll);
-	FreeLibrary(OpenGL->OpenGLModuleHandle);
+	FreeLibrary(openGL->gdi32Dll);
+	FreeLibrary(openGL->openGLModuleHandle);
 }
 
-b32 OpenGLOsBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor)
+b32 OpenGLOsBeginFrame(OpenGLRenderer* openGL, u32 width, u32 height, f32 scaleFactor)
 {
-	UNUSED(OpenGL);
-	UNUSED(Width);
-	UNUSED(Height);
-	UNUSED(ScaleFactor);
-	OpenGL->glViewport(0, 0, Width, Height);
+	UNUSED(openGL);
+	UNUSED(width);
+	UNUSED(height);
+	UNUSED(scaleFactor);
+	openGL->glViewport(0, 0, width, height);
 	return true;
 }
 
-void OpenGLOsEndFrame(struct opengl_renderer* OpenGL)
+void OpenGLOsEndFrame(OpenGLRenderer* openGL)
 {
-	UNUSED(OpenGL);
+	UNUSED(openGL);
 }
 
-void OpenGLOsPresent(struct opengl_renderer* OpenGL)
+void OpenGLOsPresent(OpenGLRenderer* openGL)
 {
-	OpenGL->SwapBuffers(OpenGL->DeviceContext);
+	openGL->SwapBuffers(openGL->deviceContext);
 }
 
 #ifdef NO_CRT

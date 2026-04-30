@@ -25,17 +25,17 @@ BEGIN_API
 #ifndef MemoryCopy
 #define MemoryCopy MemoryCopyImpl
 #endif
-void* CALL MemoryCopyImpl(void* restrict Dest, const void* restrict Src, usize Size);
+void* CALL MemoryCopyImpl(void* restrict dest, const void* restrict src, usize size);
 
 #ifndef MemoryMove
 #define MemoryMove MemoryMoveImpl
 #endif
-void* CALL MemoryMoveImpl(void* Dest, const void* Src, usize Size);
+void* CALL MemoryMoveImpl(void* dest, const void* src, usize size);
 
 #ifndef MemoryFill
 #define MemoryFill MemoryFillImpl
 #endif
-void* CALL MemoryFillImpl(void* Dest, usize Size, u8 Fill);
+void* CALL MemoryFillImpl(void* dest, usize size, u8 fill);
 
 #ifndef MemoryZero
 #define MemoryZero MemoryZeroImpl
@@ -44,19 +44,19 @@ void* CALL MemoryFillImpl(void* Dest, usize Size, u8 Fill);
 
 /* Arena */
 
-struct memory_arena{
-	void* Memory;
-	usize Size;
-	usize Used;
-};
+typedef struct Arena{
+	void* memory;
+	usize size;
+	usize used;
+} Arena;
 
-API struct memory_arena CALL MakeArena(void* Mem, usize Size);
-API void*               CALL ArenaPush(struct memory_arena* Arena, usize Size);
-API void*               CALL ArenaPushAligned(struct memory_arena* Arena, usize Size, usize Alignment);
-API void*               CALL ArenaPushZeroed(struct memory_arena* Arena, usize Size);
-API void*               CALL ArenaPushAlignedZeroed(struct memory_arena* Arena, usize Size, usize Alignment);
-void                    CALL ArenaPop(struct memory_arena* Arena, usize Size);
-struct string           CALL ArenaPushString(struct memory_arena* Arena, struct string Str);
+API Arena  CALL MakeArena(void* mem, usize size);
+API void*  CALL ArenaPush(Arena* arena, usize size);
+API void*  CALL ArenaPushAligned(Arena* arena, usize size, usize alignment);
+API void*  CALL ArenaPushZeroed(Arena* arena, usize size);
+API void*  CALL ArenaPushAlignedZeroed(Arena* arena, usize size, usize alignment);
+void       CALL ArenaPop(Arena* arena, usize size);
+String     CALL ArenaPushString(Arena* arena, String str);
 
 #define PUSH_TYPE(arena, type)                (type*)ArenaPushAligned((arena), sizeof(type), ALIGNOF(type))
 #define PUSH_TYPE_ZEROED(arena, type)         (type*)ArenaPushAlignedZeroed((arena), sizeof(type), ALIGNOF(type))
@@ -65,14 +65,14 @@ struct string           CALL ArenaPushString(struct memory_arena* Arena, struct 
 
 /* Temporary memory */
 
-struct arena_temp{
-	struct memory_arena* Arena;
-	usize                Used;
-};
+typedef struct ArenaTemp{
+	Arena* arena;
+	usize  used;
+} ArenaTemp;
 
-API void CALL ArenaBeginTemp(struct arena_temp* TempMem, struct memory_arena* Arena);
-API void CALL ArenaEndTemp(struct arena_temp* TempMem);
-API void CALL ArenaKeepTemp(struct arena_temp* TempMem);
+API void CALL ArenaBeginTemp(ArenaTemp* tempMem, Arena* arena);
+API void CALL ArenaEndTemp(ArenaTemp* tempMem);
+API void CALL ArenaKeepTemp(ArenaTemp* tempMem);
 
 /* Heap Allocator */
 
@@ -81,22 +81,24 @@ enum{
 	Heap_DynamicExpand = BIT(1)  /* A new block is allocated if the current one is exhausted */
 };
 
-struct memory_heap{
-	struct memory_arena*      Arena;
-	struct allocation_header* FreeList;
-	struct allocation_header* Last;
-	u32                       Flags;
-};
+typedef struct AllocationHeader AllocationHeader;
 
-API void          CALL MemoryHeapInit(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags);
-API void          CALL MemoryHeapInitStatic(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags);
-API void*         CALL MemoryHeapAllocate(struct memory_heap* Heap, usize Size);
-API void*         CALL MemoryHeapRealloc(struct memory_heap* Heap, void* Ptr, usize NewSize);
-API void*         CALL MemoryHeapAllocateZeroed(struct memory_heap* Heap, usize Size);
-API void*         CALL MemoryHeapReallocZeroed(struct memory_heap* Heap, void* Ptr, usize NewSize);
-API void          CALL MemoryHeapFree(struct memory_heap*, void* Ptr);
-API void*         CALL MemoryHeapAllocateMax(struct memory_heap* Heap, usize* Size);
-API struct string CALL MemoryHeapAllocateString(struct memory_heap* Heap, struct string Str);
+typedef struct Heap{
+	Arena*            arena;
+	AllocationHeader* freeList;
+	AllocationHeader* last;
+	u32               flags;
+} Heap;
+
+API void   CALL HeapInit(Heap* heap, Arena* arena, usize initialSize, u32 flags);
+API void   CALL HeapInitStatic(Heap* heap, void* memory, usize size, u32 flags);
+API void*  CALL HeapAllocate(Heap* heap, usize size);
+API void*  CALL HeapRealloc(Heap* heap, void* ptr, usize newSize);
+API void*  CALL HeapAllocateZeroed(Heap* heap, usize size);
+API void*  CALL HeapReallocZeroed(Heap* heap, void* ptr, usize newSize);
+API void   CALL HeapFree(Heap*, void* ptr);
+API void*  CALL HeapAllocateMax(Heap* heap, usize* size);
+API String CALL HeapAllocateString(Heap* heap, String str);
 
 END_API
 

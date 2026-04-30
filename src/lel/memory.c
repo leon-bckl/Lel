@@ -7,91 +7,91 @@
 #pragma warning(push)
 #pragma warning(disable: 4214) // warning C4214: nonstandard extension used: bit field types other than int
 #endif
-struct allocation_header{
-	usize Size        : sizeof(usize) * 8 - 1;
-	usize IsAllocated : 1;
-	struct allocation_header* Next;
-	// The following members are only valid if !IsAllocated. Otherwise they are already part of the memory block
-	struct allocation_header* PrevFree;
-	struct allocation_header* NextFree;
+struct AllocationHeader{
+	usize size        : sizeof(usize) * 8 - 1;
+	usize isAllocated : 1;
+	struct AllocationHeader* next;
+	// The following members are only valid if !isAllocated. Otherwise they are already part of the memory block
+	struct AllocationHeader* prevFree;
+	struct AllocationHeader* nextFree;
 };
 #if COMPILER_MSVC
 #pragma warning(pop)
 #endif
 
-#define ALLOCATION_HEADER_SIZE ALIGN_POW2_UP(OFFSETOF(struct allocation_header, PrevFree), (usize)MAX_ALIGN)
+#define ALLOCATION_HEADER_SIZE ALIGN_POW2_UP(OFFSETOF(struct AllocationHeader, prevFree), (usize)MAX_ALIGN)
 #define POINTER_FROM_HEADER(header) (void*)((u8*)(header) + ALLOCATION_HEADER_SIZE)
-#define HEADER_FROM_POINTER(ptr) ((struct allocation_header*)((u8*)(ptr) - ALLOCATION_HEADER_SIZE))
+#define HEADER_FROM_POINTER(ptr) ((AllocationHeader*)((u8*)(ptr) - ALLOCATION_HEADER_SIZE))
 
-static void RemoveFromFreelist(struct memory_heap* Heap, struct allocation_header* Header)
+static void RemoveFromFreelist(Heap* heap, AllocationHeader* header)
 {
-	if(Header == Heap->FreeList)
-		Heap->FreeList = Header->NextFree;
+	if(header == heap->freeList)
+		heap->freeList = header->nextFree;
 
-	if(Header->PrevFree)
-		Header->PrevFree->NextFree = Header->NextFree;
+	if(header->prevFree)
+		header->prevFree->nextFree = header->nextFree;
 
-	if(Header->NextFree)
-		Header->NextFree->PrevFree = Header->PrevFree;
+	if(header->nextFree)
+		header->nextFree->prevFree = header->prevFree;
 }
 
-static void AddToFreelist(struct memory_heap* Heap, struct allocation_header* Header)
+static void AddToFreelist(Heap* heap, AllocationHeader* header)
 {
-	struct allocation_header** h = &Heap->FreeList;
+	AllocationHeader** h = &heap->freeList;
 
-	while(*h && (*h)->NextFree && (*h)->NextFree->Size < Header->Size)
-		h = &(*h)->NextFree;
+	while(*h && (*h)->nextFree && (*h)->nextFree->size < header->size)
+		h = &(*h)->nextFree;
 
-	Header->PrevFree = *h;
+	header->prevFree = *h;
 
 	if(*h)
 	{
-		Header->NextFree = (*h)->NextFree;
-		(*h)->NextFree = Header;
+		header->nextFree = (*h)->nextFree;
+		(*h)->nextFree = header;
 
-		if(Header->NextFree)
-			Header->NextFree->PrevFree = Header;
+		if(header->nextFree)
+			header->nextFree->prevFree = header;
 	}
 	else
 	{
-		Header->NextFree = NULL;
-		*h = Header;
+		header->nextFree = NULL;
+		*h = header;
 	}
 }
 
-static inline void MergeConsecutiveFreeHeaders(struct memory_heap* Heap, struct allocation_header* Header)
+static inline void MergeConsecutiveFreeHeaders(Heap* heap, AllocationHeader* header)
 {
-	for(struct allocation_header* Next = Header->Next; Next && !Next->IsAllocated; Next = Next->Next)
+	for(AllocationHeader* next = header->next; next && !next->isAllocated; next = next->next)
 	{
-		RemoveFromFreelist(Heap, Next);
-		Header->Size += ALLOCATION_HEADER_SIZE + Next->Size;
-		Header->Next = Next->Next;
+		RemoveFromFreelist(heap, next);
+		header->size += ALLOCATION_HEADER_SIZE + next->size;
+		header->next = next->next;
 	}
 }
 
-static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Header, usize UsedSize)
+static void SplitHeader(Heap* heap, AllocationHeader* header, usize usedSize)
 {
-	ASSERT(Header->IsAllocated);
+	ASSERT(header->isAllocated);
 
-	usize NewHeaderOffset = ALIGN_POW2_UP(UsedSize, (usize)MAX_ALIGN);
-	usize NewHeaderSize = Header->Size - NewHeaderOffset - ALLOCATION_HEADER_SIZE;
+	usize newHeaderOffset = ALIGN_POW2_UP(usedSize, (usize)MAX_ALIGN);
+	usize newHeaderSize = header->size - newHeaderOffset - ALLOCATION_HEADER_SIZE;
 
-	if(NewHeaderOffset >= Header->Size || NewHeaderSize < MIN_ALLOCATION_SIZE)
+	if(newHeaderOffset >= header->size || newHeaderSize < MIN_ALLOCATION_SIZE)
 		return;
 
-	struct allocation_header* NewHeader = (struct allocation_header*)((u8*)POINTER_FROM_HEADER(Header) + NewHeaderOffset);
+	AllocationHeader* newHeader = (AllocationHeader*)((u8*)POINTER_FROM_HEADER(header) + newHeaderOffset);
 
-	NewHeader->Next = Header->Next;
-	NewHeader->Size = NewHeaderSize;
-	NewHeader->IsAllocated = false;
+	newHeader->next = header->next;
+	newHeader->size = newHeaderSize;
+	newHeader->isAllocated = false;
 
-	if(Header == Heap->Last)
-		Heap->Last = NewHeader;
+	if(header == heap->last)
+		heap->last = newHeader;
 
-	AddToFreelist(Heap, NewHeader);
+	AddToFreelist(heap, newHeader);
 
-	Header->Size = NewHeaderOffset;
-	Header->Next = NewHeader;
+	header->size = newHeaderOffset;
+	header->next = newHeader;
 }
 
 /*
@@ -102,402 +102,402 @@ static void SplitHeader(struct memory_heap* Heap, struct allocation_header* Head
 STATIC_ASSERT(sizeof(WORD) <= 8, MemoryWordSize);
 STATIC_ASSERT(IS_POW2(sizeof(WORD)), MemoryWordSizePow2);
 
-void* CALL MemoryCopyImpl(void* restrict Dest, const void* restrict Src, usize Size)
+void* CALL MemoryCopyImpl(void* restrict dest, const void* restrict src, usize size)
 {
-	const u8* restrict SrcByte         = (const u8*)Src;
-	u8*       restrict DestByte        = (u8*)Dest;
+	const u8* restrict srcByte  = (const u8*)src;
+	u8*       restrict destByte = (u8*)dest;
 
 	// Can only do WORD copy if both dest and src have the same alignment
-	if(Size > sizeof(WORD) && ((uptr)Dest & (sizeof(WORD) - 1)) == ((uptr)Src & (sizeof(WORD) - 1)))
+	if(size > sizeof(WORD) && ((uptr)dest & (sizeof(WORD) - 1)) == ((uptr)src & (sizeof(WORD) - 1)))
 	{
-		uptr AlignmentOffset = (sizeof(WORD) - ((usize)Dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
-		Size -= AlignmentOffset;
-		while(AlignmentOffset)
+		uptr alignmentOffset = (sizeof(WORD) - ((usize)dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
+		size -= alignmentOffset;
+		while(alignmentOffset)
 		{
-			*DestByte = *SrcByte;
-			++SrcByte;
-			++DestByte;
-			--AlignmentOffset;
+			*destByte = *srcByte;
+			++srcByte;
+			++destByte;
+			--alignmentOffset;
 		}
 
-		const WORD* restrict SrcWord  = (const WORD*)SrcByte;
-		WORD*       restrict DestWord = (WORD*)DestByte;
+		const WORD* restrict srcWord  = (const WORD*)srcByte;
+		WORD*       restrict destWord = (WORD*)destByte;
 
-		while(Size >= sizeof(WORD))
+		while(size >= sizeof(WORD))
 		{
-			*DestWord = *SrcWord;
-			++SrcWord;
-			++DestWord;
-			Size -= sizeof(WORD);
+			*destWord = *srcWord;
+			++srcWord;
+			++destWord;
+			size -= sizeof(WORD);
 		}
 
-		SrcByte  = (const u8*)SrcWord;
-		DestByte = (u8*)DestWord;
+		srcByte  = (const u8*)srcWord;
+		destByte = (u8*)destWord;
 	}
 
-	while(Size)
+	while(size)
 	{
-		*DestByte = *SrcByte;
-		++SrcByte;
-		++DestByte;
-		--Size;
+		*destByte = *srcByte;
+		++srcByte;
+		++destByte;
+		--size;
 	}
 
-	return Dest;
+	return dest;
 }
 
-void* CALL MemoryMoveImpl(void* Dest, const void* Src, usize Size)
+void* CALL MemoryMoveImpl(void* dest, const void* src, usize size)
 {
-	if(Dest == Src || Size == 0)
-		return Dest;
+	if(dest == src || size == 0)
+		return dest;
 
-	if((const u8*)Src > (u8*)Dest || (u8*)Dest >= (const u8*)Src + Size)
+	if((const u8*)src > (u8*)dest || (u8*)dest >= (const u8*)src + size)
 	{
-		MemoryCopy(Dest, Src, Size);
+		MemoryCopy(dest, src, size);
 	}
 	else
 	{
-		while(Size)
+		while(size)
 		{
-			--Size;
-			((u8*)Dest)[Size] = ((const u8*)Src)[Size];
+			--size;
+			((u8*)dest)[size] = ((const u8*)src)[size];
 		}
 	}
 
-	return Dest;
+	return dest;
 }
 
-void* CALL MemoryFillImpl(void* Dest, usize Size, u8 Fill)
+void* CALL MemoryFillImpl(void* dest, usize size, u8 fill)
 {
-	u8* DestByte = (u8*)Dest;
+	u8* destByte = (u8*)dest;
 
-	if(Size > sizeof(WORD))
+	if(size > sizeof(WORD))
 	{
-		uptr AlignmentOffset = (sizeof(WORD) - ((usize)Dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
-		Size -= AlignmentOffset;
-		while(AlignmentOffset)
+		uptr alignmentOffset = (sizeof(WORD) - ((usize)dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
+		size -= alignmentOffset;
+		while(alignmentOffset)
 		{
-			*DestByte = Fill;
-			++DestByte;
-			--AlignmentOffset;
+			*destByte = fill;
+			++destByte;
+			--alignmentOffset;
 		}
 
 		BEGIN_IGNORE_WARNINGS // Cast truncates constant value
-		const WORD FillWord = (WORD)Fill * (WORD)0x0101010101010101;
+		const WORD fillWord = (WORD)fill * (WORD)0x0101010101010101;
 		END_IGNORE_WARNINGS
-		WORD*      DestWord = (WORD*)DestByte;
+		WORD*      destWord = (WORD*)destByte;
 
-		while(Size >= sizeof(WORD))
+		while(size >= sizeof(WORD))
 		{
-			*DestWord = FillWord;
-			++DestWord;
-			Size -= sizeof(WORD);
+			*destWord = fillWord;
+			++destWord;
+			size -= sizeof(WORD);
 		}
 
-		DestByte = (u8*)DestWord;
+		destByte = (u8*)destWord;
 	}
 
-	while(Size)
+	while(size)
 	{
-		*DestByte = Fill;
-		++DestByte;
-		--Size;
+		*destByte = fill;
+		++destByte;
+		--size;
 	}
 
-	return Dest;
+	return dest;
 }
 
 #undef WORD
 
-struct memory_arena CALL MakeArena(void* Mem, usize Size)
+Arena CALL MakeArena(void* mem, usize size)
 {
-	ASSERT(Mem || Size == 0);
-	struct memory_arena Arena;
-	Arena.Memory = Mem;
-	Arena.Size = Size;
-	Arena.Used = 0;
-	return Arena;
+	ASSERT(mem || size == 0);
+	Arena arena;
+	arena.memory = mem;
+	arena.size = size;
+	arena.used = 0;
+	return arena;
 }
 
-void* CALL ArenaPush(struct memory_arena* Arena, usize Size)
+void* CALL ArenaPush(Arena* arena, usize size)
 {
-	if(Arena->Size - Arena->Used < Size)
+	if(arena->size - arena->used < size)
 		return NULL;
 
-	void* Result = (u8*)Arena->Memory + Arena->Used;
-	Arena->Used += Size;
+	void* result = (u8*)arena->memory + arena->used;
+	arena->used += size;
 
-	return Result;
+	return result;
 }
 
-void* CALL ArenaPushAligned(struct memory_arena* Arena, usize Size, usize Alignment)
+void* CALL ArenaPushAligned(Arena* arena, usize size, usize alignment)
 {
-	ASSERT(IS_POW2(Alignment));
-	u8* Ptr = (u8*)Arena->Memory + Arena->Used;
-	usize AlignmentOffset = ALIGN_POW2_UP((uptr)Ptr, (uptr)Alignment) - (uptr)Ptr;
-	Size += AlignmentOffset;
+	ASSERT(IS_POW2(alignment));
+	u8* ptr = (u8*)arena->memory + arena->used;
+	usize alignmentOffset = ALIGN_POW2_UP((uptr)ptr, (uptr)alignment) - (uptr)ptr;
+	size += alignmentOffset;
 
-	if(Arena->Size - Arena->Used < Size)
+	if(arena->size - arena->used < size)
 		return NULL;
 
-	void* Result = (u8*)Arena->Memory + Arena->Used + AlignmentOffset;
-	Arena->Used += Size;
-	ASSERT(((uptr)Result & ((uptr)Alignment - 1)) == 0);
+	void* result = (u8*)arena->memory + arena->used + alignmentOffset;
+	arena->used += size;
+	ASSERT(((uptr)result & ((uptr)alignment - 1)) == 0);
 
-	return Result;
+	return result;
 }
 
-void* CALL ArenaPushZeroed(struct memory_arena* Arena, usize Size)
+void* CALL ArenaPushZeroed(Arena* arena, usize size)
 {
-	void* Result = ArenaPush(Arena, Size);
+	void* result = ArenaPush(arena, size);
 
-	if(Result)
-		MemoryZero(Result, Size);
+	if(result)
+		MemoryZero(result, size);
 
-	return Result;
+	return result;
 }
 
-void* CALL ArenaPushAlignedZeroed(struct memory_arena* Arena, usize Size, usize Alignment)
+void* CALL ArenaPushAlignedZeroed(Arena* arena, usize size, usize alignment)
 {
-	void* Result = ArenaPushAligned(Arena, Size, Alignment);
+	void* result = ArenaPushAligned(arena, size, alignment);
 
-	if(Result)
-		MemoryZero(Result, Size);
+	if(result)
+		MemoryZero(result, size);
 
-	return Result;
+	return result;
 }
 
-void CALL ArenaPop(struct memory_arena* Arena, usize Size)
+void CALL ArenaPop(Arena* arena, usize size)
 {
-	Arena->Used -= Size;
+	arena->used -= size;
 }
 
-struct string CALL ArenaPushString(struct memory_arena* Arena, struct string Str)
+String CALL ArenaPushString(Arena* arena, String str)
 {
-	u8* Buffer = (u8*)ArenaPush(Arena, Str.Length);
-	struct string Result;
+	u8* buffer = (u8*)ArenaPush(arena, str.len);
+	String result;
 
-	if(Buffer)
+	if(buffer)
 	{
-		MemoryCopy(Buffer, Str.Data, Str.Length);
-		Result.Data = Buffer;
-		Result.Length = Str.Length;
+		MemoryCopy(buffer, str.data, str.len);
+		result.data = buffer;
+		result.len = str.len;
 	}
 	else
 	{
-		Result.Data = NULL;
-		Result.Length = 0;
+		result.data = NULL;
+		result.len = 0;
 	}
 
-	return Result;
+	return result;
 }
 
-void CALL ArenaBeginTemp(struct arena_temp* TempMem, struct memory_arena* Arena)
+void CALL ArenaBeginTemp(ArenaTemp* tempMem, Arena* arena)
 {
-	TempMem->Arena = Arena;
-	TempMem->Used = Arena->Used;
+	tempMem->arena = arena;
+	tempMem->used = arena->used;
 }
 
-void CALL ArenaEndTemp(struct arena_temp* TempMem)
+void CALL ArenaEndTemp(ArenaTemp* tempMem)
 {
-	if(!TempMem->Arena)
+	if(!tempMem->arena)
 		return;
 
-	TempMem->Arena->Used = TempMem->Used;
+	tempMem->arena->used = tempMem->used;
 }
 
-void CALL ArenaKeepTemp(struct arena_temp* TempMem)
+void CALL ArenaKeepTemp(ArenaTemp* tempMem)
 {
-	TempMem->Arena = NULL;
-	TempMem->Used = 0;
+	tempMem->arena = NULL;
+	tempMem->used = 0;
 }
 
-void CALL MemoryHeapInit(struct memory_heap* Heap, struct memory_arena* Arena, usize InitialSize, u32 Flags)
+void CALL HeapInit(Heap* heap, Arena* arena, usize initialSize, u32 flags)
 {
-	ASSERT(InitialSize > ALLOCATION_HEADER_SIZE);
+	ASSERT(initialSize > ALLOCATION_HEADER_SIZE);
 
-	struct allocation_header* Header = ArenaPushAligned(Arena, InitialSize, MAX_ALIGN);
+	AllocationHeader* header = ArenaPushAligned(arena, initialSize, MAX_ALIGN);
 
-	Heap->Arena = Arena;
-	Heap->FreeList = Header;
-	Heap->FreeList->Size = InitialSize - ALLOCATION_HEADER_SIZE;
-	Heap->Last = Heap->FreeList;
-	Heap->Flags = Flags;
+	heap->arena = arena;
+	heap->freeList = header;
+	heap->freeList->size = initialSize - ALLOCATION_HEADER_SIZE;
+	heap->last = heap->freeList;
+	heap->flags = flags;
 }
 
-void CALL MemoryHeapInitStatic(struct memory_heap* Heap, void* Memory, usize Size, u32 Flags)
+void CALL HeapInitStatic(Heap* heap, void* memory, usize size, u32 flags)
 {
-	ASSERT(Size > ALLOCATION_HEADER_SIZE);
+	ASSERT(size > ALLOCATION_HEADER_SIZE);
 
-	Heap->Arena = NULL;
-	Heap->FreeList = Memory;
-	Heap->FreeList->Size = Size - ALLOCATION_HEADER_SIZE;
-	Heap->Last = Heap->FreeList;
-	Heap->Flags = Flags;
+	heap->arena = NULL;
+	heap->freeList = memory;
+	heap->freeList->size = size - ALLOCATION_HEADER_SIZE;
+	heap->last = heap->freeList;
+	heap->flags = flags;
 }
 
-void* CALL MemoryHeapAllocate(struct memory_heap* Heap, usize Size)
+void* CALL HeapAllocate(Heap* heap, usize size)
 {
-	ASSERT(Size > 0);
+	ASSERT(size > 0);
 
-	struct allocation_header* Header = NULL;
+	AllocationHeader* header = NULL;
 
-	for(struct allocation_header* Tmp = Heap->FreeList; Tmp; Tmp = Tmp->NextFree)
+	for(AllocationHeader* tmp = heap->freeList; tmp; tmp = tmp->nextFree)
 	{
-		MergeConsecutiveFreeHeaders(Heap, Tmp);
+		MergeConsecutiveFreeHeaders(heap, tmp);
 
-		if(Tmp->Size >= Size)
+		if(tmp->size >= size)
 		{
-			Header = Tmp;
+			header = tmp;
 
 			break;
 		}
 	}
 
-	if(!Header)
+	if(!header)
 	{
-		if(!Heap->Arena || (Heap->Flags & Heap_DynamicExpand) == 0)
+		if(!heap->arena || (heap->flags & Heap_DynamicExpand) == 0)
 			return NULL;
 
-		Header = ArenaPushAligned(Heap->Arena, ALLOCATION_HEADER_SIZE + MAX(Size, MIN_ALLOCATION_SIZE), MAX_ALIGN);
+		header = ArenaPushAligned(heap->arena, ALLOCATION_HEADER_SIZE + MAX(size, MIN_ALLOCATION_SIZE), MAX_ALIGN);
 
-		if(!Header)
+		if(!header)
 			return NULL;
 	}
 
-	Header->IsAllocated = true;
+	header->isAllocated = true;
 
-	RemoveFromFreelist(Heap, Header);
-	SplitHeader(Heap, Header, Size);
+	RemoveFromFreelist(heap, header);
+	SplitHeader(heap, header, size);
 
-	return POINTER_FROM_HEADER(Header);
+	return POINTER_FROM_HEADER(header);
 }
 
-void* CALL MemoryHeapRealloc(struct memory_heap* Heap, void* Ptr, usize NewSize)
+void* CALL HeapRealloc(Heap* heap, void* ptr, usize newSize)
 {
-	if(!Ptr)
-		return MemoryHeapAllocate(Heap, NewSize);
+	if(!ptr)
+		return HeapAllocate(heap, newSize);
 
-	if(NewSize == 0)
+	if(newSize == 0)
 	{
-		MemoryHeapFree(Heap, Ptr);
+		HeapFree(heap, ptr);
 
 		return NULL;
 	}
 
-	struct allocation_header* Header = HEADER_FROM_POINTER(Ptr);
+	AllocationHeader* header = HEADER_FROM_POINTER(ptr);
 
-	ASSERT(Header->IsAllocated);
+	ASSERT(header->isAllocated);
 
-	if(NewSize > Header->Size)
+	if(newSize > header->size)
 	{
-		if(Header->Next && !Header->Next->IsAllocated && Header->Size + Header->Next->Size + ALLOCATION_HEADER_SIZE >= NewSize){ // Merge Header with Next free one
-			RemoveFromFreelist(Heap, Header->Next);
+		if(header->next && !header->next->isAllocated && header->size + header->next->size + ALLOCATION_HEADER_SIZE >= newSize){ // Merge header with next free one
+			RemoveFromFreelist(heap, header->next);
 
-			Header->Size += Header->Next->Size + ALLOCATION_HEADER_SIZE;
-			Header->Next = Header->Next->Next;
+			header->size += header->next->size + ALLOCATION_HEADER_SIZE;
+			header->next = header->next->next;
 
-			SplitHeader(Heap, Header, NewSize);
+			SplitHeader(heap, header, newSize);
 		}
 		else{ // Allocate new block and copy bytes over
-			void* Tmp = MemoryHeapAllocate(Heap, NewSize);
+			void* tmp = HeapAllocate(heap, newSize);
 
-			if(Tmp)
-				MemoryCopy(Tmp, Ptr, Header->Size);
+			if(tmp)
+				MemoryCopy(tmp, ptr, header->size);
 
-			MemoryHeapFree(Heap, Ptr);
-			Ptr = Tmp;
+			HeapFree(heap, ptr);
+			ptr = tmp;
 		}
 	}
-	else if((Heap->Flags & Heap_NoShrink) == 0){ // Shrink existing allocation
-		SplitHeader(Heap, Header, NewSize);
+	else if((heap->flags & Heap_NoShrink) == 0){ // Shrink existing allocation
+		SplitHeader(heap, header, newSize);
 	}
 
-	return Ptr;
+	return ptr;
 }
 
 
-void* CALL MemoryHeapAllocateZeroed(struct memory_heap* Heap, usize Size)
+void* CALL HeapAllocateZeroed(Heap* heap, usize size)
 {
-	void* Result = MemoryHeapAllocate(Heap, Size);
+	void* result = HeapAllocate(heap, size);
 
-	if(Result)
-		MemoryZero(Result, Size);
+	if(result)
+		MemoryZero(result, size);
 
-	return Result;
+	return result;
 }
 
-void* CALL MemoryHeapReallocZeroed(struct memory_heap* Heap, void* Ptr, usize NewSize)
+void* CALL HeapReallocZeroed(Heap* heap, void* ptr, usize newSize)
 {
-	if(!Ptr)
-		return MemoryHeapAllocateZeroed(Heap, NewSize);
+	if(!ptr)
+		return HeapAllocateZeroed(heap, newSize);
 
-	usize OldSize = HEADER_FROM_POINTER(Ptr)->Size;
-	void* Result = MemoryHeapRealloc(Heap, Ptr, NewSize);
+	usize oldSize = HEADER_FROM_POINTER(ptr)->size;
+	void* result = HeapRealloc(heap, ptr, newSize);
 
-	if(Result && NewSize > OldSize)
-		MemoryZero((u8*)Result + OldSize, NewSize - OldSize);
+	if(result && newSize > oldSize)
+		MemoryZero((u8*)result + oldSize, newSize - oldSize);
 
-	return Result;
+	return result;
 }
 
-void CALL MemoryHeapFree(struct memory_heap* Heap, void* Ptr)
+void CALL HeapFree(Heap* heap, void* ptr)
 {
-	if(!Ptr)
+	if(!ptr)
 		return;
 
-	struct allocation_header* Header = HEADER_FROM_POINTER(Ptr);
+	AllocationHeader* header = HEADER_FROM_POINTER(ptr);
 
-	ASSERT(Header->IsAllocated);
+	ASSERT(header->isAllocated);
 
-	Header->IsAllocated = false;
+	header->isAllocated = false;
 
-	AddToFreelist(Heap, Header);
-	MergeConsecutiveFreeHeaders(Heap, Header);
+	AddToFreelist(heap, header);
+	MergeConsecutiveFreeHeaders(heap, header);
 }
 
-void* CALL MemoryHeapAllocateMax(struct memory_heap* Heap, usize* Size)
+void* CALL HeapAllocateMax(Heap* heap, usize* size)
 {
-	struct allocation_header* Max = Heap->FreeList;
-	void* Result = NULL;
+	AllocationHeader* max = heap->freeList;
+	void* result = NULL;
 
-	for(struct allocation_header* Tmp = Heap->FreeList; Tmp; Tmp = Tmp->NextFree)
+	for(AllocationHeader* tmp = heap->freeList; tmp; tmp = tmp->nextFree)
 	{
-		MergeConsecutiveFreeHeaders(Heap, Tmp);
+		MergeConsecutiveFreeHeaders(heap, tmp);
 
-		if(Tmp->Size > Max->Size)
-			Max = Tmp;
+		if(tmp->size > max->size)
+			max = tmp;
 	}
 
-	if(Max)
+	if(max)
 	{
-		if(Size)
-			*Size = Max->Size;
+		if(size)
+			*size = max->size;
 
-		RemoveFromFreelist(Heap, Max);
+		RemoveFromFreelist(heap, max);
 
-		Max->IsAllocated = true;
-		Result = POINTER_FROM_HEADER(Max);
+		max->isAllocated = true;
+		result = POINTER_FROM_HEADER(max);
 	}
 
-	return Result;
+	return result;
 }
 
-struct string CALL MemoryHeapAllocateString(struct memory_heap* Heap, struct string Str)
+String CALL HeapAllocateString(Heap* heap, String str)
 {
-	struct string Result = {0};
+	String result = {0};
 
-	if(Str.Length > 0)
+	if(str.len > 0)
 	{
-		u8* Data = (u8*)MemoryHeapAllocate(Heap, Str.Length);
+		u8* data = (u8*)HeapAllocate(heap, str.len);
 
-		if(Data)
+		if(data)
 		{
-			MemoryCopy(Data, Str.Data, Str.Length);
-			Result.Data = Data;
-			Result.Length = Str.Length;
+			MemoryCopy(data, str.data, str.len);
+			result.data = data;
+			result.len = str.len;
 		}
 	}
 
-	return Result;
+	return result;
 }

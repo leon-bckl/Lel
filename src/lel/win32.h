@@ -406,8 +406,8 @@ typedef struct {
 #define LR_SHARED 0x00008000
 
 #define WINDOW_PROC(name) LRESULT WINAPI name(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
-typedef WINDOW_PROC(window_proc);
-typedef window_proc* WNDPROC;
+typedef WINDOW_PROC(WindowProcFn);
+typedef WindowProcFn* WNDPROC;
 
 #define WM_DESTROY         0x0002
 #define WM_PAINT           0x000F

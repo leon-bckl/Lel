@@ -4,9 +4,9 @@
  * Tga
  */
 
-typedef u8 tga_byte;
+typedef u8 TgaByte;
 
-ENUM(tga_image_type, tga_byte){
+ENUM(TgaImageType, TgaByte){
 	TgaImageType_None               = 0,
 	TgaImageType_ColorMapped        = 1,
 	TgaImageType_TrueColor          = 2,
@@ -16,78 +16,78 @@ ENUM(tga_image_type, tga_byte){
 	TgaImageType_MonochromeEncoded  = 11
 };
 
-static b32 TgaHasColorMap(enum_tga_image_type Type)
+static b32 TgaHasColorMap(TgaImageType type)
 {
-	return Type == TgaImageType_ColorMapped || Type == TgaImageType_ColorMappedEncoded;
+	return type == TgaImageType_ColorMapped || type == TgaImageType_ColorMappedEncoded;
 }
 
-static b32 TgaIsRle(enum_tga_image_type Type)
+static b32 TgaIsRle(TgaImageType type)
 {
-	return Type == TgaImageType_ColorMappedEncoded ||
-	       Type == TgaImageType_TrueColorEncoded ||
-	       Type == TgaImageType_MonochromeEncoded;
+	return type == TgaImageType_ColorMappedEncoded ||
+	       type == TgaImageType_TrueColorEncoded ||
+	       type == TgaImageType_MonochromeEncoded;
 }
 
 typedef struct{ /* To avoid having to mess with structure packing */
-	u8 Lo;
-	u8 Hi;
-} tga_word;
+	u8 lo;
+	u8 hi;
+} TgaWord;
 
-#define TGA_WORD16(w) ((u16)((w).Hi << 8 | (w).Lo))
+#define TGA_WORD16(w) ((u16)((w).hi << 8 | (w).lo))
 
-struct tga_header
+typedef struct
 {
-  tga_byte IDLength;
-  tga_byte ColorMapType;
-  tga_byte ImageType;
-  tga_word CMapStart;
-  tga_word CMapLength;
-  tga_byte CMapDepth;
-  tga_word XOffset;
-  tga_word YOffset;
-  tga_word Width;
-  tga_word Height;
-  tga_byte PixelDepth;
-  tga_byte ImageDescriptor;
-};
+  TgaByte idLength;
+  TgaByte colorMapType;
+  TgaByte imageType;
+  TgaWord cMapStart;
+  TgaWord cMapLength;
+  TgaByte cMapDepth;
+  TgaWord xOffset;
+  TgaWord yOffset;
+  TgaWord width;
+  TgaWord height;
+  TgaByte pixelDepth;
+  TgaByte imageDescriptor;
+} TgaHeader;
 
-STATIC_ASSERT(sizeof(struct tga_header) == 18, TgaHeaderSize);
+STATIC_ASSERT(sizeof(TgaHeader) == 18, TgaHeaderSize);
 
-ENUM(tga_origin, u32){
+ENUM(TgaOrigin, u32){
 	TgaOrigin_BottomLeft,
 	TgaOrigin_BottomRight,
 	TgaOrigin_TopLeft,
 	TgaOrigin_TopRight
 };
 
-static enum_tga_origin TgaOrigin(const struct tga_header* Header)
+static TgaOrigin TgaGetOrigin(const TgaHeader* header)
 {
-	if((Header->ImageDescriptor & 0x30) == 0x20)
+	if((header->imageDescriptor & 0x30) == 0x20)
 		return TgaOrigin_TopLeft;
 
-	if((Header->ImageDescriptor & 0x30) == 0x0)
+	if((header->imageDescriptor & 0x30) == 0x0)
 		return TgaOrigin_BottomLeft;
 
-	if((Header->ImageDescriptor & 0x30) == 0x30)
+	if((header->imageDescriptor & 0x30) == 0x30)
 		return TgaOrigin_TopRight;
 
 	return TgaOrigin_BottomRight;
 }
 
-static b32 IsValidTga(const void* Data, usize Size)
+static b32 IsValidTga(const void* data, usize size)
 {
-	if(Size < sizeof(struct tga_header))
+	if(size < sizeof(TgaHeader))
 		return false;
 
-	const struct tga_header* Header = Data;
+	const TgaHeader* header = data;
 
-	if(sizeof(struct tga_header) + Header->IDLength >= Size)
+	if(sizeof(TgaHeader) + header->idLength >= size)
 		return false;
 
-	if(Header->ColorMapType > 1)
+	if(header->colorMapType > 1)
 		return false;
 
-	switch(Header->ImageType)
+	switch(header->imageType)
 	{
 	case TgaImageType_ColorMapped:
 	case TgaImageType_TrueColor:
@@ -100,18 +100,18 @@ static b32 IsValidTga(const void* Data, usize Size)
 		return false;
 	}
 
-	if(TgaHasColorMap(Header->ImageType))
+	if(TgaHasColorMap(header->imageType))
 	{
-		if(Header->ColorMapType == 0)
+		if(header->colorMapType == 0)
 			return false;
 
-		if(Header->CMapDepth != 8 && Header->CMapDepth != 16 && Header->CMapDepth != 24 && Header->CMapDepth != 32)
+		if(header->cMapDepth != 8 && header->cMapDepth != 16 && header->cMapDepth != 24 && header->cMapDepth != 32)
 			return false;
 
-		if(Header->PixelDepth != 8) // Only support 8-bit palette indices
+		if(header->pixelDepth != 8) // Only support 8-bit palette indices
 			return false;
 	}
-	else if(Header->PixelDepth != 8 && Header->PixelDepth != 16 && Header->PixelDepth != 24 && Header->PixelDepth != 32)
+	else if(header->pixelDepth != 8 && header->pixelDepth != 16 && header->pixelDepth != 24 && header->pixelDepth != 32)
 	{
 		return false;
 	}
@@ -119,35 +119,35 @@ static b32 IsValidTga(const void* Data, usize Size)
 	return true;
 }
 
-static b32 TgaBitmapGetInfo(const void* Data, usize Size, struct bitmap_info* Bitmap)
+static b32 TgaBitmapGetInfo(const void* data, usize size, BitmapInfo* bitmap)
 {
-	if(!IsValidTga(Data, Size))
+	if(!IsValidTga(data, size))
 		return false;
 
-	const struct tga_header* Header = Data;
-	Bitmap->Width = TGA_WORD16(Header->Width);
-	Bitmap->Height = TGA_WORD16(Header->Height);
+	const TgaHeader* header = data;
+	bitmap->width = TGA_WORD16(header->width);
+	bitmap->height = TGA_WORD16(header->height);
 
-	u32 PixelDepth;
+	u32 pixelDepth;
 
-	if(TgaHasColorMap(Header->ImageType))
-		PixelDepth = Header->CMapDepth;
+	if(TgaHasColorMap(header->imageType))
+		pixelDepth = header->cMapDepth;
 	else
-		PixelDepth = Header->PixelDepth;
+		pixelDepth = header->pixelDepth;
 
-	switch(PixelDepth)
+	switch(pixelDepth)
 	{
 	case 8:
-		Bitmap->Format = BitmapFormat_L8;
+		bitmap->format = BitmapFormat_L8;
 		break;
 	case 16:
-		Bitmap->Format = BitmapFormat_RGB5;
+		bitmap->format = BitmapFormat_RGB5;
 		break;
 	case 24:
-		Bitmap->Format = BitmapFormat_RGB8;
+		bitmap->format = BitmapFormat_RGB8;
 		break;
 	case 32:
-		Bitmap->Format = BitmapFormat_RGBA8;
+		bitmap->format = BitmapFormat_RGBA8;
 		break;
 	default:
 		return false;
@@ -156,119 +156,119 @@ static b32 TgaBitmapGetInfo(const void* Data, usize Size, struct bitmap_info* Bi
 	return true;
 }
 
-FORCE_INLINE void TgaCopyPixel16(const u8* Src, u8* Dest, u8 AlphaBit)
+FORCE_INLINE void TgaCopyPixel16(const u8* src, u8* dest, u8 alphaBit)
 {
-	const u8 A = (u8)(Src[1] >> 7 | AlphaBit);
-	const u8 R = (u8)((Src[1] >> 2) & 0x1F);
-	const u8 G = (u8)(((Src[1] & 0x3) << 3) | ((Src[0] >> 5) & 0x7));
-	const u8 B = (u8)(Src[0] & 0x1F);
+	const u8 a = (u8)(src[1] >> 7 | alphaBit);
+	const u8 r = (u8)((src[1] >> 2) & 0x1F);
+	const u8 g = (u8)(((src[1] & 0x3) << 3) | ((src[0] >> 5) & 0x7));
+	const u8 b = (u8)(src[0] & 0x1F);
 
-	Dest[1] = (u8)((R << 3) | (G >> 2));
-	Dest[0] = (u8)((G << 6) | (B << 1) | A);
+	dest[1] = (u8)((r << 3) | (g >> 2));
+	dest[0] = (u8)((g << 6) | (b << 1) | a);
 }
 
-FORCE_INLINE void TgaCopyPixel24(const u8* Src, u8* Dest)
+FORCE_INLINE void TgaCopyPixel24(const u8* src, u8* dest)
 {
-	Dest[0] = Src[2];
-	Dest[1] = Src[1];
-	Dest[2] = Src[0];
+	dest[0] = src[2];
+	dest[1] = src[1];
+	dest[2] = src[0];
 }
 
-FORCE_INLINE void TgaCopyPixel32(const u8* Src, u8* Dest)
+FORCE_INLINE void TgaCopyPixel32(const u8* src, u8* dest)
 {
-	Dest[0] = Src[2];
-	Dest[1] = Src[1];
-	Dest[2] = Src[0];
-	Dest[3] = Src[3];
+	dest[0] = src[2];
+	dest[1] = src[1];
+	dest[2] = src[0];
+	dest[3] = src[3];
 }
 
-static void TgaLoad(const void* Data, usize Size, void* Buffer)
+static void TgaLoad(const void* data, usize size, void* buffer)
 {
-	UNUSED(Size); // TODO: Perform bounds check
-	const struct tga_header* Header = Data;
+	UNUSED(size); // TODO: Perform bounds check
+	const TgaHeader* header = data;
 
-	const enum_tga_origin Origin   = TgaOrigin(Header);
-	const u32             Width    = TGA_WORD16(Header->Width);
-	const u32             Height   = TGA_WORD16(Header->Height);
-	const u8              AlphaBit = (Header->ImageDescriptor & 0xF) == 0; // Only used for 16-bit images
+	const TgaOrigin origin   = TgaGetOrigin(header);
+	const u32       width    = TGA_WORD16(header->width);
+	const u32       height   = TGA_WORD16(header->height);
+	const u8        alphaBit = (header->imageDescriptor & 0xF) == 0; // Only used for 16-bit images
 
-	u32 SrcXStart = 0;
-	u32 SrcYStart = 0;
-	i32 SrcXStep = 1;
-	i32 SrcYStep = 1;
+	u32 srcXStart = 0;
+	u32 srcYStart = 0;
+	i32 srcXStep = 1;
+	i32 srcYStep = 1;
 
-	if(Origin == TgaOrigin_BottomLeft)
+	if(origin == TgaOrigin_BottomLeft)
 	{
-		SrcYStart = Height - 1;
-		SrcYStep = -1;
+		srcYStart = height - 1;
+		srcYStep = -1;
 	}
-	else if(Origin == TgaOrigin_TopRight)
+	else if(origin == TgaOrigin_TopRight)
 	{
-		SrcXStart = Width - 1;
-		SrcXStep = -1;
+		srcXStart = width - 1;
+		srcXStep = -1;
 	}
-	else if(Origin == TgaOrigin_BottomRight)
+	else if(origin == TgaOrigin_BottomRight)
 	{
-		SrcXStart = Width - 1;
-		SrcXStep = -1;
-		SrcYStart = Height - 1;
-		SrcYStep = -1;
+		srcXStart = width - 1;
+		srcXStep = -1;
+		srcYStart = height - 1;
+		srcYStep = -1;
 	}
 
-	const u8* Pixels = (u8*)Header + sizeof(*Header) + Header->IDLength + (Header->ColorMapType == 1 ? TGA_WORD16(Header->CMapLength) * Header->CMapDepth / 8 : 0);
+	const u8* pixels = (u8*)header + sizeof(*header) + header->idLength + (header->colorMapType == 1 ? TGA_WORD16(header->cMapLength) * header->cMapDepth / 8 : 0);
 
 	// TODO: Support RLE with an origin other than top left
-	if(TgaIsRle(Header->ImageType))
+	if(TgaIsRle(header->imageType))
 	{
-		if(!TgaHasColorMap(Header->ImageType))
+		if(!TgaHasColorMap(header->imageType))
 		{
-			const u8*   Src           = Pixels;
-			const usize PixelCount    = Width * Height;
-			const u8    BytesPerPixel = Header->PixelDepth / 8;
+			const u8*   src           = pixels;
+			const usize pixelCount    = width * height;
+			const u8    bytesPerPixel = header->pixelDepth / 8;
 
-			u8*   Dest  = Buffer;
-			usize Count = 0;
+			u8*   dest  = buffer;
+			usize count = 0;
 
-			while(Count < PixelCount)
+			while(count < pixelCount)
 			{
-				const u8 Current = *Src;
-				const u8 Length  = (Current & 0x7f) + 1;
-				++Src;
-				Count += Length;
+				const u8 current = *src;
+				const u8 length  = (current & 0x7f) + 1;
+				++src;
+				count += length;
 
-				if(Current & 0x80)
+				if(current & 0x80)
 				{
-					switch(BytesPerPixel)
+					switch(bytesPerPixel)
 					{
 					case 1:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							*Dest = *Src;
-							++Dest;
+							*dest = *src;
+							++dest;
 						}
 
 						break;
 					case 2:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel16(Src, Dest, AlphaBit);
-							Dest += 2;
+							TgaCopyPixel16(src, dest, alphaBit);
+							dest += 2;
 						}
 
 						break;
 					case 3:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel24(Src, Dest);
-							Dest += 3;
+							TgaCopyPixel24(src, dest);
+							dest += 3;
 						}
 
 						break;
 					case 4:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel32(Src, Dest);
-							Dest += 4;
+							TgaCopyPixel32(src, dest);
+							dest += 4;
 						}
 
 						break;
@@ -276,45 +276,45 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 						return;
 					}
 
-					Src += BytesPerPixel;
+					src += bytesPerPixel;
 				}
 				else
 				{
-					switch(BytesPerPixel)
+					switch(bytesPerPixel)
 					{
 					case 1:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							*Dest = *Src;
-							++Src;
-							++Dest;
+							*dest = *src;
+							++src;
+							++dest;
 						}
 
 						break;
 					case 2:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel16(Src, Dest, AlphaBit);
-							Src += 2;
-							Dest += 2;
+							TgaCopyPixel16(src, dest, alphaBit);
+							src += 2;
+							dest += 2;
 						}
 
 						break;
 					case 3:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel24(Src, Dest);
-							Src += 3;
-							Dest += 3;
+							TgaCopyPixel24(src, dest);
+							src += 3;
+							dest += 3;
 						}
 
 						break;
 					case 4:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel32(Src, Dest);
-							Src += 4;
-							Dest += 4;
+							TgaCopyPixel32(src, dest);
+							src += 4;
+							dest += 4;
 						}
 
 						break;
@@ -326,46 +326,46 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 		}
 		else
 		{
-			const u8*   Src           = Pixels;
-			const u8*   ColorMap      = (u8*)Header + sizeof(*Header) + Header->IDLength;
-			const u8    BytesPerPixel = Header->CMapDepth / 8;
-			const usize PixelCount    = Width * Height;
+			const u8*   src           = pixels;
+			const u8*   colorMap      = (u8*)header + sizeof(*header) + header->idLength;
+			const u8    bytesPerPixel = header->cMapDepth / 8;
+			const usize pixelCount    = width * height;
 
-			u8*   Dest  = Buffer;
-			usize Count = 0;
+			u8*   dest  = buffer;
+			usize count = 0;
 
-			while(Count < PixelCount)
+			while(count < pixelCount)
 			{
-				const u8 Current = *Src;
-				const u8 Length  = (Current & 0x7f) + 1;
-				++Src;
-				Count += Length;
+				const u8 current = *src;
+				const u8 length  = (current & 0x7f) + 1;
+				++src;
+				count += length;
 
-				if(Current & 0x80)
+				if(current & 0x80)
 				{
-					switch(BytesPerPixel)
+					switch(bytesPerPixel)
 					{
 					case 2:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel16(ColorMap + *Src * 2, Dest, AlphaBit);
-							Dest += 2;
+							TgaCopyPixel16(colorMap + *src * 2, dest, alphaBit);
+							dest += 2;
 						}
 
 						break;
 					case 3:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel24(ColorMap + *Src * 3, Dest);
-							Dest += 3;
+							TgaCopyPixel24(colorMap + *src * 3, dest);
+							dest += 3;
 						}
 
 						break;
 					case 4:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel32(ColorMap + *Src * 4, Dest);
-							Dest += 4;
+							TgaCopyPixel32(colorMap + *src * 4, dest);
+							dest += 4;
 						}
 
 						break;
@@ -373,36 +373,36 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 						return;
 					}
 
-					++Src;
+					++src;
 				}
 				else
 				{
-					switch(BytesPerPixel)
+					switch(bytesPerPixel)
 					{
 					case 2:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel16(ColorMap + *Src * 2, Dest, AlphaBit);
-							++Src;
-							Dest += 2;
+							TgaCopyPixel16(colorMap + *src * 2, dest, alphaBit);
+							++src;
+							dest += 2;
 						}
 
 						break;
 					case 3:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel24(ColorMap + *Src * 3, Dest);
-							++Src;
-							Dest += 3;
+							TgaCopyPixel24(colorMap + *src * 3, dest);
+							++src;
+							dest += 3;
 						}
 
 						break;
 					case 4:
-						for(u8 i = 0; i < Length; ++i)
+						for(u8 i = 0; i < length; ++i)
 						{
-							TgaCopyPixel32(ColorMap + *Src * 4, Dest);
-							++Src;
-							Dest += 4;
+							TgaCopyPixel32(colorMap + *src * 4, dest);
+							++src;
+							dest += 4;
 						}
 
 						break;
@@ -415,120 +415,120 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
 	}
 	else // Uncompressed
 	{
-		u32 SrcY = SrcYStart;
+		u32 srcY = srcYStart;
 
-		if(Header->PixelDepth == 32)
+		if(header->pixelDepth == 32)
 		{
-			u8* Dest = Buffer;
+			u8* dest = buffer;
 
-			for(u32 Y = 0; Y < Height; ++Y)
+			for(u32 y = 0; y < height; ++y)
 			{
-				u32 SrcX = SrcXStart;
+				u32 srcX = srcXStart;
 
-				for(u32 X = 0; X < Width; ++X)
+				for(u32 x = 0; x < width; ++x)
 				{
-					const u8* Src = Pixels + (SrcY * Width + SrcX) * 4;
-					TgaCopyPixel32(Src, Dest);
-					Dest += 4;
-					SrcX = (u32)((i32)SrcX + SrcXStep);
+					const u8* src = pixels + (srcY * width + srcX) * 4;
+					TgaCopyPixel32(src, dest);
+					dest += 4;
+					srcX = (u32)((i32)srcX + srcXStep);
 				}
 
-				SrcY = (u32)((i32)SrcY + SrcYStep);
+				srcY = (u32)((i32)srcY + srcYStep);
 			}
 		}
-		else if(Header->PixelDepth == 24)
+		else if(header->pixelDepth == 24)
 		{
-			u8* Dest = Buffer;
+			u8* dest = buffer;
 
-			for(u32 Y = 0; Y < Height; ++Y)
+			for(u32 y = 0; y < height; ++y)
 			{
-				u32 SrcX = SrcXStart;
+				u32 srcX = srcXStart;
 
-				for(u32 X = 0; X < Width; ++X)
+				for(u32 x = 0; x < width; ++x)
 				{
-					const u8* Src = Pixels + (SrcY * Width + SrcX) * 3;
-					TgaCopyPixel24(Src, Dest);
-					Dest += 3;
-					SrcX = (u32)((i32)SrcX + SrcXStep);
+					const u8* src = pixels + (srcY * width + srcX) * 3;
+					TgaCopyPixel24(src, dest);
+					dest += 3;
+					srcX = (u32)((i32)srcX + srcXStep);
 				}
 
-				SrcY = (u32)((i32)SrcY + SrcYStep);
+				srcY = (u32)((i32)srcY + srcYStep);
 			}
 		}
-		else if(Header->PixelDepth == 16)
+		else if(header->pixelDepth == 16)
 		{
-			u8* Dest = Buffer;
+			u8* dest = buffer;
 
-			for(u32 Y = 0; Y < Height; ++Y)
+			for(u32 y = 0; y < height; ++y)
 			{
-				u32 SrcX = SrcXStart;
+				u32 srcX = srcXStart;
 
-				for(u32 X = 0; X < Width; ++X)
+				for(u32 x = 0; x < width; ++x)
 				{
-					const u8* Src = Pixels + (SrcY * Width + SrcX) * 2;
-					TgaCopyPixel16(Src, Dest, AlphaBit);
-					Dest += 2;
-					SrcX = (u32)((i32)SrcX + SrcXStep);
+					const u8* src = pixels + (srcY * width + srcX) * 2;
+					TgaCopyPixel16(src, dest, alphaBit);
+					dest += 2;
+					srcX = (u32)((i32)srcX + srcXStep);
 				}
 
-				SrcY = (u32)((i32)SrcY + SrcYStep);
+				srcY = (u32)((i32)srcY + srcYStep);
 			}
 		}
 		else
 		{
-			ASSERT(Header->PixelDepth == 8);
-			u8* Dest = Buffer;
+			ASSERT(header->pixelDepth == 8);
+			u8* dest = buffer;
 
-			if(!TgaHasColorMap(Header->ColorMapType))
+			if(!TgaHasColorMap(header->colorMapType))
 			{
-				for(u32 Y = 0; Y < Height; ++Y)
+				for(u32 y = 0; y < height; ++y)
 				{
-					u32 SrcX = SrcXStart;
+					u32 srcX = srcXStart;
 
-					for(u32 X = 0; X < Width; ++X)
+					for(u32 x = 0; x < width; ++x)
 					{
-						const u8* Src = Pixels + SrcY * Width + SrcX;
-						Dest[0] = Src[0];
-						++Dest;
-						SrcX = (u32)((i32)SrcX + SrcXStep);
+						const u8* src = pixels + srcY * width + srcX;
+						dest[0] = src[0];
+						++dest;
+						srcX = (u32)((i32)srcX + srcXStep);
 					}
 
-					SrcY = (u32)((i32)SrcY + SrcYStep);
+					srcY = (u32)((i32)srcY + srcYStep);
 				}
 			}
 			else
 			{
-				const u8* ColorMap = (u8*)Header + sizeof(*Header) + Header->IDLength;
-				u8 BytesPerPixel = Header->CMapDepth / 8;
+				const u8* colorMap = (u8*)header + sizeof(*header) + header->idLength;
+				u8 bytesPerPixel = header->cMapDepth / 8;
 
-				for(u32 Y = 0; Y < Height; ++Y)
+				for(u32 y = 0; y < height; ++y)
 				{
-					u32 SrcX = SrcXStart;
+					u32 srcX = srcXStart;
 
-					for(u32 X = 0; X < Width; ++X)
+					for(u32 x = 0; x < width; ++x)
 					{
-						u8 Index = Pixels[SrcY * Width + SrcX];
+						u8 index = pixels[srcY * width + srcX];
 
-						switch(BytesPerPixel)
+						switch(bytesPerPixel)
 						{
 						case 4:
-							TgaCopyPixel32(ColorMap + Index * 4, Dest);
+							TgaCopyPixel32(colorMap + index * 4, dest);
 							break;
 						case 3:
-							TgaCopyPixel24(ColorMap + Index * 3, Dest);
+							TgaCopyPixel24(colorMap + index * 3, dest);
 							break;
 						case 2:
-							TgaCopyPixel16(ColorMap + Index * 2, Dest, AlphaBit);
+							TgaCopyPixel16(colorMap + index * 2, dest, alphaBit);
 							break;
 						default:
 							return; // Realistically never going to happen since there's no need for an 8 bit index into an 8 bit table
 						}
 
-						Dest += Header->CMapDepth / 8;
-						SrcX = (u32)((i32)SrcX + SrcXStep);
+						dest += header->cMapDepth / 8;
+						srcX = (u32)((i32)srcX + srcXStep);
 					}
 
-					SrcY = (u32)((i32)SrcY + SrcYStep);
+					srcY = (u32)((i32)srcY + srcYStep);
 				}
 			}
 		}
@@ -539,39 +539,39 @@ static void TgaLoad(const void* Data, usize Size, void* Buffer)
  * Bitmap interface
  */
 
-usize CALL BitmapPixelDataSize(const struct bitmap_info* Bitmap)
+usize CALL BitmapPixelDataSize(const BitmapInfo* bitmap)
 {
-	usize BytesPerPixel;
+	usize bytesPerPixel;
 
-	switch(Bitmap->Format)
+	switch(bitmap->format)
 	{
 	case BitmapFormat_L8:
-		BytesPerPixel = 1;
+		bytesPerPixel = 1;
 		break;
 	case BitmapFormat_RGB5:
-		BytesPerPixel = 2;
+		bytesPerPixel = 2;
 		break;
 	case BitmapFormat_RGB8:
-		BytesPerPixel = 3;
+		bytesPerPixel = 3;
 		break;
 	case BitmapFormat_RGBA8:
-		BytesPerPixel = 4;
+		bytesPerPixel = 4;
 		break;
 	default:
 		ASSERT(!"Invalid bitmap format");
 		return 0;
 	}
 
-	return Bitmap->Width * Bitmap->Height * BytesPerPixel;
+	return bitmap->width * bitmap->height * bytesPerPixel;
 }
 
-b32 CALL BitmapInfo(const void* Data, usize Size, struct bitmap_info* Bitmap)
+b32 CALL BitmapGetInfo(const void* data, usize size, BitmapInfo* bitmap)
 {
-	return TgaBitmapGetInfo(Data, Size, Bitmap);
+	return TgaBitmapGetInfo(data, size, bitmap);
 }
 
-void CALL BitmapLoad(const void* Data, usize Size, void* Buffer)
+void CALL BitmapLoad(const void* data, usize size, void* buffer)
 {
-	if(IsValidTga(Data, Size))
-		TgaLoad(Data, Size, Buffer);
+	if(IsValidTga(data, size))
+		TgaLoad(data, size, buffer);
 }

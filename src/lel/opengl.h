@@ -256,7 +256,7 @@ typedef iptr GLsizeiptr;
 
 #define OPENGL_MESSAGE_CALLBACK(name) \
 	void OPENGL_CALL name(GLenum Source, GLenum Type, GLuint Id, GLenum Severity, GLsizei Length, const GLchar* Message, const void* UserParam)
-typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
+typedef OPENGL_MESSAGE_CALLBACK(OpenGLMessageCallback);
 
 #if OS_WINDOWS
 
@@ -346,7 +346,7 @@ typedef OPENGL_MESSAGE_CALLBACK(opengl_message_callback);
 
 #define GL_45_FUNCS \
 	GL_FUNC(GetStringi, const GLubyte*, (GLenum Name, GLint Index)) \
-	GL_FUNC(DebugMessageCallback, void, (opengl_message_callback* Callback, void* UserParam)) \
+	GL_FUNC(DebugMessageCallback, void, (OpenGLMessageCallback* Callback, void* UserParam)) \
 	GL_FUNC(ClipControl, void, (GLenum Origin, GLenum Depth)) \
 	GL_FUNC(CreateRenderbuffers, void, (GLsizei Num, GLuint* Buffers)) \
 	GL_FUNC(DeleteRenderbuffers, void, (GLsizei Num, const GLuint* Buffers)) \

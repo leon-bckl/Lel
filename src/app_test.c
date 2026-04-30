@@ -6,121 +6,121 @@
 
 #define PERSISTENT_MEMORY MEGABYTES(64)
 
-struct test_app{
-	const struct os_interface* Os;
-};
+typedef struct TestApp{
+	const OsInterface* os;
+} TestApp;
 
 static APPLICATION_STARTUP(TestAppStartup)
 {
-	StartupInfo->AppType = OS_LINUX ? App_Console : App_GUI;
-	StartupInfo->WindowTitle = STR("Test App");
+	startupInfo->appType    = OS_LINUX ? App_Console : App_GUI;
+	startupInfo->windowTitle = STR("Test App");
 
-	if(OsInfo->MemorySize < PERSISTENT_MEMORY)
+	if(osInfo->memorySize < PERSISTENT_MEMORY)
 	{
-		if(Error)
-			*Error = STR("Insufficient memory");
+		if(error)
+			*error = STR("Insufficient memory");
 
 		return false;
 	}
 
-	StartupInfo->MemoryBudget = PERSISTENT_MEMORY;
-	OsInfo->Interface->CommitMemory(OsInfo->Memory, PERSISTENT_MEMORY);
+	startupInfo->memoryBudget = PERSISTENT_MEMORY;
+	osInfo->interface->commitMemory(osInfo->memory, PERSISTENT_MEMORY);
 
-	App->Data = OsInfo->Memory;
+	app->data = osInfo->memory;
 
-	if(!OsInfo->Interface->CommitMemory(OsInfo->Memory, sizeof(struct test_app)))
+	if(!osInfo->interface->commitMemory(osInfo->memory, sizeof(TestApp)))
 	{
-		if(Error)
-			*Error = STR("Failed to commit memory");
+		if(error)
+			*error = STR("Failed to commit memory");
 
 		return false;
 	}
 
-	struct test_app* TestApp = App->Data;
+	TestApp* testApp = app->data;
 
-	TestApp->Os = OsInfo->Interface;
+	testApp->os = osInfo->interface;
 
 	return true;
 }
 
 static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
 {
-	struct test_app* TestApp = App->Data;
-	UNUSED(TestApp);
+	TestApp* testApp = app->data;
+	UNUSED(testApp);
 
-	if(KeyWasPressed(&Input->Keyboard, Key_Escape))
-		App->State = AppState_ExitRequested;
+	if(KeyWasPressed(&input->keyboard, Key_Escape))
+		app->state = AppState_ExitRequested;
 
-	if(KeyWasPressed(&Input->Keyboard, Key_F11))
+	if(KeyWasPressed(&input->keyboard, Key_F11))
 	{
-		if(App->WindowState != AppWindow_Fullscreen)
-			App->WindowState = AppWindow_Fullscreen;
+		if(app->windowState != AppWindow_Fullscreen)
+			app->windowState = AppWindow_Fullscreen;
 		else
-			App->WindowState = AppWindow_Normal;
+			app->windowState = AppWindow_Normal;
 	}
 
-	if(Renderer)
+	if(renderer)
 	{
-		struct rgba_color ClearColor;
+		RgbaColor clearColor;
 
-		ClearColor.R = 64;
-		ClearColor.G = 128;
-		ClearColor.B = 192;
-		ClearColor.A = 255;
+		clearColor.r = 64;
+		clearColor.g = 128;
+		clearColor.b = 192;
+		clearColor.a = 255;
 
-		RendererClear(Renderer, true, ClearColor, true, 1.0f, false, 0);
+		RendererClear(renderer, true, clearColor, true, 1.0f, false, 0);
 
-		static b32 RenderResourcesCreated = false;
+		static b32 renderResourcesCreated = false;
 
-		if(!RenderResourcesCreated)
+		if(!renderResourcesCreated)
 		{
-			struct vertex_buffer_desc Desc;
+			VertexBufferDesc desc;
 
-			Desc.ComponentCount = 3;
-			Desc.Components[0].Type = VertexComponent_Position;
-			Desc.Components[0].Offset = 0;
-			Desc.Components[0].Stride = 3 * sizeof(f32);
-			Desc.Components[0].BufferIndex = 0;
-			Desc.Components[1].Type = VertexComponent_TexCoord2D;
-			Desc.Components[1].Offset = 0;
-			Desc.Components[1].Stride = 2 * sizeof(f32);
-			Desc.Components[1].BufferIndex = 1;
-			Desc.Components[2].Type = VertexComponent_Color;
-			Desc.Components[2].Offset = 0;
-			Desc.Components[2].Stride = sizeof(struct rgba_color);
-			Desc.Components[2].BufferIndex = 2;
+			desc.componentCount            = 3;
+			desc.components[0].type        = VertexComponent_Position;
+			desc.components[0].offset      = 0;
+			desc.components[0].stride      = 3 * sizeof(f32);
+			desc.components[0].bufferIndex = 0;
+			desc.components[1].type        = VertexComponent_TexCoord2D;
+			desc.components[1].offset      = 0;
+			desc.components[1].stride      = 2 * sizeof(f32);
+			desc.components[1].bufferIndex = 1;
+			desc.components[2].type        = VertexComponent_Color;
+			desc.components[2].offset      = 0;
+			desc.components[2].stride      = sizeof(RgbaColor);
+			desc.components[2].bufferIndex = 2;
 
-			RendererDefineVertexFormat(Renderer, 0, &Desc);
+			RendererDefineVertexFormat(renderer, 0, &desc);
 
-			f32 Positions[] =
+			f32 positions[] =
 			{
 				0.5f, -0.5f, 0.0f,
 				0.0f,  0.5f, 0.0f,
 				-0.5f, -0.5f, 0.0f
 			};
 
-			f32 TexCoords[] =
+			f32 texCoords[] =
 			{
 				1.0f, 0.0f,
 				0.5f, 1.0f,
 				0.0f, 0.0f
 			};
 
-			struct rgba_color Colors[] =
+			RgbaColor colors[] =
 			{
 				{0, 0, 255, 255},
 				{0, 255, 0, 255},
 				{255, 0, 0, 255}
 			};
 
-			u16 Indices[] = {0, 1, 2};
+			u16 indices[] = {0, 1, 2};
 
-			RendererVertexBufferData(Renderer, 1, Positions, sizeof(Positions), RenderStorage_Static);
-			RendererVertexBufferData(Renderer, 2, TexCoords, sizeof(TexCoords), RenderStorage_Static);
-			RendererVertexBufferData(Renderer, 3, Colors, sizeof(Colors), RenderStorage_Static);
-			RendererIndexBufferData(Renderer, 4, Indices, sizeof(Indices), RenderStorage_Static);
+			RendererVertexBufferData(renderer, 1, positions, sizeof(positions), RenderStorage_Static);
+			RendererVertexBufferData(renderer, 2, texCoords, sizeof(texCoords), RenderStorage_Static);
+			RendererVertexBufferData(renderer, 3, colors,    sizeof(colors),    RenderStorage_Static);
+			RendererIndexBufferData(renderer, 4, indices, sizeof(indices), RenderStorage_Static);
 
-			u32 Pixels[] =
+			u32 pixels[] =
 			{
 				0, U32_MAX, 0, U32_MAX,
 				U32_MAX, 0, U32_MAX, 0,
@@ -128,79 +128,79 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
 				U32_MAX, 0, U32_MAX, 0,
 			};
 
-			RendererTextureData(Renderer, 5, 4, 4, TextureFormat_RGBA8, Pixels);
+			RendererTextureData(renderer, 5, 4, 4, TextureFormat_RGBA8, pixels);
 
-			RenderResourcesCreated = true;
+			renderResourcesCreated = true;
 
-			struct rgba_color MaterialColor;
-			MaterialColor.R = 255;
-			MaterialColor.G = 128;
-			MaterialColor.B = 192;
-			MaterialColor.A = 255;
-			struct render_material Material = {0};
-			Material.ColorSource = MaterialColorSource_Texture;
-			Material.Color = MaterialColor;
-			Material.Texture = 5;
-			RendererSetMaterial(Renderer, &Material);
+			RgbaColor materialColor;
+			materialColor.r = 255;
+			materialColor.g = 128;
+			materialColor.b = 192;
+			materialColor.a = 255;
+			RenderMaterial material = {0};
+			material.colorSource = MaterialColorSource_Texture;
+			material.color       = materialColor;
+			material.texture     = 5;
+			RendererSetMaterial(renderer, &material);
 		}
 
-		static f32 Counter = 0.0f;
-		static f32 Counter2 = 0.0f;
-		struct mat4 Perspective;
-		Mat4InitPerspective(&Perspective, 0.1f, 1000.0f, (f32)Display->Width / Display->Height, 90.0f);
-		struct mat4 Rotation;
-		Mat4InitRotation(&Rotation, Counter2, Counter, 0.0f);
-		struct mat4 Translation;
-		Mat4InitTranslation(&Translation, 0.0f, 0.0f, -1.0f);
-		struct mat4 Transform;
-		Mat4Mul(&Translation, &Rotation, &Transform);
-		Mat4Mul(&Perspective, &Transform, &Transform);
-		RendererSetTransform(Renderer, &Transform.M[0][0]);
+		static f32 counter  = 0.0f;
+		static f32 counter2 = 0.0f;
+		Mat4 perspective;
+		Mat4InitPerspective(&perspective, 0.1f, 1000.0f, (f32)display->width / (f32)display->height, 90.0f);
+		Mat4 rotation;
+		Mat4InitRotation(&rotation, counter2, counter, 0.0f);
+		Mat4 translation;
+		Mat4InitTranslation(&translation, 0.0f, 0.0f, -1.0f);
+		Mat4 transform;
+		Mat4Mul(&translation, &rotation, &transform);
+		Mat4Mul(&perspective, &transform, &transform);
+		RendererSetTransform(renderer, &transform.m[0][0]);
 
-		if(Input->Keyboard.Keys[Key_Left].IsPressed)
-			Counter -= 4;
+		if(input->keyboard.keys[Key_Left].isPressed)
+			counter -= 4;
 
-		if(Input->Keyboard.Keys[Key_Right].IsPressed)
-			Counter += 4;
+		if(input->keyboard.keys[Key_Right].isPressed)
+			counter += 4;
 
-		if(Input->Keyboard.Keys[Key_Down].IsPressed)
-			Counter2 -= 4;
+		if(input->keyboard.keys[Key_Down].isPressed)
+			counter2 -= 4;
 
-		if(Input->Keyboard.Keys[Key_Up].IsPressed)
-			Counter2 += 4;
+		if(input->keyboard.keys[Key_Up].isPressed)
+			counter2 += 4;
 
-		if(Input->Keyboard.Keys[Key_Space].IsPressed)
+		if(input->keyboard.keys[Key_Space].isPressed)
 		{
-			Counter = 0;
-			Counter2 = 0;
+			counter  = 0;
+			counter2 = 0;
 		}
 
-		RendererSetVertexFormat(Renderer, 0);
-		const render_resource_id Buffers[] = {1, 2, 3};
-		RendererSetVertexBuffers(Renderer, Buffers, ARRAY_COUNT(Buffers));
-		RendererSetIndexBuffer(Renderer, 4, IndexBuffer_U16);
-		RendererDrawIndexed(Renderer, RenderPrimitive_Triangles, 0, 3);
-		/* RendererDraw(Renderer, RenderPrimitive_Triangles, 0, 3); */
-		RendererPresent(Renderer);
+		RendererSetVertexFormat(renderer, 0);
+		const RenderResourceId buffers[] = {1, 2, 3};
+		RendererSetVertexBuffers(renderer, buffers, ARRAY_COUNT(buffers));
+		RendererSetIndexBuffer(renderer, 4, IndexBuffer_U16);
+		RendererDrawIndexed(renderer, RenderPrimitive_Triangles, 0, 3);
+		/* RendererDraw(renderer, RenderPrimitive_Triangles, 0, 3); */
+		RendererPresent(renderer);
 	}
 }
 
 static APPLICATION_SHUTDOWN(TestAppShutdown)
 {
-	struct test_app* TestApp = (struct test_app*)App->Data;
-	UNUSED(TestApp);
-	App->Data = NULL;
+	TestApp* testApp = (TestApp*)app->data;
+	UNUSED(testApp);
+	app->data = NULL;
 }
 
 static APPLICATION_ON_EVENT(TestAppOnEvent)
 {
-	UNUSED(App);
-	UNUSED(Event);
+	UNUSED(app);
+	UNUSED(event);
 
-	if(Event == AppEvent_LostFocus)
-		App->WaitEvents = true;
-	else if(Event == AppEvent_GainedFocus)
-		App->WaitEvents = false;
+	if(event == AppEvent_LostFocus)
+		app->waitEvents = true;
+	else if(event == AppEvent_GainedFocus)
+		app->waitEvents = false;
 }
 
 INITIALIZE_APPLICATION_INTERFACE("Test App", TestApp)

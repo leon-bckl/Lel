@@ -5,39 +5,39 @@
 #import <dlfcn.h>
 #import "lel/os.h"
 
-static void DebugLog(const struct os_interface* Os, enum_os_debug_message_type Type, const char* Fmt, ...)
+static void DebugLog(const OsInterface* os, OsDebugMessageType type, const char* fmt, ...)
 {
-	char Buffer[1024];
+	char buffer[1024];
 	va_list ap;
-	va_start(ap, Fmt);
-	int Len = vsnprintf(Buffer, sizeof(Buffer), Fmt, ap);
+	va_start(ap, fmt);
+	int len = vsnprintf(buffer, sizeof(buffer), fmt, ap);
 	va_end(ap);
 
-	if(Len > 0)
+	if(len > 0)
 	{
-		if(Len > (int)sizeof(Buffer))
-			Len = sizeof(Buffer);
+		if(len > (int)sizeof(buffer))
+			len = sizeof(buffer);
 
-		Os->DebugMessage(Type, MakeString((const u8*)Buffer, (usize)Len));
+		os->debugMessage(type, MakeString((const u8*)buffer, (usize)len));
 	}
 }
 
-b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* Error)
+b32 OpenGLOsInit(OpenGLRenderer* openGL, void* osWindow, String* error)
 {
 	@autoreleasepool
 	{
-		OpenGL->OpenGLModuleHandle = dlopen("/System/Library/Frameworks/OpenGL.framework/Versions/Current/OpenGL", RTLD_LAZY);
+		openGL->openGLModuleHandle = dlopen("/System/Library/Frameworks/OpenGL.framework/Versions/Current/OpenGL", RTLD_LAZY);
 
-		if(!OpenGL->OpenGLModuleHandle)
+		if(!openGL->openGLModuleHandle)
 		{
-			if(Error)
-				*Error = STR("Failed to load the OpenGL library");
+			if(error)
+				*error = STR("Failed to load the OpenGL library");
 
 			return false;
 		}
 
-		NSWindow* Window = (__bridge NSWindow*)OsWindow;
-		NSOpenGLPixelFormatAttribute PixelFormatAttribs[] =
+		NSWindow* window = (__bridge NSWindow*)osWindow;
+		NSOpenGLPixelFormatAttribute pixelFormatAttribs[] =
 		{
 			NSOpenGLPFAOpenGLProfile, NSOpenGLProfileVersionLegacy,
 			NSOpenGLPFAColorSize, 24,
@@ -50,96 +50,96 @@ b32 OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* 
 			0
 		};
 
-		NSOpenGLPixelFormat* PixelFormat = [[NSOpenGLPixelFormat alloc] initWithAttributes:PixelFormatAttribs];
+		NSOpenGLPixelFormat* pixelFormat = [[NSOpenGLPixelFormat alloc] initWithAttributes:pixelFormatAttribs];
 
-		if(!PixelFormat)
+		if(!pixelFormat)
 		{
-			if(Error)
-				*Error = STR("Failed to create OpenGL pixel format");
+			if(error)
+				*error = STR("Failed to create OpenGL pixel format");
 
 			return false;
 		}
 
-		OpenGL->View = [[NSOpenGLView alloc] initWithFrame:Window.contentView.bounds pixelFormat:PixelFormat];
+		openGL->view = [[NSOpenGLView alloc] initWithFrame:window.contentView.bounds pixelFormat:pixelFormat];
 
-		if(!OpenGL->View)
+		if(!openGL->view)
 		{
-			if(Error)
-				*Error = STR("Failed to create OpenGL view");
+			if(error)
+				*error = STR("Failed to create OpenGL view");
 
 			return false;
 		}
 
-		NSOpenGLContext* Context = OpenGL->View.openGLContext;
+		NSOpenGLContext* context = openGL->view.openGLContext;
 
-		if(!Context)
+		if(!context)
 		{
-			if(Error)
-				*Error = STR("Failed to get OpenGL Context from view");
+			if(error)
+				*error = STR("Failed to get OpenGL Context from view");
 
 			return false;
 		}
 
-		[Window.contentView addSubview:OpenGL->View];
-		[Context makeCurrentContext];
+		[window.contentView addSubview:openGL->view];
+		[context makeCurrentContext];
 
 #define GL_FUNC(name, ret, params) \
-		OpenGL->CONCAT(GL_PREFIX, name) = (ret(OPENGL_CALL*)params)dlsym(OpenGL->OpenGLModuleHandle, STRINGIFY(GL_PREFIX) #name); \
-		if(!OpenGL->gl ## name){ \
-			if(Error) \
-				*Error = STR("Failed to load OpenGL function '" STRINGIFY(GL_PREFIX) #name "'"); \
+		openGL->CONCAT(GL_PREFIX, name) = (ret(OPENGL_CALL*)params)dlsym(openGL->openGLModuleHandle, STRINGIFY(GL_PREFIX) #name); \
+		if(!openGL->gl ## name){ \
+			if(error) \
+				*error = STR("Failed to load OpenGL function '" STRINGIFY(GL_PREFIX) #name "'"); \
 			return false; \
 		}
 		ALL_GL_FUNCS
 #undef GL_FUNC
 
-		DebugLog(OpenGL->Os, OsDebugMessage_Info, "GL_VENDOR:   %s", OpenGL->glGetString(GL_VENDOR));
-		DebugLog(OpenGL->Os, OsDebugMessage_Info, "GL_RENDERER: %s", OpenGL->glGetString(GL_RENDERER));
-		DebugLog(OpenGL->Os, OsDebugMessage_Info, "GL_VERSION:  %s", OpenGL->glGetString(GL_VERSION));
+		DebugLog(openGL->os, OsDebugMessage_Info, "GL_VENDOR:   %s", openGL->glGetString(GL_VENDOR));
+		DebugLog(openGL->os, OsDebugMessage_Info, "GL_RENDERER: %s", openGL->glGetString(GL_RENDERER));
+		DebugLog(openGL->os, OsDebugMessage_Info, "GL_VERSION:  %s", openGL->glGetString(GL_VERSION));
 
 		return true;
 	}
 }
 
-void OpenGLOsShutdown(struct opengl_renderer* OpenGL)
+void OpenGLOsShutdown(OpenGLRenderer* openGL)
 {
 	@autoreleasepool
 	{
-		if(OpenGL->View.openGLContext == NSOpenGLContext.currentContext)
+		if(openGL->view.openGLContext == NSOpenGLContext.currentContext)
 			[NSOpenGLContext clearCurrentContext];
 
-		[OpenGL->View clearGLContext];
-		[OpenGL->View removeFromSuperview];
-		OpenGL->View = nil;
-		dlclose(OpenGL->OpenGLModuleHandle);
+		[openGL->view clearGLContext];
+		[openGL->view removeFromSuperview];
+		openGL->view = nil;
+		dlclose(openGL->openGLModuleHandle);
 	}
 }
 
-b32 OpenGLOsBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor)
+b32 OpenGLOsBeginFrame(OpenGLRenderer* openGL, u32 width, u32 height, f32 scaleFactor)
 {
 	@autoreleasepool
 	{
-		UNUSED(ScaleFactor);
+		UNUSED(scaleFactor);
 
-		NSRect Rect = NSMakeRect(0, 0, Width, Height);
+		NSRect rect = NSMakeRect(0, 0, width, height);
 
-		if(!NSEqualRects(Rect, OpenGL->View.frame))
-			[OpenGL->View setFrame:Rect];
+		if(!NSEqualRects(rect, openGL->view.frame))
+			[openGL->view setFrame:rect];
 
 		return true;
 	}
 }
 
-void OpenGLOsEndFrame(struct opengl_renderer* OpenGL)
+void OpenGLOsEndFrame(OpenGLRenderer* openGL)
 {
-	UNUSED(OpenGL);
+	UNUSED(openGL);
 }
 
-void OpenGLOsPresent(struct opengl_renderer* OpenGL)
+void OpenGLOsPresent(OpenGLRenderer* openGL)
 {
 	@autoreleasepool
 	{
-		[OpenGL->View.openGLContext flushBuffer];
+		[openGL->view.openGLContext flushBuffer];
 	}
 }
 

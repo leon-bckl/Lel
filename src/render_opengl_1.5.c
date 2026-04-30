@@ -3,31 +3,31 @@
 
 #include "render_opengl_1.5.h"
 
-static void* OpenGLPushMem(struct opengl_renderer* OpenGL, usize Size, usize Alignment)
+static void* OpenGLPushMem(OpenGLRenderer* openGL, usize size, usize alignment)
 {
-	ASSERT(IS_POW2(Alignment));
-	void* Result = ArenaPushAligned(&OpenGL->Memory, Size, Alignment);
+	ASSERT(IS_POW2(alignment));
+	void* result = ArenaPushAligned(&openGL->memory, size, alignment);
 
-	if(!Result && OpenGL->Memory.Size < OpenGL->MaxMemory)
+	if(!result && openGL->memory.size < openGL->maxMemory)
 	{
-		usize NewMemorySize = ALIGN_UP(OpenGL->Memory.Size + Size, OpenGL->Os->PageSize);
-		NewMemorySize = MIN(NewMemorySize, OpenGL->MaxMemory);
+		usize newMemorySize = ALIGN_UP(openGL->memory.size + size, openGL->os->pageSize);
+		newMemorySize = MIN(newMemorySize, openGL->maxMemory);
 
-		if(OpenGL->Os->CommitMemory((u8*)OpenGL->Memory.Memory + OpenGL->Memory.Size, NewMemorySize - OpenGL->Memory.Size))
+		if(openGL->os->commitMemory((u8*)openGL->memory.memory + openGL->memory.size, newMemorySize - openGL->memory.size))
 		{
-			OpenGL->Memory.Size = NewMemorySize;
-			Result = ArenaPushAligned(&OpenGL->Memory, Size, Alignment);
+			openGL->memory.size = newMemorySize;
+			result = ArenaPushAligned(&openGL->memory, size, alignment);
 		}
 		else
 		{
-			OpenGL->Os->UserMessage(OsMessage_FatalError, STR("OpenGL renderer failed to commit memory"));
+			openGL->os->userMessage(OsMessage_FatalError, STR("OpenGL renderer failed to commit memory"));
 		}
 	}
 
-	if(!Result)
-		OpenGL->Os->UserMessage(OsMessage_FatalError, STR("OpenGL renderer out of memory"));
+	if(!result)
+		openGL->os->userMessage(OsMessage_FatalError, STR("OpenGL renderer out of memory"));
 
-	return Result;
+	return result;
 }
 
 #define OPENGL_PUSH_TYPE(opengl, type) \
@@ -36,25 +36,25 @@ static void* OpenGLPushMem(struct opengl_renderer* OpenGL, usize Size, usize Ali
 #define OPENGL_PUSH_ARRAY(opengl, type, size) \
 	OpenGLPushMem(opengl, sizeof(type) * (size), ALIGNOF(type))
 
-static void OpenGLInitVertexFormat(struct opengl_vertex_format* Format, const struct vertex_buffer_desc* Desc)
+static void OpenGLInitVertexFormat(OpenGLVertexFormat* format, const VertexBufferDesc* desc)
 {
-	for(u32 i = 0; i < Desc->ComponentCount; ++i)
+	for(u32 i = 0; i < desc->componentCount; ++i)
 	{
-		const u32 BufferIndex = Desc->Components[i].BufferIndex;
-		const u32 ComponentIndex = Format->ComponentsByBufferIndex[BufferIndex].ComponentCount++;
-		Format->ComponentsByBufferIndex[BufferIndex].Components[ComponentIndex].Offset = Desc->Components[i].Offset;
-		Format->ComponentsByBufferIndex[BufferIndex].Components[ComponentIndex].Stride = Desc->Components[i].Stride;
-		Format->ComponentsByBufferIndex[BufferIndex].Components[ComponentIndex].Type = Desc->Components[i].Type;
-		Format->BufferCount = MAX(Format->BufferCount, BufferIndex + 1);
+		const u32 bufferIndex    = desc->components[i].bufferIndex;
+		const u32 componentIndex = format->componentsByBufferIndex[bufferIndex].componentCount++;
+		format->componentsByBufferIndex[bufferIndex].components[componentIndex].offset = desc->components[i].offset;
+		format->componentsByBufferIndex[bufferIndex].components[componentIndex].stride = desc->components[i].stride;
+		format->componentsByBufferIndex[bufferIndex].components[componentIndex].type   = desc->components[i].type;
+		format->bufferCount = MAX(format->bufferCount, bufferIndex + 1);
 	}
 }
 
-static struct opengl_vertex_format* OpenGLGetVertexFormat(struct opengl_renderer* OpenGL, render_resource_id Id)
+static OpenGLVertexFormat* OpenGLGetVertexFormat(const OpenGLRenderer* openGL, RenderResourceId id)
 {
-	for(struct opengl_vertex_format* V = OpenGL->VertexFormatLookup[Id & (VERTEX_FORMAT_LOOKUP_SIZE - 1)]; V; V = V->Next)
+	for(OpenGLVertexFormat* v = openGL->vertexFormatLookup[id & (VERTEX_FORMAT_LOOKUP_SIZE - 1)]; v; v = v->next)
 	{
-		if(V->Id == Id)
-			return V;
+		if(v->id == id)
+			return v;
 	}
 
 	return NULL;
@@ -62,43 +62,43 @@ static struct opengl_vertex_format* OpenGLGetVertexFormat(struct opengl_renderer
 
 #define VERTEX_FORMAT_POOL_SIZE 16
 
-static struct opengl_vertex_format* OpenGLCreateVertexFormat(struct opengl_renderer* OpenGL, render_resource_id Id, const struct vertex_buffer_desc* Desc)
+static OpenGLVertexFormat* OpenGLCreateVertexFormat(OpenGLRenderer* openGL, RenderResourceId id, const VertexBufferDesc* desc)
 {
-	ASSERT(!OpenGLGetVertexFormat(OpenGL, Id));
+	ASSERT(!OpenGLGetVertexFormat(openGL, id));
 
-	if(!OpenGL->FirstFreeVertexFormat)
+	if(!openGL->firstFreeVertexFormat)
 	{
-		struct opengl_vertex_format* V = OPENGL_PUSH_ARRAY(OpenGL, struct opengl_vertex_format, VERTEX_FORMAT_POOL_SIZE);
+		OpenGLVertexFormat* v = OPENGL_PUSH_ARRAY(openGL, OpenGLVertexFormat, VERTEX_FORMAT_POOL_SIZE);
 
 		for(u32 i = 0; i < VERTEX_FORMAT_POOL_SIZE - 1; ++i)
-			V[i].Next = &V[i + 1];
+			v[i].next = &v[i + 1];
 
-		OpenGL->FirstFreeVertexFormat = V;
+		openGL->firstFreeVertexFormat = v;
 	}
 
-	struct opengl_vertex_format* VertexFormat = OpenGL->FirstFreeVertexFormat;
-	OpenGL->FirstFreeVertexFormat = VertexFormat->Next;
-	VertexFormat->Id = Id;
-	u32 LookupIndex = Id & (VERTEX_FORMAT_LOOKUP_SIZE - 1);
-	VertexFormat->Next = OpenGL->VertexFormatLookup[LookupIndex];
-	OpenGL->VertexFormatLookup[LookupIndex] = VertexFormat;
+	OpenGLVertexFormat* vertexFormat  = openGL->firstFreeVertexFormat;
+	openGL->firstFreeVertexFormat     = vertexFormat->next;
+	vertexFormat->id                  = id;
+	u32 lookupIndex                   = id & (VERTEX_FORMAT_LOOKUP_SIZE - 1);
+	vertexFormat->next                = openGL->vertexFormatLookup[lookupIndex];
+	openGL->vertexFormatLookup[lookupIndex] = vertexFormat;
 
-	OpenGLInitVertexFormat(VertexFormat, Desc);
+	OpenGLInitVertexFormat(vertexFormat, desc);
 
-	return VertexFormat;
+	return vertexFormat;
 }
 
-static u32 ResourceLookupIndexFromId(render_resource_id Id)
+static u32 ResourceLookupIndexFromId(RenderResourceId id)
 {
-	return Id & (RESOURCE_LOOKUP_SIZE - 1);
+	return id & (RESOURCE_LOOKUP_SIZE - 1);
 }
 
-static struct opengl_resource* OpenGLGetResource(const struct opengl_renderer* OpenGL, render_resource_id Id)
+static OpenGLResource* OpenGLGetResource(const OpenGLRenderer* openGL, RenderResourceId id)
 {
-	for(struct opengl_resource* R = OpenGL->ResourceLookup[ResourceLookupIndexFromId(Id)]; R; R = R->Next)
+	for(OpenGLResource* r = openGL->resourceLookup[ResourceLookupIndexFromId(id)]; r; r = r->next)
 	{
-		if(R->Id == Id)
-			return R;
+		if(r->id == id)
+			return r;
 	}
 
 	return NULL;
@@ -106,42 +106,42 @@ static struct opengl_resource* OpenGLGetResource(const struct opengl_renderer* O
 
 #define RESOURCE_POOL_SIZE 64
 
-static struct opengl_resource* OpenGLCreateResource(struct opengl_renderer* OpenGL, enum_opengl_resource_type Type, render_resource_id Id)
+static OpenGLResource* OpenGLCreateResource(OpenGLRenderer* openGL, OpenGLResourceType type, RenderResourceId id)
 {
-	ASSERT(!OpenGLGetResource(OpenGL, Id));
+	ASSERT(!OpenGLGetResource(openGL, id));
 
-	if(!OpenGL->FirstFreeResource)
+	if(!openGL->firstFreeResource)
 	{
-		struct opengl_resource* R = OPENGL_PUSH_ARRAY(OpenGL, struct opengl_resource, RESOURCE_POOL_SIZE);
+		OpenGLResource* r = OPENGL_PUSH_ARRAY(openGL, OpenGLResource, RESOURCE_POOL_SIZE);
 
 		for(u32 i = 0; i < RESOURCE_POOL_SIZE - 1; ++i)
-			R[i].Next = &R[i + 1];
+			r[i].next = &r[i + 1];
 
-		OpenGL->FirstFreeResource = R;
+		openGL->firstFreeResource = r;
 	}
 
-	struct opengl_resource* Resource    = OpenGL->FirstFreeResource;
-	OpenGL->FirstFreeResource           = Resource->Next;
-	Resource->Type                      = Type;
-	Resource->Id                        = Id;
-	const u32 LookupIndex               = Id & (RESOURCE_LOOKUP_SIZE - 1);
-	Resource->Next                      = OpenGL->ResourceLookup[LookupIndex];
-	OpenGL->ResourceLookup[LookupIndex] = Resource;
+	OpenGLResource* resource              = openGL->firstFreeResource;
+	openGL->firstFreeResource             = resource->next;
+	resource->type                        = type;
+	resource->id                          = id;
+	const u32 lookupIndex                 = id & (RESOURCE_LOOKUP_SIZE - 1);
+	resource->next                        = openGL->resourceLookup[lookupIndex];
+	openGL->resourceLookup[lookupIndex]   = resource;
 
-	switch(Type)
+	switch(type)
 	{
 	case OpenGLResource_VertexBuffer:
 	case OpenGLResource_IndexBuffer:
-		OpenGL->glGenBuffers(1, &Resource->Handle);
+		openGL->glGenBuffers(1, &resource->handle);
 		break;
 	case OpenGLResource_Texture:
-		OpenGL->glGenTextures(1, &Resource->Handle);
+		openGL->glGenTextures(1, &resource->handle);
 		break;
 	default:
 		ASSERT(!"Invalid resource type");
 	}
 
-	return Resource;
+	return resource;
 }
 
 /*
@@ -150,268 +150,268 @@ static struct opengl_resource* OpenGLCreateResource(struct opengl_renderer* Open
 
 static RENDERER_INITIALIZE(OpenGLInitialize)
 {
-	const usize InitialCommit = ALIGN_UP(sizeof(struct opengl_renderer), Os->PageSize);
+	const usize initialCommit = ALIGN_UP(sizeof(OpenGLRenderer), os->pageSize);
 
-	if(InitialCommit > MemorySize)
+	if(initialCommit > memorySize)
 	{
-		if(Error)
-			*Error = STR("Insufficient memory for OpenGL renderer");
+		if(error)
+			*error = STR("Insufficient memory for OpenGL renderer");
 
 		return false;
 	}
 
-	if(!Os->CommitMemory(Memory, InitialCommit))
+	if(!os->commitMemory(memory, initialCommit))
 	{
-		if(Error)
-			*Error = STR("Failed to commit memory for OpenGL renderer");
+		if(error)
+			*error = STR("Failed to commit memory for OpenGL renderer");
 
 		return false;
 	}
 
-	struct memory_arena Arena = MakeArena(Memory, InitialCommit);
-	struct opengl_renderer* OpenGL = PUSH_TYPE(&Arena, struct opengl_renderer);
-	ASSERT(OpenGL);
+	Arena initArena           = MakeArena(memory, initialCommit);
+	OpenGLRenderer* openGL    = PUSH_TYPE(&initArena, OpenGLRenderer);
+	ASSERT(openGL);
 
-	OpenGL->Os        = Os;
-	OpenGL->Memory    = Arena;
-	OpenGL->MaxMemory = MemorySize;
-	Renderer->Data    = OpenGL;
+	openGL->os        = os;
+	openGL->memory    = initArena;
+	openGL->maxMemory = memorySize;
+	renderer->data    = openGL;
 
-	const b32 Success = OpenGLOsInit(OpenGL, OsWindow, Error);
+	const b32 success = OpenGLOsInit(openGL, osWindow, error);
 
-	if(Success)
+	if(success)
 	{
-		OpenGL->glMatrixMode(GL_TEXTURE);
-		OpenGL->glScalef(1.0f, -1.0f, 1.0f);
+		openGL->glMatrixMode(GL_TEXTURE);
+		openGL->glScalef(1.0f, -1.0f, 1.0f);
 	}
 
-	return Success;
+	return success;
 }
 
 static RENDERER_SHUTDOWN(OpenGLShutdown)
 {
-	OpenGLOsShutdown(Renderer->Data);
+	OpenGLOsShutdown(renderer->data);
 }
 
 static RENDERER_BEGIN_FRAME(OpenGLBeginFrame)
 {
-	return OpenGLOsBeginFrame(Renderer->Data, Width, Height, ScaleFactor);
+	return OpenGLOsBeginFrame(renderer->data, width, height, scaleFactor);
 }
 
 static RENDERER_END_FRAME(OpenGLEndFrame)
 {
-	OpenGLOsEndFrame(Renderer->Data);
+	OpenGLOsEndFrame(renderer->data);
 }
 
 static RENDERER_PRESENT(OpenGLPresent)
 {
-	OpenGLOsPresent(Renderer->Data);
+	OpenGLOsPresent(renderer->data);
 }
 
 static RENDERER_CLEAR(OpenGLClear)
 {
-	const struct opengl_renderer* OpenGL = Renderer->Data;
-	GLbitfield                    Mask   = 0;
+	const OpenGLRenderer* openGL = renderer->data;
+	GLbitfield            mask   = 0;
 
-	if(ClearColor)
+	if(clearColor)
 	{
-		Mask |= GL_COLOR_BUFFER_BIT;
-		OpenGL->glClearColor((f32)Color.R / 255, (f32)Color.G / 255, (f32)Color.B / 255, (f32)Color.A / 255);
+		mask |= GL_COLOR_BUFFER_BIT;
+		openGL->glClearColor((f32)color.r / 255, (f32)color.g / 255, (f32)color.b / 255, (f32)color.a / 255);
 	}
 
-	if(ClearDepth)
+	if(clearDepth)
 	{
-		Mask |= GL_DEPTH_BUFFER_BIT;
-		OpenGL->glClearDepth(Depth);
+		mask |= GL_DEPTH_BUFFER_BIT;
+		openGL->glClearDepth(depth);
 	}
 
-	if(ClearStencil)
+	if(clearStencil)
 	{
-		Mask |= GL_STENCIL_BUFFER_BIT;
-		OpenGL->glClearStencil(Stencil);
+		mask |= GL_STENCIL_BUFFER_BIT;
+		openGL->glClearStencil(stencil);
 	}
 
-	OpenGL->glClear(Mask);
+	openGL->glClear(mask);
 }
 
 static RENDERER_DEFINE_VERTEX_FORMAT(OpenGLDefineVertexFormat)
 {
-	struct opengl_renderer*      OpenGL       = Renderer->Data;
-	struct opengl_vertex_format* VertexFormat = OpenGLGetVertexFormat(OpenGL, Id);
+	OpenGLRenderer*     openGL       = renderer->data;
+	OpenGLVertexFormat* vertexFormat = OpenGLGetVertexFormat(openGL, id);
 
-	if(VertexFormat)
+	if(vertexFormat)
 	{
-		VertexFormat->BufferCount = 0;
-		MemoryZero(VertexFormat->ComponentsByBufferIndex, sizeof(VertexFormat->ComponentsByBufferIndex));
-		OpenGLInitVertexFormat(VertexFormat, Desc);
+		vertexFormat->bufferCount = 0;
+		MemoryZero(vertexFormat->componentsByBufferIndex, sizeof(vertexFormat->componentsByBufferIndex));
+		OpenGLInitVertexFormat(vertexFormat, desc);
 	}
 	else
 	{
-		VertexFormat = OpenGLCreateVertexFormat(OpenGL, Id, Desc);
+		vertexFormat = OpenGLCreateVertexFormat(openGL, id, desc);
 	}
 }
 
 static RENDERER_SET_VERTEX_FORMAT(OpenGLSetVertexFormat)
 {
-	struct opengl_renderer* OpenGL = Renderer->Data;
-	OpenGL->CurrentVertexFormat = OpenGLGetVertexFormat(OpenGL, Id);
+	OpenGLRenderer* openGL = renderer->data;
+	openGL->currentVertexFormat = OpenGLGetVertexFormat(openGL, id);
 
-	ASSERT(OpenGL->CurrentVertexFormat);
+	ASSERT(openGL->currentVertexFormat);
 }
 
 static RENDERER_VERTEX_BUFFER_DATA(OpenGLVertexBufferData)
 {
-	struct opengl_renderer* OpenGL         = Renderer->Data;
-	const struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Id);
+	OpenGLRenderer*       openGL   = renderer->data;
+	const OpenGLResource* resource = OpenGLGetResource(openGL, id);
 
-	if(!Resource)
-		Resource = OpenGLCreateResource(OpenGL, OpenGLResource_VertexBuffer, Id);
+	if(!resource)
+		resource = OpenGLCreateResource(openGL, OpenGLResource_VertexBuffer, id);
 
-	ASSERT(Resource->Type == OpenGLResource_VertexBuffer);
+	ASSERT(resource->type == OpenGLResource_VertexBuffer);
 
-	OpenGL->glBindBuffer(GL_ARRAY_BUFFER, Resource->Handle);
-	OpenGL->glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)Size, Data, Storage == RenderStorage_Static ? GL_STATIC_DRAW : GL_DYNAMIC_DRAW);
+	openGL->glBindBuffer(GL_ARRAY_BUFFER, resource->handle);
+	openGL->glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)size, data, storage == RenderStorage_Static ? GL_STATIC_DRAW : GL_DYNAMIC_DRAW);
 }
 
 static RENDERER_SET_VERTEX_BUFFERS(OpenGLSetVertexBuffers)
 {
-	struct opengl_renderer* OpenGL = Renderer->Data;
+	OpenGLRenderer* openGL = renderer->data;
 
-	for(u32 i = 0; i < Count; ++i)
+	for(u32 i = 0; i < count; ++i)
 	{
-		struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Ids[i]);
+		OpenGLResource* resource = OpenGLGetResource(openGL, ids[i]);
 
-		ASSERT(Resource && Resource->Type == OpenGLResource_VertexBuffer);
+		ASSERT(resource && resource->type == OpenGLResource_VertexBuffer);
 
-		OpenGL->CurrentVertexBuffers[i] = Resource->Handle;
+		openGL->currentVertexBuffers[i] = resource->handle;
 	}
 
-	OpenGL->CurrentVertexBufferCount = Count;
+	openGL->currentVertexBufferCount = count;
 }
 
 static RENDERER_INDEX_BUFFER_DATA(OpenGLIndexBufferData)
 {
-	struct opengl_renderer*       OpenGL   = Renderer->Data;
-	const struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Id);
+	OpenGLRenderer*       openGL   = renderer->data;
+	const OpenGLResource* resource = OpenGLGetResource(openGL, id);
 
-	if(!Resource)
-		Resource = OpenGLCreateResource(OpenGL, OpenGLResource_VertexBuffer, Id);
+	if(!resource)
+		resource = OpenGLCreateResource(openGL, OpenGLResource_VertexBuffer, id);
 
-	ASSERT(Resource->Type == OpenGLResource_VertexBuffer);
+	ASSERT(resource->type == OpenGLResource_VertexBuffer);
 
-	OpenGL->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Resource->Handle);
-	OpenGL->glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)Size, Data, Storage == RenderStorage_Static ? GL_STATIC_DRAW : GL_DYNAMIC_DRAW);
+	openGL->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, resource->handle);
+	openGL->glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)size, data, storage == RenderStorage_Static ? GL_STATIC_DRAW : GL_DYNAMIC_DRAW);
 }
 
 static RENDERER_SET_INDEX_BUFFER(OpenGLSetIndexBuffer)
 {
-	struct opengl_renderer*       OpenGL   = Renderer->Data;
-	const struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Id);
+	OpenGLRenderer*       openGL   = renderer->data;
+	const OpenGLResource* resource = OpenGLGetResource(openGL, id);
 
-	ASSERT(Resource && Resource->Type == OpenGLResource_VertexBuffer);
+	ASSERT(resource && resource->type == OpenGLResource_VertexBuffer);
 
-	if(OpenGL->CurrentIndexBuffer != Resource->Handle)
+	if(openGL->currentIndexBuffer != resource->handle)
 	{
-		OpenGL->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Resource->Handle);
-		OpenGL->CurrentIndexBuffer = Resource->Handle;
+		openGL->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, resource->handle);
+		openGL->currentIndexBuffer = resource->handle;
 	}
 
-	OpenGL->CurrentIndexBufferType = Type;
+	openGL->currentIndexBufferType = type;
 }
 
 static RENDERER_TEXTURE_DATA(OpenGLTextureData)
 {
-	struct opengl_renderer*       OpenGL   = Renderer->Data;
-	const struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Id);
+	OpenGLRenderer*       openGL   = renderer->data;
+	const OpenGLResource* resource = OpenGLGetResource(openGL, id);
 
-	if(!Resource)
-		Resource = OpenGLCreateResource(OpenGL, OpenGLResource_Texture, Id);
+	if(!resource)
+		resource = OpenGLCreateResource(openGL, OpenGLResource_Texture, id);
 
-	ASSERT(Resource->Type == OpenGLResource_Texture);
+	ASSERT(resource->type == OpenGLResource_Texture);
 
-	GLint InternalFormat;
-	GLenum GLFormat;
-	GLenum GLType;
+	GLint  internalFormat;
+	GLenum glFormat;
+	GLenum glType;
 
-	if(Format == TextureFormat_L8)
+	if(format == TextureFormat_L8)
 	{
-		InternalFormat = GL_LUMINANCE8;
-		GLFormat = GL_LUMINANCE;
-		GLType = GL_UNSIGNED_BYTE;
+		internalFormat = GL_LUMINANCE8;
+		glFormat       = GL_LUMINANCE;
+		glType         = GL_UNSIGNED_BYTE;
 	}
-	else if(Format == TextureFormat_RGB5)
+	else if(format == TextureFormat_RGB5)
 	{
-		InternalFormat = GL_RGB5;
-		GLFormat = GL_RGBA;
-		GLType = GL_UNSIGNED_SHORT_5_5_5_1;
+		internalFormat = GL_RGB5;
+		glFormat       = GL_RGBA;
+		glType         = GL_UNSIGNED_SHORT_5_5_5_1;
 	}
-	else if(Format == TextureFormat_RGB8)
+	else if(format == TextureFormat_RGB8)
 	{
-		InternalFormat = GL_RGB8;
-		GLFormat = GL_RGB;
-		GLType = GL_UNSIGNED_BYTE;
+		internalFormat = GL_RGB8;
+		glFormat       = GL_RGB;
+		glType         = GL_UNSIGNED_BYTE;
 	}
 	else
 	{
-		ASSERT(Format == TextureFormat_RGBA8);
-		InternalFormat = GL_RGBA8;
-		GLFormat = GL_RGBA;
-		GLType = GL_UNSIGNED_BYTE;
+		ASSERT(format == TextureFormat_RGBA8);
+		internalFormat = GL_RGBA8;
+		glFormat       = GL_RGBA;
+		glType         = GL_UNSIGNED_BYTE;
 	}
 
-	OpenGL->glBindTexture(GL_TEXTURE_2D, Resource->Handle);
-	OpenGL->glTexImage2D(GL_TEXTURE_2D, 0, InternalFormat, (GLsizei)Width, (GLsizei)Height, 0, GLFormat, GLType, Data);
-	OpenGL->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-	OpenGL->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	openGL->glBindTexture(GL_TEXTURE_2D, resource->handle);
+	openGL->glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, (GLsizei)width, (GLsizei)height, 0, glFormat, glType, data);
+	openGL->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	openGL->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 }
 
 static RENDERER_SET_TRANSFORM(OpenGLSetTransform)
 {
-	const struct opengl_renderer* OpenGL = Renderer->Data;
-	OpenGL->glMatrixMode(GL_PROJECTION);
-	OpenGL->glLoadMatrixf(Matrix);
+	const OpenGLRenderer* openGL = renderer->data;
+	openGL->glMatrixMode(GL_PROJECTION);
+	openGL->glLoadMatrixf(matrix);
 }
 
 static RENDERER_FREE_RESOURCE(OpenGLFreeResource)
 {
-	struct opengl_renderer* OpenGL   = Renderer->Data;
-	struct opengl_resource* Resource = OpenGLGetResource(OpenGL, Id);
+	OpenGLRenderer* openGL   = renderer->data;
+	OpenGLResource* resource = OpenGLGetResource(openGL, id);
 
-	if(!Resource)
+	if(!resource)
 		return;
 
-	switch(Resource->Type)
+	switch(resource->type)
 	{
 	case OpenGLResource_VertexBuffer:
 	case OpenGLResource_IndexBuffer:
-		OpenGL->glDeleteBuffers(1, &Resource->Handle);
+		openGL->glDeleteBuffers(1, &resource->handle);
 
 		for(u32 i = 0; i < MAX_VERTEX_BUFFERS; ++i)
 		{
-			if(OpenGL->CurrentVertexBuffers[i] == Resource->Handle)
-				OpenGL->CurrentVertexBuffers[i] = GL_NONE;
+			if(openGL->currentVertexBuffers[i] == resource->handle)
+				openGL->currentVertexBuffers[i] = GL_NONE;
 		}
 
-		if(OpenGL->CurrentIndexBuffer == Resource->Handle)
-			OpenGL->CurrentIndexBuffer = GL_NONE;
+		if(openGL->currentIndexBuffer == resource->handle)
+			openGL->currentIndexBuffer = GL_NONE;
 
 		break;
 	case OpenGLResource_Texture:
-		OpenGL->glDeleteTextures(1, &Resource->Handle);
+		openGL->glDeleteTextures(1, &resource->handle);
 		break;
 	default:
 		ASSERT(!"Invalid resource type");
 	}
 
-	u32 LookupIndex = ResourceLookupIndexFromId(Id);
+	u32 lookupIndex = ResourceLookupIndexFromId(id);
 
-	for(struct opengl_resource** R = &OpenGL->ResourceLookup[LookupIndex]; *R; R = &(*R)->Next)
+	for(OpenGLResource** r = &openGL->resourceLookup[lookupIndex]; *r; r = &(*r)->next)
 	{
-		if(*R == Resource)
+		if(*r == resource)
 		{
-			*R = Resource->Next;
-			Resource->Next = OpenGL->FirstFreeResource;
-			OpenGL->FirstFreeResource = Resource;
+			*r = resource->next;
+			resource->next = openGL->firstFreeResource;
+			openGL->firstFreeResource = resource;
 			break;
 		}
 	}
@@ -419,82 +419,82 @@ static RENDERER_FREE_RESOURCE(OpenGLFreeResource)
 
 static RENDERER_SET_MATERIAL(OpenGLSetMaterial)
 {
-	struct opengl_renderer* OpenGL = Renderer->Data;
-	OpenGL->CurrentMaterial = *Material;
+	OpenGLRenderer* openGL = renderer->data;
+	openGL->currentMaterial = *material;
 
-	if(Material->ColorSource == MaterialColorSource_Texture)
+	if(material->colorSource == MaterialColorSource_Texture)
 	{
-		struct opengl_resource* Texture = OpenGLGetResource(OpenGL, Material->Texture);
+		OpenGLResource* texture = OpenGLGetResource(openGL, material->texture);
 
-		if(Texture && Texture->Type == OpenGLResource_Texture)
-			OpenGL->CurrentTexture = Texture->Handle;
+		if(texture && texture->type == OpenGLResource_Texture)
+			openGL->currentTexture = texture->handle;
 	}
 	else
 	{
-		OpenGL->CurrentTexture = GL_NONE;
+		openGL->currentTexture = GL_NONE;
 	}
 }
 
-static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL)
+static void OpenGLCommitRenderState(OpenGLRenderer* openGL)
 {
-	ASSERT(OpenGL->CurrentVertexFormat);
-	ASSERT(OpenGL->CurrentVertexFormat->BufferCount <= OpenGL->CurrentVertexBufferCount);
+	ASSERT(openGL->currentVertexFormat);
+	ASSERT(openGL->currentVertexFormat->bufferCount <= openGL->currentVertexBufferCount);
 
-	b8 State[OpenGLState_MAX] = {0};
-	b8 ClientState[OpenGLClientState_MAX] = {0};
-	b8 UseTexture = false;
-	b8 UseVertexColor = false;
+	b8 state[OpenGLState_MAX]             = {0};
+	b8 clientState[OpenGLClientState_MAX] = {0};
+	b8 useTexture      = false;
+	b8 useVertexColor  = false;
 
-	for(u32 BufferIndex = 0; BufferIndex < OpenGL->CurrentVertexFormat->BufferCount; ++BufferIndex)
+	for(u32 bufferIndex = 0; bufferIndex < openGL->currentVertexFormat->bufferCount; ++bufferIndex)
 	{
-		OpenGL->glBindBuffer(GL_ARRAY_BUFFER, OpenGL->CurrentVertexBuffers[BufferIndex]);
-		const struct opengl_vertex_format* V = OpenGL->CurrentVertexFormat;
+		openGL->glBindBuffer(GL_ARRAY_BUFFER, openGL->currentVertexBuffers[bufferIndex]);
+		const OpenGLVertexFormat* v = openGL->currentVertexFormat;
 
-		for(u32 ComponentIndex = 0; ComponentIndex < V->ComponentsByBufferIndex[BufferIndex].ComponentCount; ++ComponentIndex)
+		for(u32 componentIndex = 0; componentIndex < v->componentsByBufferIndex[bufferIndex].componentCount; ++componentIndex)
 		{
-			const struct opengl_vertex_component* Component = &V->ComponentsByBufferIndex[BufferIndex].Components[ComponentIndex];
-			const void*                           Offset    = (void*)(uptr)Component->Offset;
-			const GLsizei                         Stride    = (GLsizei)Component->Stride;
+			const OpenGLVertexComponent* component = &v->componentsByBufferIndex[bufferIndex].components[componentIndex];
+			const void*                  offset    = (void*)(uptr)component->offset;
+			const GLsizei                stride    = (GLsizei)component->stride;
 
-			switch(Component->Type)
+			switch(component->type)
 			{
 			case VertexComponent_Position:
-				OpenGL->glVertexPointer(3, GL_FLOAT, Stride, Offset);
-				ClientState[OpenGLClientState_VertexArray] = true;
+				openGL->glVertexPointer(3, GL_FLOAT, stride, offset);
+				clientState[OpenGLClientState_VertexArray] = true;
 				break;
 			case VertexComponent_Normal:
-				OpenGL->glNormalPointer(3, GL_FLOAT, Stride, Offset);
-				ClientState[OpenGLClientState_NormalArray] = true;
+				openGL->glNormalPointer(3, GL_FLOAT, stride, offset);
+				clientState[OpenGLClientState_NormalArray] = true;
 				break;
 			case VertexComponent_Color:
-				UseVertexColor = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Vertex;
+				useVertexColor = openGL->currentMaterial.colorSource == MaterialColorSource_Vertex;
 
-				if(UseVertexColor)
+				if(useVertexColor)
 				{
-					OpenGL->glColorPointer(4, GL_UNSIGNED_BYTE, Stride, Offset);
-					ClientState[OpenGLClientState_ColorArray] = true;
+					openGL->glColorPointer(4, GL_UNSIGNED_BYTE, stride, offset);
+					clientState[OpenGLClientState_ColorArray] = true;
 				}
 
 				break;
 			case VertexComponent_TexCoord2D:
-				UseTexture = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Texture && OpenGL->CurrentTexture != GL_NONE;
+				useTexture = openGL->currentMaterial.colorSource == MaterialColorSource_Texture && openGL->currentTexture != GL_NONE;
 
-				if(UseTexture)
+				if(useTexture)
 				{
-					OpenGL->glTexCoordPointer(2, GL_FLOAT, Stride, Offset);
-					ClientState[OpenGLClientState_TexCoordArray] = true;
-					OpenGL->glColor4ub(255, 255, 255, 255);
+					openGL->glTexCoordPointer(2, GL_FLOAT, stride, offset);
+					clientState[OpenGLClientState_TexCoordArray] = true;
+					openGL->glColor4ub(255, 255, 255, 255);
 				}
 
 				break;
 			case VertexComponent_TexCoord3D:
-				UseTexture = OpenGL->CurrentMaterial.ColorSource == MaterialColorSource_Texture && OpenGL->CurrentTexture != GL_NONE;
+				useTexture = openGL->currentMaterial.colorSource == MaterialColorSource_Texture && openGL->currentTexture != GL_NONE;
 
-				if(UseTexture)
+				if(useTexture)
 				{
-					OpenGL->glTexCoordPointer(3, GL_FLOAT, Stride, Offset);
-					ClientState[OpenGLClientState_TexCoordArray] = true;
-					OpenGL->glColor4ub(255, 255, 255, 255);
+					openGL->glTexCoordPointer(3, GL_FLOAT, stride, offset);
+					clientState[OpenGLClientState_TexCoordArray] = true;
+					openGL->glColor4ub(255, 255, 255, 255);
 				}
 
 				break;
@@ -505,56 +505,56 @@ static void OpenGLCommitRenderState(struct opengl_renderer* OpenGL)
 		}
 	}
 
-	const b8 UseAlphaBlending = OpenGL->CurrentMaterial.Blending == MaterialBlending_AlphaBlend;
+	const b8 useAlphaBlending = openGL->currentMaterial.blending == MaterialBlending_AlphaBlend;
 
-	State[OpenGLState_Texture2D] = UseTexture;
-	State[OpenGLState_Blend]     = UseAlphaBlending;
+	state[OpenGLState_Texture2D] = useTexture;
+	state[OpenGLState_Blend]     = useAlphaBlending;
 
-	if(!UseTexture && !UseVertexColor)
+	if(!useTexture && !useVertexColor)
 	{
-		const struct rgba_color Color = OpenGL->CurrentMaterial.Color;
-		OpenGL->glColor4ub(Color.R, Color.G, Color.B, Color.A);
+		const RgbaColor color = openGL->currentMaterial.color;
+		openGL->glColor4ub(color.r, color.g, color.b, color.a);
 	}
-	else if(UseTexture)
+	else if(useTexture)
 	{
-		OpenGL->glBindTexture(GL_TEXTURE_2D, OpenGL->CurrentTexture);
+		openGL->glBindTexture(GL_TEXTURE_2D, openGL->currentTexture);
 	}
 
 	for(u32 i = 0; i < OpenGLState_MAX; ++i)
 	{
-		if(OpenGL->State[i] != State[i])
+		if(openGL->state[i] != state[i])
 		{
-			const GLenum GLState = OpenGLState((enum_opengl_state)i);
-			OpenGL->State[i] = State[i];
+			const GLenum glState = OpenGLStateToGL((OpenGLState)i);
+			openGL->state[i] = state[i];
 
-			if(State[i])
-				OpenGL->glEnable(GLState);
+			if(state[i])
+				openGL->glEnable(glState);
 			else
-				OpenGL->glDisable(GLState);
+				openGL->glDisable(glState);
 		}
 	}
 
 	for(u32 i = 0; i < OpenGLClientState_MAX; ++i)
 	{
-		if(OpenGL->ClientState[i] != ClientState[i])
+		if(openGL->clientState[i] != clientState[i])
 		{
-			const GLenum GLState = OpenGLClientState((enum_opengl_client_state)i);
-			OpenGL->ClientState[i] = ClientState[i];
+			const GLenum glState = OpenGLClientStateToGL((OpenGLClientState)i);
+			openGL->clientState[i] = clientState[i];
 
-			if(ClientState[i])
-				OpenGL->glEnableClientState(GLState);
+			if(clientState[i])
+				openGL->glEnableClientState(glState);
 			else
-				OpenGL->glDisableClientState(GLState);
+				openGL->glDisableClientState(glState);
 		}
 	}
 
-	if(UseAlphaBlending)
-		OpenGL->glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	if(useAlphaBlending)
+		openGL->glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 }
 
-static GLenum OpenGLPrimitive(enum_render_primitive Primitive)
+static GLenum OpenGLPrimitive(RenderPrimitive primitive)
 {
-	switch(Primitive)
+	switch(primitive)
 	{
 	case RenderPrimitive_Points:
 		return GL_POINTS;
@@ -579,27 +579,27 @@ static GLenum OpenGLPrimitive(enum_render_primitive Primitive)
 
 static RENDERER_DRAW(OpenGLDraw)
 {
-	struct opengl_renderer* OpenGL = Renderer->Data;
-	OpenGLCommitRenderState(OpenGL);
-	OpenGL->glDrawArrays(OpenGLPrimitive(Primitive), (GLint)FirstVertex, (GLint)VertexCount);
+	OpenGLRenderer* openGL = renderer->data;
+	OpenGLCommitRenderState(openGL);
+	openGL->glDrawArrays(OpenGLPrimitive(primitive), (GLint)firstVertex, (GLint)vertexCount);
 }
 
 static RENDERER_DRAW_INDEXED(OpenGLDrawIndexed)
 {
-	struct opengl_renderer* OpenGL = Renderer->Data;
-	OpenGLCommitRenderState(OpenGL);
-	ASSERT(OpenGL->CurrentIndexBuffer != GL_NONE);
-	OpenGL->glDrawElements(
-		OpenGLPrimitive(Primitive),
-		(GLsizei)IndexCount,
-		OpenGL->CurrentIndexBufferType == IndexBuffer_U16 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT,
-		(void*)(uptr)FirstIndex);
+	OpenGLRenderer* openGL = renderer->data;
+	OpenGLCommitRenderState(openGL);
+	ASSERT(openGL->currentIndexBuffer != GL_NONE);
+	openGL->glDrawElements(
+		OpenGLPrimitive(primitive),
+		(GLsizei)indexCount,
+		openGL->currentIndexBufferType == IndexBuffer_U16 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT,
+		(void*)(uptr)firstIndex);
 }
 
 static RENDERER_QUERY_INTERFACE(OpenGLQueryInterface)
 {
-	UNUSED(Renderer);
-	UNUSED(Id);
+	UNUSED(renderer);
+	UNUSED(id);
 	return NULL;
 }
 

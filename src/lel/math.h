@@ -10,134 +10,134 @@ BEGIN_API
 #define TWO_PI  6.283185307179586
 #define INV_PI  0.318309886183791
 
-struct vec2{
-	f32 X;
-	f32 Y;
-};
+typedef struct Vec2{
+	f32 x;
+	f32 y;
+} Vec2;
 
-struct vec3{
-	f32 X;
-	f32 Y;
-	f32 Z;
-};
+typedef struct Vec3{
+	f32 x;
+	f32 y;
+	f32 z;
+} Vec3;
 
-struct vec4{
-	f32 X;
-	f32 Y;
-	f32 Z;
-	f32 W;
-};
+typedef struct Vec4{
+	f32 x;
+	f32 y;
+	f32 z;
+	f32 w;
+} Vec4;
 
-struct mat4{
-	f32 M[4][4];
-};
+typedef struct Mat4{
+	f32 m[4][4];
+} Mat4;
 
-API u32 CALL RandomU32(u32* State);
-API u64 CALL Random64(u64* State);
+API u32 CALL RandomU32(u32* state);
+API u64 CALL Random64(u64* state);
 
-API f64 CALL Sine(f64 X);
-API f64 CALL Cosine(f64 X);
+API f64 CALL Sine(f64 x);
+API f64 CALL Cosine(f64 x);
 
-API f32 CALL Vec2Length(struct vec2 V);
-API f32 CALL Vec3Length(struct vec3 V);
+API f32 CALL Vec2Length(Vec2 v);
+API f32 CALL Vec3Length(Vec3 v);
 
-API void CALL Mat4InitIdentity(struct mat4* M);
-API void CALL Mat4InitTranslation(struct mat4* M, f32 X, f32 Y, f32 Z);
-API void CALL Mat4InitScale(struct mat4* M, f32 X, f32 Y, f32 Z);
-API void CALL Mat4InitRotation(struct mat4* M, f32 X, f32 Y, f32 Z);
-API void CALL Mat4InitPerspective(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV);
-API void CALL Mat4InitOrtho(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio);
-API void CALL Mat4Mul(const struct mat4* A, const struct mat4* B, struct mat4* Out);
-API void CALL Mat4TransformVec4(const struct mat4* M, struct vec4* V);
+API void CALL Mat4InitIdentity(Mat4* m);
+API void CALL Mat4InitTranslation(Mat4* m, f32 x, f32 y, f32 z);
+API void CALL Mat4InitScale(Mat4* m, f32 x, f32 y, f32 z);
+API void CALL Mat4InitRotation(Mat4* m, f32 x, f32 y, f32 z);
+API void CALL Mat4InitPerspective(Mat4* m, f32 near, f32 far, f32 aspectRatio, f32 fov);
+API void CALL Mat4InitOrtho(Mat4* m, f32 near, f32 far, f32 aspectRatio);
+API void CALL Mat4Mul(const Mat4* a, const Mat4* b, Mat4* out);
+API void CALL Mat4TransformVec4(const Mat4* m, Vec4* v);
 
-API u32 CALL NextPowerOfTwo(u32 V);
-API u32 CALL PreviousPowerOfTwo(u32 V);
-API u32 CALL NearestPowerOfTwo(u32 V);
+API u32 CALL NextPowerOfTwo(u32 v);
+API u32 CALL PreviousPowerOfTwo(u32 v);
+API u32 CALL NearestPowerOfTwo(u32 v);
 
 /*
  * Inlines
  */
 
-INLINE f64 Abs(f64 X){
-	return X < 0 ? -X : X;
+INLINE f64 Abs(f64 x){
+	return x < 0 ? -x : x;
 }
 
-INLINE f64 Floor(f64 X){
-	i64 Trunc = (i64)X;
-	return X < (f64)Trunc ? (f64)(Trunc - 1) : (f64)Trunc;
+INLINE f64 Floor(f64 x){
+	i64 trunc = (i64)x;
+	return x < (f64)trunc ? (f64)(trunc - 1) : (f64)trunc;
 }
 
-INLINE f32 FMod(f32 X, f32 Y){
-	return X - (f32)(i64)(X / Y) * Y;
+INLINE f32 FMod(f32 x, f32 y){
+	return x - (f32)(i64)(x / y) * y;
 }
 
-INLINE f32 ToRadians(f32 Degrees){
-	return Degrees * (f32)PI / 180.0f;
+INLINE f32 ToRadians(f32 degrees){
+	return degrees * (f32)PI / 180.0f;
 }
 
-INLINE f32 ToDegrees(f32 Radians){
-	return Radians * 180.0f / (f32)PI;
+INLINE f32 ToDegrees(f32 radians){
+	return radians * 180.0f / (f32)PI;
 }
 
 /*
  * Vec2 inlines
  */
 
-INLINE f32 Vec2LengthSquared(struct vec2 v){
-	return v.X * v.X + v.Y * v.Y;
+INLINE f32 Vec2LengthSquared(Vec2 v){
+	return v.x * v.x + v.y * v.y;
 }
 
-INLINE struct vec2 Vec2Normalize(struct vec2 v){
+INLINE Vec2 Vec2Normalize(Vec2 v){
 	f32 length = Vec2Length(v);
 
-	v.X /= length;
-	v.Y /= length;
+	v.x /= length;
+	v.y /= length;
 
 	return v;
 }
 
-INLINE f32 Vec2Dot(struct vec2 a, struct vec2 b){
-	return a.X * b.X + a.Y * b.Y;
+INLINE f32 Vec2Dot(Vec2 a, Vec2 b){
+	return a.x * b.x + a.y * b.y;
 }
 
-INLINE struct vec2 Vec2Add(struct vec2 a, struct vec2 b){
-	a.X += b.X;
-	a.Y += b.Y;
+INLINE Vec2 Vec2Add(Vec2 a, Vec2 b){
+	a.x += b.x;
+	a.y += b.y;
 
 	return a;
 }
 
-INLINE struct vec2 Vec2Sub(struct vec2 a, struct vec2 b){
-	a.X -= b.X;
-	a.Y -= b.Y;
+INLINE Vec2 Vec2Sub(Vec2 a, Vec2 b){
+	a.x -= b.x;
+	a.y -= b.y;
 
 	return a;
 }
 
-INLINE struct vec2 Vec2Mul(struct vec2 a, struct vec2 b){
-	a.X *= b.X;
-	a.Y *= b.Y;
+INLINE Vec2 Vec2Mul(Vec2 a, Vec2 b){
+	a.x *= b.x;
+	a.y *= b.y;
 
 	return a;
 }
 
-INLINE struct vec2 Vec2Mulf32(struct vec2 a, f32 f){
-	a.X *= f;
-	a.Y *= f;
+INLINE Vec2 Vec2Mulf32(Vec2 a, f32 f){
+	a.x *= f;
+	a.y *= f;
 
 	return a;
 }
 
-INLINE struct vec2 Vec2Div(struct vec2 a, struct vec2 b){
-	a.X /= b.X;
-	a.Y /= b.Y;
+INLINE Vec2 Vec2Div(Vec2 a, Vec2 b){
+	a.x /= b.x;
+	a.y /= b.y;
 
 	return a;
 }
 
-INLINE struct vec2 Vec2Divf32(struct vec2 a, f32 f){
-	a.X /= f;
-	a.Y /= f;
+INLINE Vec2 Vec2Divf32(Vec2 a, f32 f){
+	a.x /= f;
+	a.y /= f;
 
 	return a;
 }
@@ -146,78 +146,78 @@ INLINE struct vec2 Vec2Divf32(struct vec2 a, f32 f){
  * Vec3 inlines
  */
 
-INLINE f32 Vec3LengthSquared(struct vec3 v){
-	return v.X * v.X + v.Y * v.Y + v.Z * v.Z;
+INLINE f32 Vec3LengthSquared(Vec3 v){
+	return v.x * v.x + v.y * v.y + v.z * v.z;
 }
 
-INLINE struct vec3 Vec3Normalize(struct vec3 v){
+INLINE Vec3 Vec3Normalize(Vec3 v){
 	f32 length = Vec3Length(v);
 
-	v.X /= length;
-	v.Y /= length;
-	v.Z /= length;
+	v.x /= length;
+	v.y /= length;
+	v.z /= length;
 
 	return v;
 }
 
-INLINE f32 Vec3Dot(struct vec3 a, struct vec3 b){
-	return a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+INLINE f32 Vec3Dot(Vec3 a, Vec3 b){
+	return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
-INLINE struct vec3 Vec3Cross(struct vec3 a, struct vec3 b){
-	struct vec3 result;
+INLINE Vec3 Vec3Cross(Vec3 a, Vec3 b){
+	Vec3 result;
 
-	result.X = a.Y * b.Z - a.Z * b.Y;
-	result.Y = a.Z * b.X - a.X * b.Z;
-	result.Z = a.X * b.Y - a.Y * b.X;
+	result.x = a.y * b.z - a.z * b.y;
+	result.y = a.z * b.x - a.x * b.z;
+	result.z = a.x * b.y - a.y * b.x;
 
 	return result;
 }
 
-INLINE struct vec3 Vec3Add(struct vec3 a, struct vec3 b){
-	a.X += b.X;
-	a.Y += b.Y;
-	a.Z += b.Z;
+INLINE Vec3 Vec3Add(Vec3 a, Vec3 b){
+	a.x += b.x;
+	a.y += b.y;
+	a.z += b.z;
 
 	return a;
 }
 
-INLINE struct vec3 Vec3Sub(struct vec3 a, struct vec3 b){
-	a.X -= b.X;
-	a.Y -= b.Y;
-	a.Z -= b.Z;
+INLINE Vec3 Vec3Sub(Vec3 a, Vec3 b){
+	a.x -= b.x;
+	a.y -= b.y;
+	a.z -= b.z;
 
 	return a;
 }
 
-INLINE struct vec3 Vec3Mul(struct vec3 a, struct vec3 b){
-	a.X *= b.X;
-	a.Y *= b.Y;
-	a.Z *= b.Z;
+INLINE Vec3 Vec3Mul(Vec3 a, Vec3 b){
+	a.x *= b.x;
+	a.y *= b.y;
+	a.z *= b.z;
 
 	return a;
 }
 
-INLINE struct vec3 Vec3MulF32(struct vec3 a, f32 f){
-	a.X *= f;
-	a.Y *= f;
-	a.Z *= f;
+INLINE Vec3 Vec3MulF32(Vec3 a, f32 f){
+	a.x *= f;
+	a.y *= f;
+	a.z *= f;
 
 	return a;
 }
 
-INLINE struct vec3 Vec3Div(struct vec3 a, struct vec3 b){
-	a.X /= b.X;
-	a.Y /= b.Y;
-	a.Z /= b.Z;
+INLINE Vec3 Vec3Div(Vec3 a, Vec3 b){
+	a.x /= b.x;
+	a.y /= b.y;
+	a.z /= b.z;
 
 	return a;
 }
 
-INLINE struct vec3 Vec3DivF32(struct vec3 a, f32 f){
-	a.X /= f;
-	a.Y /= f;
-	a.Z /= f;
+INLINE Vec3 Vec3DivF32(Vec3 a, f32 f){
+	a.x /= f;
+	a.y /= f;
+	a.z /= f;
 
 	return a;
 }
@@ -226,56 +226,56 @@ INLINE struct vec3 Vec3DivF32(struct vec3 a, f32 f){
  * Vec4 inlines
  */
 
-INLINE struct vec4 Vec4Add(struct vec4 a, struct vec4 b){
-	a.X += b.X;
-	a.Y += b.Y;
-	a.Z += b.Z;
-	a.W += b.W;
+INLINE Vec4 Vec4Add(Vec4 a, Vec4 b){
+	a.x += b.x;
+	a.y += b.y;
+	a.z += b.z;
+	a.w += b.w;
 
 	return a;
 }
 
-INLINE struct vec4 Vec4Sub(struct vec4 a, struct vec4 b){
-	a.X -= b.X;
-	a.Y -= b.Y;
-	a.Z -= b.Z;
-	a.W -= b.W;
+INLINE Vec4 Vec4Sub(Vec4 a, Vec4 b){
+	a.x -= b.x;
+	a.y -= b.y;
+	a.z -= b.z;
+	a.w -= b.w;
 
 	return a;
 }
 
-INLINE struct vec4 Vec4Mul(struct vec4 a, struct vec4 b){
-	a.X *= b.X;
-	a.Y *= b.Y;
-	a.Z *= b.Z;
-	a.W *= b.W;
+INLINE Vec4 Vec4Mul(Vec4 a, Vec4 b){
+	a.x *= b.x;
+	a.y *= b.y;
+	a.z *= b.z;
+	a.w *= b.w;
 
 	return a;
 }
 
-INLINE struct vec4 Vec4MulF32(struct vec4 a, f32 f){
-	a.X *= f;
-	a.Y *= f;
-	a.Z *= f;
-	a.W *= f;
+INLINE Vec4 Vec4MulF32(Vec4 a, f32 f){
+	a.x *= f;
+	a.y *= f;
+	a.z *= f;
+	a.w *= f;
 
 	return a;
 }
 
-INLINE struct vec4 Vec4Div(struct vec4 a, struct vec4 b){
-	a.X /= b.X;
-	a.Y /= b.Y;
-	a.Z /= b.Z;
-	a.W /= b.W;
+INLINE Vec4 Vec4Div(Vec4 a, Vec4 b){
+	a.x /= b.x;
+	a.y /= b.y;
+	a.z /= b.z;
+	a.w /= b.w;
 
 	return a;
 }
 
-INLINE struct vec4 Vec4DivF32(struct vec4 a, f32 f){
-	a.X /= f;
-	a.Y /= f;
-	a.Z /= f;
-	a.W /= f;
+INLINE Vec4 Vec4DivF32(Vec4 a, f32 f){
+	a.x /= f;
+	a.y /= f;
+	a.z /= f;
+	a.w /= f;
 
 	return a;
 }

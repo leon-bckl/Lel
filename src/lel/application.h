@@ -5,100 +5,100 @@
 
 BEGIN_API
 
-struct os_interface;
-struct application_interface;
-struct input_state;
-struct render_interface;
+typedef struct OsInterface OsInterface;
+typedef struct ApplicationInterface ApplicationInterface;
+typedef struct InputState InputState;
+typedef struct RenderInterface RenderInterface;
 
-ENUM(application_type, u32){
+ENUM(ApplicationType, u32){
 	App_Console,
 	App_GUI
 };
 
-struct app_startup_info{
-	enum_application_type AppType;
-	usize                 MemoryBudget; /* The amount of memory the applications takes from the given block (What remains is given to the renderer by the os layer) */
+typedef struct AppStartupInfo{
+	ApplicationType appType;
+	usize           memoryBudget; /* The amount of memory the applications takes from the given block (What remains is given to the renderer by the os layer) */
 	/* The following are optional and may be ignored by the os layer */
-	struct string         Renderer;
-	struct string         WindowTitle;
-	u32                   WindowWidth;
-	u32                   WindowHeight;
-};
+	String          renderer;
+	String          windowTitle;
+	u32             windowWidth;
+	u32             windowHeight;
+} AppStartupInfo;
 
-struct app_os_info{
-	const struct os_interface* Interface;
-	char**                     Args;
-	u32                        ArgCount;
-	void*                      Memory;
-	usize                      MemorySize;
-};
+typedef struct AppOsInfo{
+	const OsInterface* interface;
+	char**             args;
+	u32                argCount;
+	void*              memory;
+	usize              memorySize;
+} AppOsInfo;
 
-struct app_display_info{
-	u32 Width;
-	u32 Height;
-	f32 ScaleFactor;
-};
+typedef struct AppDisplayInfo{
+	u32 width;
+	u32 height;
+	f32 scaleFactor;
+} AppDisplayInfo;
 
-#define APPLICATION_STARTUP(name) b32 CALL name(struct application_interface* App, const struct app_os_info* OsInfo, struct app_startup_info* StartupInfo, struct string* Error)
-typedef APPLICATION_STARTUP(application_startup);
+#define APPLICATION_STARTUP(name) b32 CALL name(ApplicationInterface* app, const AppOsInfo* osInfo, AppStartupInfo* startupInfo, String* error)
+typedef APPLICATION_STARTUP(ApplicationStartup);
 
-#define APPLICATION_SHUTDOWN(name) void CALL name(struct application_interface* App)
-typedef APPLICATION_SHUTDOWN(application_shutdown);
+#define APPLICATION_SHUTDOWN(name) void CALL name(ApplicationInterface* app)
+typedef APPLICATION_SHUTDOWN(ApplicationShutdown);
 
-#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(struct application_interface* App, const struct input_state* Input, const struct app_display_info* Display, struct render_interface* Renderer) /* Renderer might be NULL */
-typedef APPLICATION_UPDATE_AND_RENDER(application_update_and_render);
+#define APPLICATION_UPDATE_AND_RENDER(name) void CALL name(ApplicationInterface* app, const InputState* input, const AppDisplayInfo* display, RenderInterface* renderer) /* Renderer might be NULL */
+typedef APPLICATION_UPDATE_AND_RENDER(ApplicationUpdateAndRender);
 
-ENUM(application_event, u32){
+ENUM(ApplicationEvent, u32){
 	AppEvent_GainedFocus,
 	AppEvent_LostFocus,
 	AppEvent_InputLanguageChanged
 };
 
-#define APPLICATION_ON_EVENT(name) void CALL name(struct application_interface* App, enum_application_event Event)
-typedef APPLICATION_ON_EVENT(application_on_event);
+#define APPLICATION_ON_EVENT(name) void CALL name(ApplicationInterface* app, ApplicationEvent event)
+typedef APPLICATION_ON_EVENT(ApplicationOnEvent);
 
-ENUM(application_state, u32){
+ENUM(ApplicationState, u32){
 	AppState_Running,
 	AppState_ExitRequested, /* Exit was requested but state can be set back to running if it is not wanted */
 	AppState_ExitForced     /* Not recoverable. App will exit after the current update is finished */
 };
 
-ENUM(application_window_state, u32){
+ENUM(ApplicationWindowState, u32){
 	AppWindow_Normal,
 	AppWindow_Maximized,
 	AppWindow_Minimized,
 	AppWindow_Fullscreen
 };
 
-struct application_interface{
-	void*                          Data;
-	enum_application_state         State;
-	enum_application_window_state  WindowState;
-	b32                            WaitEvents;
-	b32                            CaptureCursor;
-	b32                            HideCursor;
-	i32                            ExitCode;
+typedef struct ApplicationInterface{
+	void*                    data;
+	ApplicationState         state;
+	ApplicationWindowState   windowState;
+	b32                      waitEvents;
+	b32                      captureCursor;
+	b32                      hideCursor;
+	i32                      exitCode;
 
-	b32                            WasReloaded; /* Set by the os layer when the code was reloaded */
+	b32                      wasReloaded; /* Set by the os layer when the code was reloaded */
 
-	struct string                  AppName; /* Used by the os layer to setup app specific directories */
-	application_startup*           Startup;
-	application_shutdown*          Shutdown;
-	/* The following functions are only called for GUI apps, console apps should do everything in Startup */
-	application_update_and_render* UpdateAndRender;
-	application_on_event*          OnEvent;
-};
+	String                   appName; /* Used by the os layer to setup app specific directories */
+	ApplicationStartup*      startup;
+	ApplicationShutdown*     shutdown;
+	/* The following functions are only called for GUI apps, console apps should do everything in startup */
+	ApplicationUpdateAndRender* updateAndRender;
+	ApplicationOnEvent*      onEvent;
+} ApplicationInterface;
 
 #define INITIALIZE_APPLICATION_INTERFACE(name, funcPrefix) \
-	EXPORT void CDECL InitializeApplicationInterface(struct application_interface* Interface){ \
-		Interface->AppName         = STR(name); \
-		Interface->Startup         = funcPrefix ## Startup; \
-		Interface->Shutdown        = funcPrefix ## Shutdown; \
-		Interface->UpdateAndRender = funcPrefix ## UpdateAndRender; \
-		Interface->OnEvent         = funcPrefix ## OnEvent; \
+	EXPORT void CDECL InitializeApplicationInterface(ApplicationInterface* interface){ \
+		interface->appName         = STR(name); \
+		interface->startup         = funcPrefix ## Startup; \
+		interface->shutdown        = funcPrefix ## Shutdown; \
+		interface->updateAndRender = funcPrefix ## UpdateAndRender; \
+		interface->onEvent         = funcPrefix ## OnEvent; \
 	}
 
-typedef void CDECL initialize_application_interface(struct application_interface* Interface);
+typedef void CDECL InitializeApplicationInterfaceFn(ApplicationInterface* interface);
 
 END_API
 

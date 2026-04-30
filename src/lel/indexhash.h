@@ -3,26 +3,26 @@
 
 #include "global.h"
 
-struct index_hash{
-	i32* HashIndices;
-	i32* Indices;
-	u32  HashCount;
-	u32  IndexCount;
-};
+typedef struct IndexHash{
+	i32* hashIndices;
+	i32* indices;
+	u32  hashCount;
+	u32  indexCount;
+} IndexHash;
 
-API void CALL IndexHashInit(struct index_hash* Hash, i32* HashIndices, u32 HashCount, i32* Indices, u32 IndexCount);
-API void CALL IndexHashInsert(struct index_hash* Hash, u64 HashValue, i32 Index);
-API void CALL IndexHashAppend(struct index_hash* Hash, u64 HashValue, i32 Index);
-API void CALL IndexHashRemove(struct index_hash* Hash, i32 Index);
+API void CALL IndexHashInit(IndexHash* hash, i32* hashIndices, u32 hashCount, i32* indices, u32 indexCount);
+API void CALL IndexHashInsert(IndexHash* hash, u64 hashValue, i32 index);
+API void CALL IndexHashAppend(IndexHash* hash, u64 hashValue, i32 index);
+API void CALL IndexHashRemove(IndexHash* hash, i32 index);
 
-INLINE i32 IndexHashFirst(const struct index_hash* Hash, u64 HashValue)
+INLINE i32 IndexHashFirst(const IndexHash* hash, u64 hashValue)
 {
-	return Hash->HashCount > 0 ? Hash->HashIndices[HashValue & (Hash->HashCount - 1)] : INVALID_INDEX;
+	return hash->hashCount > 0 ? hash->hashIndices[hashValue & (hash->hashCount - 1)] : INVALID_INDEX;
 }
 
-INLINE i32 IndexHashNext(const struct index_hash* Hash, i32 Index)
+INLINE i32 IndexHashNext(const IndexHash* hash, i32 index)
 {
-	return Hash->Indices[Index];
+	return hash->indices[index];
 }
 
 #endif /* LEL_INDEX_HASH_H */

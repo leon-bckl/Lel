@@ -1,89 +1,89 @@
 #include "indexhash.h"
 
-void CALL IndexHashInit(struct index_hash* Hash, i32* HashIndices, u32 HashCount, i32* Indices, u32 IndexCount)
+void CALL IndexHashInit(IndexHash* hash, i32* hashIndices, u32 hashCount, i32* indices, u32 indexCount)
 {
-	ASSERT(IS_POW2(HashCount));
+	ASSERT(IS_POW2(hashCount));
 
-	Hash->HashIndices = HashIndices;
-	Hash->Indices = Indices;
-	Hash->HashCount = HashCount;
-	Hash->IndexCount = IndexCount;
+	hash->hashIndices = hashIndices;
+	hash->indices     = indices;
+	hash->hashCount   = hashCount;
+	hash->indexCount  = indexCount;
 
-	for(u32 i = 0; i < Hash->HashCount; ++i)
-		Hash->HashIndices[i] = INVALID_INDEX;
+	for(u32 i = 0; i < hash->hashCount; ++i)
+		hash->hashIndices[i] = INVALID_INDEX;
 }
 
-void CALL IndexHashInsert(struct index_hash* Hash, u64 HashValue, i32 Index)
+void CALL IndexHashInsert(IndexHash* hash, u64 hashValue, i32 index)
 {
-	ASSERT(Hash->IndexCount > (u32)Index);
+	ASSERT(hash->indexCount > (u32)index);
 
-	u32 HashIndex = (u32)(HashValue & (Hash->HashCount - 1));
-	Hash->Indices[Index] = Hash->HashIndices[HashIndex];
-	Hash->HashIndices[HashIndex] = Index;
+	u32 hashIndex = (u32)(hashValue & (hash->hashCount - 1));
+	hash->indices[index] = hash->hashIndices[hashIndex];
+	hash->hashIndices[hashIndex] = index;
 }
 
-void CALL IndexHashAppend(struct index_hash* Hash, u64 HashValue, i32 Index)
+void CALL IndexHashAppend(IndexHash* hash, u64 hashValue, i32 index)
 {
-	ASSERT(Hash->IndexCount > (u32)Index);
+	ASSERT(hash->indexCount > (u32)index);
 
-	u32 HashIndex = (u32)(HashValue & (Hash->HashCount - 1));
-	i32* Tmp = &Hash->HashIndices[HashIndex];
+	u32  hashIndex = (u32)(hashValue & (hash->hashCount - 1));
+	i32* tmp = &hash->hashIndices[hashIndex];
 
-	if(*Tmp == INVALID_INDEX)
+	if(*tmp == INVALID_INDEX)
 	{
-		Hash->HashIndices[HashIndex] = Index;
-		Hash->Indices[Index] = INVALID_INDEX;
+		hash->hashIndices[hashIndex] = index;
+		hash->indices[index] = INVALID_INDEX;
 	}
 	else
 	{
-		while(Hash->Indices[*Tmp] != INVALID_INDEX)
-			Tmp = &Hash->Indices[*Tmp];
+		while(hash->indices[*tmp] != INVALID_INDEX)
+			tmp = &hash->indices[*tmp];
 
-		Hash->Indices[*Tmp] = Index;
-		Hash->Indices[Index] = INVALID_INDEX;
+		hash->indices[*tmp] = index;
+		hash->indices[index] = INVALID_INDEX;
 	}
 }
 
-void CALL IndexHashRemove(struct index_hash* Hash, i32 Index)
+void CALL IndexHashRemove(IndexHash* hash, i32 index)
 {
-	i32* Tmp = NULL;
+	i32* tmp = NULL;
 
-	/* Search for Index in the hash array */
+	/* Search for index in the hash array */
 
-	for(u32 i = 0; i < Hash->HashCount; ++i)
+	for(u32 i = 0; i < hash->hashCount; ++i)
 	{
-		if(Hash->HashIndices[i] == Index)
+		if(hash->hashIndices[i] == index)
 		{
-			Tmp = &Hash->HashIndices[i];
+			tmp = &hash->hashIndices[i];
 			break;
 		}
 	}
 
-	/* If not found, search for Index in the Indices array */
+	/* If not found, search for index in the indices array */
 
-	if(!Tmp)
+	if(!tmp)
 	{
-		for(u32 i = 0; i < Hash->IndexCount; ++i)
+		for(u32 i = 0; i < hash->indexCount; ++i)
 		{
-			if(Hash->Indices[i] == Index)
+			if(hash->indices[i] == index)
 			{
-				Tmp = &Hash->Indices[i];
+				tmp = &hash->indices[i];
 				break;
 			}
 		}
 	}
 
-	/* If found, remove Index and replace with next value */
+	/* If found, remove index and replace with next value */
 
-	if(Tmp)
+	if(tmp)
 	{
 		do
 		{
-			i32* NextIndex = &Hash->Indices[*Tmp];
+			i32* nextIndex = &hash->indices[*tmp];
 
-			*Tmp = *NextIndex;
-			Tmp = NextIndex;
+			*tmp = *nextIndex;
+			tmp = nextIndex;
 		}
-		while(*Tmp != INVALID_INDEX);
+		while(*tmp != INVALID_INDEX);
 	}
 }

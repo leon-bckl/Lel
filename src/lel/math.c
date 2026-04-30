@@ -1,8 +1,8 @@
 #include "math.h"
 
-f32 SquareRoot(f32 X)
+f32 SquareRoot(f32 x)
 {
-	u32 i = *(u32*)&X;
+	u32 i = *(u32*)&x;
 
 	i  += 127 << 23;
 	i >>= 1;
@@ -14,227 +14,227 @@ f32 SquareRoot(f32 X)
  * Math interface
  */
 
-u32 CALL RandomU32(u32* State)
+u32 CALL RandomU32(u32* state)
 {
-	ASSERT(*State > 0);
-	u32 x = *State;
+	ASSERT(*state > 0);
+	u32 x = *state;
 	x ^= x << 13;
 	x ^= x >> 17;
 	x ^= x << 5;
-	*State = x;
+	*state = x;
 	return x;
 }
 
-u64 CALL Random64(u64* State)
+u64 CALL Random64(u64* state)
 {
-	ASSERT(*State > 0);
-	u64 x = *State;
+	ASSERT(*state > 0);
+	u64 x = *state;
 	x ^= x << 13;
 	x ^= x >> 7;
 	x ^= x << 17;
-	*State = x;
+	*state = x;
 	return x;
 }
 
-f64 CALL Sine(f64 X)
+f64 CALL Sine(f64 x)
 {
-	return Cosine(X - HALF_PI);
+	return Cosine(x - HALF_PI);
 }
 
-f64 CALL Cosine(f64 X)
+f64 CALL Cosine(f64 x)
 {
-	if(X > PI)
+	if(x > PI)
 	{
-		const u32 NumPi = (u32)(X / (PI * 2));
-		X -= NumPi * PI * 2;
+		const u32 numPi = (u32)(x / (PI * 2));
+		x -= numPi * PI * 2;
 	}
 
-	if(X < -PI)
+	if(x < -PI)
 	{
-		const u32 NumPi = (u32)(X / (-PI * 2));
-		X += NumPi * -PI * 2;
+		const u32 numPi = (u32)(x / (-PI * 2));
+		x += numPi * -PI * 2;
 	}
 
 	const f64 tp = 1.0 / (2.0 * PI);
-	X *= tp;
-	X -= 0.25 + Floor(X + 0.25);
-	X *= 16.0 * (Abs(X) - 0.5);
-	X += 0.225 * X * (Abs(X) - 1.0);
+	x *= tp;
+	x -= 0.25 + Floor(x + 0.25);
+	x *= 16.0 * (Abs(x) - 0.5);
+	x += 0.225 * x * (Abs(x) - 1.0);
 
-	return X;
+	return x;
 }
 
-f64 CALL Tangent(f64 X)
+f64 CALL Tangent(f64 x)
 {
-	if(X > HALF_PI)
+	if(x > HALF_PI)
 	{
-		const u32 NumPi = (u32)(X / PI);
-		X -= NumPi * PI;
+		const u32 numPi = (u32)(x / PI);
+		x -= numPi * PI;
 	}
 
-	if(X < -HALF_PI)
+	if(x < -HALF_PI)
 	{
-		const u32 NumPi = (u32)(X / -PI);
-		X -= NumPi * -PI;
+		const u32 numPi = (u32)(x / -PI);
+		x -= numPi * -PI;
 	}
 
-	f64 Result = X;
-	f64 Term = X;
-	f64 Denominator = 1.0;
+	f64 result = x;
+	f64 term = x;
+	f64 denominator = 1.0;
 
-	while(Abs(Term) > 1e-10)
+	while(Abs(term) > 1e-10)
 	{
-		Denominator += 2.0;
-		Term = Term * (-X * X) / Denominator;
-		Result += Term;
+		denominator += 2.0;
+		term = term * (-x * x) / denominator;
+		result += term;
 	}
 
-	return Result;
+	return result;
 }
 
-f32 CALL Vec2Length(struct vec2 V)
+f32 CALL Vec2Length(Vec2 v)
 {
-	return SquareRoot(V.X * V.X + V.Y * V.Y);
+	return SquareRoot(v.x * v.x + v.y * v.y);
 }
 
-f32 CALL Vec3Length(struct vec3 V)
+f32 CALL Vec3Length(Vec3 v)
 {
-	return SquareRoot(V.X * V.X + V.Y * V.Y + V.Z * V.Z);
+	return SquareRoot(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
-void CALL Mat4InitIdentity(struct mat4* M)
+void CALL Mat4InitIdentity(Mat4* m)
 {
-	M->M[0][0] = 1.0f; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = 0.0f;
-	M->M[0][1] = 0.0f; M->M[1][1] = 1.0f; M->M[2][1] = 0.0f; M->M[3][1] = 0.0f;
-	M->M[0][2] = 0.0f; M->M[1][2] = 0.0f; M->M[2][2] = 1.0f; M->M[3][2] = 0.0f;
-	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
+	m->m[0][0] = 1.0f; m->m[1][0] = 0.0f; m->m[2][0] = 0.0f; m->m[3][0] = 0.0f;
+	m->m[0][1] = 0.0f; m->m[1][1] = 1.0f; m->m[2][1] = 0.0f; m->m[3][1] = 0.0f;
+	m->m[0][2] = 0.0f; m->m[1][2] = 0.0f; m->m[2][2] = 1.0f; m->m[3][2] = 0.0f;
+	m->m[0][3] = 0.0f; m->m[1][3] = 0.0f; m->m[2][3] = 0.0f; m->m[3][3] = 1.0f;
 }
 
-void CALL Mat4InitTranslation(struct mat4* M, f32 X, f32 Y, f32 Z)
+void CALL Mat4InitTranslation(Mat4* m, f32 x, f32 y, f32 z)
 {
-	M->M[0][0] = 1.0f; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = X;
-	M->M[0][1] = 0.0f; M->M[1][1] = 1.0f; M->M[2][1] = 0.0f; M->M[3][1] = Y;
-	M->M[0][2] = 0.0f; M->M[1][2] = 0.0f; M->M[2][2] = 1.0f; M->M[3][2] = Z;
-	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
+	m->m[0][0] = 1.0f; m->m[1][0] = 0.0f; m->m[2][0] = 0.0f; m->m[3][0] = x;
+	m->m[0][1] = 0.0f; m->m[1][1] = 1.0f; m->m[2][1] = 0.0f; m->m[3][1] = y;
+	m->m[0][2] = 0.0f; m->m[1][2] = 0.0f; m->m[2][2] = 1.0f; m->m[3][2] = z;
+	m->m[0][3] = 0.0f; m->m[1][3] = 0.0f; m->m[2][3] = 0.0f; m->m[3][3] = 1.0f;
 }
 
-void CALL Mat4InitScale(struct mat4* M, f32 X, f32 Y, f32 Z)
+void CALL Mat4InitScale(Mat4* m, f32 x, f32 y, f32 z)
 {
-	M->M[0][0] = X;    M->M[1][0] = 0.0f; M->M[2][0] = 0.0f; M->M[3][0] = 0.0f;
-	M->M[0][1] = 0.0f; M->M[1][1] = Y;    M->M[2][1] = 0.0f; M->M[3][1] = 0.0f;
-	M->M[0][2] = 0.0f; M->M[1][2] = 0.0f; M->M[2][2] = Z;    M->M[3][2] = 0.0f;
-	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f; M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
+	m->m[0][0] = x;    m->m[1][0] = 0.0f; m->m[2][0] = 0.0f; m->m[3][0] = 0.0f;
+	m->m[0][1] = 0.0f; m->m[1][1] = y;    m->m[2][1] = 0.0f; m->m[3][1] = 0.0f;
+	m->m[0][2] = 0.0f; m->m[1][2] = 0.0f; m->m[2][2] = z;    m->m[3][2] = 0.0f;
+	m->m[0][3] = 0.0f; m->m[1][3] = 0.0f; m->m[2][3] = 0.0f; m->m[3][3] = 1.0f;
 }
 
-void CALL Mat4InitRotation(struct mat4* M, f32 X, f32 Y, f32 Z)
+void CALL Mat4InitRotation(Mat4* m, f32 x, f32 y, f32 z)
 {
-	struct mat4 Tmp;
-	const f32 XRad = ToRadians(X);
-	const f32 SinX = (f32)Sine(XRad);
-	const f32 CosX = (f32)Cosine(XRad);
-	const f32 YRad = ToRadians(Y);
-	const f32 SinY = (f32)Sine(YRad);
-	const f32 CosY = (f32)Cosine(YRad);
-	const f32 ZRad = ToRadians(Z);
-	const f32 SinZ = (f32)Sine(ZRad);
-	const f32 CosZ = (f32)Cosine(ZRad);
+	Mat4 tmp;
+	const f32 xRad = ToRadians(x);
+	const f32 sinX = (f32)Sine(xRad);
+	const f32 cosX = (f32)Cosine(xRad);
+	const f32 yRad = ToRadians(y);
+	const f32 sinY = (f32)Sine(yRad);
+	const f32 cosY = (f32)Cosine(yRad);
+	const f32 zRad = ToRadians(z);
+	const f32 sinZ = (f32)Sine(zRad);
+	const f32 cosZ = (f32)Cosine(zRad);
 
-	M->M[0][0] = 1.0f; M->M[1][0] = 0.0f;  M->M[2][0] = 0.0f; M->M[3][0] = 0.0f;
-	M->M[0][1] = 0.0f; M->M[1][1] = CosX;  M->M[2][1] = SinX; M->M[3][1] = 0.0f;
-	M->M[0][2] = 0.0f; M->M[1][2] = -SinX; M->M[2][2] = CosX; M->M[3][2] = 0.0f;
-	M->M[0][3] = 0.0f; M->M[1][3] = 0.0f;  M->M[2][3] = 0.0f; M->M[3][3] = 1.0f;
+	m->m[0][0] = 1.0f; m->m[1][0] = 0.0f;  m->m[2][0] = 0.0f; m->m[3][0] = 0.0f;
+	m->m[0][1] = 0.0f; m->m[1][1] = cosX;  m->m[2][1] = sinX; m->m[3][1] = 0.0f;
+	m->m[0][2] = 0.0f; m->m[1][2] = -sinX; m->m[2][2] = cosX; m->m[3][2] = 0.0f;
+	m->m[0][3] = 0.0f; m->m[1][3] = 0.0f;  m->m[2][3] = 0.0f; m->m[3][3] = 1.0f;
 
-	Tmp.M[0][0] = CosY;  Tmp.M[1][0] = 0.0f; Tmp.M[2][0] = SinY; Tmp.M[3][0] = 0.0f;
-	Tmp.M[0][1] = 0.0f;  Tmp.M[1][1] = 1.0f; Tmp.M[2][1] = 0.0f; Tmp.M[3][1] = 0.0f;
-	Tmp.M[0][2] = -SinY; Tmp.M[1][2] = 0.0f; Tmp.M[2][2] = CosY; Tmp.M[3][2] = 0.0f;
-	Tmp.M[0][3] = 0.0f;  Tmp.M[1][3] = 0.0f; Tmp.M[2][3] = 0.0f; Tmp.M[3][3] = 1.0f;
+	tmp.m[0][0] = cosY;  tmp.m[1][0] = 0.0f; tmp.m[2][0] = sinY; tmp.m[3][0] = 0.0f;
+	tmp.m[0][1] = 0.0f;  tmp.m[1][1] = 1.0f; tmp.m[2][1] = 0.0f; tmp.m[3][1] = 0.0f;
+	tmp.m[0][2] = -sinY; tmp.m[1][2] = 0.0f; tmp.m[2][2] = cosY; tmp.m[3][2] = 0.0f;
+	tmp.m[0][3] = 0.0f;  tmp.m[1][3] = 0.0f; tmp.m[2][3] = 0.0f; tmp.m[3][3] = 1.0f;
 
-	Mat4Mul(M, &Tmp, M);
+	Mat4Mul(m, &tmp, m);
 
-	Tmp.M[0][0] = CosZ; Tmp.M[1][0] = -SinZ; Tmp.M[2][0] = 0.0f; Tmp.M[3][0] = 0.0f;
-	Tmp.M[0][1] = SinZ; Tmp.M[1][1] = CosZ;  Tmp.M[2][1] = 0.0f; Tmp.M[3][1] = 0.0f;
-	Tmp.M[0][2] = 0.0f; Tmp.M[1][2] = 0.0f;  Tmp.M[2][2] = 1.0f; Tmp.M[3][2] = 0.0f;
-	Tmp.M[0][3] = 0.0f; Tmp.M[1][3] = 0.0f;  Tmp.M[2][3] = 0.0f; Tmp.M[3][3] = 1.0f;
+	tmp.m[0][0] = cosZ; tmp.m[1][0] = -sinZ; tmp.m[2][0] = 0.0f; tmp.m[3][0] = 0.0f;
+	tmp.m[0][1] = sinZ; tmp.m[1][1] = cosZ;  tmp.m[2][1] = 0.0f; tmp.m[3][1] = 0.0f;
+	tmp.m[0][2] = 0.0f; tmp.m[1][2] = 0.0f;  tmp.m[2][2] = 1.0f; tmp.m[3][2] = 0.0f;
+	tmp.m[0][3] = 0.0f; tmp.m[1][3] = 0.0f;  tmp.m[2][3] = 0.0f; tmp.m[3][3] = 1.0f;
 
-	Mat4Mul(M, &Tmp, M);
+	Mat4Mul(m, &tmp, m);
 }
 
-void CALL Mat4InitPerspective(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio, f32 FOV)
+void CALL Mat4InitPerspective(Mat4* m, f32 near, f32 far, f32 aspectRatio, f32 fov)
 {
-	const f32 S = 1.0f / (f32)Tangent(ToRadians(FOV / 2.0f));
-	const f32 Range = Far - Near;
+	const f32 s = 1.0f / (f32)Tangent(ToRadians(fov / 2.0f));
+	const f32 range = far - near;
 
-	M->M[0][0] = S / AspectRatio; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f;        M->M[3][0] = 0.0f;
-	M->M[0][1] = 0.0f;            M->M[1][1] = S;    M->M[2][1] = 0.0f;        M->M[3][1] = 0.0f;
-	M->M[0][2] = 0.0f;            M->M[1][2] = 0.0f; M->M[2][2] = Far / Range; M->M[3][2] = Near * Far / Range;
-	M->M[0][3] = 0.0f;            M->M[1][3] = 0.0f; M->M[2][3] = -1.0f;       M->M[3][3] = 0.0f;
+	m->m[0][0] = s / aspectRatio; m->m[1][0] = 0.0f; m->m[2][0] = 0.0f;         m->m[3][0] = 0.0f;
+	m->m[0][1] = 0.0f;            m->m[1][1] = s;    m->m[2][1] = 0.0f;         m->m[3][1] = 0.0f;
+	m->m[0][2] = 0.0f;            m->m[1][2] = 0.0f; m->m[2][2] = far / range;  m->m[3][2] = near * far / range;
+	m->m[0][3] = 0.0f;            m->m[1][3] = 0.0f; m->m[2][3] = -1.0f;        m->m[3][3] = 0.0f;
 }
 
-void CALL Mat4InitOrtho(struct mat4* M, f32 Near, f32 Far, f32 AspectRatio)
+void CALL Mat4InitOrtho(Mat4* m, f32 near, f32 far, f32 aspectRatio)
 {
-	const f32 Range = Far - Near;
+	const f32 range = far - near;
 
-	M->M[0][0] = 2.0f / AspectRatio; M->M[1][0] = 0.0f; M->M[2][0] = 0.0f;       M->M[3][0] = 0.0f;
-	M->M[0][1] = 0.0f;               M->M[1][1] = 2.0f; M->M[2][1] = 0.0f;       M->M[3][1] = 0.0f;
-	M->M[0][2] = 0.0f;               M->M[1][2] = 0.0f; M->M[2][2] = -2 / Range; M->M[3][2] = -(Near + Far) / Range;
-	M->M[0][3] = 0.0f;               M->M[1][3] = 0.0f; M->M[2][3] = 0.0f;       M->M[3][3] = 1.0f;
+	m->m[0][0] = 2.0f / aspectRatio; m->m[1][0] = 0.0f; m->m[2][0] = 0.0f;        m->m[3][0] = 0.0f;
+	m->m[0][1] = 0.0f;               m->m[1][1] = 2.0f; m->m[2][1] = 0.0f;        m->m[3][1] = 0.0f;
+	m->m[0][2] = 0.0f;               m->m[1][2] = 0.0f; m->m[2][2] = -2 / range;  m->m[3][2] = -(near + far) / range;
+	m->m[0][3] = 0.0f;               m->m[1][3] = 0.0f; m->m[2][3] = 0.0f;        m->m[3][3] = 1.0f;
 }
 
-void CALL Mat4Mul(const struct mat4* A, const struct mat4* B, struct mat4* Out)
+void CALL Mat4Mul(const Mat4* a, const Mat4* b, Mat4* out)
 {
-	struct mat4 Result;
+	Mat4 result;
 
 	for(int j = 0; j < 4; ++j)
 	{
 		for(int i = 0; i < 4; ++i)
 		{
-			Result.M[i][j] = A->M[0][j] * B->M[i][0] +
-			                 A->M[1][j] * B->M[i][1] +
-			                 A->M[2][j] * B->M[i][2] +
-			                 A->M[3][j] * B->M[i][3];
+			result.m[i][j] = a->m[0][j] * b->m[i][0] +
+			                 a->m[1][j] * b->m[i][1] +
+			                 a->m[2][j] * b->m[i][2] +
+			                 a->m[3][j] * b->m[i][3];
 		}
 	}
 
-	*Out = Result;
+	*out = result;
 }
 
-void CALL Mat4TransformVec4(const struct mat4* M, struct vec4* V)
+void CALL Mat4TransformVec4(const Mat4* m, Vec4* v)
 {
-	struct vec4 T = *V;
+	Vec4 t = *v;
 
-	V->X = T.X * M->M[0][0] + T.Y * M->M[1][0] + T.Z * M->M[2][0] + T.W * M->M[3][0];
-	V->Y = T.X * M->M[0][1] + T.Y * M->M[1][1] + T.Z * M->M[2][1] + T.W * M->M[3][1];
-	V->Z = T.X * M->M[0][2] + T.Y * M->M[1][2] + T.Z * M->M[2][2] + T.W * M->M[3][2];
-	V->W = T.X * M->M[0][3] + T.Y * M->M[1][3] + T.Z * M->M[2][3] + T.W * M->M[3][3];
+	v->x = t.x * m->m[0][0] + t.y * m->m[1][0] + t.z * m->m[2][0] + t.w * m->m[3][0];
+	v->y = t.x * m->m[0][1] + t.y * m->m[1][1] + t.z * m->m[2][1] + t.w * m->m[3][1];
+	v->z = t.x * m->m[0][2] + t.y * m->m[1][2] + t.z * m->m[2][2] + t.w * m->m[3][2];
+	v->w = t.x * m->m[0][3] + t.y * m->m[1][3] + t.z * m->m[2][3] + t.w * m->m[3][3];
 }
 
-u32 CALL NextPowerOfTwo(u32 V)
+u32 CALL NextPowerOfTwo(u32 v)
 {
-	V--;
-	V |= V >> 1;
-	V |= V >> 2;
-	V |= V >> 4;
-	V |= V >> 8;
-	V |= V >> 16;
-	V++;
+	v--;
+	v |= v >> 1;
+	v |= v >> 2;
+	v |= v >> 4;
+	v |= v >> 8;
+	v |= v >> 16;
+	v++;
 
-	return V + (V == 0);
+	return v + (v == 0);
 }
 
-u32 CALL PreviousPowerOfTwo(u32 V)
+u32 CALL PreviousPowerOfTwo(u32 v)
 {
-	V = NextPowerOfTwo(V);
+	v = NextPowerOfTwo(v);
 
-	if(V != 1) /* We don't want this to create super high values when v == 1 */
-		V >>= 1;
+	if(v != 1) /* We don't want this to create super high values when v == 1 */
+		v >>= 1;
 
-	return V;
+	return v;
 }
 
-u32 CALL NearestPowerOfTwo(u32 V)
+u32 CALL NearestPowerOfTwo(u32 v)
 {
-	u32 a = PreviousPowerOfTwo(V);
-	u32 b = NextPowerOfTwo(V);
+	u32 a = PreviousPowerOfTwo(v);
+	u32 b = NextPowerOfTwo(v);
 
-	return (V - a) < (b - V) ? a : b;
+	return (v - a) < (b - v) ? a : b;
 }

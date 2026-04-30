@@ -13,53 +13,53 @@ typedef void NSOpenGLView;
 #endif
 #endif
 
-struct os_interface;
+typedef struct OsInterface OsInterface;
 
-struct opengl_vertex_component{
-	u32                        Offset;
-	u32                        Stride;
-	enum_vertex_component_type Type;
-};
+typedef struct OpenGLVertexComponent{
+	u32                 offset;
+	u32                 stride;
+	VertexComponentType type;
+} OpenGLVertexComponent;
 
-struct opengl_vertex_format{
-	struct opengl_vertex_format* Next;
-	render_resource_id           Id;
-	u32                          BufferCount;
+typedef struct OpenGLVertexFormat{
+	struct OpenGLVertexFormat* next;
+	RenderResourceId           id;
+	u32                        bufferCount;
 	struct{
-		u32                            ComponentCount;
-		struct opengl_vertex_component Components[VertexComponent_MAX];
-	} ComponentsByBufferIndex[MAX_VERTEX_BUFFERS];
-};
+		u32                  componentCount;
+		OpenGLVertexComponent components[VertexComponent_MAX];
+	} componentsByBufferIndex[MAX_VERTEX_BUFFERS];
+} OpenGLVertexFormat;
 
-ENUM(opengl_resource_type, u32){
+ENUM(OpenGLResourceType, u32){
 	OpenGLResource_VertexBuffer,
 	OpenGLResource_IndexBuffer,
 	OpenGLResource_Texture
 };
 
-struct opengl_resource{
-	enum_opengl_resource_type Type;
-	render_resource_id        Id;
-	struct opengl_resource*   Next;
-	GLuint                    Handle;
-};
+typedef struct OpenGLResource{
+	OpenGLResourceType        type;
+	RenderResourceId          id;
+	struct OpenGLResource*    next;
+	GLuint                    handle;
+} OpenGLResource;
 
-ENUM(opengl_state, u32){
+ENUM(OpenGLState, u32){
 	OpenGLState_Texture2D,
 	OpenGLState_Blend,
 	OpenGLState_MAX
 };
 
-INLINE GLenum OpenGLState(enum_opengl_state State){
-	const GLenum GLState[] = {
+INLINE GLenum OpenGLStateToGL(OpenGLState state){
+	const GLenum glState[] = {
 		GL_TEXTURE_2D,
 		GL_BLEND
 	};
 
-	return GLState[State];
+	return glState[state];
 }
 
-ENUM(opengl_client_state, u32){
+ENUM(OpenGLClientState, u32){
 	OpenGLClientState_VertexArray,
 	OpenGLClientState_NormalArray,
 	OpenGLClientState_ColorArray,
@@ -67,29 +67,29 @@ ENUM(opengl_client_state, u32){
 	OpenGLClientState_MAX
 };
 
-INLINE GLenum OpenGLClientState(enum_opengl_client_state ClientState){
-	const GLenum GLState[] = {
+INLINE GLenum OpenGLClientStateToGL(OpenGLClientState clientState){
+	const GLenum glState[] = {
 		GL_VERTEX_ARRAY,
 		GL_NORMAL_ARRAY,
 		GL_COLOR_ARRAY,
 		GL_TEXTURE_COORD_ARRAY
 	};
 
-	return GLState[ClientState];
+	return glState[clientState];
 }
 
 #define VERTEX_FORMAT_LOOKUP_SIZE 32
 #define RESOURCE_LOOKUP_SIZE 1024
 
-struct opengl_renderer{
-	void* OpenGLModuleHandle;
+typedef struct OpenGLRenderer{
+	void* openGLModuleHandle;
 #if OS_MACOS
-	NSOpenGLView* View;
+	NSOpenGLView* view;
 #endif
 
 #if OS_WINDOWS
-	HDC   DeviceContext;
-	HGLRC OpenGLContext;
+	HDC   deviceContext;
+	HGLRC openGLContext;
 
 	/* user32 */
 #undef USER32_FUNCS
@@ -102,7 +102,7 @@ struct opengl_renderer{
 
 	/* gdi32 */
 
-	HMODULE Gdi32Dll;
+	HMODULE gdi32Dll;
 
 #undef GDI32_FUNCS
 #define GDI32_FUNCS \
@@ -130,32 +130,32 @@ struct opengl_renderer{
 	ALL_GL_FUNCS
 #undef GL_FUNC
 
-	struct os_interface*          Os;
-	struct memory_arena           Memory;
-	usize                         MaxMemory;
+	OsInterface*          os;
+	Arena                 memory;
+	usize                 maxMemory;
 
-	b8                            State[OpenGLState_MAX];
-	b8                            ClientState[OpenGLClientState_MAX];
+	b8                    state[OpenGLState_MAX];
+	b8                    clientState[OpenGLClientState_MAX];
 
-	struct opengl_vertex_format*  CurrentVertexFormat;
-	u32                           CurrentVertexBufferCount;
-	GLuint                        CurrentVertexBuffers[MAX_VERTEX_BUFFERS];
-	GLuint                        CurrentIndexBuffer;
-	enum_render_index_buffer_type CurrentIndexBufferType;
+	OpenGLVertexFormat*   currentVertexFormat;
+	u32                   currentVertexBufferCount;
+	GLuint                currentVertexBuffers[MAX_VERTEX_BUFFERS];
+	GLuint                currentIndexBuffer;
+	RenderIndexBufferType currentIndexBufferType;
 
-	struct render_material        CurrentMaterial;
-	GLuint                        CurrentTexture;
+	RenderMaterial        currentMaterial;
+	GLuint                currentTexture;
 
-	struct opengl_vertex_format*  FirstFreeVertexFormat;
-	struct opengl_resource*       FirstFreeResource;
-	struct opengl_vertex_format*  VertexFormatLookup[VERTEX_FORMAT_LOOKUP_SIZE];
-	struct opengl_resource*       ResourceLookup[RESOURCE_LOOKUP_SIZE];
-};
+	OpenGLVertexFormat*   firstFreeVertexFormat;
+	OpenGLResource*       firstFreeResource;
+	OpenGLVertexFormat*   vertexFormatLookup[VERTEX_FORMAT_LOOKUP_SIZE];
+	OpenGLResource*       resourceLookup[RESOURCE_LOOKUP_SIZE];
+} OpenGLRenderer;
 
-b32  OpenGLOsInit(struct opengl_renderer* OpenGL, void* OsWindow, struct string* Error);
-void OpenGLOsShutdown(struct opengl_renderer* OpenGL);
-b32  OpenGLOsBeginFrame(struct opengl_renderer* OpenGL, u32 Width, u32 Height, f32 ScaleFactor);
-void OpenGLOsEndFrame(struct opengl_renderer* OpenGL);
-void OpenGLOsPresent(struct opengl_renderer* OpenGL);
+b32  OpenGLOsInit(OpenGLRenderer* openGL, void* osWindow, String* error);
+void OpenGLOsShutdown(OpenGLRenderer* openGL);
+b32  OpenGLOsBeginFrame(OpenGLRenderer* openGL, u32 width, u32 height, f32 scaleFactor);
+void OpenGLOsEndFrame(OpenGLRenderer* openGL);
+void OpenGLOsPresent(OpenGLRenderer* openGL);
 
 #endif /* LEL_RENDER_OPENGL15_H */

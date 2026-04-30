@@ -11,109 +11,109 @@
 STATIC_ASSERT(sizeof(WORD) <= 8, CrtWordSize);
 STATIC_ASSERT(IS_POW2(sizeof(WORD)), CrtWordSizePow2);
 
-void* CDECL memset(void* Dest, int Fill, usize Size)
+void* CDECL memset(void* dest, int fill, usize size)
 {
-	u8* DestByte = (u8*)Dest;
+	u8* destByte = (u8*)dest;
 
-	if(Size > sizeof(WORD))
+	if(size > sizeof(WORD))
 	{
-		uptr AlignmentOffset = (sizeof(WORD) - ((usize)Dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
-		Size -= AlignmentOffset;
-		while(AlignmentOffset)
+		uptr alignmentOffset = (sizeof(WORD) - ((usize)dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
+		size -= alignmentOffset;
+		while(alignmentOffset)
 		{
-			*DestByte = (u8)Fill;
-			++DestByte;
-			--AlignmentOffset;
+			*destByte = (u8)fill;
+			++destByte;
+			--alignmentOffset;
 		}
 
 		BEGIN_IGNORE_WARNINGS // Cast truncates constant value
-		const WORD FillWord = (WORD)Fill * (WORD)0x0101010101010101;
+		const WORD fillWord = (WORD)fill * (WORD)0x0101010101010101;
 		END_IGNORE_WARNINGS
-		WORD*      DestWord = (WORD*)DestByte;
+		WORD*      destWord = (WORD*)destByte;
 
-		while(Size >= sizeof(WORD))
+		while(size >= sizeof(WORD))
 		{
-			*DestWord = FillWord;
-			++DestWord;
-			Size -= sizeof(WORD);
+			*destWord = fillWord;
+			++destWord;
+			size -= sizeof(WORD);
 		}
 
-		DestByte = (u8*)DestWord;
+		destByte = (u8*)destWord;
 	}
 
-	while(Size)
+	while(size)
 	{
-		*DestByte = Fill;
-		++DestByte;
-		--Size;
+		*destByte = fill;
+		++destByte;
+		--size;
 	}
 
-	return Dest;
+	return dest;
 }
 
-void* CDECL memcpy(void* Dest, const void* Src, usize Size)
+void* CDECL memcpy(void* dest, const void* src, usize size)
 {
-	const u8* restrict SrcByte         = (const u8*)Src;
-	u8*       restrict DestByte        = (u8*)Dest;
+	const u8* restrict srcByte  = (const u8*)src;
+	u8*       restrict destByte = (u8*)dest;
 
 	// Can only do WORD copy if both dest and src have the same alignment
-	if(Size > sizeof(WORD) && ((uptr)Dest & (sizeof(WORD) - 1)) == ((uptr)Src & (sizeof(WORD) - 1)))
+	if(size > sizeof(WORD) && ((uptr)dest & (sizeof(WORD) - 1)) == ((uptr)src & (sizeof(WORD) - 1)))
 	{
-		uptr AlignmentOffset = (sizeof(WORD) - ((usize)Dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
-		Size -= AlignmentOffset;
-		while(AlignmentOffset)
+		uptr alignmentOffset = (sizeof(WORD) - ((usize)dest & (sizeof(WORD) - 1))) & (sizeof(WORD) - 1);
+		size -= alignmentOffset;
+		while(alignmentOffset)
 		{
-			*DestByte = *SrcByte;
-			++SrcByte;
-			++DestByte;
-			--AlignmentOffset;
+			*destByte = *srcByte;
+			++srcByte;
+			++destByte;
+			--alignmentOffset;
 		}
 
-		const WORD* restrict SrcWord  = (const WORD*)SrcByte;
-		WORD*       restrict DestWord = (WORD*)DestByte;
+		const WORD* restrict srcWord  = (const WORD*)srcByte;
+		WORD*       restrict destWord = (WORD*)destByte;
 
-		while(Size >= sizeof(WORD))
+		while(size >= sizeof(WORD))
 		{
-			*DestWord = *SrcWord;
-			++SrcWord;
-			++DestWord;
-			Size -= sizeof(WORD);
+			*destWord = *srcWord;
+			++srcWord;
+			++destWord;
+			size -= sizeof(WORD);
 		}
 
-		SrcByte  = (const u8*)SrcWord;
-		DestByte = (u8*)DestWord;
+		srcByte  = (const u8*)srcWord;
+		destByte = (u8*)destWord;
 	}
 
-	while(Size)
+	while(size)
 	{
-		*DestByte = *SrcByte;
-		++SrcByte;
-		++DestByte;
-		--Size;
+		*destByte = *srcByte;
+		++srcByte;
+		++destByte;
+		--size;
 	}
 
-	return Dest;
+	return dest;
 }
 
-void* CDECL memmove(void* Dest, const void* Src, usize Size)
+void* CDECL memmove(void* dest, const void* src, usize size)
 {
-	if(Dest == Src || Size == 0)
-		return Dest;
+	if(dest == src || size == 0)
+		return dest;
 
-	if((const u8*)Src > (u8*)Dest || (u8*)Dest >= (const u8*)Src + Size)
+	if((const u8*)src > (u8*)dest || (u8*)dest >= (const u8*)src + size)
 	{
-		memcpy(Dest, Src, Size);
+		memcpy(dest, src, size);
 	}
 	else
 	{
-		while(Size)
+		while(size)
 		{
-			--Size;
-			((u8*)Dest)[Size] = ((const u8*)Src)[Size];
+			--size;
+			((u8*)dest)[size] = ((const u8*)src)[size];
 		}
 	}
 
-	return Dest;
+	return dest;
 }
 
 #undef WORD

@@ -7,19 +7,19 @@ BEGIN_API
 
 /* Generic Button */
 
-struct button_state{
-	b8 IsPressed;
-	u8 TransitionCount; /* Sum of presses and releases since the last update */
-};
+typedef struct ButtonState{
+	b8 isPressed;
+	u8 transitionCount; /* Sum of presses and releases since the last update */
+} ButtonState;
 
-API b32 CALL ButtonDown(const struct button_state Button);
-API b32 CALL ButtonIsRepeat(const struct button_state Button);
+API b32 CALL ButtonDown(const ButtonState button);
+API b32 CALL ButtonIsRepeat(const ButtonState button);
 /* Checks whether the button was pressed at any time since the last update */
-API b32 CALL ButtonWasPressed(const struct button_state Button);
+API b32 CALL ButtonWasPressed(const ButtonState button);
 /* Checks whether the button was released at any time since the last update */
-API b32 CALL ButtonWasReleased(const struct button_state Button);
-API u32 CALL ButtonPressCount(const struct button_state Button);
-API u32 CALL ButtonReleaseCount(const struct button_state Button);
+API b32 CALL ButtonWasReleased(const ButtonState button);
+API u32 CALL ButtonPressCount(const ButtonState button);
+API u32 CALL ButtonReleaseCount(const ButtonState button);
 
 /* Keyboard */
 
@@ -151,7 +151,7 @@ API u32 CALL ButtonReleaseCount(const struct button_state Button);
 	KEY(Num8) \
 	KEY(Num9)
 
-ENUM(keyboard_key, u32){
+ENUM(KeyboardKey, u32){
 #define KEY(x) Key_ ## x,
 	KEYS
 #undef KEY
@@ -165,25 +165,25 @@ enum{
 	KeyModifier_Command = BIT(4)
 };
 
-struct input_char{
-	u32 Codepoint;
-	u32 Modifiers;
-};
+typedef struct InputChar{
+	u32 codepoint;
+	u32 modifiers;
+} InputChar;
 
 #define MAX_INPUT_CHARS 32
 
-struct keyboard_state{
-	struct button_state Keys[Key_MAX];
-	u32                 CharCount;
-	struct input_char   Chars[MAX_INPUT_CHARS];
-};
+typedef struct KeyboardState{
+	ButtonState keys[Key_MAX];
+	u32         charCount;
+	InputChar   chars[MAX_INPUT_CHARS];
+} KeyboardState;
 
-API b32 CALL KeyDown(const struct keyboard_state* Keyboard, enum_keyboard_key Key);
-API b32 CALL KeyIsRepeat(const struct keyboard_state* Keyboard, enum_keyboard_key Key);
-API b32 CALL KeyWasPressed(const struct keyboard_state* Keyboard, enum_keyboard_key Key);
-API b32 CALL KeyWasReleased(const struct keyboard_state* Keyboard, enum_keyboard_key Key);
-API u32 CALL KeyPressCount(const struct keyboard_state* Keyboard, enum_keyboard_key Key);
-API u32 CALL KeyReleaseCount(const struct keyboard_state* Keyboard, enum_keyboard_key Key);
+API b32 CALL KeyDown(const KeyboardState* keyboard, KeyboardKey key);
+API b32 CALL KeyIsRepeat(const KeyboardState* keyboard, KeyboardKey key);
+API b32 CALL KeyWasPressed(const KeyboardState* keyboard, KeyboardKey key);
+API b32 CALL KeyWasReleased(const KeyboardState* keyboard, KeyboardKey key);
+API u32 CALL KeyPressCount(const KeyboardState* keyboard, KeyboardKey key);
+API u32 CALL KeyReleaseCount(const KeyboardState* keyboard, KeyboardKey key);
 
 /* Mouse */
 
@@ -195,31 +195,31 @@ API u32 CALL KeyReleaseCount(const struct keyboard_state* Keyboard, enum_keyboar
 	MOUSE_BUTTON(Extra1) \
 	MOUSE_BUTTON(Extra2)
 
-ENUM(mouse_button, u32){
+ENUM(MouseButton, u32){
 #define MOUSE_BUTTON(x) MouseButton_ ## x,
 	MOUSE_BUTTONS
 #undef MOUSE_BUTTON
 	MouseButton_MAX
 };
 
-struct mouse_state{
-	b32                 IsInside; /* XPos and YPos should only be considered if this is true */
-	i32                 XPos; /* Mouse x and y positions are only valid if the cursor is not currently being captured */
-	i32                 YPos;
-	f32                 RelYPos;
-	f32                 RelXPos;
-	f32                 HorizontalScroll;
-	f32                 VerticalScroll;
-	f32                 Magnification; /* For trackpads that support the two-finger zoom gesture */
-	struct button_state Buttons[MouseButton_MAX];
-};
+typedef struct MouseState{
+	b32         isInside; /* xPos and yPos should only be considered if this is true */
+	i32         xPos; /* Mouse x and y positions are only valid if the cursor is not currently being captured */
+	i32         yPos;
+	f32         relYPos;
+	f32         relXPos;
+	f32         horizontalScroll;
+	f32         verticalScroll;
+	f32         magnification; /* For trackpads that support the two-finger zoom gesture */
+	ButtonState buttons[MouseButton_MAX];
+} MouseState;
 
-API b32 CALL MouseButtonDown(const struct mouse_state* Mouse, enum_mouse_button Button);
-API b32 CALL MouseButtonIsRepeat(const struct mouse_state* Mouse, enum_mouse_button Button);
-API b32 CALL MouseButtonWasPressed(const struct mouse_state* Mouse, enum_mouse_button Button);
-API b32 CALL MouseButtonWasReleased(const struct mouse_state* Mouse, enum_mouse_button Button);
-API u32 CALL MouseButtonPressCount(const struct mouse_state* Mouse, enum_mouse_button Button);
-API u32 CALL MouseButtonReleaseCount(const struct mouse_state* Mouse, enum_mouse_button Button);
+API b32 CALL MouseButtonDown(const MouseState* mouse, MouseButton button);
+API b32 CALL MouseButtonIsRepeat(const MouseState* mouse, MouseButton button);
+API b32 CALL MouseButtonWasPressed(const MouseState* mouse, MouseButton button);
+API b32 CALL MouseButtonWasReleased(const MouseState* mouse, MouseButton button);
+API u32 CALL MouseButtonPressCount(const MouseState* mouse, MouseButton button);
+API u32 CALL MouseButtonReleaseCount(const MouseState* mouse, MouseButton button);
 
 /* Gamepad */
 
@@ -252,45 +252,45 @@ API u32 CALL MouseButtonReleaseCount(const struct mouse_state* Mouse, enum_mouse
 	GAMEPAD_BUTTON(Home)
 
 /* The button names refer to their respective physical locations on an X-Box controller */
-ENUM(gamepad_button, u32){
+ENUM(GamepadButton, u32){
 #define GAMEPAD_BUTTON(x) GamepadButton_ ## x,
 	GAMEPAD_BUTTONS
 #undef GAMEPAD_BUTTON
 	GamepadButton_MAX
 };
 
-struct gamepad_state{
-	b32                 IsActive;
-	f32                 DPadXAxis;
-	f32                 DPadYAxis;
-	f32                 LeftTrigger;
-	f32                 RightTrigger;
-	f32                 RightStickXAxis;
-	f32                 RightStickYAxis;
-	f32                 LeftStickXAxis;
-	f32                 LeftStickYAxis;
-	struct button_state Buttons[GamepadButton_MAX];
-};
+typedef struct GamepadState{
+	b32         isActive;
+	f32         dPadXAxis;
+	f32         dPadYAxis;
+	f32         leftTrigger;
+	f32         rightTrigger;
+	f32         rightStickXAxis;
+	f32         rightStickYAxis;
+	f32         leftStickXAxis;
+	f32         leftStickYAxis;
+	ButtonState buttons[GamepadButton_MAX];
+} GamepadState;
 
-API b32 CALL GamepadButtonDown(const struct gamepad_state* Gamepad, enum_gamepad_button Button);
-API b32 CALL GamepadButtonIsRepeat(const struct gamepad_state* Gamepad, enum_gamepad_button Button);
-API b32 CALL GamepadButtonWasPressed(const struct gamepad_state* Gamepad, enum_gamepad_button Button);
-API b32 CALL GamepadButtonWasReleased(const struct gamepad_state* Gamepad, enum_gamepad_button Button);
-API u32 CALL GamepadButtonPressCount(const struct gamepad_state* Gamepad, enum_gamepad_button Button);
-API u32 CALL GamepadButtonReleaseCount(const struct gamepad_state* Gamepad, enum_gamepad_button Button);
+API b32 CALL GamepadButtonDown(const GamepadState* gamepad, GamepadButton button);
+API b32 CALL GamepadButtonIsRepeat(const GamepadState* gamepad, GamepadButton button);
+API b32 CALL GamepadButtonWasPressed(const GamepadState* gamepad, GamepadButton button);
+API b32 CALL GamepadButtonWasReleased(const GamepadState* gamepad, GamepadButton button);
+API u32 CALL GamepadButtonPressCount(const GamepadState* gamepad, GamepadButton button);
+API u32 CALL GamepadButtonReleaseCount(const GamepadState* gamepad, GamepadButton button);
 
 /* Combined input */
 
 #define MAX_GAMEPADS 4
 
-struct input_state{
-	struct keyboard_state Keyboard;
-	struct mouse_state    Mouse;
-	struct gamepad_state  Gamepads[MAX_GAMEPADS];
-};
+typedef struct InputState{
+	KeyboardState keyboard;
+	MouseState    mouse;
+	GamepadState  gamepads[MAX_GAMEPADS];
+} InputState;
 
 /* Called by the platform layer before processing new input */
-API void CALL InputStateNewFrame(struct input_state* Input);
+API void CALL InputStateNewFrame(InputState* input);
 
 END_API
 
