@@ -1,7 +1,7 @@
 #include "lel/platform.h"
-#include "lel/memory.h"
-#include "lel/render.h"
-#include "lel/string.h"
+#include "lel/mem.h"
+#include "lel/gfx.h"
+#include "lel/str.h"
 
 BEGIN_IGNORE_WARNINGS
 #define COBJMACROS
@@ -33,7 +33,7 @@ STATIC_ASSERT(sizeof(D3D11Handle) == sizeof(RenderHandle), D3D11HandleSize);
 #define D3D_HANDLE(renderHandle) ((D3D11Handle*)&(renderHandle))
 #define RENDER_HANDLE(d3dHandle) (*(RenderHandle*)&(d3dHandle))
 
-static void IncrementHandleRevision(D3D11Handle* handle)
+static void increment_handle_revision(D3D11Handle* handle)
 {
 	++handle->revision;
 
@@ -165,13 +165,13 @@ typedef struct D3D11Renderer{
 #define ASSERT_HR(hr) UNUSED(hr)
 #endif
 
-static void HandleD3D11DeviceLost(RenderInterface* renderer);
+static void handle_d3d11_device_lost(GfxInterface* gfx);
 
 /*
  * Index buffer implementation
  */
 
-static void FreeCachedIndexBuffer(D3D11Renderer* d3d11, D3D11IndexBuffer* indexBuffer)
+static void free_cached_index_buffer(D3D11Renderer* d3d11, D3D11IndexBuffer* indexBuffer)
 {
 	ASSERT(d3d11->firstFreeIndexBuffer > 0);
 
@@ -183,13 +183,13 @@ static void FreeCachedIndexBuffer(D3D11Renderer* d3d11, D3D11IndexBuffer* indexB
 	D3D11Handle handle = indexBuffer->handle;
 
 	// Invalidate handle by incrementing the revision
-	IncrementHandleRevision(&handle);
+	increment_handle_revision(&handle);
 	// Zero everything except handle
 	memset(indexBuffer, 0, sizeof(D3D11IndexBuffer));
 	indexBuffer->handle = handle;
 }
 
-static D3D11IndexBuffer* GetCachedIndexBuffer(D3D11Renderer* d3d11, IndexBuffer* indexBuffer)
+static D3D11IndexBuffer* get_cached_index_buffer(D3D11Renderer* d3d11, IndexBuffer* indexBuffer)
 {
 	D3D11Handle*     handle       = D3D_HANDLE(indexBuffer->handle);
 	D3D11IndexBuffer* d3dIndexBuffer = &d3d11->indexBuffers[handle->id];
@@ -202,13 +202,13 @@ static D3D11IndexBuffer* GetCachedIndexBuffer(D3D11Renderer* d3d11, IndexBuffer*
 				if(d3d11->nextFreeIndexBuffer >= MAX_CACHED_INDEX_BUFFERS)
 					d3d11->nextFreeIndexBuffer = 0;
 
-				FreeCachedIndexBuffer(d3d11, &d3d11->indexBuffers[d3d11->nextFreeIndexBuffer++]);
+				free_cached_index_buffer(d3d11, &d3d11->indexBuffers[d3d11->nextFreeIndexBuffer++]);
 			}
 
 			ASSERT(d3d11->firstFreeVertexBuffer < MAX_CACHED_INDEX_BUFFERS);
 
 			d3dIndexBuffer = &d3d11->indexBuffers[d3d11->freeIndexBuffers[d3d11->firstFreeIndexBuffer++]];
-			IncrementHandleRevision(&d3dIndexBuffer->handle);
+			increment_handle_revision(&d3dIndexBuffer->handle);
 			*handle = d3dIndexBuffer->handle;
 		}
 
@@ -245,10 +245,10 @@ static D3D11IndexBuffer* GetCachedIndexBuffer(D3D11Renderer* d3d11, IndexBuffer*
 
 		switch(indexBuffer->type)
 		{
-		case IndexBuffer_U16:
+		case GfxIdx_U16:
 			d3dIndexBuffer->indexFormat = DXGI_FORMAT_R16_UINT;
 			break;
-		case IndexBuffer_U32:
+		case GfxIdx_U32:
 			d3dIndexBuffer->indexFormat = DXGI_FORMAT_R32_UINT;
 			break;
 		default:
@@ -264,7 +264,7 @@ static D3D11IndexBuffer* GetCachedIndexBuffer(D3D11Renderer* d3d11, IndexBuffer*
  * Vertex buffer implementation
  */
 
-static void FreeCachedVertexBuffer(D3D11Renderer* d3d11, D3D11VertexBuffer* vertexBuffer)
+static void free_cached_vertex_buffer(D3D11Renderer* d3d11, D3D11VertexBuffer* vertexBuffer)
 {
 	ASSERT(d3d11->firstFreeVertexBuffer > 0);
 
@@ -276,13 +276,13 @@ static void FreeCachedVertexBuffer(D3D11Renderer* d3d11, D3D11VertexBuffer* vert
 	D3D11Handle handle = vertexBuffer->handle;
 
 	// Invalidate handle by incrementing the revision
-	IncrementHandleRevision(&handle);
+	increment_handle_revision(&handle);
 	// Zero everything except handle
 	memset(vertexBuffer, 0, sizeof(D3D11VertexBuffer));
 	vertexBuffer->handle = handle;
 }
 
-static D3D11VertexBuffer* GetCachedVertexBuffer(D3D11Renderer* d3d11, VertexBuffer* vertexBuffer)
+static D3D11VertexBuffer* get_cached_vertex_buffer(D3D11Renderer* d3d11, VertexBuffer* vertexBuffer)
 {
 	D3D11Handle*      handle          = D3D_HANDLE(vertexBuffer->handle);
 	D3D11VertexBuffer* d3dVertexBuffer = &d3d11->vertexBuffers[handle->id];
@@ -295,13 +295,13 @@ static D3D11VertexBuffer* GetCachedVertexBuffer(D3D11Renderer* d3d11, VertexBuff
 				if(d3d11->nextFreeVertexBuffer >= MAX_CACHED_VERTEX_BUFFERS)
 					d3d11->nextFreeVertexBuffer = 0;
 
-				FreeCachedVertexBuffer(d3d11, &d3d11->vertexBuffers[d3d11->nextFreeVertexBuffer++]);
+				free_cached_vertex_buffer(d3d11, &d3d11->vertexBuffers[d3d11->nextFreeVertexBuffer++]);
 			}
 
 			ASSERT(d3d11->firstFreeVertexBuffer < MAX_CACHED_VERTEX_BUFFERS);
 
 			d3dVertexBuffer = &d3d11->vertexBuffers[d3d11->freeVertexBuffers[d3d11->firstFreeVertexBuffer++]];
-			IncrementHandleRevision(&d3dVertexBuffer->handle);
+			increment_handle_revision(&d3dVertexBuffer->handle);
 			*handle = d3dVertexBuffer->handle;
 		}
 
@@ -345,7 +345,7 @@ static D3D11VertexBuffer* GetCachedVertexBuffer(D3D11Renderer* d3d11, VertexBuff
  * Input layout implementation
  */
 
-static void FreeCachedInputLayout(D3D11Renderer* d3d11, D3D11InputLayout* inputLayout)
+static void free_cached_input_layout(D3D11Renderer* d3d11, D3D11InputLayout* inputLayout)
 {
 	ASSERT(d3d11->firstFreeInputLayout > 0);
 
@@ -357,18 +357,18 @@ static void FreeCachedInputLayout(D3D11Renderer* d3d11, D3D11InputLayout* inputL
 	D3D11Handle handle = inputLayout->handle;
 
 	// Invalidate handle by incrementing the revision
-	IncrementHandleRevision(&handle);
+	increment_handle_revision(&handle);
 	// Zero everything except handle
 	memset(inputLayout, 0, sizeof(D3D11InputLayout));
 	inputLayout->handle = handle;
 }
 
-static D3D11InputLayout* GetCachedInputLayout(D3D11Renderer* d3d11, VertexBufferDesc* vertexBufferDesc)
+static D3D11InputLayout* get_cached_input_layout(D3D11Renderer* d3d11, GfxVtxBufDesc* vertexBufferDesc)
 {
 	D3D11Handle*     handle      = D3D_HANDLE(vertexBufferDesc->handle);
 	D3D11InputLayout* inputLayout = &d3d11->inputLayouts[handle->id];
 
-	ASSERT(vertexBufferDesc->bufferCount <= MAX_VERTEX_BUFFERS);
+	ASSERT(vertexBufferDesc->bufferCount <= GFX_MAX_VTX_BUFS);
 	ASSERT(vertexBufferDesc->componentCount <= MAX_VERTEX_COMPONENTS);
 	ASSERT(vertexBufferDesc->componentCount > 0);
 
@@ -379,13 +379,13 @@ static D3D11InputLayout* GetCachedInputLayout(D3D11Renderer* d3d11, VertexBuffer
 			if(d3d11->nextFreeInputLayout >= MAX_CACHED_INPUT_LAYOUTS)
 				d3d11->nextFreeInputLayout = 0;
 
-			FreeCachedInputLayout(d3d11, &d3d11->inputLayouts[d3d11->nextFreeInputLayout++]);
+			free_cached_input_layout(d3d11, &d3d11->inputLayouts[d3d11->nextFreeInputLayout++]);
 		}
 
 		ASSERT(d3d11->firstFreeInputLayout < MAX_CACHED_INPUT_LAYOUTS);
 
 		inputLayout = &d3d11->inputLayouts[d3d11->freeInputLayouts[d3d11->firstFreeInputLayout++]];
-		IncrementHandleRevision(&inputLayout->handle);
+		increment_handle_revision(&inputLayout->handle);
 		*handle = inputLayout->handle;
 
 		// Sort vertex components by type to allow the shader to assume a specific order
@@ -396,7 +396,7 @@ static D3D11InputLayout* GetCachedInputLayout(D3D11Renderer* d3d11, VertexBuffer
 		{
 			if(vertexBufferDesc->components[finalIndex].type < vertexBufferDesc->components[i].type)
 			{
-				VertexComponent temp = vertexBufferDesc->components[i];
+				GfxVtxComp temp = vertexBufferDesc->components[i];
 
 				vertexBufferDesc->components[i]          = vertexBufferDesc->components[finalIndex];
 				vertexBufferDesc->components[finalIndex] = temp;
@@ -404,7 +404,7 @@ static D3D11InputLayout* GetCachedInputLayout(D3D11Renderer* d3d11, VertexBuffer
 
 			if(vertexBufferDesc->components[i].type > vertexBufferDesc->components[i + 1].type)
 			{
-				VertexComponent temp = vertexBufferDesc->components[i];
+				GfxVtxComp temp = vertexBufferDesc->components[i];
 
 				vertexBufferDesc->components[i]     = vertexBufferDesc->components[i + 1];
 				vertexBufferDesc->components[i + 1] = temp;
@@ -418,76 +418,76 @@ static D3D11InputLayout* GetCachedInputLayout(D3D11Renderer* d3d11, VertexBuffer
 
 		InitializeStaticArena(&arena, tempBuffer, sizeof(tempBuffer));
 
-		String shaderText = PushString(&arena, STR("struct VS_INPUT{"));
+		Str shaderText = PushString(&arena, STR("struct VS_INPUT{"));
 		D3D11_INPUT_ELEMENT_DESC inputDesc[MAX_VERTEX_COMPONENTS];
 
 		for(u32 i = 0; i < vertexBufferDesc->componentCount; ++i)
 		{
-			String semanticName  = {0};
+			Str    semanticName  = {0};
 			UINT   semanticIndex = 0;
 			DXGI_FORMAT format   = DXGI_FORMAT_UNKNOWN;
-			String typeName      = {0};
+			Str typeName      = {0};
 
 			switch(vertexBufferDesc->components[i].type)
 			{
-			case VertexComponent_Position:
+			case GfxVtxComp_Position:
 				semanticName = STR("POSITION");
 				format       = DXGI_FORMAT_R32G32B32_FLOAT;
 				typeName     = STR("float3");
 				break;
-			case VertexComponent_Normal:
+			case GfxVtxComp_Normal:
 				semanticName = STR("NORMAL");
 				format       = DXGI_FORMAT_R32G32B32_FLOAT;
 				typeName     = STR("float3");
 				break;
-			case VertexComponent_Color:
+			case GfxVtxComp_Color:
 				semanticName = STR("COLOR");
 				format       = DXGI_FORMAT_R8G8B8A8_UNORM;
 				typeName     = STR("float4");
 				break;
-			case VertexComponent_TexCoord2D_0:
+			case GfxVtxComp_TexCoord2D_0:
 				semanticName  = STR("TEXCOORD2D");
 				semanticIndex = 0;
 				format        = DXGI_FORMAT_R32G32_FLOAT;
 				typeName      = STR("float2");
 				break;
-			case VertexComponent_TexCoord2D_1:
+			case GfxVtxComp_TexCoord2D_1:
 				semanticName  = STR("TEXCOORD2D");
 				semanticIndex = 1;
 				format        = DXGI_FORMAT_R32G32_FLOAT;
 				typeName      = STR("float2");
 				break;
-			case VertexComponent_TexCoord2D_2:
+			case GfxVtxComp_TexCoord2D_2:
 				semanticName  = STR("TEXCOORD2D");
 				semanticIndex = 2;
 				format        = DXGI_FORMAT_R32G32_FLOAT;
 				typeName      = STR("float2");
 				break;
-			case VertexComponent_TexCoord2D_3:
+			case GfxVtxComp_TexCoord2D_3:
 				semanticName  = STR("TEXCOORD2D");
 				semanticIndex = 3;
 				format        = DXGI_FORMAT_R32G32_FLOAT;
 				typeName      = STR("float2");
 				break;
-			case VertexComponent_TexCoord3D_0:
+			case GfxVtxComp_TexCoord3D_0:
 				semanticName  = STR("TEXCOORD3D");
 				semanticIndex = 0;
 				format        = DXGI_FORMAT_R32G32B32_FLOAT;
 				typeName      = STR("float3");
 				break;
-			case VertexComponent_TexCoord3D_1:
+			case GfxVtxComp_TexCoord3D_1:
 				semanticName  = STR("TEXCOORD3D");
 				semanticIndex = 1;
 				format        = DXGI_FORMAT_R32G32B32_FLOAT;
 				typeName      = STR("float3");
 				break;
-			case VertexComponent_TexCoord3D_2:
+			case GfxVtxComp_TexCoord3D_2:
 				semanticName  = STR("TEXCOORD3D");
 				semanticIndex = 2;
 				format        = DXGI_FORMAT_R32G32B32_FLOAT;
 				typeName      = STR("float3");
 				break;
-			case VertexComponent_TexCoord3D_3:
+			case GfxVtxComp_TexCoord3D_3:
 				semanticName  = STR("TEXCOORD3D");
 				semanticIndex = 3;
 				format        = DXGI_FORMAT_R32G32B32_FLOAT;
@@ -506,15 +506,15 @@ static D3D11InputLayout* GetCachedInputLayout(D3D11Renderer* d3d11, VertexBuffer
 			inputDesc[i].InstanceDataStepRate = 0;
 
 			u8          numberBufferData[22];
-			StringBuffer numberBuffer = STR_BUFFER(numberBufferData);
+			StrBuf numberBuffer = STR_BUF(numberBufferData);
 
 			shaderText.len += PushString(&arena, typeName).len;
 			shaderText.len += PushString(&arena, STR(" var")).len;
-			shaderText.len += PushString(&arena, U64ToString(i, 10, &numberBuffer)).len;
+			shaderText.len += PushString(&arena, str_from_u64(i, 10, &numberBuffer)).len;
 			shaderText.len += PushString(&arena, STR(":")).len;
 			shaderText.len += PushString(&arena, semanticName).len;
 			numberBuffer.used = 0;
-			shaderText.len += PushString(&arena, U64ToString(semanticIndex, 10, &numberBuffer)).len;
+			shaderText.len += PushString(&arena, str_from_u64(semanticIndex, 10, &numberBuffer)).len;
 			shaderText.len += PushString(&arena, STR(";")).len;
 		}
 
@@ -526,7 +526,7 @@ static D3D11InputLayout* GetCachedInputLayout(D3D11Renderer* d3d11, VertexBuffer
 		HRESULT hr = d3d11->d3dCompile(shaderText.data, shaderText.len, NULL, NULL, NULL, "vs_main", VERTEX_SHADER_VERSION, 0, 0, &vBlob, &error);
 
 		if(FAILED(hr))
-			d3d11->platform->userMessage(PlatformMessage_FatalError, StringFromCString(ID3D10Blob_GetBufferPointer(error)));
+			os_msg_user(d3d11->platform, PlatformMessage_FatalError, str_from_cstr(ID3D10Blob_GetBufferPointer(error)));
 
 		if(error)
 			ID3D10Blob_Release(error);
@@ -559,7 +559,7 @@ static D3D11InputLayout* GetCachedInputLayout(D3D11Renderer* d3d11, VertexBuffer
  * D3D compiler dll loader
  */
 
-static HMODULE LoadD3DCompilerDll(const wchar_t* dllName)
+static HMODULE load_d3d_compiler_dll(const wchar_t* dllName)
 {
 	HMODULE handle = NULL;
 
@@ -578,7 +578,7 @@ static HMODULE LoadD3DCompilerDll(const wchar_t* dllName)
 	if(pathLen + nameLen + 2 < ARRAY_COUNT(buffer))
 	{
 		buffer[pathLen] = L'\\';
-		MemoryCopy(buffer + pathLen + 1, dllName, nameLen);
+		mem_copy(buffer + pathLen + 1, dllName, nameLen);
 		buffer[pathLen + 1 + nameLen] = '\0';
 		handle = LoadLibraryW(buffer);
 	}
@@ -593,10 +593,10 @@ static HMODULE LoadD3DCompilerDll(const wchar_t* dllName)
  * Render interface implementation
  */
 
-static RENDERER_STARTUP(D3D11Startup)
+static RENDER_STARTUP(d3d11_startup)
 {
 	ASSERT(ALIGNOF(D3D11Handle) == ALIGNOF(RenderHandle)); // Can't be a static assert because the ALIGNOF macro is not constexpr
-	ASSERT(!renderer->data); // Already initialized
+	ASSERT(!gfx->data); // Already initialized
 
 	if(!platformWindow)
 		return false;
@@ -610,7 +610,7 @@ static RENDERER_STARTUP(D3D11Startup)
 
 	d3d11->platform = platform;
 	d3d11->window   = platformWindow;
-	renderer->data  = d3d11;
+	gfx->data       = d3d11;
 
 	// Initialize resource handles
 
@@ -644,14 +644,14 @@ static RENDERER_STARTUP(D3D11Startup)
 
 	if(!user32)
 	{
-		d3d11->platform->userMessage(PlatformMessage_FatalError, STR("user32.dll not loaded"));
+		os_msg_user(d3d11->platform, PlatformMessage_FatalError, STR("user32.dll not loaded"));
 		goto error_cleanup;
 	}
 
 #define WIN32_FUNC(name, ret, args) \
 	d3d11->name = (ret(WINAPI*)args)GetProcAddress(user32, STRINGIFY(name)); \
 	if(!d3d11->name){ \
-		d3d11->platform->userMessage(PlatformMessage_FatalError, STR("Unable to load required procedures from user32.dll")); \
+		os_msg_user(d3d11->platform, PlatformMessage_FatalError, STR("Unable to load required procedures from user32.dll")); \
 		goto error_cleanup; \
 	}
 	USER32_FUNCS
@@ -670,7 +670,7 @@ static RENDERER_STARTUP(D3D11Startup)
 
 	if(!d3d11->d3d11Dll)
 	{
-		d3d11->platform->userMessage(PlatformMessage_Error, STR("Unable to load d3d11.dll"));
+		os_msg_user(d3d11->platform, PlatformMessage_Error, STR("Unable to load d3d11.dll"));
 		goto error_cleanup;
 	}
 
@@ -693,7 +693,7 @@ static RENDERER_STARTUP(D3D11Startup)
 
 	if(!d3d11CreateDeviceAndSwapChain)
 	{
-		d3d11->platform->userMessage(PlatformMessage_Error, STR("Procedure D3DCreateDeviceAndSwapChain not found in d3d11.dll"));
+		os_msg_user(d3d11->platform, PlatformMessage_Error, STR("Procedure D3DCreateDeviceAndSwapChain not found in d3d11.dll"));
 		goto error_cleanup;
 	}
 
@@ -753,7 +753,7 @@ static RENDERER_STARTUP(D3D11Startup)
 
 	if(FAILED(hr))
 	{
-		platform->userMessage(PlatformMessage_Error, STR("Failed to create D3D11 Device and swap chain"));
+		os_msg_user(platform, PlatformMessage_Error, STR("Failed to create D3D11 Device and swap chain"));
 		goto error_cleanup;
 	}
 
@@ -834,14 +834,14 @@ static RENDERER_STARTUP(D3D11Startup)
 
 	// Load shader compiler dll
 
-	d3d11->d3dCompilerDll = LoadD3DCompilerDll(L"D3DCompiler_47.dll");
+	d3d11->d3dCompilerDll = load_d3d_compiler_dll(L"D3DCompiler_47.dll");
 
 	if(!d3d11->d3dCompilerDll)
-		d3d11->d3dCompilerDll = LoadD3DCompilerDll(L"D3DCompiler_43.dll");
+		d3d11->d3dCompilerDll = load_d3d_compiler_dll(L"D3DCompiler_43.dll");
 
 	if(!d3d11->d3dCompilerDll)
 	{
-		d3d11->platform->userMessage(PlatformMessage_Error, STR("Unable to load supported d3dcompiler.dll"));
+		os_msg_user(d3d11->platform, PlatformMessage_Error, STR("Unable to load supported d3dcompiler.dll"));
 		goto error_cleanup;
 	}
 
@@ -884,7 +884,7 @@ static RENDERER_STARTUP(D3D11Startup)
 	if(FAILED(hr))
 	{
 		ID3D10Blob_Release(vBlob);
-		d3d11->platform->userMessage(PlatformMessage_Error, StringFromCString(ID3D10Blob_GetBufferPointer(error)));
+		os_msg_user(d3d11->platform, PlatformMessage_Error, str_from_cstr(ID3D10Blob_GetBufferPointer(error)));
 		goto error_cleanup;
 	}
 
@@ -895,7 +895,7 @@ static RENDERER_STARTUP(D3D11Startup)
 	if(FAILED(hr))
 	{
 		ID3D10Blob_Release(pBlob);
-		d3d11->platform->userMessage(PlatformMessage_FatalError, StringFromCString(ID3D10Blob_GetBufferPointer(error)));
+		os_msg_user(d3d11->platform, PlatformMessage_FatalError, str_from_cstr(ID3D10Blob_GetBufferPointer(error)));
 		goto error_cleanup;
 	}
 
@@ -911,16 +911,16 @@ static RENDERER_STARTUP(D3D11Startup)
 	return true;
 
 error_cleanup:
-	renderer->shutdown(renderer);
+	gfx_shutdown(gfx);
 
 	return false;
 }
 
-static RENDERER_SHUTDOWN(D3D11Shutdown)
+static GFX_SHUTDOWN(d3d11_shutdown)
 {
-	D3D11Renderer* d3d11 = renderer->data;
+	D3D11Renderer* d3d11 = gfx->data;
 
-	renderer->flushResources(renderer);
+	gfx->flushResources(gfx);
 
 #if 1
 	if(d3d11->vShader)
@@ -947,7 +947,7 @@ static RENDERER_SHUTDOWN(D3D11Shutdown)
 
 	if(d3d11->swapChain)
 	{
-		renderer->setFullscreenMode(renderer, Fullscreen_None);
+		gfx->setFullscreenMode(gfx, Fullscreen_None);
 		IDXGISwapChain_Release(d3d11->swapChain);
 	}
 
@@ -986,12 +986,12 @@ static RENDERER_SHUTDOWN(D3D11Shutdown)
 
 	d3d11->platform->memoryFree(d3d11, sizeof(D3D11Renderer));
 
-	renderer->data = NULL;
+	gfx->data = NULL;
 }
 
-static RENDERER_BEGIN_FRAME(D3D11BeginFrame)
+static GFX_BEGIN_FRAME(d3d11_begin_frame)
 {
-	D3D11Renderer* d3d11 = renderer->data;
+	D3D11Renderer* d3d11 = gfx->data;
 
 	// Skip rendering if window is minimized
 	if(d3d11->IsIconic(d3d11->window))
@@ -1026,13 +1026,13 @@ static RENDERER_BEGIN_FRAME(D3D11BeginFrame)
 
 		if(hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET)
 		{
-			HandleD3D11DeviceLost(renderer);
+			handle_d3d11_device_lost(gfx);
 
 			return false;
 		}
 
 		if(FAILED(hr))
-			d3d11->platform->userMessage(PlatformMessage_FatalError, STR("D3D11: Failed to resize swap chain"));
+			os_msg_user(d3d11->platform, PlatformMessage_FatalError, STR("D3D11: Failed to resize swap chain"));
 
 		// Create render target view
 
@@ -1098,27 +1098,27 @@ static RENDERER_BEGIN_FRAME(D3D11BeginFrame)
 	return true;
 }
 
-static RENDERER_END_FRAME(D3D11EndFrame)
+static GFX_END_FRAME(d3d11_end_frame)
 {
-	UNUSED(renderer);
+	UNUSED(gfx);
 }
 
-static RENDERER_PRESENT(D3D11Present)
+static GFX_PRESENT(d3d11_present)
 {
-	HRESULT hr = IDXGISwapChain_Present(((D3D11Renderer*)renderer->data)->swapChain, 1, 0);
+	HRESULT hr = IDXGISwapChain_Present(((D3D11Renderer*)gfx->data)->swapChain, 1, 0);
 
 	if(hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET)
-		HandleD3D11DeviceLost(renderer);
+		handle_d3d11_device_lost(gfx);
 }
 
-static RENDERER_GET_FULLSCREEN_MODE(D3D11GetFullscreenMode)
+static RENDER_GET_FULLSCREEN_MODE(d3d11_get_fullscreen_mode)
 {
-	return ((D3D11Renderer*)renderer->data)->fullscreenMode;
+	return ((D3D11Renderer*)gfx->data)->fullscreenMode;
 }
 
-static RENDERER_SET_FULLSCREEN_MODE(D3D11SetFullscreenMode)
+static RENDER_SET_FULLSCREEN_MODE(d3d11_set_fullscreen_mode)
 {
-	D3D11Renderer* d3d11       = renderer->data;
+	D3D11Renderer* d3d11       = gfx->data;
 	FullscreenMode currentMode = d3d11->fullscreenMode;
 
 	if(mode == currentMode)
@@ -1177,40 +1177,40 @@ static RENDERER_SET_FULLSCREEN_MODE(D3D11SetFullscreenMode)
 	}
 }
 
-static RENDERER_RESOLUTION(D3D11Resolution)
+static RENDER_RESOLUTION(d3d11_resolution)
 {
-	D3D11Renderer* d3d11 = renderer->data;
+	D3D11Renderer* d3d11 = gfx->data;
 
 	*width  = d3d11->width;
 	*height = d3d11->height;
 }
 
-static RENDERER_FLUSH_RESOURCES(D3D11FlushResources)
+static RENDER_FLUSH_RESOURCES(d3d11_flush_resources)
 {
-	D3D11Renderer* d3d11 = renderer->data;
+	D3D11Renderer* d3d11 = gfx->data;
 
 	for(u32 i = 0; i < MAX_CACHED_INDEX_BUFFERS; ++i)
 	{
 		if(d3d11->indexBuffers[i].buffer)
-			FreeCachedIndexBuffer(d3d11, &d3d11->indexBuffers[i]);
+			free_cached_index_buffer(d3d11, &d3d11->indexBuffers[i]);
 	}
 
 	for(u32 i = 0; i < MAX_CACHED_VERTEX_BUFFERS; ++i)
 	{
 		if(d3d11->vertexBuffers[i].buffer)
-			FreeCachedVertexBuffer(d3d11, &d3d11->vertexBuffers[i]);
+			free_cached_vertex_buffer(d3d11, &d3d11->vertexBuffers[i]);
 	}
 
 	for(u32 i = 0; i < MAX_CACHED_INPUT_LAYOUTS; ++i)
 	{
 		if(d3d11->inputLayouts[i].layout)
-			FreeCachedInputLayout(d3d11, &d3d11->inputLayouts[i]);
+			free_cached_input_layout(d3d11, &d3d11->inputLayouts[i]);
 	}
 }
 
-static RENDERER_CLEAR(D3D11Clear)
+static GFX_CLEAR(d3d11_clear)
 {
-	D3D11Renderer* d3d11 = renderer->data;
+	D3D11Renderer* d3d11 = gfx->data;
 
 	if(clearColor)
 	{
@@ -1236,48 +1236,48 @@ static RENDERER_CLEAR(D3D11Clear)
 		ID3D11DeviceContext_ClearDepthStencilView(d3d11->context, d3d11->depthStencilView, clearFlags, depth, stencil);
 }
 
-static RENDERER_SET_INDEX_BUFFER(D3D11SetIndexBuffer)
+static GFX_SET_IDX_BUF(d3d11_set_idx_buf)
 {
-	D3D11Renderer*   d3d11     = renderer->data;
-	D3D11IndexBuffer* d3dBuffer = GetCachedIndexBuffer(d3d11, indexBuffer);
+	D3D11Renderer*   d3d11     = gfx->data;
+	D3D11IndexBuffer* d3dBuffer = get_cached_index_buffer(d3d11, indexBuffer);
 
 	ID3D11DeviceContext_IASetIndexBuffer(d3d11->context, d3dBuffer->buffer, d3dBuffer->indexFormat, 0);
 }
 
-static RENDERER_SET_VERTEX_BUFFERS(D3D11SetVertexBuffers)
+static GFX_SET_VTX_BUFS(d3d11_set_vtx_bufs)
 {
-	ASSERT(desc->bufferCount <= MAX_VERTEX_BUFFERS);
+	ASSERT(desc->bufferCount <= GFX_MAX_VTX_BUFS);
 
-	D3D11Renderer* d3d11      = renderer->data;
-	ID3D11Buffer*  d3dBuffers[MAX_VERTEX_BUFFERS];
-	UINT           strides[MAX_VERTEX_BUFFERS];
-	UINT           offsets[MAX_VERTEX_BUFFERS] = {0}; // Unused
+	D3D11Renderer* d3d11      = gfx->data;
+	ID3D11Buffer*  d3dBuffers[GFX_MAX_VTX_BUFS];
+	UINT           strides[GFX_MAX_VTX_BUFS];
+	UINT           offsets[GFX_MAX_VTX_BUFS] = {0}; // Unused
 
 	for(u32 i = 0; i < desc->bufferCount; ++i)
 	{
-		D3D11VertexBuffer* d3dVertexBuffer = GetCachedVertexBuffer(d3d11, vertexBuffers[i]);
+		D3D11VertexBuffer* d3dVertexBuffer = get_cached_vertex_buffer(d3d11, vertexBuffers[i]);
 
 		d3dBuffers[i] = d3dVertexBuffer->buffer;
 		strides[i]    = d3dVertexBuffer->stride;
 	}
 
 	ID3D11DeviceContext_IASetVertexBuffers(d3d11->context, 0, desc->bufferCount, d3dBuffers, strides, offsets);
-	ID3D11DeviceContext_IASetInputLayout(d3d11->context, GetCachedInputLayout(d3d11, desc)->layout);
+	ID3D11DeviceContext_IASetInputLayout(d3d11->context, get_cached_input_layout(d3d11, desc)->layout);
 }
 
-INLINE D3D11_PRIMITIVE_TOPOLOGY GetD3D11Primitive(RenderPrimitive primitive)
+INLINE D3D11_PRIMITIVE_TOPOLOGY get_d3d11_primitive(GfxPrim primitive)
 {
 	switch(primitive)
 	{
-	case Render_Points:
+	case GfxPrim_Points:
 		return D3D11_PRIMITIVE_TOPOLOGY_POINTLIST;
-	case Render_Lines:
+	case GfxPrim_Lines:
 		return D3D11_PRIMITIVE_TOPOLOGY_LINELIST;
-	case Render_LineStrip:
+	case GfxPrim_LineStrip:
 		return D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP;
-	case Render_Triangles:
+	case GfxPrim_Triangles:
 		return D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
-	case Render_TriangleStrip:
+	case GfxPrim_TriangleStrip:
 		return D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
 	default:
 		ASSERT(!"Invalid render primitive");
@@ -1285,57 +1285,57 @@ INLINE D3D11_PRIMITIVE_TOPOLOGY GetD3D11Primitive(RenderPrimitive primitive)
 	}
 }
 
-static RENDERER_DRAW(D3D11Draw)
+static GFX_DRAW(d3d11_draw)
 {
-	D3D11Renderer* d3d11 = renderer->data;
+	D3D11Renderer* d3d11 = gfx->data;
 
-	ID3D11DeviceContext_IASetPrimitiveTopology(d3d11->context, GetD3D11Primitive(primitive));
+	ID3D11DeviceContext_IASetPrimitiveTopology(d3d11->context, get_d3d11_primitive(primitive));
 	ID3D11DeviceContext_Draw(d3d11->context, vertexCount, 0);
 }
 
-static RENDERER_DRAW_INDEXED(D3D11DrawIndexed)
+static GFX_DRAW_INDEXED(d3d11_draw_indexed)
 {
-	D3D11Renderer* d3d11 = renderer->data;
+	D3D11Renderer* d3d11 = gfx->data;
 
-	ID3D11DeviceContext_IASetPrimitiveTopology(d3d11->context, GetD3D11Primitive(primitive));
+	ID3D11DeviceContext_IASetPrimitiveTopology(d3d11->context, get_d3d11_primitive(primitive));
 	ID3D11DeviceContext_DrawIndexed(d3d11->context, indexCount, 0, 0);
 }
 
-EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface)
+EXPORT GFX_INTERFACE_INIT(gfx_interface_init)
 {
-	renderer->rendererName      = STR("Direct3D 11");
-	renderer->startup           = D3D11Startup;
-	renderer->shutdown          = D3D11Shutdown;
-	renderer->beginFrame        = D3D11BeginFrame;
-	renderer->endFrame          = D3D11EndFrame;
-	renderer->present           = D3D11Present;
-	renderer->fullscreenMode    = D3D11GetFullscreenMode;
-	renderer->setFullscreenMode = D3D11SetFullscreenMode;
-	renderer->resolution        = D3D11Resolution;
-	renderer->flushResources    = D3D11FlushResources;
-	renderer->clear             = D3D11Clear;
-	renderer->setIndexBuffer    = D3D11SetIndexBuffer;
-	renderer->setVertexBuffers  = D3D11SetVertexBuffers;
-	renderer->draw              = D3D11Draw;
-	renderer->drawIndexed       = D3D11DrawIndexed;
+	gfx->name              = STR("Direct3D 11");
+	gfx->startup           = d3d11_startup;
+	gfx->shutdown          = d3d11_shutdown;
+	gfx->beginFrame        = d3d11_begin_frame;
+	gfx->endFrame          = d3d11_end_frame;
+	gfx->present           = d3d11_present;
+	gfx->fullscreenMode    = d3d11_get_fullscreen_mode;
+	gfx->setFullscreenMode = d3d11_set_fullscreen_mode;
+	gfx->resolution        = d3d11_resolution;
+	gfx->flushResources    = d3d11_flush_resources;
+	gfx->clear             = d3d11_clear;
+	gfx->setIdxBuf         = d3d11_set_idx_buf;
+	gfx->setVtxBufs        = d3d11_set_vtx_bufs;
+	gfx->draw              = d3d11_draw;
+	gfx->drawIndexed       = d3d11_draw_indexed;
 }
 
-static void HandleD3D11DeviceLost(RenderInterface* renderer)
+static void handle_d3d11_device_lost(GfxInterface* gfx)
 {
-	D3D11Renderer*     d3d11    = renderer->data;
+	D3D11Renderer*     d3d11    = gfx->data;
 	PlatformInterface* platform = d3d11->platform;
 	HWND               window   = d3d11->window;
 
-	D3D11Shutdown(renderer);
-	InitializeRenderInterface(renderer);
+	d3d11_shutdown(gfx);
+	gfx_interface_init(gfx);
 
-	if(!D3D11Startup(renderer, window, platform))
-		platform->userMessage(PlatformMessage_FatalError, STR("D3D11: Device lost"));
+	if(!d3d11_startup(gfx, window, platform))
+		os_msg_user(platform, PlatformMessage_FatalError, STR("D3D11: Device lost"));
 }
 
 #ifndef STATIC_BUILD
-#include "lel/memory.c"
-#include "lel/string.c"
+#include "lel/mem.c"
+#include "lel/str.c"
 #ifdef NO_CRT
 #include "lel/crt.c"
 #endif

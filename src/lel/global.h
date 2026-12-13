@@ -1,87 +1,64 @@
 #ifndef LEL_GLOBAL_H
 #define LEL_GLOBAL_H
 
+/*
+ * Compiler, platform and architecture detection
+ * Only the macros that apply are defined so they must be checked with #ifdef or defined()
+ */
+
 /* Compiler detection */
 
-#define COMPILER_CLANG 0
-#define COMPILER_MSVC 0
-#define COMPILER_GCC 0
-#define COMPILER_TCC 0
-
-#if defined(__clang__)
-	#undef COMPILER_CLANG
-	#define COMPILER_CLANG 1
+#ifdef __clang__
+	#define COMPILER_CLANG
 #elif defined(_MSC_VER)
-	#undef COMPILER_MSVC
-	#define COMPILER_MSVC 1
+	#define COMPILER_MSVC
 #elif defined(__TINYC__)
-	#undef COMPILER_TCC
-	#define COMPILER_TCC 1
+	#define COMPILER_TCC
 #elif defined(__GNUC__)
-	#undef COMPILER_GCC
-	#define COMPILER_GCC 1
+	#define COMPILER_GCC
 #else
 	#error "Unsupported compiler"
 #endif
 
 /* Platform detection */
 
-#define OS_APPLE 0
-#define OS_MACOS 0
-#define OS_IOS 0
-#define OS_WINDOWS 0
-#define OS_LINUX 0
-
 #ifdef __APPLE__
-	#undef OS_APPLE
-	#define OS_APPLE 1
+	#define OS_APPLE
 
 	/* tcc has trouble with TargetConditionals.h so just assume macOS */
-	#if COMPILER_TCC
-		#undef OS_MACOS
-		#define OS_MACOS 1
+	#ifdef COMPILER_TCC
+		#define OS_MACOS
 	#else
 		#include <TargetConditionals.h>
 
 		#if TARGET_OS_OSX
-			#undef OS_MACOS
-			#define OS_MACOS 1
+			#define OS_MACOS
 		/*#elif TARGET_OS_IOS
-			#undef OS_IOS
-			#define OS_IOS 1*/
+			#define OS_IOS*/
 		#else
 			#error "Unsupported Apple platform"
 		#endif
 	#endif
 #elif defined(_WIN32)
-	#undef OS_WINDOWS
-	#define OS_WINDOWS 1
+	#define OS_WINDOWS
 #elif defined(__linux__) && !defined(__ANDROID__)
-	#undef OS_LINUX
-	#define OS_LINUX 1
+	#define OS_LINUX
 #else
 	#error "Unsupported platform or missing defines"
 #endif
 
 /* Architecture detection */
 
-#define ARCH_X86    0
-#define ARCH_X86_64 0
-#define ARCH_ARM64  0
-
 #if defined(_M_IX86) || defined(__i386__)
-	#undef ARCH_X86
-	#define ARCH_X86     1
+	#define ARCH_X86
 	#define POINTER_SIZE 4
 	#define MAX_ALIGN    8
 #elif defined(_M_X64) || defined(__amd64__)
-	#undef ARCH_X86_64
-	#define ARCH_X86_64  1
+	#define ARCH_X86_64
 	#define POINTER_SIZE 8
 	#define MAX_ALIGN    16
 #elif defined(__aarch64__)
-	#undef ARCH_ARM64
-	#define ARCH_ARM64   1
+	#define ARCH_ARM64
 	#define POINTER_SIZE 8
 	#define MAX_ALIGN    16
 #else
@@ -90,12 +67,12 @@
 
 /* Compiler and architecture specific defines */
 
-#if OS_WINDOWS
+#ifdef OS_WINDOWS
 	#define EXPORT __declspec(dllexport)
 	#define IMPORT __declspec(dllimport)
 
 	#if !defined(CALL) && !defined(VARARGS_CALL)
-		#if ARCH_X86
+		#ifdef ARCH_X86
 			#define STDCALL __stdcall
 			#define CDECL __cdecl
 			#define CALL __stdcall
@@ -115,7 +92,7 @@
 	#define VARARGS_CALL
 #endif
 
-#if COMPILER_MSVC
+#ifdef COMPILER_MSVC
 	#ifdef __cplusplus
 		#define FORCE_INLINE __forceinline
 	#else
@@ -135,14 +112,14 @@
 	#pragma GCC diagnostic ignored "-Wgnu-folding-constant"
 #endif
 
-#if COMPILER_CLANG || COMPILER_GCC
+#if defined(COMPILER_CLANG) || defined(COMPILER_GCC)
 	#define BEGIN_IGNORE_WARNINGS \
 		_Pragma("GCC diagnostic push") \
 		_Pragma("GCC diagnostic ignored \"-Weverything\"") \
 		_Pragma("GCC diagnostic ignored \"-Wall\"")
 	#define END_IGNORE_WARNINGS \
 		_Pragma("GCC diagnostic pop")
-#elif COMPILER_MSVC
+#elif defined(COMPILER_MSVC)
 	#define BEGIN_IGNORE_WARNINGS \
 		_Pragma("warning(push, 0)")
 	#define END_IGNORE_WARNINGS \
@@ -179,7 +156,7 @@
 		}
 #endif
 
-/* Sized integer types */
+/* Integer types */
 
 typedef signed char    i8;
 typedef unsigned char  u8;
@@ -187,11 +164,12 @@ typedef signed short   i16;
 typedef unsigned short u16;
 typedef signed int     i32;
 typedef unsigned int   u32;
+typedef unsigned int   uint;
 
-#if COMPILER_MSVC
+#ifdef COMPILER_MSVC
 typedef signed __int64   i64;
 typedef unsigned __int64 u64;
-#elif OS_WINDOWS
+#elif defined(OS_WINDOWS)
 typedef signed long long   i64;
 typedef unsigned long long u64;
 #else
@@ -259,7 +237,7 @@ STATIC_ASSERT(sizeof(f64) == 8, F64Size);
 	#ifdef INFINITY
 		#define INF INFINITY
 	#else
-		#if COMPILER_MSVC
+		#ifdef COMPILER_MSVC
 			#define INF ((float)(1e+300 * 1e+300))
 		#else
 			#define INF (1.0 / 0.0)
@@ -268,7 +246,7 @@ STATIC_ASSERT(sizeof(f64) == 8, F64Size);
 #endif
 
 #ifndef NAN
-	#if COMPILER_MSVC
+	#ifdef COMPILER_MSVC
 		#define NAN (-(float)(INF * 0.0f))
 	#else
 		#define NAN (0.0 / 0.0)
@@ -305,24 +283,24 @@ typedef void(CDECL*VoidFunc)(void);
 typedef struct{
 	const u8* data;
 	usize     len;
-} String;
+} Str;
 
-INLINE String MakeString(const u8* data, usize size)
+INLINE Str make_str(const u8* data, usize size)
 {
-	String result;
+	Str result;
 	result.data = data;
 	result.len = size;
 	return result;
 }
 
 #ifdef __cplusplus
-	#define STR(str) MakeString(reinterpret_cast<const u8*>(str), sizeof(str) - 1)
+	#define STR(lit) make_str(reinterpret_cast<const u8*>(lit), sizeof(lit) - 1)
 #else
-	#define CSTR(str) {(const u8*)(str), sizeof(str) - 1} /* Can be used to initialize struct fields where STR would produce an error because it is not compile time constant */
-	#define STR(str) (String)CSTR(str)
+	#define STR_INIT(str) {(const u8*)(str), sizeof(str) - 1} /* Can be used to initialize struct fields where STR would produce an error because it is not compile time constant */
+	#define STR(str) (Str)STR_INIT(str)
 #endif
 
-#define EXPAND_STRING(str) (int)(str).len, (str).data
+#define STR_EXPAND(str) (int)(str).len, (str).data
 
 /* Misc */
 
@@ -380,7 +358,7 @@ INLINE String MakeString(const u8* data, usize size)
 #define ALIGN_UP(value, alignment) ((((value) + ((alignment) - 1)) / (alignment)) * (alignment))
 #define ALIGN_DOWN(value, alignment) (((value) / (alignment)) * (alignment))
 
-#if OS_WINDOWS
+#ifdef OS_WINDOWS
 	#define MAX_PATH_LENGTH 256
 #else
 	#define MAX_PATH_LENGTH 512
@@ -406,7 +384,7 @@ INLINE String MakeString(const u8* data, usize size)
 	#define ASSERT(expr) (void)(0)
 #endif
 
-#if COMPILER_MSVC
+#ifdef COMPILER_MSVC
 /* Need to declare memset, memcpy and memmove to get rid of warning C4164: intrinsic function not declared */
 void* CDECL memset(void* dest, int fill, usize size);
 void* CDECL memcpy(void* dest, const void* src, usize size);

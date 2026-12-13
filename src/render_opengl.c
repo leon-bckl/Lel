@@ -1,5 +1,5 @@
-#include "lel/memory.h"
-#include "lel/render.h"
+#include "lel/mem.h"
+#include "lel/gfx.h"
 #include "lel/opengl.h"
 #include "lel/os.h"
 
@@ -15,7 +15,7 @@ STATIC_ASSERT(ALIGNOF(struct opengl_handle) == ALIGNOF(render_handle), RenderHan
 #define OPENGL_HANDLE(renderHandle) ((struct opengl_handle*)&(renderHandle))
 #define RENDER_HANDLE(oglhandle) (*(render_handle*)&(oglhandle))
 
-static void IncrementHandleRevision(struct opengl_handle* Handle)
+static void increment_handle_revision(struct opengl_handle* Handle)
 {
 	++Handle->Revision;
 
@@ -122,7 +122,7 @@ struct opengl{
  * Index buffer implementation
  */
 
-static void FreeCachedIndexBuffer(struct opengl* OpenGL, struct opengl_index_buffer* IndexBuffer)
+static void free_cached_index_buffer(struct opengl* OpenGL, struct opengl_index_buffer* IndexBuffer)
 {
 	ASSERT(OpenGL->FirstFreeIndexBuffer > 0);
 
@@ -134,13 +134,13 @@ static void FreeCachedIndexBuffer(struct opengl* OpenGL, struct opengl_index_buf
 	struct opengl_handle Handle = IndexBuffer->Handle;
 
 	// Invalidate handle by incrementing the revision
-	IncrementHandleRevision(&Handle);
+	increment_handle_revision(&Handle);
 	// Zero everything except handle
-	MemoryZero(IndexBuffer, sizeof(struct opengl_index_buffer));
+	mem_zero(IndexBuffer, sizeof(struct opengl_index_buffer));
 	IndexBuffer->Handle = Handle;
 }
 
-static struct opengl_index_buffer* GetCachedIndexBuffer(struct opengl* OpenGL, struct index_buffer* IndexBuffer)
+static struct opengl_index_buffer* get_cached_index_buffer(struct opengl* OpenGL, struct index_buffer* IndexBuffer)
 {
 	struct opengl_handle* Handle = OPENGL_HANDLE(IndexBuffer->Handle);
 	struct opengl_index_buffer* OpenGLIndexBuffer = &OpenGL->IndexBuffers[Handle->Id];
@@ -153,13 +153,13 @@ static struct opengl_index_buffer* GetCachedIndexBuffer(struct opengl* OpenGL, s
 				if(OpenGL->NextFreeIndexBuffer >= MAX_CACHED_INDEX_BUFFERS)
 					OpenGL->NextFreeIndexBuffer = 0;
 
-				FreeCachedIndexBuffer(OpenGL, &OpenGL->IndexBuffers[OpenGL->NextFreeIndexBuffer++]);
+				free_cached_index_buffer(OpenGL, &OpenGL->IndexBuffers[OpenGL->NextFreeIndexBuffer++]);
 			}
 
 			ASSERT(OpenGL->FirstFreeIndexBuffer < MAX_CACHED_INDEX_BUFFERS);
 
 			OpenGLIndexBuffer = &OpenGL->IndexBuffers[OpenGL->FreeIndexBuffers[OpenGL->FirstFreeIndexBuffer++]];
-			IncrementHandleRevision(&OpenGLIndexBuffer->Handle);
+			increment_handle_revision(&OpenGLIndexBuffer->Handle);
 			*Handle = OpenGLIndexBuffer->Handle;
 		}
 
@@ -173,7 +173,7 @@ static struct opengl_index_buffer* GetCachedIndexBuffer(struct opengl* OpenGL, s
 			}
 
 			OpenGL->glCreateBuffers(1, &OpenGLIndexBuffer->EBO);
-			OpenGL->glNamedBufferStorage(OpenGLIndexBuffer->EBO, IndexBuffer->Size, NULL, GL_MAP_WRITE_BIT | (IndexBuffer->Storage == RenderStorage_Dynamic ? GL_DYNAMIC_STORAGE_BIT : 0));
+			OpenGL->glNamedBufferStorage(OpenGLIndexBuffer->EBO, IndexBuffer->Size, NULL, GL_MAP_WRITE_BIT | (IndexBuffer->Storage == GfxStorage_Dynamic ? GL_DYNAMIC_STORAGE_BIT : 0));
 
 			void* BufferDest = OpenGL->glMapNamedBufferRange(OpenGLIndexBuffer->EBO, 0, IndexBuffer->Size, GL_MAP_WRITE_BIT);
 
@@ -189,10 +189,10 @@ static struct opengl_index_buffer* GetCachedIndexBuffer(struct opengl* OpenGL, s
 
 		switch(IndexBuffer->Type)
 		{
-		case IndexBuffer_U16:
+		case GfxIdx_U16:
 			OpenGLIndexBuffer->Type = GL_UNSIGNED_SHORT;
 			break;
-		case IndexBuffer_U32:
+		case GfxIdx_U32:
 			OpenGLIndexBuffer->Type = GL_UNSIGNED_INT;
 			break;
 		default:
@@ -209,7 +209,7 @@ static struct opengl_index_buffer* GetCachedIndexBuffer(struct opengl* OpenGL, s
  * Vertex buffer implementation
  */
 
-static void FreeCachedVertexBuffer(struct opengl* OpenGL, struct opengl_vertex_buffer* VertexBuffer)
+static void free_cached_vertex_buffer(struct opengl* OpenGL, struct opengl_vertex_buffer* VertexBuffer)
 {
 	ASSERT(OpenGL->FirstFreeVertexBuffer > 0);
 
@@ -221,13 +221,13 @@ static void FreeCachedVertexBuffer(struct opengl* OpenGL, struct opengl_vertex_b
 	struct opengl_handle Handle = VertexBuffer->Handle;
 
 	// Invalidate handle by incrementing the revision
-	IncrementHandleRevision(&Handle);
+	increment_handle_revision(&Handle);
 	// Zero everything except handle
-	MemoryZero(VertexBuffer, sizeof(struct opengl_vertex_buffer));
+	mem_zero(VertexBuffer, sizeof(struct opengl_vertex_buffer));
 	VertexBuffer->Handle = Handle;
 }
 
-static struct opengl_vertex_buffer* GetCachedVertexBuffer(struct opengl* OpenGL, struct vertex_buffer* VertexBuffer)
+static struct opengl_vertex_buffer* get_cached_vertex_buffer(struct opengl* OpenGL, struct vertex_buffer* VertexBuffer)
 {
 	struct opengl_handle* Handle = OPENGL_HANDLE(VertexBuffer->Handle);
 	struct opengl_vertex_buffer* OpenGLVertexBuffer = &OpenGL->VertexBuffers[Handle->Id];
@@ -240,13 +240,13 @@ static struct opengl_vertex_buffer* GetCachedVertexBuffer(struct opengl* OpenGL,
 				if(OpenGL->NextFreeVertexBuffer >= MAX_CACHED_VERTEX_BUFFERS)
 					OpenGL->NextFreeVertexBuffer = 0;
 
-				FreeCachedVertexBuffer(OpenGL, &OpenGL->VertexBuffers[OpenGL->NextFreeVertexBuffer++]);
+				free_cached_vertex_buffer(OpenGL, &OpenGL->VertexBuffers[OpenGL->NextFreeVertexBuffer++]);
 			}
 
 			ASSERT(OpenGL->FirstFreeVertexBuffer < MAX_CACHED_VERTEX_BUFFERS);
 
 			OpenGLVertexBuffer = &OpenGL->VertexBuffers[OpenGL->FreeVertexBuffers[OpenGL->FirstFreeVertexBuffer++]];
-			IncrementHandleRevision(&OpenGLVertexBuffer->Handle);
+			increment_handle_revision(&OpenGLVertexBuffer->Handle);
 			*Handle = OpenGLVertexBuffer->Handle;
 		}
 
@@ -260,7 +260,7 @@ static struct opengl_vertex_buffer* GetCachedVertexBuffer(struct opengl* OpenGL,
 			}
 
 			OpenGL->glCreateBuffers(1, &OpenGLVertexBuffer->VBO);
-			OpenGL->glNamedBufferStorage(OpenGLVertexBuffer->VBO, VertexBuffer->Size, NULL, GL_MAP_WRITE_BIT | (VertexBuffer->Storage == RenderStorage_Dynamic ? GL_DYNAMIC_STORAGE_BIT : 0));
+			OpenGL->glNamedBufferStorage(OpenGLVertexBuffer->VBO, VertexBuffer->Size, NULL, GL_MAP_WRITE_BIT | (VertexBuffer->Storage == GfxStorage_Dynamic ? GL_DYNAMIC_STORAGE_BIT : 0));
 
 			void* BufferDest = OpenGL->glMapNamedBufferRange(OpenGLVertexBuffer->VBO, 0, VertexBuffer->Size, GL_MAP_WRITE_BIT);
 
@@ -284,7 +284,7 @@ static struct opengl_vertex_buffer* GetCachedVertexBuffer(struct opengl* OpenGL,
  * VAO implementation
  */
 
-static void FreeCachedVertexArray(struct opengl* OpenGL, struct opengl_vertex_array* VertexArray)
+static void free_cached_vertex_array(struct opengl* OpenGL, struct opengl_vertex_array* VertexArray)
 {
 	ASSERT(OpenGL->FirstFreeVertexArray > 0);
 
@@ -296,19 +296,19 @@ static void FreeCachedVertexArray(struct opengl* OpenGL, struct opengl_vertex_ar
 	struct opengl_handle Handle = VertexArray->Handle;
 
 	// Invalidate handle by incrementing revision
-	IncrementHandleRevision(&Handle);
+	increment_handle_revision(&Handle);
 	// Zero everything except handle
-	MemoryZero(VertexArray, sizeof(struct opengl_vertex_array));
+	mem_zero(VertexArray, sizeof(struct opengl_vertex_array));
 }
 
-static struct opengl_vertex_array* GetCachedVertexArray(struct opengl* OpenGL, struct vertex_buffer_desc* VertexBufferDesc)
+static struct opengl_vertex_array* get_cached_vertex_array(struct opengl* OpenGL, struct vertex_buffer_desc* GfxVtxBufDesc)
 {
-	struct opengl_handle* Handle = OPENGL_HANDLE(VertexBufferDesc->Handle);
+	struct opengl_handle* Handle = OPENGL_HANDLE(GfxVtxBufDesc->Handle);
 	struct opengl_vertex_array* VertexArray = &OpenGL->VertexArrays[Handle->Id];
 
-	ASSERT(VertexBufferDesc->BufferCount <= MAX_VERTEX_BUFFERS);
-	ASSERT(VertexBufferDesc->ComponentCount <= MAX_VERTEX_COMPONENTS);
-	ASSERT(VertexBufferDesc->ComponentCount > 0);
+	ASSERT(GfxVtxBufDesc->BufferCount <= GFX_MAX_VTX_BUFS);
+	ASSERT(GfxVtxBufDesc->ComponentCount <= MAX_VERTEX_COMPONENTS);
+	ASSERT(GfxVtxBufDesc->ComponentCount > 0);
 
 	if(VertexArray->Handle.Revision != Handle->Revision)
 	{
@@ -317,49 +317,49 @@ static struct opengl_vertex_array* GetCachedVertexArray(struct opengl* OpenGL, s
 			if(OpenGL->NextFreeVertexArray >= MAX_CACHED_VERTEX_ARRAYS)
 				OpenGL->NextFreeVertexArray = 0;
 
-			FreeCachedVertexArray(OpenGL, &OpenGL->VertexArrays[OpenGL->NextFreeVertexArray++]);
+			free_cached_vertex_array(OpenGL, &OpenGL->VertexArrays[OpenGL->NextFreeVertexArray++]);
 		}
 
 		ASSERT(OpenGL->FirstFreeVertexArray < MAX_CACHED_VERTEX_ARRAYS);
 
 		VertexArray = &OpenGL->VertexArrays[OpenGL->FreeVertexArrays[OpenGL->FirstFreeVertexArray++]];
-		IncrementHandleRevision(&VertexArray->Handle);
+		increment_handle_revision(&VertexArray->Handle);
 		*Handle = VertexArray->Handle;
 
 		// Initialize VAO
 
 		OpenGL->glCreateVertexArrays(1, &VertexArray->VAO);
 
-		for(u32 i = 0; i < VertexBufferDesc->ComponentCount; ++i)
+		for(u32 i = 0; i < GfxVtxBufDesc->ComponentCount; ++i)
 		{
 			GLenum Type = GL_NONE;
 			GLint Size = 0;
 			GLboolean Normalized = GL_FALSE;
-			const struct vertex_component* Component = &VertexBufferDesc->Components[i];
+			const struct vertex_component* Component = &GfxVtxBufDesc->Components[i];
 
 			switch(Component->Type)
 			{
-			case VertexComponent_Position:
-			case VertexComponent_Normal:
+			case GfxVtxComp_Position:
+			case GfxVtxComp_Normal:
 				Type = GL_FLOAT;
 				Size = 3;
 				break;
-			case VertexComponent_Color:
+			case GfxVtxComp_Color:
 				Type = GL_UNSIGNED_BYTE;
 				Size = GL_BGRA; // TODO: Maybe convert colors if they're in bgra format instead of relying on extension being present?
 				Normalized = GL_TRUE;
 				break;
-			case VertexComponent_TexCoord2D_0:
-			case VertexComponent_TexCoord2D_1:
-			case VertexComponent_TexCoord2D_2:
-			case VertexComponent_TexCoord2D_3:
+			case GfxVtxComp_TexCoord2D_0:
+			case GfxVtxComp_TexCoord2D_1:
+			case GfxVtxComp_TexCoord2D_2:
+			case GfxVtxComp_TexCoord2D_3:
 				Type = GL_FLOAT;
 				Size = 2;
 				break;
-			case VertexComponent_TexCoord3D_0:
-			case VertexComponent_TexCoord3D_1:
-			case VertexComponent_TexCoord3D_2:
-			case VertexComponent_TexCoord3D_3:
+			case GfxVtxComp_TexCoord3D_0:
+			case GfxVtxComp_TexCoord3D_1:
+			case GfxVtxComp_TexCoord3D_2:
+			case GfxVtxComp_TexCoord3D_3:
 				Type = GL_FLOAT;
 				Size = 3;
 				break;
@@ -380,7 +380,7 @@ static struct opengl_vertex_array* GetCachedVertexArray(struct opengl* OpenGL, s
  * Render interface implementation
  */
 
-static RENDERER_STARTUP(OpenGLStartup)
+static RENDER_STARTUP(opengl_startup)
 {
 	ASSERT(!Renderer->Data); // Already initialized
 
@@ -439,14 +439,14 @@ static RENDERER_STARTUP(OpenGLStartup)
 
 	if(!OpenGL->Gdi32Dll)
 	{
-		Os->UserMessage(OsMessage_FatalError, STR("Unable to load gdi32.dll"));
+		Os->UserMessage(OsMsg_Fatal, STR("Unable to load gdi32.dll"));
 		goto error_cleanup;
 	}
 
 #define WIN32_FUNC(name, ret, args) \
 	OpenGL->name = (ret(WINAPI*)args)GetProcAddress(OpenGL->Gdi32Dll, #name); \
 	if(!OpenGL->name){ \
-		Os->UserMessage(OsMessage_FatalError, STR("Unable to find function '" #name "' in gdi32.dll")); \
+		Os->UserMessage(OsMsg_Fatal, STR("Unable to find function '" #name "' in gdi32.dll")); \
 		goto error_cleanup; \
 	}
 
@@ -457,14 +457,14 @@ static RENDERER_STARTUP(OpenGLStartup)
 
 	if(!OpenGL->OpenGL32Dll)
 	{
-		Os->UserMessage(OsMessage_FatalError, STR("Unable to load opengl32.dll"));
+		Os->UserMessage(OsMsg_Fatal, STR("Unable to load opengl32.dll"));
 		goto error_cleanup;
 	}
 
 #define WGL_FUNC(name, ret, args) \
 	OpenGL->wgl ## name = (ret(OPENGL_CALL*)args)GetProcAddress(OpenGL->OpenGL32Dll, "wgl" # name); \
 	if(!OpenGL->wgl ## name){ \
-		Os->UserMessage(OsMessage_FatalError, STR("Unable to find function 'wgl" #name "' in opengl32.dll")); \
+		Os->UserMessage(OsMsg_Fatal, STR("Unable to find function 'wgl" #name "' in opengl32.dll")); \
 		goto error_cleanup; \
 	}
 
@@ -474,7 +474,7 @@ static RENDERER_STARTUP(OpenGLStartup)
 #define GL_FUNC(name, ret, args) \
 	OpenGL->gl ## name = (ret(OPENGL_CALL*)args)GetProcAddress(OpenGL->OpenGL32Dll, "gl" # name); \
 	if(!OpenGL->gl ## name){ \
-		Os->UserMessage(OsMessage_FatalError, STR("Unable to find function 'gl" #name "' in opengl32.dll")); \
+		Os->UserMessage(OsMsg_Fatal, STR("Unable to find function 'gl" #name "' in opengl32.dll")); \
 		goto error_cleanup; \
 	}
 
@@ -510,13 +510,13 @@ static RENDERER_STARTUP(OpenGLStartup)
 
 	if(PixelFormat == 0)
 	{
-		Os->UserMessage(OsMessage_FatalError, STR("Unable to find matching pixel format"));
+		Os->UserMessage(OsMsg_Fatal, STR("Unable to find matching pixel format"));
 		goto error_cleanup;
 	}
 
 	if(!OpenGL->SetPixelFormat(OpenGL->DeviceContext, PixelFormat, &Pfd))
 	{
-		Os->UserMessage(OsMessage_FatalError, STR("Unable to set pixel format"));
+		Os->UserMessage(OsMsg_Fatal, STR("Unable to set pixel format"));
 		goto error_cleanup;
 	}
 
@@ -524,7 +524,7 @@ static RENDERER_STARTUP(OpenGLStartup)
 
 	if(!TempContext)
 	{
-		Os->UserMessage(OsMessage_FatalError, STR("Unable to create OpenGL context"));
+		Os->UserMessage(OsMsg_Fatal, STR("Unable to create OpenGL context"));
 		goto error_cleanup;
 	}
 
@@ -532,7 +532,7 @@ static RENDERER_STARTUP(OpenGLStartup)
 
 	if(!OpenGL->wglMakeCurrent(OpenGL->DeviceContext, TempContext))
 	{
-		Os->UserMessage(OsMessage_FatalError, STR("Unable to make OpenGL context current"));
+		Os->UserMessage(OsMsg_Fatal, STR("Unable to make OpenGL context current"));
 		goto error_cleanup;
 	}
 
@@ -541,7 +541,7 @@ static RENDERER_STARTUP(OpenGLStartup)
 #define GL_FUNC(name, ret, args) \
 	OpenGL->gl ## name = (ret(OPENGL_CALL*)args)OpenGL->wglGetProcAddress("gl" # name); \
 	if(!OpenGL->gl ## name){ \
-		Os->UserMessage(OsMessage_FatalError, STR("Unable to load required OpenGL function 'gl" #name "'")); \
+		Os->UserMessage(OsMsg_Fatal, STR("Unable to load required OpenGL function 'gl" #name "'")); \
 		goto error_cleanup; \
 	}
 
@@ -607,7 +607,7 @@ error_cleanup:
 	return false;
 }
 
-static RENDERER_SHUTDOWN(OpenGLShutdown)
+static GFX_SHUTDOWN(opengl_shutdown)
 {
 	struct opengl* OpenGL = Renderer->Data;
 
@@ -624,7 +624,7 @@ static RENDERER_SHUTDOWN(OpenGLShutdown)
 	Renderer->Data = NULL;
 }
 
-static RENDERER_BEGIN_FRAME(OpenGLBeginFrame)
+static GFX_BEGIN_FRAME(opengl_begin_frame)
 {
 	struct opengl* OpenGL = Renderer->Data;
 
@@ -642,45 +642,45 @@ static RENDERER_BEGIN_FRAME(OpenGLBeginFrame)
 	return true;
 }
 
-static RENDERER_END_FRAME(OpenGLEndFrame)
+static GFX_END_FRAME(opengl_end_frame)
 {
 	struct opengl* OpenGL = Renderer->Data;
 	UNUSED(OpenGL);
 	ASSERT(OpenGL->glGetError() == GL_NO_ERROR);
 }
 
-static RENDERER_PRESENT(OpenGLPresent)
+static GFX_PRESENT(opengl_present)
 {
 	struct opengl* OpenGL = Renderer->Data;
 
 	OpenGL->SwapBuffers(OpenGL->DeviceContext);
 }
 
-static RENDERER_GET_FULLSCREEN_MODE(OpenGLGetFullscreenMode)
+static RENDER_GET_FULLSCREEN_MODE(opengl_get_fullscreen_mode)
 {
 	UNUSED(Renderer);
 	return Fullscreen_None;
 }
 
-static RENDERER_SET_FULLSCREEN_MODE(OpenGLSetFullscreenMode)
+static RENDER_SET_FULLSCREEN_MODE(opengl_set_fullscreen_mode)
 {
 	UNUSED(Renderer);
 	UNUSED(Mode);
 }
 
-static RENDERER_RESOLUTION(OpenGLResolution)
+static RENDER_RESOLUTION(opengl_resolution)
 {
 	UNUSED(Renderer);
 	UNUSED(Width);
 	UNUSED(Height);
 }
 
-static RENDERER_FLUSH_RESOURCES(OpenGLFlushResources)
+static RENDER_FLUSH_RESOURCES(opengl_flush_resources)
 {
 	UNUSED(Renderer);
 }
 
-static RENDERER_CLEAR(OpenGLClear)
+static GFX_CLEAR(opengl_clear)
 {
 	UNUSED(ClearDepth);
 	UNUSED(Depth);
@@ -700,42 +700,42 @@ static RENDERER_CLEAR(OpenGLClear)
 		OpenGL->glClear(GL_COLOR_BUFFER_BIT);
 }
 
-static RENDERER_SET_INDEX_BUFFER(OpenGLSetIndexBuffer)
+static GFX_SET_IDX_BUF(opengl_set_idx_buf)
 {
 	struct opengl* OpenGL = Renderer->Data;
 
-	OpenGL->CurrentIndexBuffer = GetCachedIndexBuffer(OpenGL, IndexBuffer);
+	OpenGL->CurrentIndexBuffer = get_cached_index_buffer(OpenGL, IndexBuffer);
 }
 
-static RENDERER_SET_VERTEX_BUFFERS(OpenGLSetVertexBuffers)
+static GFX_SET_VTX_BUFS(opengl_set_vtx_bufs)
 {
 	struct opengl* OpenGL = Renderer->Data;
-	struct opengl_vertex_array* VertexArray = GetCachedVertexArray(OpenGL, Desc);
+	struct opengl_vertex_array* VertexArray = get_cached_vertex_array(OpenGL, Desc);
 
 	OpenGL->CurrentVertexArray = VertexArray;
 	OpenGL->glBindVertexArray(VertexArray->VAO);
 
 	for(u32 i = 0; i < Desc->BufferCount; ++i)
 	{
-		struct opengl_vertex_buffer* Buffer = GetCachedVertexBuffer(OpenGL, VertexBuffers[i]);
+		struct opengl_vertex_buffer* Buffer = get_cached_vertex_buffer(OpenGL, VertexBuffers[i]);
 
 		OpenGL->glVertexArrayVertexBuffer(VertexArray->VAO, i, Buffer->VBO, 0, Buffer->Stride);
 	}
 }
 
-static GLenum GetOpenGLPrimitive(enum_render_primitive Primitive)
+static GLenum get_opengl_primitive(enum_render_primitive Primitive)
 {
 	switch(Primitive)
 	{
-	case Render_Points:
+	case GfxPrim_Points:
 		return GL_POINTS;
-	case Render_Lines:
+	case GfxPrim_Lines:
 		return GL_LINES;
-	case Render_LineStrip:
+	case GfxPrim_LineStrip:
 		return GL_LINE_STRIP;
-	case Render_Triangles:
+	case GfxPrim_Triangles:
 		return GL_TRIANGLES;
-	case Render_TriangleStrip:
+	case GfxPrim_TriangleStrip:
 		return GL_TRIANGLE_STRIP;
 	default:
 		ASSERT(!"Invalid render primitive");
@@ -743,38 +743,38 @@ static GLenum GetOpenGLPrimitive(enum_render_primitive Primitive)
 	}
 }
 
-static RENDERER_DRAW(OpenGLDraw)
+static GFX_DRAW(opengl_draw)
 {
 	struct opengl* OpenGL = Renderer->Data;
 
-	OpenGL->glDrawArrays(GetOpenGLPrimitive(Primitive), 0, VertexCount);
+	OpenGL->glDrawArrays(get_opengl_primitive(Primitive), 0, VertexCount);
 }
 
-static RENDERER_DRAW_INDEXED(OpenGLDrawIndexed)
+static GFX_DRAW_INDEXED(opengl_draw_indexed)
 {
 	struct opengl* OpenGL = Renderer->Data;
 
 	OpenGL->glVertexArrayElementBuffer(OpenGL->CurrentVertexArray->VAO, OpenGL->CurrentIndexBuffer->EBO);
-	OpenGL->glDrawElements(GetOpenGLPrimitive(Primitive), IndexCount, OpenGL->CurrentIndexBuffer->Type, (const void*)(uptr)0);
+	OpenGL->glDrawElements(get_opengl_primitive(Primitive), IndexCount, OpenGL->CurrentIndexBuffer->Type, (const void*)(uptr)0);
 }
 
-EXPORT INITIALIZE_RENDER_INTERFACE(InitializeRenderInterface)
+EXPORT GFX_INTERFACE_INIT(gfx_interface_init)
 {
 	Renderer->RendererName      = STR("OpenGL 4.5");
-	Renderer->Startup           = OpenGLStartup;
-	Renderer->Shutdown          = OpenGLShutdown;
-	Renderer->BeginFrame        = OpenGLBeginFrame;
-	Renderer->EndFrame          = OpenGLEndFrame;
-	Renderer->Present           = OpenGLPresent;
-	Renderer->FullscreenMode    = OpenGLGetFullscreenMode;
-	Renderer->SetFullscreenMode = OpenGLSetFullscreenMode;
-	Renderer->Resolution        = OpenGLResolution;
-	Renderer->FlushResources    = OpenGLFlushResources;
-	Renderer->Clear             = OpenGLClear;
-	Renderer->SetIndexBuffer    = OpenGLSetIndexBuffer;
-	Renderer->SetVertexBuffers  = OpenGLSetVertexBuffers;
-	Renderer->Draw              = OpenGLDraw;
-	Renderer->DrawIndexed       = OpenGLDrawIndexed;
+	Renderer->Startup           = opengl_startup;
+	Renderer->Shutdown          = opengl_shutdown;
+	Renderer->BeginFrame        = opengl_begin_frame;
+	Renderer->EndFrame          = opengl_end_frame;
+	Renderer->Present           = opengl_present;
+	Renderer->FullscreenMode    = opengl_get_fullscreen_mode;
+	Renderer->SetFullscreenMode = opengl_set_fullscreen_mode;
+	Renderer->Resolution        = opengl_resolution;
+	Renderer->FlushResources    = opengl_flush_resources;
+	Renderer->Clear             = opengl_clear;
+	Renderer->SetIndexBuffer    = opengl_set_idx_buf;
+	Renderer->SetVertexBuffers  = opengl_set_vtx_bufs;
+	Renderer->Draw              = opengl_draw;
+	Renderer->DrawIndexed       = opengl_draw_indexed;
 }
 
 #ifndef STATIC_BUILD

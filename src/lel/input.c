@@ -2,137 +2,137 @@
 
 /* Button */
 
-b32 CALL ButtonDown(const ButtonState button)
+b32 CALL button_down(const ButtonState button)
 {
-	return button.isPressed;
+	return button.isDown;
 }
 
-b32 CALL ButtonIsRepeat(const ButtonState button)
+b32 CALL button_repeat(const ButtonState button)
 {
-	return button.isPressed && button.transitionCount == 0;
+	return button.isDown && button.transitionCount == 0;
 }
 
-b32 CALL ButtonWasPressed(const ButtonState button)
+b32 CALL button_pressed(const ButtonState button)
 {
-	return (button.isPressed && button.transitionCount >= 1) ||
-	       (!button.isPressed && button.transitionCount >= 2);
+	return (button.isDown && button.transitionCount >= 1) ||
+	       (!button.isDown && button.transitionCount >= 2);
 }
 
-b32 CALL ButtonWasReleased(const ButtonState button)
+b32 CALL button_released(const ButtonState button)
 {
-	return (button.isPressed && button.transitionCount >= 2) ||
-	       (!button.isPressed && button.transitionCount >= 1);
+	return (button.isDown && button.transitionCount >= 2) ||
+	       (!button.isDown && button.transitionCount >= 1);
 }
 
-u32 CALL ButtonPressCount(const ButtonState button)
+u32 CALL button_press_count(const ButtonState button)
 {
-	return (button.transitionCount + ((button.transitionCount & 0x1) == button.isPressed)) / 2;
+	return (button.transitionCount + ((button.transitionCount & 0x1) == button.isDown)) / 2;
 }
 
-u32 CALL ButtonReleaseCount(const ButtonState button)
+u32 CALL button_release_count(const ButtonState button)
 {
-	return (button.transitionCount + ((button.transitionCount & 0x1) != button.isPressed)) / 2;
+	return (button.transitionCount + ((button.transitionCount & 0x1) != button.isDown)) / 2;
 }
 
 /* Key */
 
-b32 CALL KeyDown(const KeyboardState* keyboard, KeyboardKey key)
+b32 CALL key_down(const KeyboardState* keyboard, KeyboardKey key)
 {
-	return ButtonDown(keyboard->keys[key]);
+	return button_down(keyboard->keys[key]);
 }
 
-b32 CALL KeyIsRepeat(const KeyboardState* keyboard, KeyboardKey key)
+b32 CALL key_repeat(const KeyboardState* keyboard, KeyboardKey key)
 {
-	return ButtonIsRepeat(keyboard->keys[key]);
+	return button_repeat(keyboard->keys[key]);
 }
 
-b32 CALL KeyWasPressed(const KeyboardState* keyboard, KeyboardKey key)
+b32 CALL key_pressed(const KeyboardState* keyboard, KeyboardKey key)
 {
-	return ButtonWasPressed(keyboard->keys[key]);
+	return button_pressed(keyboard->keys[key]);
 }
 
-b32 CALL KeyWasReleased(const KeyboardState* keyboard, KeyboardKey key)
+b32 CALL key_released(const KeyboardState* keyboard, KeyboardKey key)
 {
-	return ButtonWasReleased(keyboard->keys[key]);
+	return button_released(keyboard->keys[key]);
 }
 
-u32 CALL KeyPressCount(const KeyboardState* keyboard, KeyboardKey key)
+u32 CALL key_press_count(const KeyboardState* keyboard, KeyboardKey key)
 {
-	return ButtonPressCount(keyboard->keys[key]);
+	return button_press_count(keyboard->keys[key]);
 }
 
-u32 CALL KeyReleaseCount(const KeyboardState* keyboard, KeyboardKey key)
+u32 CALL key_release_count(const KeyboardState* keyboard, KeyboardKey key)
 {
-	return ButtonReleaseCount(keyboard->keys[key]);
+	return button_release_count(keyboard->keys[key]);
 }
 
 /* Mouse */
 
-b32 CALL MouseButtonDown(const MouseState* mouse, MouseButton button)
+b32 CALL mouse_down(const MouseState* mouse, MouseButton button)
 {
-	return ButtonDown(mouse->buttons[button]);
+	return button_down(mouse->buttons[button]);
 }
 
-b32 CALL MouseButtonIsRepeat(const MouseState* mouse, MouseButton button)
+b32 CALL mouse_repeat(const MouseState* mouse, MouseButton button)
 {
-	return ButtonIsRepeat(mouse->buttons[button]);
+	return button_repeat(mouse->buttons[button]);
 }
 
-b32 CALL MouseButtonWasPressed(const MouseState* mouse, MouseButton button)
+b32 CALL mouse_pressed(const MouseState* mouse, MouseButton button)
 {
-	return ButtonWasPressed(mouse->buttons[button]);
+	return button_pressed(mouse->buttons[button]);
 }
 
-b32 CALL MouseButtonWasReleased(const MouseState* mouse, MouseButton button)
+b32 CALL mouse_released(const MouseState* mouse, MouseButton button)
 {
-	return ButtonWasReleased(mouse->buttons[button]);
+	return button_released(mouse->buttons[button]);
 }
 
-u32 CALL MouseButtonPressCount(const MouseState* mouse, MouseButton button)
+u32 CALL mouse_press_count(const MouseState* mouse, MouseButton button)
 {
-	return ButtonPressCount(mouse->buttons[button]);
+	return button_press_count(mouse->buttons[button]);
 }
 
-u32 CALL MouseButtonReleaseCount(const MouseState* mouse, MouseButton button)
+u32 CALL mouse_release_count(const MouseState* mouse, MouseButton button)
 {
-	return ButtonReleaseCount(mouse->buttons[button]);
+	return button_release_count(mouse->buttons[button]);
 }
 
 /* Gamepad */
 
-b32 CALL GamepadButtonDown(const GamepadState* gamepad, GamepadButton button)
+b32 CALL gamepad_down(const GamepadState* gamepad, GamepadButton button)
 {
-	return ButtonDown(gamepad->buttons[button]);
+	return button_down(gamepad->buttons[button]);
 }
 
-b32 CALL GamepadButtonIsRepeat(const GamepadState* gamepad, GamepadButton button)
+b32 CALL gamepad_repeat(const GamepadState* gamepad, GamepadButton button)
 {
-	return ButtonIsRepeat(gamepad->buttons[button]);
+	return button_repeat(gamepad->buttons[button]);
 }
 
-b32 CALL GamepadButtonWasPressed(const GamepadState* gamepad, GamepadButton button)
+b32 CALL gamepad_pressed(const GamepadState* gamepad, GamepadButton button)
 {
-	return ButtonWasPressed(gamepad->buttons[button]);
+	return button_pressed(gamepad->buttons[button]);
 }
 
-b32 CALL GamepadButtonWasReleased(const GamepadState* gamepad, GamepadButton button)
+b32 CALL gamepad_released(const GamepadState* gamepad, GamepadButton button)
 {
-	return ButtonWasReleased(gamepad->buttons[button]);
+	return button_released(gamepad->buttons[button]);
 }
 
-u32 CALL GamepadButtonPressCount(const GamepadState* gamepad, GamepadButton button)
+u32 CALL gamepad_press_count(const GamepadState* gamepad, GamepadButton button)
 {
-	return ButtonPressCount(gamepad->buttons[button]);
+	return button_press_count(gamepad->buttons[button]);
 }
 
-u32 CALL GamepadButtonReleaseCount(const GamepadState* gamepad, GamepadButton button)
+u32 CALL gamepad_release_count(const GamepadState* gamepad, GamepadButton button)
 {
-	return ButtonReleaseCount(gamepad->buttons[button]);
+	return button_release_count(gamepad->buttons[button]);
 }
 
 /* Input State */
 
-void CALL InputStateNewFrame(InputState* input)
+void CALL input_new_frame(InputState* input)
 {
 	for(u32 i = 0; i < Key_MAX; ++i)
 		input->keyboard.keys[i].transitionCount = 0;

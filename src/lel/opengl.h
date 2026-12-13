@@ -7,10 +7,10 @@
 
 #include "global.h"
 
-#if OS_WINDOWS
+#ifdef OS_WINDOWS
 #include "win32.h"
 
-	#if ARCH_X86
+	#ifdef ARCH_X86
 		#define OPENGL_CALL __stdcall
 	#else
 		#define OPENGL_CALL
@@ -258,7 +258,7 @@ typedef iptr GLsizeiptr;
 	void OPENGL_CALL name(GLenum Source, GLenum Type, GLuint Id, GLenum Severity, GLsizei Length, const GLchar* Message, const void* UserParam)
 typedef OPENGL_MESSAGE_CALLBACK(OpenGLMessageCallback);
 
-#if OS_WINDOWS
+#ifdef OS_WINDOWS
 
 /* wgl */
 
@@ -389,7 +389,7 @@ typedef OPENGL_MESSAGE_CALLBACK(OpenGLMessageCallback);
 	GL_FUNC(ClearNamedFramebufferfv, void, (GLuint Framebuffer, GLenum Buffer, GLint Drawbuffer, GLfloat* Value)) \
 	GL_FUNC(CreateShader, GLuint, (GLenum Type)) \
 	GL_FUNC(DeleteShader, void, (GLuint Shader)) \
-	GL_FUNC(ShaderSource, void, (GLuint Shader, GLsizei Count, const GLchar* const* String, const GLint* Length)) \
+	GL_FUNC(ShaderSource, void, (GLuint Shader, GLsizei Count, const GLchar* const* Str, const GLint* Length)) \
 	GL_FUNC(CompileShader, void, (GLuint Shader)) \
 	GL_FUNC(GetShaderiv, void, (GLuint Shader, GLenum Name, GLint* Param)) \
 	GL_FUNC(GetShaderInfoLog, void, (GLuint Shader, GLsizei BufferSize, GLsizei* Length, GLchar* InfoLog)) \

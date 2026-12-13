@@ -1,9 +1,9 @@
-#include "memory.h"
+#include "mem.h"
 
 #define CACHE_LINE_SIZE 64
 #define MIN_ALLOCATION_SIZE 128
 
-#if COMPILER_MSVC
+#ifdef COMPILER_MSVC
 #pragma warning(push)
 #pragma warning(disable: 4214) // warning C4214: nonstandard extension used: bit field types other than int
 #endif
@@ -15,7 +15,7 @@ struct AllocationHeader{
 	struct AllocationHeader* prevFree;
 	struct AllocationHeader* nextFree;
 };
-#if COMPILER_MSVC
+#ifdef COMPILER_MSVC
 #pragma warning(pop)
 #endif
 
@@ -23,7 +23,7 @@ struct AllocationHeader{
 #define POINTER_FROM_HEADER(header) (void*)((u8*)(header) + ALLOCATION_HEADER_SIZE)
 #define HEADER_FROM_POINTER(ptr) ((AllocationHeader*)((u8*)(ptr) - ALLOCATION_HEADER_SIZE))
 
-static void RemoveFromFreelist(Heap* heap, AllocationHeader* header)
+static void freelist_remove(Heap* heap, AllocationHeader* header)
 {
 	if(header == heap->freeList)
 		heap->freeList = header->nextFree;
@@ -35,7 +35,7 @@ static void RemoveFromFreelist(Heap* heap, AllocationHeader* header)
 		header->nextFree->prevFree = header->prevFree;
 }
 
-static void AddToFreelist(Heap* heap, AllocationHeader* header)
+static void freelist_add(Heap* heap, AllocationHeader* header)
 {
 	AllocationHeader** h = &heap->freeList;
 
@@ -59,17 +59,17 @@ static void AddToFreelist(Heap* heap, AllocationHeader* header)
 	}
 }
 
-static inline void MergeConsecutiveFreeHeaders(Heap* heap, AllocationHeader* header)
+static inline void merge_consecutive_free_headers(Heap* heap, AllocationHeader* header)
 {
 	for(AllocationHeader* next = header->next; next && !next->isAllocated; next = next->next)
 	{
-		RemoveFromFreelist(heap, next);
+		freelist_remove(heap, next);
 		header->size += ALLOCATION_HEADER_SIZE + next->size;
 		header->next = next->next;
 	}
 }
 
-static void SplitHeader(Heap* heap, AllocationHeader* header, usize usedSize)
+static void header_split(Heap* heap, AllocationHeader* header, usize usedSize)
 {
 	ASSERT(header->isAllocated);
 
@@ -88,7 +88,7 @@ static void SplitHeader(Heap* heap, AllocationHeader* header, usize usedSize)
 	if(header == heap->last)
 		heap->last = newHeader;
 
-	AddToFreelist(heap, newHeader);
+	freelist_add(heap, newHeader);
 
 	header->size = newHeaderOffset;
 	header->next = newHeader;
@@ -99,10 +99,10 @@ static void SplitHeader(Heap* heap, AllocationHeader* header, usize usedSize)
  */
 
 #define WORD uptr
-STATIC_ASSERT(sizeof(WORD) <= 8, MemoryWordSize);
-STATIC_ASSERT(IS_POW2(sizeof(WORD)), MemoryWordSizePow2);
+STATIC_ASSERT(sizeof(WORD) <= 8, MemWordSize);
+STATIC_ASSERT(IS_POW2(sizeof(WORD)), MemWordSizePow2);
 
-void* CALL MemoryCopyImpl(void* restrict dest, const void* restrict src, usize size)
+void* CALL mem_copy_impl(void* restrict dest, const void* restrict src, usize size)
 {
 	const u8* restrict srcByte  = (const u8*)src;
 	u8*       restrict destByte = (u8*)dest;
@@ -146,14 +146,14 @@ void* CALL MemoryCopyImpl(void* restrict dest, const void* restrict src, usize s
 	return dest;
 }
 
-void* CALL MemoryMoveImpl(void* dest, const void* src, usize size)
+void* CALL mem_move_impl(void* dest, const void* src, usize size)
 {
 	if(dest == src || size == 0)
 		return dest;
 
 	if((const u8*)src > (u8*)dest || (u8*)dest >= (const u8*)src + size)
 	{
-		MemoryCopy(dest, src, size);
+		mem_copy(dest, src, size);
 	}
 	else
 	{
@@ -167,7 +167,7 @@ void* CALL MemoryMoveImpl(void* dest, const void* src, usize size)
 	return dest;
 }
 
-void* CALL MemoryFillImpl(void* dest, usize size, u8 fill)
+void* CALL mem_fill_impl(void* dest, usize size, u8 fill)
 {
 	u8* destByte = (u8*)dest;
 
@@ -209,77 +209,77 @@ void* CALL MemoryFillImpl(void* dest, usize size, u8 fill)
 
 #undef WORD
 
-Arena CALL MakeArena(void* mem, usize size)
+Arena CALL make_arena(void* mem, usize size)
 {
 	ASSERT(mem || size == 0);
 	Arena arena;
-	arena.memory = mem;
+	arena.mem = mem;
 	arena.size = size;
 	arena.used = 0;
 	return arena;
 }
 
-void* CALL ArenaPush(Arena* arena, usize size)
+void* CALL arena_push(Arena* arena, usize size)
 {
 	if(arena->size - arena->used < size)
 		return NULL;
 
-	void* result = (u8*)arena->memory + arena->used;
+	void* result = (u8*)arena->mem + arena->used;
 	arena->used += size;
 
 	return result;
 }
 
-void* CALL ArenaPushAligned(Arena* arena, usize size, usize alignment)
+void* CALL arena_push_aligned(Arena* arena, usize size, usize alignment)
 {
 	ASSERT(IS_POW2(alignment));
-	u8* ptr = (u8*)arena->memory + arena->used;
+	u8* ptr = (u8*)arena->mem + arena->used;
 	usize alignmentOffset = ALIGN_POW2_UP((uptr)ptr, (uptr)alignment) - (uptr)ptr;
 	size += alignmentOffset;
 
 	if(arena->size - arena->used < size)
 		return NULL;
 
-	void* result = (u8*)arena->memory + arena->used + alignmentOffset;
+	void* result = (u8*)arena->mem + arena->used + alignmentOffset;
 	arena->used += size;
 	ASSERT(((uptr)result & ((uptr)alignment - 1)) == 0);
 
 	return result;
 }
 
-void* CALL ArenaPushZeroed(Arena* arena, usize size)
+void* CALL arena_push_zeroed(Arena* arena, usize size)
 {
-	void* result = ArenaPush(arena, size);
+	void* result = arena_push(arena, size);
 
 	if(result)
-		MemoryZero(result, size);
+		mem_zero(result, size);
 
 	return result;
 }
 
-void* CALL ArenaPushAlignedZeroed(Arena* arena, usize size, usize alignment)
+void* CALL arena_push_aligned_zeroed(Arena* arena, usize size, usize alignment)
 {
-	void* result = ArenaPushAligned(arena, size, alignment);
+	void* result = arena_push_aligned(arena, size, alignment);
 
 	if(result)
-		MemoryZero(result, size);
+		mem_zero(result, size);
 
 	return result;
 }
 
-void CALL ArenaPop(Arena* arena, usize size)
+void CALL arena_pop(Arena* arena, usize size)
 {
 	arena->used -= size;
 }
 
-String CALL ArenaPushString(Arena* arena, String str)
+Str CALL arena_push_str(Arena* arena, Str str)
 {
-	u8* buffer = (u8*)ArenaPush(arena, str.len);
-	String result;
+	u8* buffer = (u8*)arena_push(arena, str.len);
+	Str result;
 
 	if(buffer)
 	{
-		MemoryCopy(buffer, str.data, str.len);
+		mem_copy(buffer, str.data, str.len);
 		result.data = buffer;
 		result.len = str.len;
 	}
@@ -292,13 +292,13 @@ String CALL ArenaPushString(Arena* arena, String str)
 	return result;
 }
 
-void CALL ArenaBeginTemp(ArenaTemp* tempMem, Arena* arena)
+void CALL arena_temp_begin(ArenaTemp* tempMem, Arena* arena)
 {
 	tempMem->arena = arena;
 	tempMem->used = arena->used;
 }
 
-void CALL ArenaEndTemp(ArenaTemp* tempMem)
+void CALL arena_temp_end(ArenaTemp* tempMem)
 {
 	if(!tempMem->arena)
 		return;
@@ -306,17 +306,17 @@ void CALL ArenaEndTemp(ArenaTemp* tempMem)
 	tempMem->arena->used = tempMem->used;
 }
 
-void CALL ArenaKeepTemp(ArenaTemp* tempMem)
+void CALL arena_temp_keep(ArenaTemp* tempMem)
 {
 	tempMem->arena = NULL;
 	tempMem->used = 0;
 }
 
-void CALL HeapInit(Heap* heap, Arena* arena, usize initialSize, u32 flags)
+void CALL heap_init(Heap* heap, Arena* arena, usize initialSize, u32 flags)
 {
 	ASSERT(initialSize > ALLOCATION_HEADER_SIZE);
 
-	AllocationHeader* header = ArenaPushAligned(arena, initialSize, MAX_ALIGN);
+	AllocationHeader* header = arena_push_aligned(arena, initialSize, MAX_ALIGN);
 
 	heap->arena = arena;
 	heap->freeList = header;
@@ -325,18 +325,18 @@ void CALL HeapInit(Heap* heap, Arena* arena, usize initialSize, u32 flags)
 	heap->flags = flags;
 }
 
-void CALL HeapInitStatic(Heap* heap, void* memory, usize size, u32 flags)
+void CALL heap_init_static(Heap* heap, void* mem, usize size, u32 flags)
 {
 	ASSERT(size > ALLOCATION_HEADER_SIZE);
 
 	heap->arena = NULL;
-	heap->freeList = memory;
+	heap->freeList = mem;
 	heap->freeList->size = size - ALLOCATION_HEADER_SIZE;
 	heap->last = heap->freeList;
 	heap->flags = flags;
 }
 
-void* CALL HeapAllocate(Heap* heap, usize size)
+void* CALL heap_alloc(Heap* heap, usize size)
 {
 	ASSERT(size > 0);
 
@@ -344,7 +344,7 @@ void* CALL HeapAllocate(Heap* heap, usize size)
 
 	for(AllocationHeader* tmp = heap->freeList; tmp; tmp = tmp->nextFree)
 	{
-		MergeConsecutiveFreeHeaders(heap, tmp);
+		merge_consecutive_free_headers(heap, tmp);
 
 		if(tmp->size >= size)
 		{
@@ -359,7 +359,7 @@ void* CALL HeapAllocate(Heap* heap, usize size)
 		if(!heap->arena || (heap->flags & Heap_DynamicExpand) == 0)
 			return NULL;
 
-		header = ArenaPushAligned(heap->arena, ALLOCATION_HEADER_SIZE + MAX(size, MIN_ALLOCATION_SIZE), MAX_ALIGN);
+		header = arena_push_aligned(heap->arena, ALLOCATION_HEADER_SIZE + MAX(size, MIN_ALLOCATION_SIZE), MAX_ALIGN);
 
 		if(!header)
 			return NULL;
@@ -367,20 +367,20 @@ void* CALL HeapAllocate(Heap* heap, usize size)
 
 	header->isAllocated = true;
 
-	RemoveFromFreelist(heap, header);
-	SplitHeader(heap, header, size);
+	freelist_remove(heap, header);
+	header_split(heap, header, size);
 
 	return POINTER_FROM_HEADER(header);
 }
 
-void* CALL HeapRealloc(Heap* heap, void* ptr, usize newSize)
+void* CALL heap_realloc(Heap* heap, void* ptr, usize newSize)
 {
 	if(!ptr)
-		return HeapAllocate(heap, newSize);
+		return heap_alloc(heap, newSize);
 
 	if(newSize == 0)
 	{
-		HeapFree(heap, ptr);
+		heap_free(heap, ptr);
 
 		return NULL;
 	}
@@ -392,56 +392,56 @@ void* CALL HeapRealloc(Heap* heap, void* ptr, usize newSize)
 	if(newSize > header->size)
 	{
 		if(header->next && !header->next->isAllocated && header->size + header->next->size + ALLOCATION_HEADER_SIZE >= newSize){ // Merge header with next free one
-			RemoveFromFreelist(heap, header->next);
+			freelist_remove(heap, header->next);
 
 			header->size += header->next->size + ALLOCATION_HEADER_SIZE;
 			header->next = header->next->next;
 
-			SplitHeader(heap, header, newSize);
+			header_split(heap, header, newSize);
 		}
 		else{ // Allocate new block and copy bytes over
-			void* tmp = HeapAllocate(heap, newSize);
+			void* tmp = heap_alloc(heap, newSize);
 
 			if(tmp)
-				MemoryCopy(tmp, ptr, header->size);
+				mem_copy(tmp, ptr, header->size);
 
-			HeapFree(heap, ptr);
+			heap_free(heap, ptr);
 			ptr = tmp;
 		}
 	}
 	else if((heap->flags & Heap_NoShrink) == 0){ // Shrink existing allocation
-		SplitHeader(heap, header, newSize);
+		header_split(heap, header, newSize);
 	}
 
 	return ptr;
 }
 
 
-void* CALL HeapAllocateZeroed(Heap* heap, usize size)
+void* CALL heap_alloc_zeroed(Heap* heap, usize size)
 {
-	void* result = HeapAllocate(heap, size);
+	void* result = heap_alloc(heap, size);
 
 	if(result)
-		MemoryZero(result, size);
+		mem_zero(result, size);
 
 	return result;
 }
 
-void* CALL HeapReallocZeroed(Heap* heap, void* ptr, usize newSize)
+void* CALL heap_realloc_zeroed(Heap* heap, void* ptr, usize newSize)
 {
 	if(!ptr)
-		return HeapAllocateZeroed(heap, newSize);
+		return heap_alloc_zeroed(heap, newSize);
 
 	usize oldSize = HEADER_FROM_POINTER(ptr)->size;
-	void* result = HeapRealloc(heap, ptr, newSize);
+	void* result = heap_realloc(heap, ptr, newSize);
 
 	if(result && newSize > oldSize)
-		MemoryZero((u8*)result + oldSize, newSize - oldSize);
+		mem_zero((u8*)result + oldSize, newSize - oldSize);
 
 	return result;
 }
 
-void CALL HeapFree(Heap* heap, void* ptr)
+void CALL heap_free(Heap* heap, void* ptr)
 {
 	if(!ptr)
 		return;
@@ -452,18 +452,18 @@ void CALL HeapFree(Heap* heap, void* ptr)
 
 	header->isAllocated = false;
 
-	AddToFreelist(heap, header);
-	MergeConsecutiveFreeHeaders(heap, header);
+	freelist_add(heap, header);
+	merge_consecutive_free_headers(heap, header);
 }
 
-void* CALL HeapAllocateMax(Heap* heap, usize* size)
+void* CALL heap_alloc_max(Heap* heap, usize* size)
 {
 	AllocationHeader* max = heap->freeList;
 	void* result = NULL;
 
 	for(AllocationHeader* tmp = heap->freeList; tmp; tmp = tmp->nextFree)
 	{
-		MergeConsecutiveFreeHeaders(heap, tmp);
+		merge_consecutive_free_headers(heap, tmp);
 
 		if(tmp->size > max->size)
 			max = tmp;
@@ -474,7 +474,7 @@ void* CALL HeapAllocateMax(Heap* heap, usize* size)
 		if(size)
 			*size = max->size;
 
-		RemoveFromFreelist(heap, max);
+		freelist_remove(heap, max);
 
 		max->isAllocated = true;
 		result = POINTER_FROM_HEADER(max);
@@ -483,17 +483,17 @@ void* CALL HeapAllocateMax(Heap* heap, usize* size)
 	return result;
 }
 
-String CALL HeapAllocateString(Heap* heap, String str)
+Str CALL heap_alloc_str(Heap* heap, Str str)
 {
-	String result = {0};
+	Str result = {0};
 
 	if(str.len > 0)
 	{
-		u8* data = (u8*)HeapAllocate(heap, str.len);
+		u8* data = (u8*)heap_alloc(heap, str.len);
 
 		if(data)
 		{
-			MemoryCopy(data, str.data, str.len);
+			mem_copy(data, str.data, str.len);
 			result.data = data;
 			result.len = str.len;
 		}

@@ -1,6 +1,6 @@
 #include "math.h"
 
-f32 SquareRoot(f32 x)
+f32 CALL f32_sqrt(f32 x)
 {
 	u32 i = *(u32*)&x;
 
@@ -14,7 +14,7 @@ f32 SquareRoot(f32 x)
  * Math interface
  */
 
-u32 CALL RandomU32(u32* state)
+u32 CALL rand_u32(u32* state)
 {
 	ASSERT(*state > 0);
 	u32 x = *state;
@@ -25,7 +25,7 @@ u32 CALL RandomU32(u32* state)
 	return x;
 }
 
-u64 CALL Random64(u64* state)
+u64 CALL rand_u64(u64* state)
 {
 	ASSERT(*state > 0);
 	u64 x = *state;
@@ -36,12 +36,12 @@ u64 CALL Random64(u64* state)
 	return x;
 }
 
-f64 CALL Sine(f64 x)
+f64 CALL f64_sin(f64 x)
 {
-	return Cosine(x - HALF_PI);
+	return f64_cos(x - HALF_PI);
 }
 
-f64 CALL Cosine(f64 x)
+f64 CALL f64_cos(f64 x)
 {
 	if(x > PI)
 	{
@@ -57,14 +57,14 @@ f64 CALL Cosine(f64 x)
 
 	const f64 tp = 1.0 / (2.0 * PI);
 	x *= tp;
-	x -= 0.25 + Floor(x + 0.25);
-	x *= 16.0 * (Abs(x) - 0.5);
-	x += 0.225 * x * (Abs(x) - 1.0);
+	x -= 0.25 + f64_floor(x + 0.25);
+	x *= 16.0 * (f64_abs(x) - 0.5);
+	x += 0.225 * x * (f64_abs(x) - 1.0);
 
 	return x;
 }
 
-f64 CALL Tangent(f64 x)
+f64 CALL f64_tan(f64 x)
 {
 	if(x > HALF_PI)
 	{
@@ -82,7 +82,7 @@ f64 CALL Tangent(f64 x)
 	f64 term = x;
 	f64 denominator = 1.0;
 
-	while(Abs(term) > 1e-10)
+	while(f64_abs(term) > 1e-10)
 	{
 		denominator += 2.0;
 		term = term * (-x * x) / denominator;
@@ -92,17 +92,17 @@ f64 CALL Tangent(f64 x)
 	return result;
 }
 
-f32 CALL Vec2Length(Vec2 v)
+f32 CALL vec2_len(Vec2 v)
 {
-	return SquareRoot(v.x * v.x + v.y * v.y);
+	return f32_sqrt(v.x * v.x + v.y * v.y);
 }
 
-f32 CALL Vec3Length(Vec3 v)
+f32 CALL vec3_len(Vec3 v)
 {
-	return SquareRoot(v.x * v.x + v.y * v.y + v.z * v.z);
+	return f32_sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
-void CALL Mat4InitIdentity(Mat4* m)
+void CALL mat4_init_identity(Mat4* m)
 {
 	m->m[0][0] = 1.0f; m->m[1][0] = 0.0f; m->m[2][0] = 0.0f; m->m[3][0] = 0.0f;
 	m->m[0][1] = 0.0f; m->m[1][1] = 1.0f; m->m[2][1] = 0.0f; m->m[3][1] = 0.0f;
@@ -110,7 +110,7 @@ void CALL Mat4InitIdentity(Mat4* m)
 	m->m[0][3] = 0.0f; m->m[1][3] = 0.0f; m->m[2][3] = 0.0f; m->m[3][3] = 1.0f;
 }
 
-void CALL Mat4InitTranslation(Mat4* m, f32 x, f32 y, f32 z)
+void CALL mat4_init_translation(Mat4* m, f32 x, f32 y, f32 z)
 {
 	m->m[0][0] = 1.0f; m->m[1][0] = 0.0f; m->m[2][0] = 0.0f; m->m[3][0] = x;
 	m->m[0][1] = 0.0f; m->m[1][1] = 1.0f; m->m[2][1] = 0.0f; m->m[3][1] = y;
@@ -118,7 +118,7 @@ void CALL Mat4InitTranslation(Mat4* m, f32 x, f32 y, f32 z)
 	m->m[0][3] = 0.0f; m->m[1][3] = 0.0f; m->m[2][3] = 0.0f; m->m[3][3] = 1.0f;
 }
 
-void CALL Mat4InitScale(Mat4* m, f32 x, f32 y, f32 z)
+void CALL mat4_init_scale(Mat4* m, f32 x, f32 y, f32 z)
 {
 	m->m[0][0] = x;    m->m[1][0] = 0.0f; m->m[2][0] = 0.0f; m->m[3][0] = 0.0f;
 	m->m[0][1] = 0.0f; m->m[1][1] = y;    m->m[2][1] = 0.0f; m->m[3][1] = 0.0f;
@@ -126,18 +126,18 @@ void CALL Mat4InitScale(Mat4* m, f32 x, f32 y, f32 z)
 	m->m[0][3] = 0.0f; m->m[1][3] = 0.0f; m->m[2][3] = 0.0f; m->m[3][3] = 1.0f;
 }
 
-void CALL Mat4InitRotation(Mat4* m, f32 x, f32 y, f32 z)
+void CALL mat4_init_rotation(Mat4* m, f32 x, f32 y, f32 z)
 {
 	Mat4 tmp;
-	const f32 xRad = ToRadians(x);
-	const f32 sinX = (f32)Sine(xRad);
-	const f32 cosX = (f32)Cosine(xRad);
-	const f32 yRad = ToRadians(y);
-	const f32 sinY = (f32)Sine(yRad);
-	const f32 cosY = (f32)Cosine(yRad);
-	const f32 zRad = ToRadians(z);
-	const f32 sinZ = (f32)Sine(zRad);
-	const f32 cosZ = (f32)Cosine(zRad);
+	const f32 xRad = to_radians(x);
+	const f32 sinX = (f32)f64_sin(xRad);
+	const f32 cosX = (f32)f64_cos(xRad);
+	const f32 yRad = to_radians(y);
+	const f32 sinY = (f32)f64_sin(yRad);
+	const f32 cosY = (f32)f64_cos(yRad);
+	const f32 zRad = to_radians(z);
+	const f32 sinZ = (f32)f64_sin(zRad);
+	const f32 cosZ = (f32)f64_cos(zRad);
 
 	m->m[0][0] = 1.0f; m->m[1][0] = 0.0f;  m->m[2][0] = 0.0f; m->m[3][0] = 0.0f;
 	m->m[0][1] = 0.0f; m->m[1][1] = cosX;  m->m[2][1] = sinX; m->m[3][1] = 0.0f;
@@ -149,19 +149,19 @@ void CALL Mat4InitRotation(Mat4* m, f32 x, f32 y, f32 z)
 	tmp.m[0][2] = -sinY; tmp.m[1][2] = 0.0f; tmp.m[2][2] = cosY; tmp.m[3][2] = 0.0f;
 	tmp.m[0][3] = 0.0f;  tmp.m[1][3] = 0.0f; tmp.m[2][3] = 0.0f; tmp.m[3][3] = 1.0f;
 
-	Mat4Mul(m, &tmp, m);
+	mat4_mul(m, &tmp, m);
 
 	tmp.m[0][0] = cosZ; tmp.m[1][0] = -sinZ; tmp.m[2][0] = 0.0f; tmp.m[3][0] = 0.0f;
 	tmp.m[0][1] = sinZ; tmp.m[1][1] = cosZ;  tmp.m[2][1] = 0.0f; tmp.m[3][1] = 0.0f;
 	tmp.m[0][2] = 0.0f; tmp.m[1][2] = 0.0f;  tmp.m[2][2] = 1.0f; tmp.m[3][2] = 0.0f;
 	tmp.m[0][3] = 0.0f; tmp.m[1][3] = 0.0f;  tmp.m[2][3] = 0.0f; tmp.m[3][3] = 1.0f;
 
-	Mat4Mul(m, &tmp, m);
+	mat4_mul(m, &tmp, m);
 }
 
-void CALL Mat4InitPerspective(Mat4* m, f32 near, f32 far, f32 aspectRatio, f32 fov)
+void CALL mat4_init_perspective(Mat4* m, f32 near, f32 far, f32 aspectRatio, f32 fov)
 {
-	const f32 s = 1.0f / (f32)Tangent(ToRadians(fov / 2.0f));
+	const f32 s = 1.0f / (f32)f64_tan(to_radians(fov / 2.0f));
 	const f32 range = far - near;
 
 	m->m[0][0] = s / aspectRatio; m->m[1][0] = 0.0f; m->m[2][0] = 0.0f;         m->m[3][0] = 0.0f;
@@ -170,7 +170,7 @@ void CALL Mat4InitPerspective(Mat4* m, f32 near, f32 far, f32 aspectRatio, f32 f
 	m->m[0][3] = 0.0f;            m->m[1][3] = 0.0f; m->m[2][3] = -1.0f;        m->m[3][3] = 0.0f;
 }
 
-void CALL Mat4InitOrtho(Mat4* m, f32 near, f32 far, f32 aspectRatio)
+void CALL mat4_init_ortho(Mat4* m, f32 near, f32 far, f32 aspectRatio)
 {
 	const f32 range = far - near;
 
@@ -180,7 +180,7 @@ void CALL Mat4InitOrtho(Mat4* m, f32 near, f32 far, f32 aspectRatio)
 	m->m[0][3] = 0.0f;               m->m[1][3] = 0.0f; m->m[2][3] = 0.0f;        m->m[3][3] = 1.0f;
 }
 
-void CALL Mat4Mul(const Mat4* a, const Mat4* b, Mat4* out)
+void CALL mat4_mul(const Mat4* a, const Mat4* b, Mat4* out)
 {
 	Mat4 result;
 
@@ -198,7 +198,7 @@ void CALL Mat4Mul(const Mat4* a, const Mat4* b, Mat4* out)
 	*out = result;
 }
 
-void CALL Mat4TransformVec4(const Mat4* m, Vec4* v)
+void CALL mat4_transform_vec4(const Mat4* m, Vec4* v)
 {
 	Vec4 t = *v;
 
@@ -208,7 +208,7 @@ void CALL Mat4TransformVec4(const Mat4* m, Vec4* v)
 	v->w = t.x * m->m[0][3] + t.y * m->m[1][3] + t.z * m->m[2][3] + t.w * m->m[3][3];
 }
 
-u32 CALL NextPowerOfTwo(u32 v)
+u32 CALL next_pow2(u32 v)
 {
 	v--;
 	v |= v >> 1;
@@ -221,9 +221,9 @@ u32 CALL NextPowerOfTwo(u32 v)
 	return v + (v == 0);
 }
 
-u32 CALL PreviousPowerOfTwo(u32 v)
+u32 CALL prev_pow2(u32 v)
 {
-	v = NextPowerOfTwo(v);
+	v = next_pow2(v);
 
 	if(v != 1) /* We don't want this to create super high values when v == 1 */
 		v >>= 1;
@@ -231,10 +231,10 @@ u32 CALL PreviousPowerOfTwo(u32 v)
 	return v;
 }
 
-u32 CALL NearestPowerOfTwo(u32 v)
+u32 CALL nearest_pow2(u32 v)
 {
-	u32 a = PreviousPowerOfTwo(v);
-	u32 b = NextPowerOfTwo(v);
+	u32 a = prev_pow2(v);
+	u32 b = next_pow2(v);
 
 	return (v - a) < (b - v) ? a : b;
 }

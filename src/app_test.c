@@ -1,5 +1,5 @@
-#include "lel/application.h"
-#include "lel/render.h"
+#include "lel/app.h"
+#include "lel/gfx.h"
 #include "lel/input.h"
 #include "lel/math.h"
 #include "lel/os.h"
@@ -10,9 +10,13 @@ typedef struct TestApp{
 	const OsInterface* os;
 } TestApp;
 
-static APPLICATION_STARTUP(TestAppStartup)
+static APP_STARTUP(test_app_startup)
 {
-	startupInfo->appType    = OS_LINUX ? App_Console : App_GUI;
+#ifdef OS_LINUX
+	startupInfo->appType     = App_Console;
+#else
+	startupInfo->appType     = App_GUI;
+#endif
 	startupInfo->windowTitle = STR("Test App");
 
 	if(osInfo->memorySize < PERSISTENT_MEMORY)
@@ -24,11 +28,11 @@ static APPLICATION_STARTUP(TestAppStartup)
 	}
 
 	startupInfo->memoryBudget = PERSISTENT_MEMORY;
-	osInfo->interface->commitMemory(osInfo->memory, PERSISTENT_MEMORY);
+	os_mem_commit(osInfo->interface, osInfo->memory, PERSISTENT_MEMORY);
 
 	app->data = osInfo->memory;
 
-	if(!osInfo->interface->commitMemory(osInfo->memory, sizeof(TestApp)))
+	if(!os_mem_commit(osInfo->interface, osInfo->memory, sizeof(TestApp)))
 	{
 		if(error)
 			*error = STR("Failed to commit memory");
@@ -43,15 +47,15 @@ static APPLICATION_STARTUP(TestAppStartup)
 	return true;
 }
 
-static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
+static APP_UPDATE_AND_RENDER(test_app_update_and_render)
 {
 	TestApp* testApp = app->data;
 	UNUSED(testApp);
 
-	if(KeyWasPressed(&input->keyboard, Key_Escape))
+	if(key_pressed(&input->keyboard, Key_Escape))
 		app->state = AppState_ExitRequested;
 
-	if(KeyWasPressed(&input->keyboard, Key_F11))
+	if(key_pressed(&input->keyboard, Key_F11))
 	{
 		if(app->windowState != AppWindow_Fullscreen)
 			app->windowState = AppWindow_Fullscreen;
@@ -59,7 +63,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
 			app->windowState = AppWindow_Normal;
 	}
 
-	if(renderer)
+	if(gfx)
 	{
 		RgbaColor clearColor;
 
@@ -68,29 +72,29 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
 		clearColor.b = 192;
 		clearColor.a = 255;
 
-		RendererClear(renderer, true, clearColor, true, 1.0f, false, 0);
+		gfx_clear(gfx, true, clearColor, true, 1.0f, false, 0);
 
 		static b32 renderResourcesCreated = false;
 
 		if(!renderResourcesCreated)
 		{
-			VertexBufferDesc desc;
+			GfxVtxBufDesc desc;
 
 			desc.componentCount            = 3;
-			desc.components[0].type        = VertexComponent_Position;
+			desc.components[0].type        = GfxVtxComp_Position;
 			desc.components[0].offset      = 0;
 			desc.components[0].stride      = 3 * sizeof(f32);
 			desc.components[0].bufferIndex = 0;
-			desc.components[1].type        = VertexComponent_TexCoord2D;
+			desc.components[1].type        = GfxVtxComp_TexCoord2D;
 			desc.components[1].offset      = 0;
 			desc.components[1].stride      = 2 * sizeof(f32);
 			desc.components[1].bufferIndex = 1;
-			desc.components[2].type        = VertexComponent_Color;
+			desc.components[2].type        = GfxVtxComp_Color;
 			desc.components[2].offset      = 0;
 			desc.components[2].stride      = sizeof(RgbaColor);
 			desc.components[2].bufferIndex = 2;
 
-			RendererDefineVertexFormat(renderer, 0, &desc);
+			gfx_vtx_fmt_define(gfx, 0, &desc);
 
 			f32 positions[] =
 			{
@@ -115,10 +119,10 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
 
 			u16 indices[] = {0, 1, 2};
 
-			RendererVertexBufferData(renderer, 1, positions, sizeof(positions), RenderStorage_Static);
-			RendererVertexBufferData(renderer, 2, texCoords, sizeof(texCoords), RenderStorage_Static);
-			RendererVertexBufferData(renderer, 3, colors,    sizeof(colors),    RenderStorage_Static);
-			RendererIndexBufferData(renderer, 4, indices, sizeof(indices), RenderStorage_Static);
+			gfx_vtx_buf_data(gfx, 1, positions, sizeof(positions), GfxStorage_Static);
+			gfx_vtx_buf_data(gfx, 2, texCoords, sizeof(texCoords), GfxStorage_Static);
+			gfx_vtx_buf_data(gfx, 3, colors,    sizeof(colors),    GfxStorage_Static);
+			gfx_idx_buf_data(gfx, 4, indices, sizeof(indices), GfxStorage_Static);
 
 			u32 pixels[] =
 			{
@@ -128,7 +132,7 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
 				U32_MAX, 0, U32_MAX, 0,
 			};
 
-			RendererTextureData(renderer, 5, 4, 4, TextureFormat_RGBA8, pixels);
+			gfx_tex_data(gfx, 5, 4, 4, GfxTexFmt_RGBA8, pixels);
 
 			renderResourcesCreated = true;
 
@@ -137,62 +141,62 @@ static APPLICATION_UPDATE_AND_RENDER(TestAppUpdateAndRender)
 			materialColor.g = 128;
 			materialColor.b = 192;
 			materialColor.a = 255;
-			RenderMaterial material = {0};
-			material.colorSource = MaterialColorSource_Texture;
+			GfxMaterial material = {0};
+			material.colorSource = GfxMaterialColorSrc_Texture;
 			material.color       = materialColor;
 			material.texture     = 5;
-			RendererSetMaterial(renderer, &material);
+			gfx_set_material(gfx, &material);
 		}
 
 		static f32 counter  = 0.0f;
 		static f32 counter2 = 0.0f;
 		Mat4 perspective;
-		Mat4InitPerspective(&perspective, 0.1f, 1000.0f, (f32)display->width / (f32)display->height, 90.0f);
+		mat4_init_perspective(&perspective, 0.1f, 1000.0f, (f32)display->width / (f32)display->height, 90.0f);
 		Mat4 rotation;
-		Mat4InitRotation(&rotation, counter2, counter, 0.0f);
+		mat4_init_rotation(&rotation, counter2, counter, 0.0f);
 		Mat4 translation;
-		Mat4InitTranslation(&translation, 0.0f, 0.0f, -1.0f);
+		mat4_init_translation(&translation, 0.0f, 0.0f, -1.0f);
 		Mat4 transform;
-		Mat4Mul(&translation, &rotation, &transform);
-		Mat4Mul(&perspective, &transform, &transform);
-		RendererSetTransform(renderer, &transform.m[0][0]);
+		mat4_mul(&translation, &rotation, &transform);
+		mat4_mul(&perspective, &transform, &transform);
+		gfx_set_transform(gfx, &transform.m[0][0]);
 
-		if(input->keyboard.keys[Key_Left].isPressed)
+		if(input->keyboard.keys[Key_Left].isDown)
 			counter -= 4;
 
-		if(input->keyboard.keys[Key_Right].isPressed)
+		if(input->keyboard.keys[Key_Right].isDown)
 			counter += 4;
 
-		if(input->keyboard.keys[Key_Down].isPressed)
+		if(input->keyboard.keys[Key_Down].isDown)
 			counter2 -= 4;
 
-		if(input->keyboard.keys[Key_Up].isPressed)
+		if(input->keyboard.keys[Key_Up].isDown)
 			counter2 += 4;
 
-		if(input->keyboard.keys[Key_Space].isPressed)
+		if(input->keyboard.keys[Key_Space].isDown)
 		{
 			counter  = 0;
 			counter2 = 0;
 		}
 
-		RendererSetVertexFormat(renderer, 0);
-		const RenderResourceId buffers[] = {1, 2, 3};
-		RendererSetVertexBuffers(renderer, buffers, ARRAY_COUNT(buffers));
-		RendererSetIndexBuffer(renderer, 4, IndexBuffer_U16);
-		RendererDrawIndexed(renderer, RenderPrimitive_Triangles, 0, 3);
-		/* RendererDraw(renderer, RenderPrimitive_Triangles, 0, 3); */
-		RendererPresent(renderer);
+		gfx_set_vtx_fmt(gfx, 0);
+		const GfxResId buffers[] = {1, 2, 3};
+		gfx_set_vtx_bufs(gfx, buffers, ARRAY_COUNT(buffers));
+		gfx_set_idx_buf(gfx, 4, GfxIdx_U16);
+		gfx_draw_indexed(gfx, GfxPrim_Triangles, 0, 3);
+		/* gfx_draw(gfx, GfxPrim_Triangles, 0, 3); */
+		gfx_present(gfx);
 	}
 }
 
-static APPLICATION_SHUTDOWN(TestAppShutdown)
+static APP_SHUTDOWN(test_app_shutdown)
 {
 	TestApp* testApp = (TestApp*)app->data;
 	UNUSED(testApp);
 	app->data = NULL;
 }
 
-static APPLICATION_ON_EVENT(TestAppOnEvent)
+static APP_ON_EVENT(test_app_on_event)
 {
 	UNUSED(app);
 	UNUSED(event);
@@ -203,7 +207,7 @@ static APPLICATION_ON_EVENT(TestAppOnEvent)
 		app->waitEvents = false;
 }
 
-INITIALIZE_APPLICATION_INTERFACE("Test App", TestApp)
+APP_INTERFACE_INIT("Test App", test_app)
 
 #if !defined(STATIC_BUILD)
 #include "lel/math.c"

@@ -1,7 +1,7 @@
 #include "render_opengl_1.5.h"
 #include "lel/win32.h"
 
-b32 OpenGLOsInit(OpenGLRenderer* openGL, void* osWindow, String* error)
+b32 opengl_os_init(OpenGLRenderer* openGL, void* osWindow, Str* error)
 {
 	UNUSED(openGL);
 	UNUSED(osWindow);
@@ -150,13 +150,13 @@ b32 OpenGLOsInit(OpenGLRenderer* openGL, void* osWindow, String* error)
 	return true;
 }
 
-void OpenGLOsShutdown(OpenGLRenderer* openGL)
+void opengl_os_shutdown(OpenGLRenderer* openGL)
 {
 	FreeLibrary(openGL->gdi32Dll);
 	FreeLibrary(openGL->openGLModuleHandle);
 }
 
-b32 OpenGLOsBeginFrame(OpenGLRenderer* openGL, u32 width, u32 height, f32 scaleFactor)
+b32 opengl_os_begin_frame(OpenGLRenderer* openGL, u32 width, u32 height, f32 scaleFactor)
 {
 	UNUSED(openGL);
 	UNUSED(width);
@@ -166,12 +166,12 @@ b32 OpenGLOsBeginFrame(OpenGLRenderer* openGL, u32 width, u32 height, f32 scaleF
 	return true;
 }
 
-void OpenGLOsEndFrame(OpenGLRenderer* openGL)
+void opengl_os_end_frame(OpenGLRenderer* openGL)
 {
 	UNUSED(openGL);
 }
 
-void OpenGLOsPresent(OpenGLRenderer* openGL)
+void opengl_os_present(OpenGLRenderer* openGL)
 {
 	openGL->SwapBuffers(openGL->deviceContext);
 }

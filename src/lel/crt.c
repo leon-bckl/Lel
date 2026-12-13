@@ -1,7 +1,7 @@
 #include "global.h"
 
-#if OS_WINDOWS
-#if COMPILER_MSVC
+#ifdef OS_WINDOWS
+#ifdef COMPILER_MSVC
 	int _fltused = 1;
 
 	#pragma function(memset,memcpy,memmove)
@@ -118,7 +118,7 @@ void* CDECL memmove(void* dest, const void* src, usize size)
 
 #undef WORD
 
-#if COMPILER_GCC
+#ifdef COMPILER_GCC
 #define _DllMainCRTStartup DllMainCRTStartup
 #endif
 
@@ -139,7 +139,7 @@ int STDCALL _DllMainCRTStartup(void* hDllHandle, unsigned long dwReason, void* l
 	return true;
 }
 
-#if COMPILER_MSVC && ARCH_X86
+#if defined(COMPILER_MSVC) && defined(ARCH_X86)
 __declspec(naked) void _ftol2(void)
 {
 	__asm

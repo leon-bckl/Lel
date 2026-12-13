@@ -86,13 +86,13 @@ ifeq ($(BUILD_TESTAPP),yes)
 endif
 
 ifeq ($(TARGET),macos)
-	LAUNCHER_SRC = $(LEL_SRC_DIR)/launcher_macos.m $(LEL_SRC_DIR)/lel/memory.c $(LEL_SRC_DIR)/lel/string.c $(LEL_SRC_DIR)/lel/os.c $(LEL_SRC_DIR)/lel/input.c
+	LAUNCHER_SRC = $(LEL_SRC_DIR)/main_macos.m $(LEL_SRC_DIR)/lel/mem.c $(LEL_SRC_DIR)/lel/str.c $(LEL_SRC_DIR)/lel/os.c $(LEL_SRC_DIR)/lel/input.c
 	LAUNCHER_CFLAGS += -framework Cocoa -framework Carbon -framework GameController -ldl
 	LAUNCHER_BUNDLE := $(BUILD_DIR)/$(LAUNCHER_NAME).app
 	ALL_DEPS += $(LAUNCHER_BUNDLE) $(METAL_RENDERER)
 	MODULE_CFLAGS += -bundle
 else ifeq ($(TARGET),linux)
-	LAUNCHER_SRC = $(LEL_SRC_DIR)/launcher_linux.c
+	LAUNCHER_SRC = $(LEL_SRC_DIR)/main_linux.c
 	MODULE_CFLAGS += --shared
 endif
 

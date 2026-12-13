@@ -76,7 +76,7 @@ echo Building %APP_NAME%.exe
 
 rc %RC_FLAGS% /fo "%BUILD_DIR%\Launcher.res.obj" "%LEL_DIR%\misc\launcher_res\launcher.rc"
 
-cl %CL_FLAGS% /Fe:%APP_NAME%.exe "%LEL_SRC_DIR%\launcher_win32.c" /link %LINKER_FLAGS% Launcher.res.obj kernel32.lib
+cl %CL_FLAGS% /Fe:%APP_NAME%.exe "%LEL_SRC_DIR%\main_win32.c" /link %LINKER_FLAGS% Launcher.res.obj kernel32.lib
 
 rem ==================================================================Modules==================================================================
 

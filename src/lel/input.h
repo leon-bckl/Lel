@@ -8,18 +8,18 @@ BEGIN_API
 /* Generic Button */
 
 typedef struct ButtonState{
-	b8 isPressed;
+	b8 isDown;
 	u8 transitionCount; /* Sum of presses and releases since the last update */
 } ButtonState;
 
-API b32 CALL ButtonDown(const ButtonState button);
-API b32 CALL ButtonIsRepeat(const ButtonState button);
+API b32 CALL button_down(const ButtonState button);
+API b32 CALL button_repeat(const ButtonState button);
 /* Checks whether the button was pressed at any time since the last update */
-API b32 CALL ButtonWasPressed(const ButtonState button);
+API b32 CALL button_pressed(const ButtonState button);
 /* Checks whether the button was released at any time since the last update */
-API b32 CALL ButtonWasReleased(const ButtonState button);
-API u32 CALL ButtonPressCount(const ButtonState button);
-API u32 CALL ButtonReleaseCount(const ButtonState button);
+API b32 CALL button_released(const ButtonState button);
+API u32 CALL button_press_count(const ButtonState button);
+API u32 CALL button_release_count(const ButtonState button);
 
 /* Keyboard */
 
@@ -178,12 +178,12 @@ typedef struct KeyboardState{
 	InputChar   chars[MAX_INPUT_CHARS];
 } KeyboardState;
 
-API b32 CALL KeyDown(const KeyboardState* keyboard, KeyboardKey key);
-API b32 CALL KeyIsRepeat(const KeyboardState* keyboard, KeyboardKey key);
-API b32 CALL KeyWasPressed(const KeyboardState* keyboard, KeyboardKey key);
-API b32 CALL KeyWasReleased(const KeyboardState* keyboard, KeyboardKey key);
-API u32 CALL KeyPressCount(const KeyboardState* keyboard, KeyboardKey key);
-API u32 CALL KeyReleaseCount(const KeyboardState* keyboard, KeyboardKey key);
+API b32 CALL key_down(const KeyboardState* keyboard, KeyboardKey key);
+API b32 CALL key_repeat(const KeyboardState* keyboard, KeyboardKey key);
+API b32 CALL key_pressed(const KeyboardState* keyboard, KeyboardKey key);
+API b32 CALL key_released(const KeyboardState* keyboard, KeyboardKey key);
+API u32 CALL key_press_count(const KeyboardState* keyboard, KeyboardKey key);
+API u32 CALL key_release_count(const KeyboardState* keyboard, KeyboardKey key);
 
 /* Mouse */
 
@@ -214,12 +214,12 @@ typedef struct MouseState{
 	ButtonState buttons[MouseButton_MAX];
 } MouseState;
 
-API b32 CALL MouseButtonDown(const MouseState* mouse, MouseButton button);
-API b32 CALL MouseButtonIsRepeat(const MouseState* mouse, MouseButton button);
-API b32 CALL MouseButtonWasPressed(const MouseState* mouse, MouseButton button);
-API b32 CALL MouseButtonWasReleased(const MouseState* mouse, MouseButton button);
-API u32 CALL MouseButtonPressCount(const MouseState* mouse, MouseButton button);
-API u32 CALL MouseButtonReleaseCount(const MouseState* mouse, MouseButton button);
+API b32 CALL mouse_down(const MouseState* mouse, MouseButton button);
+API b32 CALL mouse_repeat(const MouseState* mouse, MouseButton button);
+API b32 CALL mouse_pressed(const MouseState* mouse, MouseButton button);
+API b32 CALL mouse_released(const MouseState* mouse, MouseButton button);
+API u32 CALL mouse_press_count(const MouseState* mouse, MouseButton button);
+API u32 CALL mouse_release_count(const MouseState* mouse, MouseButton button);
 
 /* Gamepad */
 
@@ -272,12 +272,12 @@ typedef struct GamepadState{
 	ButtonState buttons[GamepadButton_MAX];
 } GamepadState;
 
-API b32 CALL GamepadButtonDown(const GamepadState* gamepad, GamepadButton button);
-API b32 CALL GamepadButtonIsRepeat(const GamepadState* gamepad, GamepadButton button);
-API b32 CALL GamepadButtonWasPressed(const GamepadState* gamepad, GamepadButton button);
-API b32 CALL GamepadButtonWasReleased(const GamepadState* gamepad, GamepadButton button);
-API u32 CALL GamepadButtonPressCount(const GamepadState* gamepad, GamepadButton button);
-API u32 CALL GamepadButtonReleaseCount(const GamepadState* gamepad, GamepadButton button);
+API b32 CALL gamepad_down(const GamepadState* gamepad, GamepadButton button);
+API b32 CALL gamepad_repeat(const GamepadState* gamepad, GamepadButton button);
+API b32 CALL gamepad_pressed(const GamepadState* gamepad, GamepadButton button);
+API b32 CALL gamepad_released(const GamepadState* gamepad, GamepadButton button);
+API u32 CALL gamepad_press_count(const GamepadState* gamepad, GamepadButton button);
+API u32 CALL gamepad_release_count(const GamepadState* gamepad, GamepadButton button);
 
 /* Combined input */
 
@@ -290,7 +290,7 @@ typedef struct InputState{
 } InputState;
 
 /* Called by the platform layer before processing new input */
-API void CALL InputStateNewFrame(InputState* input);
+API void CALL input_new_frame(InputState* input);
 
 END_API
 

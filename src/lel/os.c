@@ -1,8 +1,8 @@
 #include "os.h"
-#include "memory.h"
-#include "string.h"
+#include "mem.h"
+#include "str.h"
 
-i32 CALL OsCompareDateTime(const OsDateTime* a, const OsDateTime* b)
+i32 CALL os_date_time_cmp(const OsDateTime* a, const OsDateTime* b)
 {
 	if(a->year != b->year)
 	{
@@ -32,23 +32,23 @@ i32 CALL OsCompareDateTime(const OsDateTime* a, const OsDateTime* b)
 
 		return 1;
 	}
-	else if(a->minute != b->minute)
+	else if(a->min != b->min)
 	{
-		if(a->minute < b->minute)
+		if(a->min < b->min)
 			return -1;
 
 		return 1;
 	}
-	else if(a->second != b->second)
+	else if(a->sec != b->sec)
 	{
-		if(a->second < b->second)
+		if(a->sec < b->sec)
 			return -1;
 
 		return 1;
 	}
-	else if(a->millisecond != b->millisecond)
+	else if(a->millisec != b->millisec)
 	{
-		if(a->millisecond < b->millisecond)
+		if(a->millisec < b->millisec)
 			return -1;
 
 		return 1;
@@ -57,35 +57,35 @@ i32 CALL OsCompareDateTime(const OsDateTime* a, const OsDateTime* b)
 	return 0;
 }
 
-b32 CALL OsIsAbsolutePath(String path)
+b32 CALL os_path_is_abs(Str path)
 {
-#if OS_WINDOWS
-	return path.len >= 2 && ((AsciiIsAlpha(path.data[0]) && path.data[1] == ':') || (path.data[0] == '\\' && path.data[1] == '\\'));
-#elif OS_APPLE || OS_LINUX
+#ifdef OS_WINDOWS
+	return path.len >= 2 && ((ascii_is_alpha(path.data[0]) && path.data[1] == ':') || (path.data[0] == '\\' && path.data[1] == '\\'));
+#elif defined(OS_APPLE) || defined(OS_LINUX)
 	return path.len >= 1 && path.data[0] == '/';
 #else
-	#error "OsIsAbsolutePath needs to be implemented"
+	#error "os_path_is_abs needs to be implemented"
 	return false;
 #endif
 }
 
-b32 CALL OsIsSafeRelativePath(String path)
+b32 CALL os_path_is_safe_rel(Str path)
 {
 	i32 level = 0; // Incremented when path advances (A/B) and decremented when path goes backwards (A/..)
 
 	while(path.len > 0)
 	{
 		// Skip initial path separators
-		while(path.len > 0 && IsPathSeparator(path.data[0]))
+		while(path.len > 0 && path_is_sep(path.data[0]))
 		{
 			++path.data;
 			--path.len;
 		}
 
-		String segment = MakeString(path.data, 0);
+		Str segment = make_str(path.data, 0);
 
 		// Find next segment
-		while(path.len > 0 && !IsPathSeparator(path.data[0]))
+		while(path.len > 0 && !path_is_sep(path.data[0]))
 		{
 			++segment.len;
 			++path.data;
@@ -109,30 +109,30 @@ typedef struct DeleteDirectoryContentData{
 	b32                success;
 } DeleteDirectoryContentData;
 
-static OS_FILE_INFO_CALLBACK(OsDeleteDirectoryContent)
+static OS_FILE_INFO_CALLBACK(delete_dir_content)
 {
 	DeleteDirectoryContentData* data = userData;
 
-	if(fileInfo->flags & FileInfo_Directory)
-		data->os->findMatchingFiles(fileInfo->prefix, fileInfo->path, STR("*"), OsDeleteDirectoryContent, data);
+	if(fileInfo->flags & OsFileInfo_Directory)
+		os_file_find_matching(data->os, fileInfo->prefix, fileInfo->path, STR("*"), delete_dir_content, data);
 
-	data->success &= data->os->deleteFile(fileInfo->prefix, fileInfo->path);
+	data->success &= os_file_delete(data->os, fileInfo->prefix, fileInfo->path);
 
 	return true;
 }
 
-b32 CALL OsDeleteFileOrDirectory(const OsInterface* os, OsPathPrefix prefix, String path)
+b32 CALL os_file_delete_recursive(const OsInterface* os, OsPath prefix, Str path)
 {
 	OsFileInfo fileInfo;
 
-	if(!os->findFile(prefix, path, &fileInfo))
+	if(!os_file_find(os, prefix, path, &fileInfo))
 		return true;
 
 	DeleteDirectoryContentData data;
 	data.os      = os;
 	data.success = true;
 
-	OsDeleteDirectoryContent(&fileInfo, &data);
+	delete_dir_content(&fileInfo, &data);
 
 	return data.success;
 }
@@ -141,14 +141,14 @@ typedef struct CopyDirectoryContentData{
 	const OsInterface* os;
 	b32                success;
 	b32                createdDir;
-	OsPathPrefix       dstPrefix;
+	OsPath       dstPrefix;
 	u32                dstPathLength;
 	u8                 dstPathBuffer[MAX_PATH_LENGTH];
 } CopyDirectoryContentData;
 
-static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
+static OS_FILE_INFO_CALLBACK(copy_dir_content)
 {
-	const String fileName = PathFileName(fileInfo->path);
+	const Str fileName = path_filename(fileInfo->path);
 	ASSERT(fileName.len > 0);
 	CopyDirectoryContentData* data = userData;
 	ASSERT(data->dstPathLength > 0);
@@ -162,31 +162,31 @@ static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
 	const u32 oldDstPathLength = data->dstPathLength;
 
 	// Rename copied file or directory to destination if destination does not end with '/'
-	if(IsPathSeparator(data->dstPathBuffer[data->dstPathLength - 1]))
+	if(path_is_sep(data->dstPathBuffer[data->dstPathLength - 1]))
 	{
-		MemoryCopy(data->dstPathBuffer + data->dstPathLength, fileName.data, fileName.len);
+		mem_copy(data->dstPathBuffer + data->dstPathLength, fileName.data, fileName.len);
 		data->dstPathLength += (u32)fileName.len;
 	}
 
-	if(fileInfo->flags & FileInfo_Directory)
+	if(fileInfo->flags & OsFileInfo_Directory)
 	{
 		data->dstPathBuffer[data->dstPathLength] = '/';
 		++data->dstPathLength;
-		data->createdDir = data->os->makeDirectory(data->dstPrefix, MakeString(data->dstPathBuffer, data->dstPathLength));
-		data->os->findMatchingFiles(fileInfo->prefix, fileInfo->path, STR("*"), OsCopyDirectoryContent, data);
+		data->createdDir = os_mkdir(data->os, data->dstPrefix, make_str(data->dstPathBuffer, data->dstPathLength));
+		os_file_find_matching(data->os, fileInfo->prefix, fileInfo->path, STR("*"), copy_dir_content, data);
 		data->dstPathLength = oldDstPathLength;
 	}
 	else
 	{
-		const String dstPath = MakeString(data->dstPathBuffer, data->dstPathLength);
+		const Str dstPath = make_str(data->dstPathBuffer, data->dstPathLength);
 
 		if(!data->createdDir)
 		{
-			data->os->makeDirectory(data->dstPrefix, PathWithoutFileName(dstPath));
+			os_mkdir(data->os, data->dstPrefix, path_dir(dstPath));
 			data->createdDir = true;
 		}
 
-		data->success &= data->os->copyFile(fileInfo->prefix, fileInfo->path, data->dstPrefix, dstPath);
+		data->success &= os_file_copy(data->os, fileInfo->prefix, fileInfo->path, data->dstPrefix, dstPath);
 	}
 
 	data->dstPathLength = oldDstPathLength;
@@ -194,22 +194,22 @@ static OS_FILE_INFO_CALLBACK(OsCopyDirectoryContent)
 	return true;
 }
 
-b32 CALL OsCopyFileOrDirectory(const OsInterface* os,
-                               OsPathPrefix       srcPrefix,
-                               String             srcPath,
-                               OsPathPrefix       dstPrefix,
-                               String             dstPath)
+b32 CALL os_file_copy_recursive(const OsInterface* os,
+                                OsPath       srcPrefix,
+                                Str                srcPath,
+                                OsPath       dstPrefix,
+                                Str                dstPath)
 {
 	OsFileInfo srcFileInfo;
 	OsFileInfo dstFileInfo;
 
-	if(!os->findFile(srcPrefix, srcPath, &srcFileInfo))
+	if(!os_file_find(os, srcPrefix, srcPath, &srcFileInfo))
 		return false;
 
-	if(os->findFile(dstPrefix, dstPath, &dstFileInfo) && (dstFileInfo.flags & FileInfo_Directory) == 0)
+	if(os_file_find(os, dstPrefix, dstPath, &dstFileInfo) && (dstFileInfo.flags & OsFileInfo_Directory) == 0)
 		return false;
 
-	if(srcFileInfo.flags & FileInfo_Directory)
+	if(srcFileInfo.flags & OsFileInfo_Directory)
 	{
 		CopyDirectoryContentData data;
 
@@ -221,22 +221,22 @@ b32 CALL OsCopyFileOrDirectory(const OsInterface* os,
 		data.createdDir    = false;
 		data.dstPrefix     = dstPrefix;
 		data.dstPathLength = (u32)dstPath.len;
-		MemoryCopy(data.dstPathBuffer, dstPath.data, dstPath.len);
+		mem_copy(data.dstPathBuffer, dstPath.data, dstPath.len);
 
-		OsCopyDirectoryContent(&srcFileInfo, &data);
+		copy_dir_content(&srcFileInfo, &data);
 
 		return data.success;
 	}
 
-	return os->copyFile(srcFileInfo.prefix, srcFileInfo.path, dstFileInfo.prefix, dstFileInfo.path);
+	return os_file_copy(os, srcFileInfo.prefix, srcFileInfo.path, dstFileInfo.prefix, dstFileInfo.path);
 }
 
-String CALL OsMakeValidDirectoryOrFileName(String name, b32 allowSpaces, StringBuffer* buffer)
+Str CALL os_filename_make_valid(Str name, b32 allowSpaces, StrBuf* buffer)
 {
-	u8* chars = StringBufferPushRaw(buffer, name.len);
+	u8* chars = str_push_raw(buffer, name.len);
 
 	if(!chars)
-		return (String){0};
+		return (Str){0};
 
 	for(u32 i = 0; i < name.len; ++i)
 	{
@@ -260,8 +260,8 @@ String CALL OsMakeValidDirectoryOrFileName(String name, b32 allowSpaces, StringB
 			break;
 		default:
 			if((name.data[i] <= 0x1F) ||
-			   (AsciiIsWhitespace(name.data[i]) && name.data[i] != ' ') ||
-			   (!allowSpaces && AsciiIsWhitespace(name.data[i])))
+			   (ascii_is_space(name.data[i]) && name.data[i] != ' ') ||
+			   (!allowSpaces && ascii_is_space(name.data[i])))
 			{
 				chars[i] = '_';
 			}
@@ -275,21 +275,21 @@ String CALL OsMakeValidDirectoryOrFileName(String name, b32 allowSpaces, StringB
 	// File names should not start or end with whitespace
 	if(name.len >= 1)
 	{
-		if(AsciiIsWhitespace(name.data[0]))
+		if(ascii_is_space(name.data[0]))
 			chars[0] = '_';
 
-		if(AsciiIsWhitespace(name.data[name.len - 1]) || name.data[name.len - 1] == '.')
+		if(ascii_is_space(name.data[name.len - 1]) || name.data[name.len - 1] == '.')
 			chars[name.len - 1] = '_';
 	}
 
-	return MakeString(chars, name.len);
+	return make_str(chars, name.len);
 }
 
-static void SetConfigMemoryFromString(String value, OsInitConfig* config)
+static void cfg_set_mem_from_str(Str value, OsCfg* config)
 {
 	usize factor;
 
-	switch(AsciiToUpper(value.data[value.len - 1]))
+	switch(ascii_upper(value.data[value.len - 1]))
 	{
 	case 'K':
 		factor = KILOBYTES(1);
@@ -304,30 +304,30 @@ static void SetConfigMemoryFromString(String value, OsInitConfig* config)
 		factor = 1;
 	}
 
-	StringToNumberError error;
-	const u64           memory = StringToU64(value, 0, &error);
+	StrToNumErr error;
+	const u64   memory = str_to_u64(value, 0, &error);
 
-	if(error == StringToNumberError_NoError)
+	if(error == StrToNum_NoError)
 		config->memory = memory * factor;
 }
 
-static b32 SetConfigValue(String key, String value, OsInitConfig* config)
+static b32 cfg_set_value(Str key, Str value, OsCfg* config)
 {
-	if(StringEqualCaseInsensitive(key, STR("Memory")))
+	if(str_ieq(key, STR("Memory")))
 	{
-		SetConfigMemoryFromString(value, config);
+		cfg_set_mem_from_str(value, config);
 	}
-	else if(StringEqualCaseInsensitive(key, STR("App")))
+	else if(str_ieq(key, STR("App")))
 	{
 		const usize length = MIN(ARRAY_COUNT(config->appNameBuffer), value.len);
-		MemoryCopy(config->appNameBuffer, value.data, length);
-		config->app = MakeString(config->appNameBuffer, length);
+		mem_copy(config->appNameBuffer, value.data, length);
+		config->app = make_str(config->appNameBuffer, length);
 	}
-	else if(StringEqualCaseInsensitive(key, STR("Renderer")))
+	else if(str_ieq(key, STR("Renderer")))
 	{
 		const usize length = MIN(ARRAY_COUNT(config->rendererNameBuffer), value.len);
-		MemoryCopy(config->rendererNameBuffer, value.data, length);
-		config->renderer = MakeString(config->rendererNameBuffer, length);
+		mem_copy(config->rendererNameBuffer, value.data, length);
+		config->renderer = make_str(config->rendererNameBuffer, length);
 	}
 	else
 	{
@@ -337,62 +337,62 @@ static b32 SetConfigValue(String key, String value, OsInitConfig* config)
 	return true;
 }
 
-static void ReadConfigFromFile(const OsInterface* os, const OsFileInfo* fileInfo, OsInitConfig* config)
+static void cfg_read_file(const OsInterface* os, const OsFileInfo* fileInfo, OsCfg* config)
 {
-	OsFileHandle file = os->openFile(fileInfo->prefix, fileInfo->path, OsFile_Read);
+	OsFileHandle file = os_file_open(os, fileInfo->prefix, fileInfo->path, OsFile_Read);
 
 	if(!file.isValid)
 		return;
 
 	u8        fileContentBuffer[512];
 	const u64 fileContentSize  = MIN(ARRAY_COUNT(fileContentBuffer), fileInfo->size);
-	const b32 readSuccessful   = os->readFile(&file, fileContentBuffer, fileContentSize);
-	os->closeFile(&file);
+	const b32 readSuccessful   = os_file_read(os, &file, fileContentBuffer, fileContentSize);
+	os_file_close(os, &file);
 
 	if(!readSuccessful)
 		return;
 
-	String unparsed = MakeString(fileContentBuffer, fileContentSize);
+	Str unparsed = make_str(fileContentBuffer, fileContentSize);
 
 	while(unparsed.len > 0)
 	{
-		const isize  endOfLinePos = StringFind(unparsed, STR("\n"));
-		const String line         = MakeString(unparsed.data, endOfLinePos < 0 ? unparsed.len : (usize)endOfLinePos);
-		const isize  eqPos        = StringFind(line, STR("="));
+		const isize  endOfLinePos = str_find(unparsed, STR("\n"));
+		const Str    line         = make_str(unparsed.data, endOfLinePos < 0 ? unparsed.len : (usize)endOfLinePos);
+		const isize  eqPos        = str_find(line, STR("="));
 
 		if(eqPos > 0){
-			String k = StringTrim(StringLeft(line, (usize)eqPos));
-			String v = StringTrim(StringMid(line, (usize)eqPos + 1, line.len - (usize)eqPos));
+			Str    k = str_trim(str_left(line, (usize)eqPos));
+			Str    v = str_trim(str_mid(line, (usize)eqPos + 1, line.len - (usize)eqPos));
 
 			if(k.len > 0 && v.len > 0)
-				SetConfigValue(k, v, config);
+				cfg_set_value(k, v, config);
 		}
 
-		unparsed = StringMid(unparsed, line.len + 1, unparsed.len);
+		unparsed = str_mid(unparsed, line.len + 1, unparsed.len);
 	}
 }
 
-static void InitConfigFromArgs(int* argc, char*** argv, OsInitConfig* config)
+static void cfg_read_args(int* argc, char*** argv, OsCfg* config)
 {
-	const String argPrefix = STR("--");
+	const Str argPrefix = STR("--");
 
 	for(int i = 1; i < *argc; ++i)
 	{
-		String arg = StringTrimLeft(StringFromCString((*argv)[i]));
+		Str arg = str_ltrim(str_from_cstr((*argv)[i]));
 
-		if(!StringStartsWith(arg, argPrefix))
+		if(!str_prefix(arg, argPrefix))
 			continue;
 
-		arg = StringMid(arg, argPrefix.len, arg.len - argPrefix.len);
-		const isize eqPos = StringFind(arg, STR("="));
+		arg = str_mid(arg, argPrefix.len, arg.len - argPrefix.len);
+		const isize eqPos = str_find(arg, STR("="));
 
 		if(eqPos < 0)
 			continue;
 
-		const String key   = StringTrim(StringMid(arg, 0, (usize)eqPos));
-		const String value = StringTrim(StringMid(arg, (usize)eqPos + 1, arg.len - (usize)eqPos - 1));
+		const Str    key   = str_trim(str_mid(arg, 0, (usize)eqPos));
+		const Str    value = str_trim(str_mid(arg, (usize)eqPos + 1, arg.len - (usize)eqPos - 1));
 
-		if(SetConfigValue(key, value, config))
+		if(cfg_set_value(key, value, config))
 		{
 			(*argv)[i] = (*argv)[0];
 			--i;
@@ -406,76 +406,76 @@ static void InitConfigFromArgs(int* argc, char*** argv, OsInitConfig* config)
 	}
 }
 
-void CALL OsReadInitConfig(const OsInterface* os,
-                           int*               argc,
-                           char***            argv,
-                           const OsFileInfo*  configFile,
-                           OsInitConfig*      config)
+void CALL os_cfg_read(const OsInterface* os,
+                      int*               argc,
+                      char***            argv,
+                      const OsFileInfo*  configFile,
+                      OsCfg*             config)
 {
 	// Read config file if one exists
 
 	OsFileInfo fileInfo;
 
-	if((configFile && os->findFile(configFile->prefix, configFile->path, &fileInfo)))
-		ReadConfigFromFile(os, &fileInfo, config);
+	if((configFile && os_file_find(os, configFile->prefix, configFile->path, &fileInfo)))
+		cfg_read_file(os, &fileInfo, config);
 
 	// Check command line options
 
 	if(argc && argv)
-		InitConfigFromArgs(argc, argv, config);
+		cfg_read_args(argc, argv, config);
 }
 
-b32 CALL OsWriteInitConfig(const OsInterface* os, const OsInitConfig* config)
+b32 CALL os_cfg_write(const OsInterface* os, const OsCfg* config)
 {
-	os->makeDirectory(OsPathPrefix_User, STR(""));
-	OsFileHandle file = os->openFile(OsPathPrefix_User, STR("init.cfg"), OsFile_WriteTruncate);
+	os_mkdir(os, OsPath_User, STR(""));
+	OsFileHandle file = os_file_open(os, OsPath_User, STR("init.cfg"), OsFile_WriteTruncate);
 
 	if(!file.isValid)
 		return false;
 
-	u8           bufferData[512];
-	StringBuffer buffer = STR_BUFFER(bufferData);
+	u8     bufferData[512];
+	StrBuf buffer = STR_BUF(bufferData);
 
 	if(config->memory > 0)
 	{
-		StringBufferPush(&buffer, STR("Memory="));
+		str_push(&buffer, STR("Memory="));
 
 		if(config->memory % GIGABYTES(1) == 0)
 		{
-			U64ToString(config->memory / GIGABYTES(1), 10, &buffer);
-			StringBufferPush(&buffer, STR("G"));
+			str_from_u64(config->memory / GIGABYTES(1), 10, &buffer);
+			str_push(&buffer, STR("G"));
 		}
 		else if(config->memory % MEGABYTES(1) == 0)
 		{
-			U64ToString(config->memory / MEGABYTES(1), 10, &buffer);
-			StringBufferPush(&buffer, STR("M"));
+			str_from_u64(config->memory / MEGABYTES(1), 10, &buffer);
+			str_push(&buffer, STR("M"));
 		}
 		else
 		{
 			usize mem = MAX(os->pageSize, config->memory);
-			U64ToString(mem / KILOBYTES(1), 10, &buffer);
-			StringBufferPush(&buffer, STR("K"));
+			str_from_u64(mem / KILOBYTES(1), 10, &buffer);
+			str_push(&buffer, STR("K"));
 		}
 
-		StringBufferPush(&buffer, STR("\n"));
+		str_push(&buffer, STR("\n"));
 	}
 
 	if(config->app.len > 0)
 	{
-		StringBufferPush(&buffer, STR("App="));
-		StringBufferPush(&buffer, config->app);
-		StringBufferPush(&buffer, STR("\n"));
+		str_push(&buffer, STR("App="));
+		str_push(&buffer, config->app);
+		str_push(&buffer, STR("\n"));
 	}
 
 	if(config->renderer.len > 0)
 	{
-		StringBufferPush(&buffer, STR("Renderer="));
-		StringBufferPush(&buffer, config->renderer);
-		StringBufferPush(&buffer, STR("\n"));
+		str_push(&buffer, STR("Renderer="));
+		str_push(&buffer, config->renderer);
+		str_push(&buffer, STR("\n"));
 	}
 
-	const b32 success = os->writeFile(&file, buffer.data, buffer.used);
-	os->closeFile(&file);
+	const b32 success = os_file_write(os, &file, buffer.data, buffer.used);
+	os_file_close(os, &file);
 
 	return success;
 }

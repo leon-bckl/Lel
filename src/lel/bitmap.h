@@ -9,7 +9,7 @@ BEGIN_API
  * Conversion between different pixel formats and loading pixel data from supported file formats.
  */
 
-/* NOTE: Keep in sync with RenderTextureFormat in render.h */
+/* NOTE: Keep in sync with GfxTexFmt in gfx.h */
 ENUM(BitmapFormat, u32){
 	BitmapFormat_L8,
 	BitmapFormat_RGB5,
@@ -23,9 +23,9 @@ typedef struct BitmapInfo{
 	BitmapFormat format;
 } BitmapInfo;
 
-API usize CALL BitmapPixelDataSize(const BitmapInfo* bitmap);
-API b32   CALL BitmapGetInfo(const void* data, usize size, BitmapInfo* bitmap);
-API void  CALL BitmapLoad(const void* data, usize size, void* dest);
+API usize CALL bitmap_data_size(const BitmapInfo* bitmap);
+API b32   CALL bitmap_info(const void* data, usize size, BitmapInfo* bitmap);
+API void  CALL bitmap_decode(const void* data, usize size, void* dest);
 
 END_API
 

@@ -1,32 +1,32 @@
 #include "lel/input.h"
 #include "lel/win32.h"
-#include "lel/memory.h"
-#include "lel/render.h"
-#include "lel/string.h"
-#include "lel/application.h"
+#include "lel/mem.h"
+#include "lel/gfx.h"
+#include "lel/str.h"
+#include "lel/app.h"
 #include "lel/os.h"
 
 // Globals
 
-static OsInterface       g_Win32;
-static OsInitConfig      g_Config;
+static OsInterface       g_win32;
+static OsCfg             g_config;
 
 static usize             g_AllocationGranularity;
 
-static wchar_t           g_BasePath[MAX_PATH];
-static wchar_t           g_UserPath[MAX_PATH];
-static wchar_t           g_SavePath[MAX_PATH];
-static wchar_t           g_TempPath[MAX_PATH];
-static wchar_t           g_CurrPath[MAX_PATH];
+static wchar_t           g_basePath[MAX_PATH];
+static wchar_t           g_userPath[MAX_PATH];
+static wchar_t           g_savePath[MAX_PATH];
+static wchar_t           g_tempPath[MAX_PATH];
+static wchar_t           g_currPath[MAX_PATH];
 
-static HKL               g_USKeyboardLayout;
-static KeyboardKey       g_KeysByKeyCode[256]; // Mapping between windows key codes and KeyboardKey
+static HKL               g_usKeyboardLayout;
+static KeyboardKey       g_keysByKeyCode[256]; // Mapping between windows key codes and KeyboardKey
 
-static u64               g_TimerFrequency;
+static u64               g_timerFrequency;
 
-static HWND              g_MainWindow;
+static HWND              g_mainWindow;
 
-static b32               g_Interrupted;
+static b32               g_interrupted;
 
 #define WIN32_FUNC(name, ret, args) static ret(WINAPI*name)args;
 USER32_FUNCS
@@ -34,7 +34,7 @@ USER32_FUNCS
 
 // Helpers
 
-static void DebugLog(OsDebugMessageType type, String message)
+static void debug_log(OsDbgMsgType type, Str message)
 {
 	UNUSED(type);
 
@@ -49,7 +49,7 @@ static void DebugLog(OsDebugMessageType type, String message)
 			char buffer[2048];
 			const usize len = MIN(sizeof(buffer), message.len) - 1;
 
-			MemoryCopy(buffer, message.data, len);
+			mem_copy(buffer, message.data, len);
 			buffer[len] = '\0';
 			OutputDebugStringA(buffer);
 		}
@@ -58,32 +58,32 @@ static void DebugLog(OsDebugMessageType type, String message)
 	OutputDebugStringA("\n");
 }
 
-static void DebugLogf(OsDebugMessageType type, String fmt, String arg)
+static void debug_logf(OsDbgMsgType type, Str fmt, Str arg)
 {
 	u8           bufferData[2048] = {0};
-	StringBuffer buffer = STR_BUFFER(bufferData);
-	DebugLog(type, StringFormat1(&buffer, fmt, arg));
+	StrBuf       buffer = STR_BUF(bufferData);
+	debug_log(type, str_fmt1(&buffer, fmt, arg));
 }
 
-static void DebugLogfW(OsDebugMessageType type, String fmt, const wchar_t* arg)
+static void debug_logf_w(OsDbgMsgType type, Str fmt, const wchar_t* arg)
 {
 	u8        buffer[2048] = {0};
 	const int len = WideCharToMultiByte(CP_UTF8, 0, arg, -1, (char*)buffer, (int)ARRAY_COUNT(buffer), NULL, NULL);
 
 	if(len > 0)
-		DebugLogf(type, fmt, MakeString(buffer, (usize)len));
+		debug_logf(type, fmt, make_str(buffer, (usize)len));
 }
 
 typedef struct WindowUserData{
-	ApplicationInterface* app;
+	AppInterface*         app;
 	InputState*           input;
-	RenderInterface*      renderer;
+	GfxInterface*         gfx;
 	b32                   wasMaximized;
 	RECT                  rect;
 	wchar_t               lowSurrogate;
 } WindowUserData;
 
-static b32 ConvertToWindowsPath(String path, wchar_t* buffer, DWORD bufferSize)
+static b32 path_to_windows(Str path, wchar_t* buffer, DWORD bufferSize)
 {
 	if(path.len == 0)
 	{
@@ -92,7 +92,7 @@ static b32 ConvertToWindowsPath(String path, wchar_t* buffer, DWORD bufferSize)
 	}
 	else if(path.len >= bufferSize)
 	{
-		DebugLog(OsDebugMessage_Error, STR("ConvertToWindowsPath: Buffer size not large enough"));
+		debug_log(OsDbgMsg_Error, STR("path_to_windows: Buffer size not large enough"));
 		return false;
 	}
 
@@ -111,12 +111,12 @@ static b32 ConvertToWindowsPath(String path, wchar_t* buffer, DWORD bufferSize)
 		return true;
 	}
 
-	DebugLog(OsDebugMessage_Error, STR("ConvertToWindowsPath: MultiByteToWideChar failed"));
+	debug_log(OsDbgMsg_Error, STR("path_to_windows: MultiByteToWideChar failed"));
 
 	return false;
 }
 
-static DWORD WideStringLength(const wchar_t* str)
+static DWORD wstr_len(const wchar_t* str)
 {
 	DWORD result = 0;
 
@@ -126,12 +126,12 @@ static DWORD WideStringLength(const wchar_t* str)
 	return result;
 }
 
-static b32 AssemblePath(OsPathPrefix prefix, String path, wchar_t* buffer, DWORD bufferSize)
+static b32 assemble_path(OsPath prefix, Str path, wchar_t* buffer, DWORD bufferSize)
 {
-	if(prefix != OsPathPrefix_None && !OsIsSafeRelativePath(path))
+	if(prefix != OsPath_None && !os_path_is_safe_rel(path))
 	{
 		ASSERT(!"Unsafe relative path");
-		DebugLogf(OsDebugMessage_Error, STR("Unsafe relative path: "), path);
+		debug_logf(OsDbgMsg_Error, STR("Unsafe relative path: "), path);
 		return false;
 	}
 
@@ -139,41 +139,41 @@ static b32 AssemblePath(OsPathPrefix prefix, String path, wchar_t* buffer, DWORD
 
 	switch(prefix)
 	{
-	case OsPathPrefix_None:
+	case OsPath_None:
 		basePath = L"";
 		break;
-	case OsPathPrefix_Base:
-		basePath = g_BasePath;
+	case OsPath_Base:
+		basePath = g_basePath;
 		break;
-	case OsPathPrefix_User:
-		basePath = g_UserPath;
+	case OsPath_User:
+		basePath = g_userPath;
 		break;
-	case OsPathPrefix_Save:
-		basePath = g_SavePath;
+	case OsPath_Save:
+		basePath = g_savePath;
 		break;
-	case OsPathPrefix_Temp:
-		basePath = g_TempPath;
+	case OsPath_Temp:
+		basePath = g_tempPath;
 		break;
-	case OsPathPrefix_Curr:
-		basePath = g_CurrPath;
+	case OsPath_Curr:
+		basePath = g_currPath;
 		break;
 	default:
 		ASSERT(!"Invalid path prefix");
 		return false;
 	}
 
-	DWORD len = (DWORD)WideStringLength(basePath);
+	DWORD len = (DWORD)wstr_len(basePath);
 
 	if(bufferSize <= len)
 	{
-		DebugLog(OsDebugMessage_Error, STR("AssemblePath: Buffer not large enough"));
+		debug_log(OsDbgMsg_Error, STR("assemble_path: Buffer not large enough"));
 		return false;
 	}
 
-	MemoryCopy(buffer, basePath, len * sizeof(wchar_t));
+	mem_copy(buffer, basePath, len * sizeof(wchar_t));
 	buffer[len] = '\0';
 
-	if(!ConvertToWindowsPath(path, buffer + len, bufferSize - len))
+	if(!path_to_windows(path, buffer + len, bufferSize - len))
 		return false;
 
 	return true;
@@ -183,27 +183,27 @@ static b32 AssemblePath(OsPathPrefix prefix, String path, wchar_t* buffer, DWORD
  * Windowing
  */
 
-static void SetWindowUserData(HWND window, WindowUserData* userData)
+static void set_window_user_data(HWND window, WindowUserData* userData)
 {
 	SetWindowLongPtrW(window, GWLP_USERDATA, (LONG_PTR)userData);
 	SetWindowPos(window, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOOWNERZORDER | SWP_NOREDRAW | SWP_NOSIZE);
 }
 
-static WindowUserData* GetWindowUserData(HWND window)
+static WindowUserData* get_window_user_data(HWND window)
 {
 	return (WindowUserData*)GetWindowLongPtrW(window, GWLP_USERDATA);
 }
 
-static void UpdateAndRenderApplication(ApplicationInterface* app, InputState* input, RenderInterface* renderer, b32 exitForced);
+static void update_and_render_app(AppInterface* app, InputState* input, GfxInterface* gfx, b32 exitForced);
 
-static WINDOW_PROC(WindowProc)
+static WINDOW_PROC(window_proc)
 {
-	WindowUserData* windowData = GetWindowUserData(hWnd);
+	WindowUserData* windowData = get_window_user_data(hWnd);
 
 	if(!windowData) // This is NULL at startup
 		return DefWindowProcW(hWnd, Msg, wParam, lParam);
 
-	ApplicationInterface* app   = windowData->app;
+	AppInterface*         app   = windowData->app;
 	InputState*           input = windowData->input;
 
 	switch(Msg)
@@ -277,7 +277,7 @@ static WINDOW_PROC(WindowProc)
 							   (keyCode >= VK_OEM_1 && keyCode <= VK_OEM_3) ||
 							   (keyCode >= VK_OEM_4 && keyCode <= VK_OEM_8))
 							   {
-								UINT k = MapVirtualKeyExW(scanCode, MAPVK_VSC_TO_VK, g_USKeyboardLayout);
+								UINT k = MapVirtualKeyExW(scanCode, MAPVK_VSC_TO_VK, g_usKeyboardLayout);
 
 								if(k != 0)
 									keyCode = k;
@@ -285,11 +285,11 @@ static WINDOW_PROC(WindowProc)
 						}
 					}
 
-					if(keyCode < ARRAY_COUNT(g_KeysByKeyCode))
+					if(keyCode < ARRAY_COUNT(g_keysByKeyCode))
 					{
-						ButtonState* state = &input->keyboard.keys[g_KeysByKeyCode[keyCode]];
+						ButtonState* state = &input->keyboard.keys[g_keysByKeyCode[keyCode]];
 
-						state->isPressed = (keyboard->Flags & RI_KEY_BREAK) == 0;
+						state->isDown = (keyboard->Flags & RI_KEY_BREAK) == 0;
 						++state->transitionCount;
 					}
 				}
@@ -303,56 +303,56 @@ static WINDOW_PROC(WindowProc)
 					{
 						if(mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_DOWN)
 						{
-							input->mouse.buttons[MouseButton_Left].isPressed = true;
+							input->mouse.buttons[MouseButton_Left].isDown = true;
 							++input->mouse.buttons[MouseButton_Left].transitionCount;
 						}
 						else if(mouse->usButtonFlags & RI_MOUSE_LEFT_BUTTON_UP)
 						{
-							input->mouse.buttons[MouseButton_Left].isPressed = false;
+							input->mouse.buttons[MouseButton_Left].isDown = false;
 							++input->mouse.buttons[MouseButton_Left].transitionCount;
 						}
 
 						if(mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_DOWN)
 						{
-							input->mouse.buttons[MouseButton_Right].isPressed = true;
+							input->mouse.buttons[MouseButton_Right].isDown = true;
 							++input->mouse.buttons[MouseButton_Right].transitionCount;
 						}
 						else if(mouse->usButtonFlags & RI_MOUSE_RIGHT_BUTTON_UP)
 						{
-							input->mouse.buttons[MouseButton_Right].isPressed = false;
+							input->mouse.buttons[MouseButton_Right].isDown = false;
 							++input->mouse.buttons[MouseButton_Right].transitionCount;
 						}
 
 						if(mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_DOWN)
 						{
-							input->mouse.buttons[MouseButton_Middle].isPressed = true;
+							input->mouse.buttons[MouseButton_Middle].isDown = true;
 							++input->mouse.buttons[MouseButton_Middle].transitionCount;
 						}
 						else if(mouse->usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_UP)
 						{
-							input->mouse.buttons[MouseButton_Middle].isPressed = false;
+							input->mouse.buttons[MouseButton_Middle].isDown = false;
 							++input->mouse.buttons[MouseButton_Middle].transitionCount;
 						}
 
 						if(mouse->usButtonFlags & RI_MOUSE_BUTTON_4_DOWN)
 						{
-							input->mouse.buttons[MouseButton_Extra1].isPressed = true;
+							input->mouse.buttons[MouseButton_Extra1].isDown = true;
 							++input->mouse.buttons[MouseButton_Extra1].transitionCount;
 						}
 						else if(mouse->usButtonFlags & RI_MOUSE_BUTTON_4_UP)
 						{
-							input->mouse.buttons[MouseButton_Extra1].isPressed = false;
+							input->mouse.buttons[MouseButton_Extra1].isDown = false;
 							++input->mouse.buttons[MouseButton_Extra1].transitionCount;
 						}
 
 						if(mouse->usButtonFlags & RI_MOUSE_BUTTON_5_DOWN)
 						{
-							input->mouse.buttons[MouseButton_Extra2].isPressed = true;
+							input->mouse.buttons[MouseButton_Extra2].isDown = true;
 							++input->mouse.buttons[MouseButton_Extra2].transitionCount;
 						}
 						else if(mouse->usButtonFlags & RI_MOUSE_BUTTON_5_UP)
 						{
-							input->mouse.buttons[MouseButton_Extra2].isPressed = false;
+							input->mouse.buttons[MouseButton_Extra2].isDown = false;
 							++input->mouse.buttons[MouseButton_Extra2].transitionCount;
 						}
 
@@ -429,16 +429,16 @@ static WINDOW_PROC(WindowProc)
 			{
 				u32 modifiers = 0;
 
-				if(input->keyboard.keys[Key_LeftShift].isPressed || input->keyboard.keys[Key_RightShift].isPressed)
+				if(input->keyboard.keys[Key_LeftShift].isDown || input->keyboard.keys[Key_RightShift].isDown)
 					modifiers |= KeyModifier_Shift;
 
-				if(input->keyboard.keys[Key_LeftControl].isPressed || input->keyboard.keys[Key_RightControl].isPressed)
+				if(input->keyboard.keys[Key_LeftControl].isDown || input->keyboard.keys[Key_RightControl].isDown)
 					modifiers |= KeyModifier_Control;
 
-				if(input->keyboard.keys[Key_LeftAlt].isPressed || input->keyboard.keys[Key_RightAlt].isPressed)
+				if(input->keyboard.keys[Key_LeftAlt].isDown || input->keyboard.keys[Key_RightAlt].isDown)
 					modifiers |= KeyModifier_Alt;
 
-				if(input->keyboard.keys[Key_LeftCommand].isPressed || input->keyboard.keys[Key_RightCommand].isPressed)
+				if(input->keyboard.keys[Key_LeftCommand].isDown || input->keyboard.keys[Key_RightCommand].isDown)
 					modifiers |= KeyModifier_Command;
 
 				// ctrl + alpha key will not produce a character but a control code from 1 to 26.
@@ -460,13 +460,13 @@ static WINDOW_PROC(WindowProc)
 
 		return 0;
 	case WM_PAINT:
-		/* UpdateAndRenderApplication(windowData->app, windowData->input, windowData->renderer, false); */
+		/* update_and_render_app(windowData->app, windowData->input, windowData->gfx, false); */
 		break;
 	case WM_ACTIVATEAPP:
 		if(wParam){ // Gained focus
 			app->onEvent(windowData->app, AppEvent_GainedFocus);
 
-			/* ApplicationWindowState mode = RendererGetFullscreenMode(windowData->renderer); */
+			/* AppWindowState mode = RenderGetFullscreenMode(windowData->gfx); */
 
 			/* if(mode != windowData->FullscreenMode){ */
 			/* 	if(windowData->wasMaximized){ // Only restore window if it was manually maximized when focus was lost */
@@ -474,17 +474,17 @@ static WINDOW_PROC(WindowProc)
 			/* 		ShowWindow(hWnd, SW_RESTORE); */
 			/* 	} */
 
-			/* 	RendererSetFullscreenMode(windowData->renderer, windowData->FullscreenMode); */
+			/* 	RenderSetFullscreenMode(windowData->gfx, windowData->FullscreenMode); */
 			/* } */
 		}
 		else // Lost focus
 		{
 			app->onEvent(windowData->app, AppEvent_LostFocus);
 
-			/* ApplicationWindowState mode = RendererGetFullscreenMode(windowData->renderer); */
+			/* AppWindowState mode = RenderGetFullscreenMode(windowData->gfx); */
 
 			/* if(mode == Fullscreen_Exclusive) */
-			/* 	RendererSetFullscreenMode(windowData->renderer, Fullscreen_None); */
+			/* 	RenderSetFullscreenMode(windowData->gfx, Fullscreen_None); */
 
 			/* // Lost focus while in exclusive fullscreen so maximize the window */
 			/* if(!IsZoomed(hWnd) && mode == Fullscreen_Exclusive){ */
@@ -518,7 +518,7 @@ static WINDOW_PROC(WindowProc)
 
 #define MAIN_WINDOWCLASS_NAME L"LelMainWindow"
 
-static HWND CreateMainWindow(String title, u32 width, u32 height, WindowUserData* userData)
+static HWND win32_main_window_create(Str title, u32 width, u32 height, WindowUserData* userData)
 {
 	static b32 windowClassRegistered = false;
 
@@ -530,7 +530,7 @@ static HWND CreateMainWindow(String title, u32 width, u32 height, WindowUserData
 
 		windowClass.cbSize        = sizeof(windowClass);
 		windowClass.style         = CS_OWNDC | CS_HREDRAW | CS_VREDRAW;
-		windowClass.lpfnWndProc   = WindowProc;
+		windowClass.lpfnWndProc   = window_proc;
 		windowClass.cbClsExtra    = 0;
 		windowClass.cbWndExtra    = 0;
 		windowClass.hInstance     = executableInstance;
@@ -569,7 +569,7 @@ static HWND CreateMainWindow(String title, u32 width, u32 height, WindowUserData
 		return NULL;
 
 	ShowWindow(window, SW_SHOWNORMAL); // NOTE: Initial call to ShowWindow ignores the second parameter
-	SetWindowUserData(window, userData);
+	set_window_user_data(window, userData);
 
 	// Register raw input
 
@@ -594,51 +594,51 @@ static HWND CreateMainWindow(String title, u32 width, u32 height, WindowUserData
  * Win32 os interface
  */
 
-static OS_COMMIT_MEMORY(Win32CommitMemory)
+static OS_MEM_COMMIT(win32_mem_commit)
 {
-	void* memoryPageAligned = (void*)ALIGN_DOWN((uptr)memory, g_Win32.pageSize);
+	void* memoryPageAligned = (void*)ALIGN_DOWN((uptr)memory, g_win32.pageSize);
 	usize alignmentOffset   = (uptr)memory - (uptr)memoryPageAligned;
-	usize pageAlignedSize   = ALIGN_UP(size + alignmentOffset, g_Win32.pageSize);
+	usize pageAlignedSize   = ALIGN_UP(size + alignmentOffset, g_win32.pageSize);
 	return VirtualAlloc(memoryPageAligned, pageAlignedSize, MEM_COMMIT, PAGE_READWRITE) != NULL;
 }
 
-static OS_DECOMMIT_MEMORY(Win32DecommitMemory)
+static OS_MEM_DECOMMIT(win32_mem_decommit)
 {
-	void* memoryPageAligned = (void*)ALIGN_DOWN((uptr)memory, g_Win32.pageSize);
+	void* memoryPageAligned = (void*)ALIGN_DOWN((uptr)memory, g_win32.pageSize);
 	usize alignmentOffset   = (uptr)memory - (uptr)memoryPageAligned;
-	usize pageAlignedSize   = ALIGN_UP(size + alignmentOffset, g_Win32.pageSize);
+	usize pageAlignedSize   = ALIGN_UP(size + alignmentOffset, g_win32.pageSize);
 	VirtualFree(memoryPageAligned, pageAlignedSize, MEM_DECOMMIT);
 }
 
-static OS_NANOSECONDS(Win32Nanoseconds)
+static OS_TIME_NANOSEC(win32_time_nanosec)
 {
 	LARGE_INTEGER count;
 	QueryPerformanceCounter(&count);
-	return (u64)count.QuadPart * 1000000000ULL / g_TimerFrequency;
+	return (u64)count.QuadPart * 1000000000ULL / g_timerFrequency;
 }
 
-static OS_TIME(Win32LocalTime)
+static OS_TIME_LOCAL(win32_time_local)
 {
 	SYSTEMTIME systemTime;
 
 	GetLocalTime(&systemTime);
 
-	dateTime->year        = (u16)systemTime.wYear;
-	dateTime->millisecond = (u16)systemTime.wMilliseconds;
-	dateTime->second      = (u8)systemTime.wSecond;
-	dateTime->minute      = (u8)systemTime.wMinute;
-	dateTime->hour        = (u8)systemTime.wHour;
-	dateTime->day         = (u8)systemTime.wDay;
-	dateTime->month       = (u8)systemTime.wMonth;
-	dateTime->dayOfWeek   = (u8)systemTime.wDayOfWeek + 1;
+	dateTime->year     = (u16)systemTime.wYear;
+	dateTime->millisec = (u16)systemTime.wMilliseconds;
+	dateTime->sec      = (u8)systemTime.wSecond;
+	dateTime->min      = (u8)systemTime.wMinute;
+	dateTime->hour     = (u8)systemTime.wHour;
+	dateTime->day      = (u8)systemTime.wDay;
+	dateTime->month    = (u8)systemTime.wMonth;
+	dateTime->weekday  = (u8)systemTime.wDayOfWeek + 1;
 }
 
-static OS_SLEEP(Win32Sleep)
+static OS_SLEEP(win32_sleep)
 {
 	Sleep(milliseconds);
 }
 
-static OS_CONSOLE_MESSAGE(Win32ConsoleMessage)
+static OS_MSG_CONSOLE(win32_msg_console)
 {
 	const HANDLE outHandle = GetStdHandle(type == OsConsole_Stdout ? STD_OUTPUT_HANDLE : STD_ERROR_HANDLE);
 	DWORD mode;
@@ -658,7 +658,7 @@ static OS_CONSOLE_MESSAGE(Win32ConsoleMessage)
 			usize tempLen = MIN(message.len, bufferSize);
 
 			// Make sure the buffer does not end with a partial utf8 character
-			if((message.data[tempLen - 1] & 0xC0) == 0x80 || Utf8CharSize(message.data[tempLen - 1]) > 1)
+			if((message.data[tempLen - 1] & 0xC0) == 0x80 || utf8_char_size(message.data[tempLen - 1]) > 1)
 			{
 				while(tempLen > 0 && (message.data[tempLen] & 0xC0) == 0x80)
 					--tempLen;
@@ -675,25 +675,25 @@ static OS_CONSOLE_MESSAGE(Win32ConsoleMessage)
 	}
 }
 
-static OS_USER_MESSAGE(Win32UserMessage)
+static OS_MSG_USER(win32_msg_user)
 {
 	{
-		OsDebugMessageType debugMessageType;
+		OsDbgMsgType debugMessageType;
 
 		switch(type)
 		{
-		case OsMessage_Warning:
-			debugMessageType = OsDebugMessage_Warning;
+		case OsMsg_Warning:
+			debugMessageType = OsDbgMsg_Warning;
 			break;
-		case OsMessage_Error:
-		case OsMessage_FatalError:
-			debugMessageType = OsDebugMessage_Error;
+		case OsMsg_Error:
+		case OsMsg_Fatal:
+			debugMessageType = OsDbgMsg_Error;
 			break;
 		default:
-			debugMessageType = OsDebugMessage_Info;
+			debugMessageType = OsDbgMsg_Info;
 		}
 
-		DebugLog(debugMessageType, message);
+		debug_log(debugMessageType, message);
 	}
 
 	wchar_t msgW[1024];
@@ -707,11 +707,11 @@ static OS_USER_MESSAGE(Win32UserMessage)
 
 		switch(type)
 		{
-		case OsMessage_Warning:
+		case OsMsg_Warning:
 			messageBoxType |= MB_ICONWARNING;
 			break;
-		case OsMessage_Error:
-		case OsMessage_FatalError:
+		case OsMsg_Error:
+		case OsMsg_Fatal:
 			messageBoxType |= MB_ICONERROR;
 			break;
 		default:
@@ -729,34 +729,34 @@ static OS_USER_MESSAGE(Win32UserMessage)
 	}
 	else
 	{
-		const String msgTypeStr[] = {
-			CSTR("Info"),
-			CSTR("Warning"),
-			CSTR("Error"),
-			CSTR("Fatal Error")
+		const Str msgTypeStr[] = {
+			STR_INIT("Info"),
+			STR_INIT("Warning"),
+			STR_INIT("Error"),
+			STR_INIT("Fatal Error")
 		};
 
-		OsConsoleOut out = type >= OsMessage_Warning ? OsConsole_Stderr : OsConsole_Stdout;
-		Win32ConsoleMessage(out, msgTypeStr[type]);
-		Win32ConsoleMessage(out, STR(": "));
-		Win32ConsoleMessage(out, message);
-		Win32ConsoleMessage(out, STR("\n"));
+		OsConsoleOut out = type >= OsMsg_Warning ? OsConsole_Stderr : OsConsole_Stdout;
+		win32_msg_console(out, msgTypeStr[type]);
+		win32_msg_console(out, STR(": "));
+		win32_msg_console(out, message);
+		win32_msg_console(out, STR("\n"));
 	}
 
-	if(type == OsMessage_FatalError)
+	if(type == OsMsg_Fatal)
 		ExitProcess(1);
 }
 
-static OS_DEBUG_MESSAGE(Win32DebugMessage)
+static OS_MSG_DEBUG(win32_msg_debug)
 {
-	DebugLog(type, message);
+	debug_log(type, message);
 }
 
-static OS_MAKE_DIRECTORY(Win32MakeDirectory)
+static OS_MKDIR(win32_mkdir)
 {
 	wchar_t pathBuffer[MAX_PATH];
 
-	if(AssemblePath(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
+	if(assemble_path(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
 	{
 		for(wchar_t* p = pathBuffer; *p; ++p)
 		{
@@ -782,11 +782,11 @@ static OS_MAKE_DIRECTORY(Win32MakeDirectory)
 	return true;
 }
 
-static OS_FIND_FILE(Win32FindFile)
+static OS_FILE_FIND(win32_file_find)
 {
 	wchar_t pathBuffer[MAX_PATH];
 
-	if(!AssemblePath(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
+	if(!assemble_path(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
 		return false;
 
 	WIN32_FILE_ATTRIBUTE_DATA attributes;
@@ -796,21 +796,21 @@ static OS_FIND_FILE(Win32FindFile)
 
 	out->prefix       = prefix;
 	out->path         = path;
-	out->flags        = (attributes.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? FileInfo_Directory : 0;
+	out->flags        = (attributes.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? OsFileInfo_Directory : 0;
 	out->size         = ((u64)attributes.nFileSizeHigh << 32) | attributes.nFileSizeLow;
 	out->lastModified = ((u64)attributes.ftLastWriteTime.dwHighDateTime << 32) | attributes.ftLastWriteTime.dwLowDateTime;
 
 	return true;
 }
 
-static OS_FIND_MATCHING_FILES(Win32FindMatchingFiles)
+static OS_FILE_FIND_MATCHING(win32_file_find_matching)
 {
 	wchar_t tempPath[MAX_PATH];
 
-	if(!AssemblePath(prefix, path, tempPath, ARRAY_COUNT(tempPath)))
+	if(!assemble_path(prefix, path, tempPath, ARRAY_COUNT(tempPath)))
 		return;
 
-	DWORD dirPathLen = WideStringLength(tempPath);
+	DWORD dirPathLen = wstr_len(tempPath);
 
 	if(tempPath[dirPathLen] != '\\')
 	{
@@ -821,7 +821,7 @@ static OS_FIND_MATCHING_FILES(Win32FindMatchingFiles)
 		tempPath[dirPathLen]   = '\0';
 	}
 
-	if(!ConvertToWindowsPath(pattern, tempPath + dirPathLen, ARRAY_COUNT(tempPath) - dirPathLen))
+	if(!path_to_windows(pattern, tempPath + dirPathLen, ARRAY_COUNT(tempPath) - dirPathLen))
 		return;
 
 	WIN32_FIND_DATAW findData;
@@ -830,8 +830,8 @@ static OS_FIND_MATCHING_FILES(Win32FindMatchingFiles)
 	if(findHandle != INVALID_HANDLE_VALUE)
 	{
 		u8           filePathBufferData[MAX_PATH];
-		StringBuffer filePathBuffer = STR_BUFFER(filePathBufferData);
-		String       basePath       = PathConcat(path, STR(""), &filePathBuffer);
+		StrBuf       filePathBuffer = STR_BUF(filePathBufferData);
+		Str          basePath       = path_join(path, STR(""), &filePathBuffer);
 
 		do
 		{
@@ -843,8 +843,8 @@ static OS_FIND_MATCHING_FILES(Win32FindMatchingFiles)
 
 			OsFileInfo fileInfo;
 			fileInfo.prefix       = prefix;
-			fileInfo.path         = MakeString(basePath.data, basePath.len + CStringLength((const char*)basePath.data + basePath.len));
-			fileInfo.flags        = (findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? FileInfo_Directory : 0;
+			fileInfo.path         = make_str(basePath.data, basePath.len + cstr_len((const char*)basePath.data + basePath.len));
+			fileInfo.flags        = (findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? OsFileInfo_Directory : 0;
 			fileInfo.size         = ((u64)findData.nFileSizeHigh << 32) | findData.nFileSizeLow;
 			fileInfo.lastModified = ((u64)findData.ftLastWriteTime.dwHighDateTime << 32) | findData.ftLastWriteTime.dwLowDateTime;
 
@@ -857,24 +857,24 @@ static OS_FIND_MATCHING_FILES(Win32FindMatchingFiles)
 	}
 }
 
-static OS_REAL_PATH(Win32RealPath)
+static OS_PATH_RESOLVE(win32_path_resolve)
 {
 	wchar_t tempPath[MAX_PATH];
-	String  result = {0};
+	Str     result = {0};
 
-	if(prefix == OsPathPrefix_None || OsIsSafeRelativePath(path))
+	if(prefix == OsPath_None || os_path_is_safe_rel(path))
 	{
-		if(AssemblePath(prefix, path, tempPath, ARRAY_COUNT(tempPath)))
+		if(assemble_path(prefix, path, tempPath, ARRAY_COUNT(tempPath)))
 		{
 			wchar_t realPath[MAX_PATH];
 
 			if(GetFullPathNameW(tempPath, ARRAY_COUNT(realPath), realPath, NULL))
 			{
 				u8*  data = buffer->data + buffer->used;
-				int  len  = WideCharToMultiByte(CP_UTF8, 0, realPath, (int)WideStringLength(realPath), (char*)data, (int)MIN(buffer->size - buffer->used, I32_MAX), NULL, NULL);
+				int  len  = WideCharToMultiByte(CP_UTF8, 0, realPath, (int)wstr_len(realPath), (char*)data, (int)MIN(buffer->size - buffer->used, I32_MAX), NULL, NULL);
 
 				if(len > 0)
-					result = MakeString(data, len);
+					result = make_str(data, len);
 			}
 		}
 	}
@@ -882,12 +882,12 @@ static OS_REAL_PATH(Win32RealPath)
 	return result;
 }
 
-static OS_OPEN_FILE(Win32OpenFile)
+static OS_FILE_OPEN(win32_file_open)
 {
 	wchar_t      pathBuffer[MAX_PATH];
 	OsFileHandle file = {0};
 
-	if(AssemblePath(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
+	if(assemble_path(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
 	{
 		DWORD access;
 		DWORD create;
@@ -918,7 +918,7 @@ static OS_OPEN_FILE(Win32OpenFile)
 	return file;
 }
 
-static OS_CLOSE_FILE(Win32CloseFile)
+static OS_FILE_CLOSE(win32_file_close)
 {
 	if(file->isValid)
 	{
@@ -927,7 +927,7 @@ static OS_CLOSE_FILE(Win32CloseFile)
 	}
 }
 
-static OS_READ_FILE(Win32ReadFile)
+static OS_FILE_READ(win32_file_read)
 {
 	if(!file->isValid)
 		return false;
@@ -950,7 +950,7 @@ static OS_READ_FILE(Win32ReadFile)
 	return true;
 }
 
-static OS_WRITE_FILE(Win32WriteFile)
+static OS_FILE_WRITE(win32_file_write)
 {
 	if(!file->isValid)
 		return false;
@@ -973,7 +973,7 @@ static OS_WRITE_FILE(Win32WriteFile)
 	return true;
 }
 
-static OS_FILE_POS(Win32FilePos)
+static OS_FILE_POS(win32_file_pos)
 {
 	if(!file->isValid)
 		return false;
@@ -985,7 +985,7 @@ static OS_FILE_POS(Win32FilePos)
 	return (usize)pos.QuadPart;
 }
 
-static OS_SET_FILE_POS(Win32SetFilePos)
+static OS_FILE_SEEK(win32_file_seek)
 {
 	if(!file->isValid)
 		return false;
@@ -997,25 +997,25 @@ static OS_SET_FILE_POS(Win32SetFilePos)
 	return SetFilePointerEx((HANDLE)file->osHandle, newPos, NULL, FILE_BEGIN) != 0;
 }
 
-static OS_COPY_FILE(Win32CopyFile)
+static OS_FILE_COPY(win32_file_copy)
 {
 	wchar_t srcPathBuffer[MAX_PATH];
 	wchar_t dstPathBuffer[MAX_PATH];
 
-	if(!AssemblePath(srcPrefix, srcPath, srcPathBuffer, ARRAY_COUNT(srcPathBuffer)))
+	if(!assemble_path(srcPrefix, srcPath, srcPathBuffer, ARRAY_COUNT(srcPathBuffer)))
 		return false;
 
-	if(!AssemblePath(dstPrefix, dstPath, dstPathBuffer, ARRAY_COUNT(dstPathBuffer)))
+	if(!assemble_path(dstPrefix, dstPath, dstPathBuffer, ARRAY_COUNT(dstPathBuffer)))
 		return false;
 
 	return CopyFileW(srcPathBuffer, dstPathBuffer, false) != false;
 }
 
-static OS_DELETE_FILE(Win32DeleteFile)
+static OS_FILE_DELETE(win32_file_delete)
 {
 	wchar_t pathBuffer[MAX_PATH];
 
-	if(!AssemblePath(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
+	if(!assemble_path(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
 		return false;
 
 	WIN32_FILE_ATTRIBUTE_DATA attributes;
@@ -1031,11 +1031,71 @@ static OS_DELETE_FILE(Win32DeleteFile)
 	return false;
 }
 
+static OS_DLL_LOAD(win32_dll_load)
+{
+	wchar_t pathBuf[MAX_PATH];
+
+	if(!assemble_path(OsPath_None, dllName, pathBuf, ARRAY_COUNT(pathBuf)))
+		return NULL;
+
+	if(path_ext(dllName).len == 0)
+	{
+		const wchar_t* dllExt    = L".dll";
+		const DWORD    dllExtLen = wstr_len(dllExt);
+		const DWORD    len       = wstr_len(pathBuf);
+
+		if(dllExtLen + len >= ARRAY_COUNT(pathBuf))
+			return NULL;
+
+		mem_copy(pathBuf + len, dllExt, dllExtLen * sizeof(wchar_t));
+		pathBuf[len + dllExtLen] = '\0';
+	}
+
+	return LoadLibraryW(pathBuf);
+}
+
+static OS_DLL_UNLOAD(win32_dll_unload)
+{
+	if(dll)
+		FreeLibrary(dll);
+}
+
+static OS_DLL_SYMBOL(win32_dll_symbol)
+{
+	if(dll)
+	{
+		u8     bufferData[128];
+		StrBuf buffer = make_strbuf(bufferData, ARRAY_COUNT(bufferData));
+		ASSERT(sym.len < buffer.size);
+		str_push(&buffer, sym);
+		buffer.data[sym.len] = '\0';
+		return (void*)GetProcAddress(dll, (const char*)buffer.data);
+	}
+
+	return NULL;
+}
+
+static OS_QUERY_INTERFACE(win32_query_interface)
+{
+	if(id == OS_INTERFACE_ID_LOAD_DLL)
+	{
+		static OsInterfaceLoadDll loadDllInterface = {
+			win32_dll_load,
+			win32_dll_unload,
+			win32_dll_symbol,
+		};
+
+		return &loadDllInterface;
+	}
+
+	return NULL;
+}
+
 /*
  * Initialization
  */
 
-static b32 SetupAppSpecificPaths(String appName)
+static b32 app_paths_setup(Str appName)
 {
 	ASSERT(appName.len > 0);
 
@@ -1047,7 +1107,7 @@ static b32 SetupAppSpecificPaths(String appName)
 
 	if(!shell32)
 	{
-		DebugLog(OsDebugMessage_Error, STR("Failed to load Shell32.dll"));
+		debug_log(OsDbgMsg_Error, STR("Failed to load Shell32.dll"));
 		return false;
 	}
 
@@ -1065,7 +1125,7 @@ static b32 SetupAppSpecificPaths(String appName)
 
 		if(!ole32)
 		{
-			DebugLog(OsDebugMessage_Error, STR("Failed to load Ole32.dll"));
+			debug_log(OsDbgMsg_Error, STR("Failed to load Ole32.dll"));
 			return false;
 		}
 
@@ -1073,7 +1133,7 @@ static b32 SetupAppSpecificPaths(String appName)
 
 		if(!CoTaskMemFree)
 		{
-			DebugLog(OsDebugMessage_Error, STR("CoTaskMemFree not found"));
+			debug_log(OsDbgMsg_Error, STR("CoTaskMemFree not found"));
 			return false;
 		}
 	}
@@ -1083,7 +1143,7 @@ static b32 SetupAppSpecificPaths(String appName)
 
 		if(!SHGetFolderPathW)
 		{
-			DebugLog(OsDebugMessage_Error, STR("SHGetFolderPathW not found"));
+			debug_log(OsDbgMsg_Error, STR("SHGetFolderPathW not found"));
 			return false;
 		}
 	}
@@ -1100,7 +1160,7 @@ static b32 SetupAppSpecificPaths(String appName)
 
 			if(SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, NULL, &path) != 0)
 			{
-				DebugLog(OsDebugMessage_Error, STR("SHGetKnownFolderPath failed"));
+				debug_log(OsDbgMsg_Error, STR("SHGetKnownFolderPath failed"));
 				return false;
 			}
 		}
@@ -1108,29 +1168,29 @@ static b32 SetupAppSpecificPaths(String appName)
 		{
 			if(SHGetFolderPathW(NULL, 0x1C, NULL, 0, pathBuffer) != 0)
 			{
-				DebugLog(OsDebugMessage_Error, STR("SHGetFolderPathW failed"));
+				debug_log(OsDbgMsg_Error, STR("SHGetFolderPathW failed"));
 				return false;
 			}
 
 			path = pathBuffer;
 		}
 
-		pathLength = WideStringLength(path);
+		pathLength = wstr_len(path);
 
-		if(pathLength + appNameLength >= ARRAY_COUNT(g_UserPath) - 2)
+		if(pathLength + appNameLength >= ARRAY_COUNT(g_userPath) - 2)
 		{
-			DebugLog(OsDebugMessage_Error, STR("User path too long"));
+			debug_log(OsDbgMsg_Error, STR("User path too long"));
 			return false;
 		}
 
-		MemoryCopy(g_UserPath, path, pathLength * sizeof(wchar_t));
+		mem_copy(g_userPath, path, pathLength * sizeof(wchar_t));
 
 		if(path[pathLength - 1] != '\\')
-			g_UserPath[pathLength++] = '\\';
+			g_userPath[pathLength++] = '\\';
 
-		MemoryCopy(&g_UserPath[pathLength], appNameBuffer, appNameLength * sizeof(wchar_t));
-		g_UserPath[pathLength + appNameLength]     = '\\';
-		g_UserPath[pathLength + appNameLength + 1] = '\0';
+		mem_copy(&g_userPath[pathLength], appNameBuffer, appNameLength * sizeof(wchar_t));
+		g_userPath[pathLength + appNameLength]     = '\\';
+		g_userPath[pathLength + appNameLength + 1] = '\0';
 
 		if(path != pathBuffer)
 		{
@@ -1154,29 +1214,29 @@ static b32 SetupAppSpecificPaths(String appName)
 		{
 			if(SHGetFolderPathW(NULL, 0x5, NULL, 0, pathBuffer) != 0)
 			{
-				DebugLog(OsDebugMessage_Error, STR("SHGetFolderPathW failed"));
+				debug_log(OsDbgMsg_Error, STR("SHGetFolderPathW failed"));
 				return false;
 			}
 
 			path = pathBuffer;
 		}
 
-		pathLength = WideStringLength(path);
+		pathLength = wstr_len(path);
 
-		if(pathLength + appNameLength >= ARRAY_COUNT(g_SavePath) - 2)
+		if(pathLength + appNameLength >= ARRAY_COUNT(g_savePath) - 2)
 		{
-			DebugLog(OsDebugMessage_Error, STR("Save path too long"));
+			debug_log(OsDbgMsg_Error, STR("Save path too long"));
 			return false;
 		}
 
-		MemoryCopy(g_SavePath, path, pathLength * sizeof(wchar_t));
+		mem_copy(g_savePath, path, pathLength * sizeof(wchar_t));
 
 		if(path[pathLength - 1] != '\\')
-			g_SavePath[pathLength++] = '\\';
+			g_savePath[pathLength++] = '\\';
 
-		MemoryCopy(&g_SavePath[pathLength], appNameBuffer, appNameLength * sizeof(wchar_t));
-		g_SavePath[pathLength + appNameLength]     = '\\';
-		g_SavePath[pathLength + appNameLength + 1] = '\0';
+		mem_copy(&g_savePath[pathLength], appNameBuffer, appNameLength * sizeof(wchar_t));
+		g_savePath[pathLength + appNameLength]     = '\\';
+		g_savePath[pathLength + appNameLength + 1] = '\0';
 
 		if(path != pathBuffer)
 		{
@@ -1192,33 +1252,33 @@ static b32 SetupAppSpecificPaths(String appName)
 
 	// Temp path
 	{
-		DWORD pathLength = GetTempPathW(ARRAY_COUNT(g_TempPath), g_TempPath);
+		DWORD pathLength = GetTempPathW(ARRAY_COUNT(g_tempPath), g_tempPath);
 
-		if(pathLength + appNameLength >= ARRAY_COUNT(g_TempPath) - 2)
+		if(pathLength + appNameLength >= ARRAY_COUNT(g_tempPath) - 2)
 		{
-			DebugLog(OsDebugMessage_Error, STR("Temp path too long"));
+			debug_log(OsDbgMsg_Error, STR("Temp path too long"));
 			return false;
 		}
 
-		if(g_TempPath[pathLength] != '\\')
-			g_TempPath[pathLength] = '\\';
+		if(g_tempPath[pathLength] != '\\')
+			g_tempPath[pathLength] = '\\';
 
-		MemoryCopy(&g_TempPath[pathLength], appNameBuffer, appNameLength * sizeof(wchar_t));
-		g_TempPath[pathLength + appNameLength]     = '\\';
-		g_TempPath[pathLength + appNameLength + 1] = '\0';
+		mem_copy(&g_tempPath[pathLength], appNameBuffer, appNameLength * sizeof(wchar_t));
+		g_tempPath[pathLength + appNameLength]     = '\\';
+		g_tempPath[pathLength + appNameLength + 1] = '\0';
 	}
 
 	return true;
 }
 
-static b32 InitializeWin32OsLayer(void)
+static b32 win32_interface_init(void)
 {
 	// Initialize timer
 
 	LARGE_INTEGER freq;
 
 	QueryPerformanceFrequency(&freq);
-	g_TimerFrequency = (u64)freq.QuadPart;
+	g_timerFrequency = (u64)freq.QuadPart;
 
 	SYSTEM_INFO systemInfo;
 	MEMORYSTATUSEX memoryStatus;
@@ -1232,70 +1292,71 @@ static b32 InitializeWin32OsLayer(void)
 
 	// Initialize functions
 
-	g_Win32.processorCount    = systemInfo.dwNumberOfProcessors;
-	g_Win32.physicalMemory    = memoryStatus.ullAvailPhys;
-	g_Win32.pageSize          = systemInfo.dwPageSize;
-	g_Win32.commitMemory      = Win32CommitMemory;
-	g_Win32.decommitMemory    = Win32DecommitMemory;
-	g_Win32.nanoseconds       = Win32Nanoseconds;
-	g_Win32.localTime         = Win32LocalTime;
-	g_Win32.sleep             = Win32Sleep;
-	g_Win32.consoleMessage    = Win32ConsoleMessage;
-	g_Win32.userMessage       = Win32UserMessage;
-	g_Win32.debugMessage      = Win32DebugMessage;
-	g_Win32.makeDirectory     = Win32MakeDirectory;
-	g_Win32.findFile          = Win32FindFile;
-	g_Win32.findMatchingFiles = Win32FindMatchingFiles;
-	g_Win32.realPath          = Win32RealPath;
-	g_Win32.openFile          = Win32OpenFile;
-	g_Win32.closeFile         = Win32CloseFile;
-	g_Win32.readFile          = Win32ReadFile;
-	g_Win32.writeFile         = Win32WriteFile;
-	g_Win32.filePos           = Win32FilePos;
-	g_Win32.setFilePos        = Win32SetFilePos;
-	g_Win32.copyFile          = Win32CopyFile;
-	g_Win32.deleteFile        = Win32DeleteFile;
+	g_win32.cpuCount          = systemInfo.dwNumberOfProcessors;
+	g_win32.physMem           = memoryStatus.ullAvailPhys;
+	g_win32.pageSize          = systemInfo.dwPageSize;
+	g_win32.memCommit         = win32_mem_commit;
+	g_win32.memDecommit       = win32_mem_decommit;
+	g_win32.timeNanosec       = win32_time_nanosec;
+	g_win32.timeLocal         = win32_time_local;
+	g_win32.sleep             = win32_sleep;
+	g_win32.msgConsole        = win32_msg_console;
+	g_win32.msgUser           = win32_msg_user;
+	g_win32.msgDebug          = win32_msg_debug;
+	g_win32.mkdir             = win32_mkdir;
+	g_win32.fileFind          = win32_file_find;
+	g_win32.fileFindMatching  = win32_file_find_matching;
+	g_win32.pathResolve       = win32_path_resolve;
+	g_win32.fileOpen          = win32_file_open;
+	g_win32.fileClose         = win32_file_close;
+	g_win32.fileRead          = win32_file_read;
+	g_win32.fileWrite         = win32_file_write;
+	g_win32.filePos           = win32_file_pos;
+	g_win32.fileSeek          = win32_file_seek;
+	g_win32.fileCopy          = win32_file_copy;
+	g_win32.fileDelete        = win32_file_delete;
+	g_win32.queryInterface    = win32_query_interface;
 
 	// Initialize base and current working directory
 
-	DWORD moduleNameLength = GetModuleFileNameW(NULL, g_BasePath, ARRAY_COUNT(g_BasePath));
+	DWORD moduleNameLength = GetModuleFileNameW(NULL, g_basePath, ARRAY_COUNT(g_basePath));
 
 	if(moduleNameLength == 0)
 		return false;
 
 	for(DWORD i = moduleNameLength - 1; i > 0; --i)
 	{
-		if(g_BasePath[i] == '\\')
+		if(g_basePath[i] == '\\')
 		{
-			g_BasePath[i + 1] = '\0';
+			g_basePath[i + 1] = '\0';
 			break;
 		}
 	}
 
-	DWORD cwdLen = GetCurrentDirectoryW(ARRAY_COUNT(g_CurrPath), g_CurrPath);
+	DWORD cwdLen = GetCurrentDirectoryW(ARRAY_COUNT(g_currPath), g_currPath);
 
-	if(cwdLen == 0 || cwdLen >= ARRAY_COUNT(g_CurrPath) - 1)
+	if(cwdLen == 0 || cwdLen >= ARRAY_COUNT(g_currPath) - 1)
 		return false;
 
-	if(g_CurrPath[cwdLen] != '\\')
-		g_CurrPath[cwdLen] = '\\';
+	if(g_currPath[cwdLen] != '\\')
+		g_currPath[cwdLen] = '\\';
 
-	SetupAppSpecificPaths(STR("DefaultApp"));
+	app_paths_setup(STR("DefaultApp"));
 
 	return true;
 }
 
-static void LoadUser32Functions(void)
+static void load_user32_functions(void)
 {
 	HMODULE user32 = LoadLibraryW(L"user32.dll");
 
 	if(!user32)
-		Win32UserMessage(OsMessage_FatalError, STR("Failed to load user32.dll"));
+		win32_msg_user(OsMsg_Fatal, STR("Failed to load user32.dll"));
 
 #define WIN32_FUNC(name, ret, args) \
 	name = (ret(WINAPI*)args)GetProcAddress(user32, STRINGIFY(name)); \
 	if(!name) \
-		Win32UserMessage(OsMessage_FatalError, STR("Required function not found in user32.dll"));
+		win32_msg_user(OsMsg_Fatal, STR("Required function not found in user32.dll"));
 	USER32_FUNCS
 #undef WIN32_FUNC
 
@@ -1303,7 +1364,7 @@ static void LoadUser32Functions(void)
 
 	HKL userKeyboardLayout = GetKeyboardLayout(0);
 
-	g_USKeyboardLayout = LoadKeyboardLayoutW(L"00000409", KLF_NOTELLSHELL);
+	g_usKeyboardLayout = LoadKeyboardLayoutW(L"00000409", KLF_NOTELLSHELL);
 
 	ActivateKeyboardLayout(userKeyboardLayout, 0);
 
@@ -1434,46 +1495,46 @@ static void LoadUser32Functions(void)
 }
 
 typedef struct ModuleInfo{
-	String  name;
+	Str     name;
 	u64     lastModified;
 	HMODULE handle;
 } ModuleInfo;
 
-static b32 ReloadModule(ModuleInfo* module, String moduleNamePrefix)
+static b32 module_reload(ModuleInfo* module, Str moduleNamePrefix)
 {
 	OsFileInfo fileInfo;
 
-	if(Win32FindFile(OsPathPrefix_Base, STR("tmp.lock"), &fileInfo))
+	if(win32_file_find(OsPath_Base, STR("tmp.lock"), &fileInfo))
 		return false;
 
 	u8           modulePathBufferData[MAX_PATH * 2];
-	StringBuffer modulePathBuffer = STR_BUFFER(modulePathBufferData);
-	String       moduleFileName   = StringConcat(StringConcat(moduleNamePrefix, module->name, &modulePathBuffer), STR(".dll"), &modulePathBuffer);
+	StrBuf       modulePathBuffer = STR_BUF(modulePathBufferData);
+	Str          moduleFileName   = str_cat(str_cat(moduleNamePrefix, module->name, &modulePathBuffer), STR(".dll"), &modulePathBuffer);
 	b32          loaded           = false;
 
-	if(Win32FindFile(OsPathPrefix_Base, moduleFileName, &fileInfo) && (module->lastModified != fileInfo.lastModified || !module->handle))
+	if(win32_file_find(OsPath_Base, moduleFileName, &fileInfo) && (module->lastModified != fileInfo.lastModified || !module->handle))
 	{
-		u8           tempFileNameBufferData[32];
-		StringBuffer tempFileNameBuffer = STR_BUFFER(tempFileNameBufferData);
-		String       tempFileName       = StringConcat(U64ToString(Win32Nanoseconds(), 10, &tempFileNameBuffer), STR(".dll"), &tempFileNameBuffer);
+		u8     tempFileNameBufferData[32];
+		StrBuf tempFileNameBuffer = STR_BUF(tempFileNameBufferData);
+		Str    tempFileName       = str_cat(str_from_u64(win32_time_nanosec(), 10, &tempFileNameBuffer), STR(".dll"), &tempFileNameBuffer);
 
-		String      modulePath = PathConcat(STR("Lel/TmpModules/"), tempFileName, &modulePathBuffer);
-		OsPathPrefix moduleDir = OsPathPrefix_Temp;
+		Str    modulePath = path_join(STR("Lel/TmpModules/"), tempFileName, &modulePathBuffer);
+		OsPath moduleDir = OsPath_Temp;
 
-		Win32MakeDirectory(moduleDir, PathWithoutFileName(modulePath));
-		if(Win32CopyFile(fileInfo.prefix, fileInfo.path, moduleDir, modulePath))
+		win32_mkdir(moduleDir, path_dir(modulePath));
+		if(win32_file_copy(fileInfo.prefix, fileInfo.path, moduleDir, modulePath))
 		{
 			wchar_t dllPathBuffer[MAX_PATH];
 
-			if(AssemblePath(moduleDir, modulePath, dllPathBuffer, ARRAY_COUNT(dllPathBuffer)))
+			if(assemble_path(moduleDir, modulePath, dllPathBuffer, ARRAY_COUNT(dllPathBuffer)))
 			{
 				if(module->handle)
 				{
-					DebugLogf(OsDebugMessage_Info, STR("FreeLibrary %1"), modulePath);
+					debug_logf(OsDbgMsg_Info, STR("FreeLibrary %1"), modulePath);
 					FreeLibrary(module->handle);
 				}
 
-				DebugLogfW(OsDebugMessage_Info, STR("LoadLibrary %1"), dllPathBuffer);
+				debug_logf_w(OsDbgMsg_Info, STR("LoadLibrary %1"), dllPathBuffer);
 				module->handle       = LoadLibraryW(dllPathBuffer);
 				module->lastModified = fileInfo.lastModified;
 				loaded               = module->handle != NULL;
@@ -1481,79 +1542,79 @@ static b32 ReloadModule(ModuleInfo* module, String moduleNamePrefix)
 		}
 		else
 		{
-			DebugLog(OsDebugMessage_Error, STR("Failed to copy module to temporary location"));
+			debug_log(OsDbgMsg_Error, STR("Failed to copy module to temporary location"));
 		}
 	}
 
 	return loaded;
 }
 
-static b32 ReloadAppModule(ModuleInfo* appModule, ApplicationInterface* interface)
+static b32 app_module_reload(ModuleInfo* appModule, AppInterface* interface)
 {
 	b32 reloaded = false;
 
-	if(ReloadModule(appModule, STR("app_")))
+	if(module_reload(appModule, STR("app_")))
 	{
-		InitializeApplicationInterfaceFn* initInterface = (InitializeApplicationInterfaceFn*)GetProcAddress(appModule->handle, "InitializeApplicationInterface");
+		AppInterfaceInit* initInterface = (AppInterfaceInit*)GetProcAddress(appModule->handle, "app_interface_init");
 
 		if(!initInterface)
-			Win32UserMessage(OsMessage_FatalError, STR("InitializeApplicationInterface entry point not found in app module"));
+			win32_msg_user(OsMsg_Fatal, STR("app_interface_init entry point not found in app module"));
 
 		initInterface(interface);
 		reloaded = true;
 	}
 
 	if(!appModule->handle)
-		Win32UserMessage(OsMessage_FatalError, STR("Failed to load app module"));
+		win32_msg_user(OsMsg_Fatal, STR("Failed to load app module"));
 
 	return reloaded;
 }
 
-static b32 ReloadRenderModule(ModuleInfo* renderModule, RenderInterface* renderer)
+static b32 render_module_reload(ModuleInfo* renderModule, GfxInterface* gfx)
 {
 	b32 reloaded = false;
 
-	if(ReloadModule(renderModule, STR("render_")))
+	if(module_reload(renderModule, STR("render_")))
 	{
-		InitializeRenderInterfaceFn* initInterface = (InitializeRenderInterfaceFn*)GetProcAddress(renderModule->handle, "InitializeRenderInterface");
+		GfxInterfaceInit* initInterface = (GfxInterfaceInit*)GetProcAddress(renderModule->handle, "gfx_interface_init");
 
 		if(!initInterface)
-			Win32UserMessage(OsMessage_FatalError, STR("InitializeRenderInterface entry point not found in render module"));
+			win32_msg_user(OsMsg_Fatal, STR("gfx_interface_init entry point not found in render module"));
 
-		initInterface(renderer);
+		initInterface(gfx);
 		reloaded = true;
 	}
 
 	if(!renderModule->handle)
-		Win32UserMessage(OsMessage_FatalError, STR("Failed to load render module"));
+		win32_msg_user(OsMsg_Fatal, STR("Failed to load render module"));
 
 	return reloaded;
 }
 
-static BOOL WINAPI SignalHandler(DWORD signal)
+static BOOL WINAPI signal_handler(DWORD signal)
 {
 	UNUSED(signal);
-	g_Interrupted = true;
+	g_interrupted = true;
 
 	return true;
 }
 
-static OS_FILE_INFO_CALLBACK(CleanDllsCallback)
+static OS_FILE_INFO_CALLBACK(clean_dlls_callback)
 {
 	UNUSED(userData);
 
-	if(!Win32DeleteFile(fileInfo->prefix, fileInfo->path))
+	if(!win32_file_delete(fileInfo->prefix, fileInfo->path))
 	{
 		wchar_t path[MAX_PATH];
 
-		if(AssemblePath(fileInfo->prefix, fileInfo->path, path, ARRAY_COUNT(path)))
+		if(assemble_path(fileInfo->prefix, fileInfo->path, path, ARRAY_COUNT(path)))
 		{
 			HMODULE handle = GetModuleHandleW(path);
 
 			if(handle)
 			{
 				FreeLibrary(handle);
-				Win32DeleteFile(fileInfo->prefix, fileInfo->path);
+				win32_file_delete(fileInfo->prefix, fileInfo->path);
 			}
 		}
 	}
@@ -1563,46 +1624,46 @@ static OS_FILE_INFO_CALLBACK(CleanDllsCallback)
 
 // Entry point
 
-static void UpdateAndRenderApplication(ApplicationInterface* app, InputState* input, RenderInterface* renderer, b32 exitForced)
+static void update_and_render_app(AppInterface* app, InputState* input, GfxInterface* gfx, b32 exitForced)
 {
 	if(exitForced)
 	{
 		app->state = AppState_ExitForced;
 	}
-	else if(g_Interrupted)
+	else if(g_interrupted)
 	{
-		DebugLog(OsDebugMessage_Info, STR("Interrupted"));
+		debug_log(OsDbgMsg_Info, STR("Interrupted"));
 		app->state    = AppState_ExitRequested;
-		g_Interrupted = false;
+		g_interrupted = false;
 	}
 
 	RECT windowRect;
-	GetClientRect(g_MainWindow, &windowRect);
+	GetClientRect(g_mainWindow, &windowRect);
 
 	AppDisplayInfo display;
 	display.width       = windowRect.right - windowRect.left;
 	display.height      = windowRect.bottom - windowRect.top;
 	display.scaleFactor = 1.0f;
 
-	const b32 skipRendering = !renderer->beginFrame(renderer, display.width, display.height, display.scaleFactor);
+	const b32 skipRendering = !gfx_begin_frame(gfx, display.width, display.height, display.scaleFactor);
 
-	app->updateAndRender(app, input, &display, skipRendering ? NULL : renderer);
+	app->updateAndRender(app, input, &display, skipRendering ? NULL : gfx);
 
 	if(!skipRendering)
-		renderer->endFrame(renderer);
+		gfx_end_frame(gfx);
 
 	// updateAndRender might change the state back to running but if exitForced we always want to quit no matter what
 	if(exitForced)
 		app->state = AppState_Running;
 
-	InputStateNewFrame(input);
+	input_new_frame(input);
 }
 
 #ifdef NO_CRT
 #define NO_DLLMAIN
 #include "lel/crt.c"
 
-static void MakeArgv(int* argc, char*** argv)
+static void argv_make(int* argc, char*** argv)
 {
 	HMODULE shell32 = LoadLibraryW(L"Shell32.dll");
 	ASSERT(shell32);
@@ -1631,65 +1692,65 @@ static void MakeArgv(int* argc, char*** argv)
 	FreeLibrary(shell32);
 }
 
-#if COMPILER_MSVC
+#ifdef COMPILER_MSVC
 int STDCALL mainCRTStartup(void)
 {
-#elif COMPILER_GCC
+#elif defined(COMPILER_GCC)
 int __main(void)
 {
 #endif
 	int argc = 0;
 	char** argv = NULL;
-	MakeArgv(&argc, &argv);
+	argv_make(&argc, &argv);
 #else
 int main(int argc, char** argv)
 {
 #endif
-	SetConsoleCtrlHandler(SignalHandler, true);
+	SetConsoleCtrlHandler(signal_handler, true);
 
-	if(!InitializeWin32OsLayer())
+	if(!win32_interface_init())
 	{
-		Win32UserMessage(OsMessage_FatalError, STR("Failed to initialize win32 os layer"));
+		win32_msg_user(OsMsg_Fatal, STR("Failed to initialize win32 os layer"));
 		return 1;
 	}
 
 	OsFileInfo initCfgFile = {0};
-	initCfgFile.prefix = OsPathPrefix_Base;
+	initCfgFile.prefix = OsPath_Base;
 	initCfgFile.path   = STR("init.cfg");
-	OsReadInitConfig(&g_Win32, &argc, &argv, &initCfgFile, &g_Config);
+	os_cfg_read(&g_win32, &argc, &argv, &initCfgFile, &g_config);
 
-	ApplicationInterface app       = {0};
-	ModuleInfo           appModule = {.name = g_Config.app};
+	AppInterface         app       = {0};
+	ModuleInfo           appModule = {.name = g_config.app};
 
-	if(!ReloadAppModule(&appModule, &app))
+	if(!app_module_reload(&appModule, &app))
 	{
-		Win32UserMessage(OsMessage_FatalError, STR("Failed to load app"));
+		win32_msg_user(OsMsg_Fatal, STR("Failed to load app"));
 		return 1;
 	}
 
-	if(!SetupAppSpecificPaths(app.appName))
+	if(!app_paths_setup(app.name))
 	{
-		Win32UserMessage(OsMessage_FatalError, STR("Failed to set up the application specific paths"));
+		win32_msg_user(OsMsg_Fatal, STR("Failed to set up the application specific paths"));
 		return 1;
 	}
 
-	DebugLogfW(OsDebugMessage_Info, STR("Base path: %1"), g_BasePath);
-	DebugLogfW(OsDebugMessage_Info, STR("User path: %1"), g_UserPath);
-	DebugLogfW(OsDebugMessage_Info, STR("Save path: %1"), g_SavePath);
-	DebugLogfW(OsDebugMessage_Info, STR("Temp path: %1"), g_TempPath);
-	DebugLogfW(OsDebugMessage_Info, STR("Curr path: %1"), g_CurrPath);
+	debug_logf_w(OsDbgMsg_Info, STR("Base path: %1"), g_basePath);
+	debug_logf_w(OsDbgMsg_Info, STR("User path: %1"), g_userPath);
+	debug_logf_w(OsDbgMsg_Info, STR("Save path: %1"), g_savePath);
+	debug_logf_w(OsDbgMsg_Info, STR("Temp path: %1"), g_tempPath);
+	debug_logf_w(OsDbgMsg_Info, STR("Curr path: %1"), g_currPath);
 
 	// Read config again from the user directory now that the path is initialized
-	initCfgFile.prefix = OsPathPrefix_User;
-	OsReadInitConfig(&g_Win32, NULL, NULL, &initCfgFile, &g_Config);
+	initCfgFile.prefix = OsPath_User;
+	os_cfg_read(&g_win32, NULL, NULL, &initCfgFile, &g_config);
 
-	ASSERT(g_Win32.physicalMemory > 0);
+	ASSERT(g_win32.physMem > 0);
 #if POINTER_SIZE == 4
 	usize memorySize =
 		(usize)MIN((u64)U32_MAX,
 		           g_Config.memory > 0 ? g_Config.memory : g_Win32.physicalMemory);
 #else
-	usize memorySize = g_Config.memory > 0 ? g_Config.memory : g_Win32.physicalMemory;
+	usize memorySize = g_config.memory > 0 ? g_config.memory : g_win32.physMem;
 #endif
 	void* memory = NULL;
 
@@ -1706,25 +1767,25 @@ int main(int argc, char** argv)
 
 	if(!memory)
 	{
-		Win32UserMessage(OsMessage_FatalError, STR("Failed to reserve memory"));
+		win32_msg_user(OsMsg_Fatal, STR("Failed to reserve memory"));
 		return 1;
 	}
 
-	String       startupError = {0};
+	Str       startupError = {0};
 	AppStartupInfo startupInfo  = {.windowWidth = 800, .windowHeight = 600};
-	AppOsInfo    osInfo        = {&g_Win32, argv, (u32)argc, memory, memorySize};
+	AppOsInfo    osInfo        = {&g_win32, argv, (u32)argc, memory, memorySize};
 
 	if(!app.startup(&app, &osInfo, &startupInfo, &startupError))
 	{
-		Win32UserMessage(OsMessage_FatalError, startupError.len > 0 ? startupError : STR("Failed to initialize app"));
+		win32_msg_user(OsMsg_Fatal, startupError.len > 0 ? startupError : STR("Failed to initialize app"));
 		return 1;
 	}
 
-	const usize appMemorySize = ALIGN_UP(startupInfo.memoryBudget, g_Win32.pageSize);
+	const usize appMemorySize = ALIGN_UP(startupInfo.memoryBudget, g_win32.pageSize);
 
 	if(appMemorySize > memorySize)
 	{
-		Win32UserMessage(OsMessage_FatalError, STR("Application requested more than the available memory"));
+		win32_msg_user(OsMsg_Fatal, STR("Application requested more than the available memory"));
 		return 1;
 	}
 
@@ -1733,38 +1794,38 @@ int main(int argc, char** argv)
 #if !DEBUG
 		FreeConsole();
 #endif
-		LoadUser32Functions();
+		load_user32_functions();
 
 		InputState     input        = {0};
-		RenderInterface renderer    = {0};
-		ModuleInfo     renderModule = {.name = g_Config.renderer};
-		WindowUserData windowData   = {.app = &app, .input = &input, .renderer = &renderer};
+		GfxInterface   gfx          = {0};
+		ModuleInfo     renderModule = {.name = g_config.renderer};
+		WindowUserData windowData   = {.app = &app, .input = &input, .gfx = &gfx};
 
-		g_MainWindow = CreateMainWindow(
-			startupInfo.windowTitle.len > 0 ? startupInfo.windowTitle : app.appName,
+		g_mainWindow = win32_main_window_create(
+			startupInfo.windowTitle.len > 0 ? startupInfo.windowTitle : app.name,
 			startupInfo.windowWidth,
 			startupInfo.windowHeight,
 			&windowData);
 
-		ReloadRenderModule(&renderModule, &renderer);
+		render_module_reload(&renderModule, &gfx);
 
 		const usize rendererMemorySize = memorySize - appMemorySize;
 		void*       memoryRenderer     = (u8*)memory + appMemorySize;
 
-		startupError = (String){0};
+		startupError = (Str){0};
 
-		if(!renderer.initialize(&renderer, g_MainWindow, memoryRenderer, rendererMemorySize, &g_Win32, &startupError))
+		if(!gfx_init(&gfx, g_mainWindow, memoryRenderer, rendererMemorySize, &g_win32, &startupError))
 		{
-			Win32UserMessage(OsMessage_FatalError, startupError.len > 0 ? startupError : STR("Failed to initialize renderer"));
+			win32_msg_user(OsMsg_Fatal, startupError.len > 0 ? startupError : STR("Failed to initialize renderer"));
 			return 1;
 		}
 
-		DebugLog(OsDebugMessage_Info, STR("Entering main loop"));
+		debug_log(OsDbgMsg_Info, STR("Entering main loop"));
 
 		while(app.state == AppState_Running)
 		{
-			app.wasReloaded      = ReloadAppModule(&appModule, &app);
-			renderer.wasReloaded = ReloadRenderModule(&renderModule, &renderer);
+			app.wasReloaded = app_module_reload(&appModule, &app);
+			gfx.wasReloaded = render_module_reload(&renderModule, &gfx);
 
 			MSG  msg;
 			b32  exitForced = false;
@@ -1780,22 +1841,22 @@ int main(int argc, char** argv)
 				}
 			}
 
-			UpdateAndRenderApplication(&app, &input, &renderer, exitForced);
+			update_and_render_app(&app, &input, &gfx, exitForced);
 
 			if(exitForced)
 				break;
 		}
 
-		DebugLog(OsDebugMessage_Info, STR("Exiting main loop"));
-		renderer.shutdown(&renderer);
-		DestroyWindow(g_MainWindow);
+		debug_log(OsDbgMsg_Info, STR("Exiting main loop"));
+		gfx_shutdown(&gfx);
+		DestroyWindow(g_mainWindow);
 	}
 
-	DebugLog(OsDebugMessage_Info, STR("Shutting down"));
+	debug_log(OsDbgMsg_Info, STR("Shutting down"));
 	app.shutdown(&app);
 
 	// Clean temporary dlls
-	Win32FindMatchingFiles(OsPathPrefix_Temp, STR("Lel/TmpModules/"), STR("*.dll"), CleanDllsCallback, NULL);
+	win32_file_find_matching(OsPath_Temp, STR("Lel/TmpModules/"), STR("*.dll"), clean_dlls_callback, NULL);
 	ExitProcess((UINT)app.exitCode);
 }
 
@@ -1804,7 +1865,7 @@ int main(int argc, char** argv)
 #else
 #include "lel/os.c"
 #include "lel/input.c"
-#include "lel/string.c"
+#include "lel/str.c"
 #endif
 
 // Force use of dedicated gpu

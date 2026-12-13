@@ -5,7 +5,7 @@
 #import <dlfcn.h>
 #import "lel/os.h"
 
-static void DebugLog(const OsInterface* os, OsDebugMessageType type, const char* fmt, ...)
+static void debug_log(const OsInterface* os, OsDbgMsgType type, const char* fmt, ...)
 {
 	char buffer[1024];
 	va_list ap;
@@ -18,11 +18,11 @@ static void DebugLog(const OsInterface* os, OsDebugMessageType type, const char*
 		if(len > (int)sizeof(buffer))
 			len = sizeof(buffer);
 
-		os->debugMessage(type, MakeString((const u8*)buffer, (usize)len));
+		os_msg_debug(os, type, make_str((const u8*)buffer, (usize)len));
 	}
 }
 
-b32 OpenGLOsInit(OpenGLRenderer* openGL, void* osWindow, String* error)
+b32 opengl_os_init(OpenGLRenderer* openGL, void* osWindow, Str* error)
 {
 	@autoreleasepool
 	{
@@ -93,15 +93,15 @@ b32 OpenGLOsInit(OpenGLRenderer* openGL, void* osWindow, String* error)
 		ALL_GL_FUNCS
 #undef GL_FUNC
 
-		DebugLog(openGL->os, OsDebugMessage_Info, "GL_VENDOR:   %s", openGL->glGetString(GL_VENDOR));
-		DebugLog(openGL->os, OsDebugMessage_Info, "GL_RENDERER: %s", openGL->glGetString(GL_RENDERER));
-		DebugLog(openGL->os, OsDebugMessage_Info, "GL_VERSION:  %s", openGL->glGetString(GL_VERSION));
+		debug_log(openGL->os, OsDbgMsg_Info, "GL_VENDOR:   %s", openGL->glGetString(GL_VENDOR));
+		debug_log(openGL->os, OsDbgMsg_Info, "GL_RENDERER: %s", openGL->glGetString(GL_RENDERER));
+		debug_log(openGL->os, OsDbgMsg_Info, "GL_VERSION:  %s", openGL->glGetString(GL_VERSION));
 
 		return true;
 	}
 }
 
-void OpenGLOsShutdown(OpenGLRenderer* openGL)
+void opengl_os_shutdown(OpenGLRenderer* openGL)
 {
 	@autoreleasepool
 	{
@@ -115,7 +115,7 @@ void OpenGLOsShutdown(OpenGLRenderer* openGL)
 	}
 }
 
-b32 OpenGLOsBeginFrame(OpenGLRenderer* openGL, u32 width, u32 height, f32 scaleFactor)
+b32 opengl_os_begin_frame(OpenGLRenderer* openGL, u32 width, u32 height, f32 scaleFactor)
 {
 	@autoreleasepool
 	{
@@ -130,12 +130,12 @@ b32 OpenGLOsBeginFrame(OpenGLRenderer* openGL, u32 width, u32 height, f32 scaleF
 	}
 }
 
-void OpenGLOsEndFrame(OpenGLRenderer* openGL)
+void opengl_os_end_frame(OpenGLRenderer* openGL)
 {
 	UNUSED(openGL);
 }
 
-void OpenGLOsPresent(OpenGLRenderer* openGL)
+void opengl_os_present(OpenGLRenderer* openGL)
 {
 	@autoreleasepool
 	{

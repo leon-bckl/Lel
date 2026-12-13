@@ -1,11 +1,11 @@
 #ifndef LEL_RENDER_OPENGL15_H
 #define LEL_RENDER_OPENGL15_H
 
-#include "lel/memory.h"
+#include "lel/mem.h"
 #include "lel/opengl.h"
-#include "lel/render.h"
+#include "lel/gfx.h"
 
-#if OS_MACOS
+#ifdef OS_MACOS
 #ifdef __OBJC__
 @class NSOpenGLView;
 #else
@@ -18,18 +18,18 @@ typedef struct OsInterface OsInterface;
 typedef struct OpenGLVertexComponent{
 	u32                 offset;
 	u32                 stride;
-	VertexComponentType type;
+	GfxVtxCompType type;
 } OpenGLVertexComponent;
 
-typedef struct OpenGLVertexFormat{
-	struct OpenGLVertexFormat* next;
-	RenderResourceId           id;
+typedef struct OpenGLVtxFmt{
+	struct OpenGLVtxFmt*       next;
+	GfxResId                   id;
 	u32                        bufferCount;
 	struct{
 		u32                  componentCount;
-		OpenGLVertexComponent components[VertexComponent_MAX];
-	} componentsByBufferIndex[MAX_VERTEX_BUFFERS];
-} OpenGLVertexFormat;
+		OpenGLVertexComponent components[GfxVtxComp_MAX];
+	} componentsByBufferIndex[GFX_MAX_VTX_BUFS];
+} OpenGLVtxFmt;
 
 ENUM(OpenGLResourceType, u32){
 	OpenGLResource_VertexBuffer,
@@ -39,7 +39,7 @@ ENUM(OpenGLResourceType, u32){
 
 typedef struct OpenGLResource{
 	OpenGLResourceType        type;
-	RenderResourceId          id;
+	GfxResId                  id;
 	struct OpenGLResource*    next;
 	GLuint                    handle;
 } OpenGLResource;
@@ -50,7 +50,7 @@ ENUM(OpenGLState, u32){
 	OpenGLState_MAX
 };
 
-INLINE GLenum OpenGLStateToGL(OpenGLState state){
+INLINE GLenum opengl_state_to_gl(OpenGLState state){
 	const GLenum glState[] = {
 		GL_TEXTURE_2D,
 		GL_BLEND
@@ -67,7 +67,7 @@ ENUM(OpenGLClientState, u32){
 	OpenGLClientState_MAX
 };
 
-INLINE GLenum OpenGLClientStateToGL(OpenGLClientState clientState){
+INLINE GLenum opengl_client_state_to_gl(OpenGLClientState clientState){
 	const GLenum glState[] = {
 		GL_VERTEX_ARRAY,
 		GL_NORMAL_ARRAY,
@@ -83,11 +83,11 @@ INLINE GLenum OpenGLClientStateToGL(OpenGLClientState clientState){
 
 typedef struct OpenGLRenderer{
 	void* openGLModuleHandle;
-#if OS_MACOS
+#ifdef OS_MACOS
 	NSOpenGLView* view;
 #endif
 
-#if OS_WINDOWS
+#ifdef OS_WINDOWS
 	HDC   deviceContext;
 	HGLRC openGLContext;
 
@@ -137,25 +137,25 @@ typedef struct OpenGLRenderer{
 	b8                    state[OpenGLState_MAX];
 	b8                    clientState[OpenGLClientState_MAX];
 
-	OpenGLVertexFormat*   currentVertexFormat;
+	OpenGLVtxFmt*         currentVertexFormat;
 	u32                   currentVertexBufferCount;
-	GLuint                currentVertexBuffers[MAX_VERTEX_BUFFERS];
+	GLuint                currentVertexBuffers[GFX_MAX_VTX_BUFS];
 	GLuint                currentIndexBuffer;
-	RenderIndexBufferType currentIndexBufferType;
+	GfxIdxType            currentIndexBufferType;
 
-	RenderMaterial        currentMaterial;
+	GfxMaterial           currentMaterial;
 	GLuint                currentTexture;
 
-	OpenGLVertexFormat*   firstFreeVertexFormat;
+	OpenGLVtxFmt*         firstFreeVertexFormat;
 	OpenGLResource*       firstFreeResource;
-	OpenGLVertexFormat*   vertexFormatLookup[VERTEX_FORMAT_LOOKUP_SIZE];
+	OpenGLVtxFmt*         vertexFormatLookup[VERTEX_FORMAT_LOOKUP_SIZE];
 	OpenGLResource*       resourceLookup[RESOURCE_LOOKUP_SIZE];
 } OpenGLRenderer;
 
-b32  OpenGLOsInit(OpenGLRenderer* openGL, void* osWindow, String* error);
-void OpenGLOsShutdown(OpenGLRenderer* openGL);
-b32  OpenGLOsBeginFrame(OpenGLRenderer* openGL, u32 width, u32 height, f32 scaleFactor);
-void OpenGLOsEndFrame(OpenGLRenderer* openGL);
-void OpenGLOsPresent(OpenGLRenderer* openGL);
+b32  opengl_os_init(OpenGLRenderer* openGL, void* osWindow, Str* error);
+void opengl_os_shutdown(OpenGLRenderer* openGL);
+b32  opengl_os_begin_frame(OpenGLRenderer* openGL, u32 width, u32 height, f32 scaleFactor);
+void opengl_os_end_frame(OpenGLRenderer* openGL);
+void opengl_os_present(OpenGLRenderer* openGL);
 
 #endif /* LEL_RENDER_OPENGL15_H */

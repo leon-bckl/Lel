@@ -1,9 +1,9 @@
 #import "lel/input.h"
-#import "lel/memory.h"
-#import "lel/render.h"
-#import "lel/string.h"
+#import "lel/mem.h"
+#import "lel/gfx.h"
+#import "lel/str.h"
 #import "lel/os.h"
-#import "lel/application.h"
+#import "lel/app.h"
 
 #import <time.h>
 #import <dlfcn.h>
@@ -23,49 +23,49 @@
 
 // Globals
 
-static OsInterface   g_MacOs;
-static OsInitConfig  g_Config;
+static OsInterface   g_macOs;
+static OsCfg         g_config;
 
-static char          g_BasePathBuffer[MAX_PATH_LENGTH];
-static String        g_BasePath;
-static char          g_UserPathBuffer[MAX_PATH_LENGTH];
-static String        g_UserPath;
-static char          g_SavePathBuffer[MAX_PATH_LENGTH];
-static String        g_SavePath;
-static char          g_TempPathBuffer[MAX_PATH_LENGTH];
-static String        g_TempPath;
-static char          g_CurrPathBuffer[MAX_PATH_LENGTH];
-static String        g_CurrPath;
+static char          g_basePathBuf[MAX_PATH_LENGTH];
+static Str           g_basePath;
+static char          g_userPathBuf[MAX_PATH_LENGTH];
+static Str           g_userPath;
+static char          g_savePathBuf[MAX_PATH_LENGTH];
+static Str           g_savePath;
+static char          g_tempPathBuf[MAX_PATH_LENGTH];
+static Str           g_tempPath;
+static char          g_currPathBuf[MAX_PATH_LENGTH];
+static Str           g_currPath;
 
-static volatile sig_atomic_t g_Interrupted     = false;
-static b32                   g_ErrorMessageBox = true;
+static volatile sig_atomic_t g_interrupted     = false;
+static b32                   g_errorMessageBox = true;
 
-static NSWindow*     g_CursorCaptureWindow;
-static b32           g_CapturingCursor = false;
+static NSWindow*     g_cursorCaptureWindow;
+static b32           g_capturingCursor = false;
 
-static os_log_t      g_Log = OS_LOG_DEFAULT;
+static os_log_t      g_log = OS_LOG_DEFAULT;
 
 // Helpers
 
-static void DebugLog(OsDebugMessageType type, String message)
+static void debug_log(OsDbgMsgType type, Str message)
 {
 	os_log_type_t logType;
 
 	switch(type)
 	{
-	case OsDebugMessage_Warning:
-	case OsDebugMessage_Error:
+	case OsDbgMsg_Warning:
+	case OsDbgMsg_Error:
 		logType = OS_LOG_TYPE_ERROR;
 		break;
 	default:
 		logType = OS_LOG_TYPE_DEBUG;
 	}
 
-	printf("%.*s\n", EXPAND_STRING(message));
-	os_log_with_type(g_Log, logType, "%{public}.*s", EXPAND_STRING(message));
+	printf("%.*s\n", STR_EXPAND(message));
+	os_log_with_type(g_log, logType, "%{public}.*s", STR_EXPAND(message));
 }
 
-static void DebugLogf(OsDebugMessageType type, const char* fmt, ...)
+static void debug_logf(OsDbgMsgType type, const char* fmt, ...)
 {
 	char    buffer[1024];
 	va_list ap;
@@ -78,40 +78,40 @@ static void DebugLogf(OsDebugMessageType type, const char* fmt, ...)
 		if(len > (int)sizeof(buffer))
 			len = sizeof(buffer);
 
-		DebugLog(type, MakeString((const u8*)buffer, (usize)len));
+		debug_log(type, make_str((const u8*)buffer, (usize)len));
 	}
 }
 
-static b32 AssemblePath(OsPathPrefix prefix, String path, char* buffer, usize bufferSize)
+static b32 assemble_path(OsPath prefix, Str path, char* buffer, usize bufferSize)
 {
-	if(prefix != OsPathPrefix_None && !OsIsSafeRelativePath(path))
+	if(prefix != OsPath_None && !os_path_is_safe_rel(path))
 	{
 		ASSERT(!"Unsafe relative path");
-		DebugLogf(OsDebugMessage_Error, "Unsafe relative path: %.*s", EXPAND_STRING(path));
+		debug_logf(OsDbgMsg_Error, "Unsafe relative path: %.*s", STR_EXPAND(path));
 		return false;
 	}
 
-	String basePath;
+	Str basePath;
 
 	switch(prefix)
 	{
-	case OsPathPrefix_None:
+	case OsPath_None:
 		basePath = STR("");
 		break;
-	case OsPathPrefix_Base:
-		basePath = g_BasePath;
+	case OsPath_Base:
+		basePath = g_basePath;
 		break;
-	case OsPathPrefix_User:
-		basePath = g_UserPath;
+	case OsPath_User:
+		basePath = g_userPath;
 		break;
-	case OsPathPrefix_Save:
-		basePath = g_SavePath;
+	case OsPath_Save:
+		basePath = g_savePath;
 		break;
-	case OsPathPrefix_Temp:
-		basePath = g_TempPath;
+	case OsPath_Temp:
+		basePath = g_tempPath;
 		break;
-	case OsPathPrefix_Curr:
-		basePath = g_CurrPath;
+	case OsPath_Curr:
+		basePath = g_currPath;
 		break;
 	default:
 		ASSERT(!"Invalid path prefix");
@@ -121,19 +121,19 @@ static b32 AssemblePath(OsPathPrefix prefix, String path, char* buffer, usize bu
 	if(bufferSize <= basePath.len + path.len + 2)
 	{
 		ASSERT(!"Path too long");
-		DebugLog(OsDebugMessage_Error, STR("AssemblePath: Buffer not large enough"));
+		debug_log(OsDbgMsg_Error, STR("assemble_path: Buffer not large enough"));
 		return false;
 	}
 
-	StringBuffer stringBuffer  = MakeStringBuffer(buffer, bufferSize);
-	const String assembledPath = PathConcat(basePath, path, &stringBuffer);
+	StrBuf    stringBuffer  = make_strbuf(buffer, bufferSize);
+	const Str assembledPath = path_join(basePath, path, &stringBuffer);
 
 	buffer[assembledPath.len] = '\0';
 
 	return true;
 }
 
-static b32 IsDebuggerPresent(void)
+static b32 debugger_is_present(void)
 {
 	int    mib[4];
 	struct kinfo_proc info;
@@ -155,28 +155,28 @@ static b32 IsDebuggerPresent(void)
  * macOS interface
  */
 
-static OS_COMMIT_MEMORY(MacOsCommitMemory)
+static OS_MEM_COMMIT(macos_mem_commit)
 {
-	void*       memoryPageAligned = (void*)ALIGN_DOWN((uptr)memory, g_MacOs.pageSize);
+	void*       memoryPageAligned = (void*)ALIGN_DOWN((uptr)memory, g_macOs.pageSize);
 	const usize alignmentOffset   = (uptr)memory - (uptr)memoryPageAligned;
-	const usize pageAlignedSize   = ALIGN_UP(size + alignmentOffset, g_MacOs.pageSize);
+	const usize pageAlignedSize   = ALIGN_UP(size + alignmentOffset, g_macOs.pageSize);
 	return mprotect(memoryPageAligned, pageAlignedSize, PROT_READ | PROT_WRITE) != -1;
 }
 
-static OS_DECOMMIT_MEMORY(MacOsDecommitMemory)
+static OS_MEM_DECOMMIT(macos_mem_decommit)
 {
-	void*       memoryPageAligned = (void*)ALIGN_DOWN((uptr)memory, g_MacOs.pageSize);
+	void*       memoryPageAligned = (void*)ALIGN_DOWN((uptr)memory, g_macOs.pageSize);
 	const usize alignmentOffset   = (uptr)memory - (uptr)memoryPageAligned;
-	const usize pageAlignedSize   = ALIGN_UP(size + alignmentOffset, g_MacOs.pageSize);
+	const usize pageAlignedSize   = ALIGN_UP(size + alignmentOffset, g_macOs.pageSize);
 	mprotect(memoryPageAligned, pageAlignedSize, PROT_NONE);
 }
 
-static OS_NANOSECONDS(MacOsNanoseconds)
+static OS_TIME_NANOSEC(macos_time_nanosec)
 {
 	return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
 }
 
-static OS_TIME(MacOsLocalTime)
+static OS_TIME_LOCAL(macos_time_local)
 {
 	struct timespec timeSpec;
 	u16             milliseconds;
@@ -199,18 +199,18 @@ static OS_TIME(MacOsLocalTime)
 
 	if(localTime)
 	{
-		dateTime->year        = (u16)localTime->tm_year + 1900;
-		dateTime->millisecond = milliseconds;
-		dateTime->second      = (u8)localTime->tm_sec;
-		dateTime->minute      = (u8)localTime->tm_min;
-		dateTime->hour        = (u8)localTime->tm_hour;
-		dateTime->day         = (u8)localTime->tm_mday;
-		dateTime->month       = (u8)localTime->tm_mon + 1;
-		dateTime->dayOfWeek   = (u8)localTime->tm_wday + 1;
+		dateTime->year     = (u16)localTime->tm_year + 1900;
+		dateTime->millisec = milliseconds;
+		dateTime->sec      = (u8)localTime->tm_sec;
+		dateTime->min      = (u8)localTime->tm_min;
+		dateTime->hour     = (u8)localTime->tm_hour;
+		dateTime->day      = (u8)localTime->tm_mday;
+		dateTime->month    = (u8)localTime->tm_mon + 1;
+		dateTime->weekday  = (u8)localTime->tm_wday + 1;
 	}
 }
 
-static OS_SLEEP(MacOsSleep)
+static OS_SLEEP(macos_sleep)
 {
 	const long      nanoseconds = milliseconds * 1000000l;
 	struct timespec timeSpec;
@@ -218,34 +218,34 @@ static OS_SLEEP(MacOsSleep)
 	timeSpec.tv_nsec = nanoseconds % 1000000000l;
 	timeSpec.tv_sec = (nanoseconds - timeSpec.tv_nsec) / 1000000000l;
 
-	if(nanosleep(&timeSpec, 0) == -1 && !IsDebuggerPresent())
-		g_Interrupted = true;
+	if(nanosleep(&timeSpec, 0) == -1 && !debugger_is_present())
+		g_interrupted = true;
 }
 
-static OS_CONSOLE_MESSAGE(MacOsConsoleMessage)
+static OS_MSG_CONSOLE(macos_msg_console)
 {
 	fwrite(message.data, sizeof(message.data[0]), message.len, type == OsConsole_Stdout ? stdout : stderr);
 }
 
-static OS_USER_MESSAGE(MacOsUserMessage)
+static OS_MSG_USER(macos_msg_user)
 {
 	{
-		OsDebugMessageType debugMessageType;
+		OsDbgMsgType debugMessageType;
 
 		switch(type)
 		{
-		case OsMessage_Warning:
-			debugMessageType = OsDebugMessage_Warning;
+		case OsMsg_Warning:
+			debugMessageType = OsDbgMsg_Warning;
 			break;
-		case OsMessage_Error:
-		case OsMessage_FatalError:
-			debugMessageType = OsDebugMessage_Error;
+		case OsMsg_Error:
+		case OsMsg_Fatal:
+			debugMessageType = OsDbgMsg_Error;
 			break;
 		default:
-			debugMessageType = OsDebugMessage_Info;
+			debugMessageType = OsDbgMsg_Info;
 		}
 
-		DebugLog(debugMessageType, message);
+		debug_log(debugMessageType, message);
 	}
 
 	@autoreleasepool
@@ -257,17 +257,17 @@ static OS_USER_MESSAGE(MacOsUserMessage)
 			"Fatal Error"
 		};
 
-		if(g_ErrorMessageBox)
+		if(g_errorMessageBox)
 		{
 			NSAlert* alert = [NSAlert new];
 
 			switch(type)
 			{
-			case OsMessage_Warning:
+			case OsMsg_Warning:
 				alert.alertStyle = NSAlertStyleWarning;
 				break;
-			case OsMessage_Error:
-			case OsMessage_FatalError:
+			case OsMsg_Error:
+			case OsMsg_Fatal:
 				alert.alertStyle = NSAlertStyleCritical;
 				break;
 			default:
@@ -283,28 +283,28 @@ static OS_USER_MESSAGE(MacOsUserMessage)
 		}
 		else
 		{
-			OsConsoleOut out = type >= OsMessage_Warning ? OsConsole_Stderr : OsConsole_Stdout;
-			MacOsConsoleMessage(out, StringFromCString(msgTypeStr[type]));
-			MacOsConsoleMessage(out, STR(": "));
-			MacOsConsoleMessage(out, message);
-			MacOsConsoleMessage(out, STR("\n"));
+			OsConsoleOut out = type >= OsMsg_Warning ? OsConsole_Stderr : OsConsole_Stdout;
+			macos_msg_console(out, str_from_cstr(msgTypeStr[type]));
+			macos_msg_console(out, STR(": "));
+			macos_msg_console(out, message);
+			macos_msg_console(out, STR("\n"));
 		}
 	}
 
-	if(type == OsMessage_FatalError)
+	if(type == OsMsg_Fatal)
 		abort();
 }
 
-static OS_DEBUG_MESSAGE(MacOsDebugMessage)
+static OS_MSG_DEBUG(macos_msg_debug)
 {
-	DebugLog(type, message);
+	debug_log(type, message);
 }
 
-static OS_MAKE_DIRECTORY(MacOsMakeDirectory)
+static OS_MKDIR(macos_mkdir)
 {
 	char pathBuffer[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
+	if(!assemble_path(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
 		return false;
 
 	for(char* c = *pathBuffer == '/' ? pathBuffer + 1 : pathBuffer; *c; ++c)
@@ -328,11 +328,11 @@ static OS_MAKE_DIRECTORY(MacOsMakeDirectory)
 	return true;
 }
 
-static OS_FIND_FILE(MacOsFindFile)
+static OS_FILE_FIND(macos_file_find)
 {
 	char pathBuffer[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
+	if(!assemble_path(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
 		return false;
 
 	struct stat sb;
@@ -342,24 +342,24 @@ static OS_FIND_FILE(MacOsFindFile)
 
 	out->prefix       = prefix;
 	out->path         = path;
-	out->flags        = S_ISDIR(sb.st_mode) ? FileInfo_Directory : 0;
+	out->flags        = S_ISDIR(sb.st_mode) ? OsFileInfo_Directory : 0;
 	out->size         = (u64)sb.st_size;
 	out->lastModified = (OsFileTime)sb.st_mtime;
 
 	return true;
 }
 
-static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
+static OS_FILE_FIND_MATCHING(macos_file_find_matching)
 {
 	char tempPath[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(prefix, path, tempPath, ARRAY_COUNT(tempPath)))
+	if(!assemble_path(prefix, path, tempPath, ARRAY_COUNT(tempPath)))
 		return;
 
-	usize       dirPathLen        = CStringLength(tempPath);
+	usize       dirPathLen        = cstr_len(tempPath);
 	const usize relativePathStart = dirPathLen - path.len;
 
-	if(!IsPathSeparator((u32)tempPath[dirPathLen - 1]))
+	if(!path_is_sep((u32)tempPath[dirPathLen - 1]))
 	{
 		if(dirPathLen + 2 >= ARRAY_COUNT(tempPath))
 			return;
@@ -378,7 +378,7 @@ static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
 	if(pattern.len >= ARRAY_COUNT(patternBuffer))
 		return;
 
-	MemoryCopy(patternBuffer, pattern.data, pattern.len);
+	mem_copy(patternBuffer, pattern.data, pattern.len);
 	patternBuffer[pattern.len] = '\0';
 
 	for(struct dirent* entry = readdir(dir); entry; entry = readdir(dir))
@@ -392,12 +392,12 @@ static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
 		if(fnmatch(patternBuffer, entry->d_name, FNM_CASEFOLD) != 0)
 			continue;
 
-		const String fileName = StringFromCString(entry->d_name);
+		const Str fileName = str_from_cstr(entry->d_name);
 
 		if(dirPathLen + fileName.len + 1 >= ARRAY_COUNT(tempPath))
 			continue;
 
-		MemoryCopy(tempPath + dirPathLen, fileName.data, fileName.len);
+		mem_copy(tempPath + dirPathLen, fileName.data, fileName.len);
 		tempPath[dirPathLen + fileName.len] = '\0';
 
 		struct stat sb;
@@ -407,8 +407,8 @@ static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
 
 		OsFileInfo fileInfo;
 		fileInfo.prefix       = prefix;
-		fileInfo.path         = MakeString((u8*)tempPath + relativePathStart, dirPathLen - relativePathStart + fileName.len);
-		fileInfo.flags        = S_ISDIR(sb.st_mode) ? FileInfo_Directory : 0;
+		fileInfo.path         = make_str((u8*)tempPath + relativePathStart, dirPathLen - relativePathStart + fileName.len);
+		fileInfo.flags        = S_ISDIR(sb.st_mode) ? OsFileInfo_Directory : 0;
 		fileInfo.size         = (u64)sb.st_size;
 		fileInfo.lastModified = (OsFileTime)sb.st_mtime;
 
@@ -419,23 +419,23 @@ static OS_FIND_MATCHING_FILES(MacOsFindMatchingFiles)
 	closedir(dir);
 }
 
-static OS_REAL_PATH(MacOsRealPath)
+static OS_PATH_RESOLVE(macos_path_resolve)
 {
 	char   tempPath[MAX_PATH_LENGTH];
-	String result = {0};
+	Str    result = {0};
 
-	if(prefix == OsPathPrefix_None || OsIsSafeRelativePath(path))
+	if(prefix == OsPath_None || os_path_is_safe_rel(path))
 	{
-		if(AssemblePath(prefix, path, tempPath, sizeof(tempPath)))
+		if(assemble_path(prefix, path, tempPath, sizeof(tempPath)))
 		{
 			char* realPath = realpath(tempPath, NULL);
 
 			if(realPath)
 			{
-				usize len = CStringLength(realPath);
+				usize len = cstr_len(realPath);
 
 				if(len <= buffer->size - buffer->used)
-					result = StringBufferPush(buffer, StringFromCString(realPath));
+					result = str_push(buffer, str_from_cstr(realPath));
 
 				free(realPath);
 			}
@@ -445,12 +445,12 @@ static OS_REAL_PATH(MacOsRealPath)
 	return result;
 }
 
-static OS_OPEN_FILE(MacOsOpenFile)
+static OS_FILE_OPEN(macos_file_open)
 {
 	char         tempPath[MAX_PATH_LENGTH];
 	OsFileHandle file = {0};
 
-	if(AssemblePath(prefix, path, tempPath, ARRAY_COUNT(tempPath)))
+	if(assemble_path(prefix, path, tempPath, ARRAY_COUNT(tempPath)))
 	{
 		int flags = mode == OsFile_Read ? O_RDONLY : (O_WRONLY | O_CREAT);
 
@@ -472,7 +472,7 @@ static OS_OPEN_FILE(MacOsOpenFile)
 	return file;
 }
 
-static OS_CLOSE_FILE(MacOsCloseFile)
+static OS_FILE_CLOSE(macos_file_close)
 {
 	if(file->isValid)
 	{
@@ -481,7 +481,7 @@ static OS_CLOSE_FILE(MacOsCloseFile)
 	}
 }
 
-static OS_READ_FILE(MacOsReadFile)
+static OS_FILE_READ(macos_file_read)
 {
 	if(!file->isValid)
 		return false;
@@ -489,7 +489,7 @@ static OS_READ_FILE(MacOsReadFile)
 	return read((int)(iptr)file->osHandle, buffer, size) == (ssize_t)size;
 }
 
-static OS_WRITE_FILE(MacOsWriteFile)
+static OS_FILE_WRITE(macos_file_write)
 {
 	if(!file->isValid)
 		return false;
@@ -497,7 +497,7 @@ static OS_WRITE_FILE(MacOsWriteFile)
 	return write((int)(iptr)file->osHandle, data, size) == (ssize_t)size;
 }
 
-static OS_FILE_POS(MacOsFilePos)
+static OS_FILE_POS(macos_file_pos)
 {
 	if(!file->isValid)
 		return false;
@@ -505,7 +505,7 @@ static OS_FILE_POS(MacOsFilePos)
 	return (u64)lseek((int)(iptr)file->osHandle, 0, SEEK_CUR);
 }
 
-static OS_SET_FILE_POS(MacOsSetFilePos)
+static OS_FILE_SEEK(macos_file_seek)
 {
 	if(!file->isValid)
 		return false;
@@ -513,39 +513,92 @@ static OS_SET_FILE_POS(MacOsSetFilePos)
 	return lseek((int)(iptr)file->osHandle, (off_t)pos, SEEK_SET) >= 0;
 }
 
-static OS_COPY_FILE(MacOsCopyFile)
+static OS_FILE_COPY(macos_file_copy)
 {
 	char srcPathBuffer[MAX_PATH_LENGTH];
 	char dstPathBuffer[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(srcPrefix, srcPath, srcPathBuffer, ARRAY_COUNT(srcPathBuffer)))
+	if(!assemble_path(srcPrefix, srcPath, srcPathBuffer, ARRAY_COUNT(srcPathBuffer)))
 		return false;
 
-	if(!AssemblePath(dstPrefix, dstPath, dstPathBuffer, ARRAY_COUNT(dstPathBuffer)))
+	if(!assemble_path(dstPrefix, dstPath, dstPathBuffer, ARRAY_COUNT(dstPathBuffer)))
 		return false;
 
 	return copyfile(srcPathBuffer, dstPathBuffer, NULL, COPYFILE_ALL) == 0;
 }
 
-static OS_DELETE_FILE(MacOsDeleteFile)
+static OS_FILE_DELETE(macos_file_delete)
 {
 	char pathBuffer[MAX_PATH_LENGTH];
 
-	if(!AssemblePath(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
+	if(!assemble_path(prefix, path, pathBuffer, ARRAY_COUNT(pathBuffer)))
 		return false;
 
 	return remove(pathBuffer) == 0;
 }
 
-static OS_QUERY_INTERFACE(MacOsQueryInterface)
+static OS_DLL_LOAD(macos_dll_load)
 {
-	UNUSED(id);
+	char pathBuf[MAX_PATH_LENGTH];
+
+	if(!assemble_path(OsPath_None, dllName, pathBuf, ARRAY_COUNT(pathBuf)))
+		return NULL;
+
+	if(path_ext(dllName).len == 0)
+	{
+		StrBuf strBuf = make_strbuf(pathBuf, ARRAY_COUNT(pathBuf));
+		strBuf.used = cstr_len(pathBuf);
+		str_cat(str_from_cstr(pathBuf), STR(".dylib"), &strBuf);
+
+		if(strBuf.used >= ARRAY_COUNT(pathBuf))
+			return NULL;
+
+		pathBuf[strBuf.used] = '\0';
+	}
+
+	return dlopen(pathBuf, RTLD_NOW);
+}
+
+static OS_DLL_UNLOAD(macos_dll_unload)
+{
+	if(dll)
+		dlclose(dll);
+}
+
+static OS_DLL_SYMBOL(macos_dll_symbol)
+{
+	if(dll)
+	{
+		u8     bufferData[128];
+		StrBuf buffer = make_strbuf(bufferData, ARRAY_COUNT(bufferData));
+		ASSERT(sym.len < buffer.size);
+		str_push(&buffer, sym);
+		buffer.data[sym.len] = '\0';
+		return dlsym(dll, (const char*)buffer.data);
+	}
+
+	return NULL;
+}
+
+static OS_QUERY_INTERFACE(macos_query_interface)
+{
+	if(id == OS_INTERFACE_ID_LOAD_DLL)
+	{
+		static OsInterfaceLoadDll loadDllInterface = {
+			macos_dll_load,
+			macos_dll_unload,
+			macos_dll_symbol,
+		};
+
+		return &loadDllInterface;
+	}
+
 	return NULL;
 }
 
 // Windowing
 
-static void MoveCursorToWindow(NSWindow* window)
+static void cursor_move_to_window(NSWindow* window)
 {
 	const NSRect  windowRect  = window.frame;
 	const CGPoint screenPoint = CGPointMake(CGRectGetMidX(windowRect), window.screen.frame.size.height - CGRectGetMidY(windowRect));
@@ -553,9 +606,9 @@ static void MoveCursorToWindow(NSWindow* window)
 	CGDisplayMoveCursorToPoint(displayId.unsignedIntValue, screenPoint);
 }
 
-static void CaptureCursor(b32 capture, b32 currentlyHidden)
+static void cursor_capture(b32 capture, b32 currentlyHidden)
 {
-	g_CapturingCursor = capture;
+	g_capturingCursor = capture;
 
 	if(capture)
 	{
@@ -571,21 +624,21 @@ static void CaptureCursor(b32 capture, b32 currentlyHidden)
 	}
 }
 
-static void CaptureCursorInWindow(b32 capture, b32 currentlyHidden, NSWindow* window)
+static void cursor_capture_in_window(b32 capture, b32 currentlyHidden, NSWindow* window)
 {
 	if(capture)
 	{
 		[NSApp activateIgnoringOtherApps:YES];
 		[window makeKeyAndOrderFront:nil];
-		MoveCursorToWindow(window);
-		g_CursorCaptureWindow = window;
+		cursor_move_to_window(window);
+		g_cursorCaptureWindow = window;
 	}
 	else
 	{
-		g_CursorCaptureWindow = nil;
+		g_cursorCaptureWindow = nil;
 	}
 
-	CaptureCursor(capture, currentlyHidden);
+	cursor_capture(capture, currentlyHidden);
 }
 
 /*
@@ -708,25 +761,25 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 
 @interface MacOsWindowContentView : NSView<NSWindowDelegate>
 {
-	ApplicationInterface* App;
-	RenderInterface*      Renderer;
+	AppInterface*         App;
+	GfxInterface*         Gfx;
 	NSTrackingArea*       TrackingArea;
 	b32                   CapturingCursor;
-	ApplicationWindowState WindowState;
+	AppWindowState        WindowState;
 	InputState            Input;
 	GCExtendedGamepad*    ConnectedGamepads[MAX_GAMEPADS];
 }
 @end
 
 @implementation MacOsWindowContentView
-- (instancetype)initWithApp:(ApplicationInterface*)app andRenderer:(RenderInterface*)renderer
+- (instancetype)initWithApp:(AppInterface*)app andGfx:(GfxInterface*)gfx
 {
 	self = [super init];
 
 	if(self)
 	{
 		App = app;
-		Renderer = renderer;
+		Gfx = gfx;
 
 		[self updateTrackingAreas];
 		NSNotificationCenter* nc = NSNotificationCenter.defaultCenter;
@@ -754,12 +807,12 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 	display.scaleFactor = (f32)self.window.backingScaleFactor;
 
 	const b32 skipRendering = (NSApp.occlusionState & NSApplicationOcclusionStateVisible) == 0 ||
-	                          !Renderer->beginFrame(Renderer, display.width, display.height, display.scaleFactor);
+	                          !gfx_begin_frame(Gfx, display.width, display.height, display.scaleFactor);
 
-	App->updateAndRender(App, &Input, &display, skipRendering ? NULL : Renderer);
+	App->updateAndRender(App, &Input, &display, skipRendering ? NULL : Gfx);
 
 	if(!skipRendering)
-		Renderer->endFrame(Renderer);
+		gfx_end_frame(Gfx);
 
 	if(App->windowState != WindowState)
 	{
@@ -768,7 +821,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 
 		if(oldFullscreenState != desiredFullscreenState)
 		{
-			DebugLog(OsDebugMessage_Info, STR("Toggling fullscreen"));
+			debug_log(OsDbgMsg_Info, STR("Toggling fullscreen"));
 			[self.window toggleFullScreen:nil];
 
 			const b32 newFullscreenState = (self.window.styleMask & NSWindowStyleMaskFullScreen) != 0;
@@ -777,16 +830,16 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 				WindowState = AppWindow_Fullscreen;
 
 			if(newFullscreenState != oldFullscreenState)
-				DebugLogf(OsDebugMessage_Info, "Switched fullscreen state to %s", desiredFullscreenState ? "true" : "false");
+				debug_logf(OsDbgMsg_Info, "Switched fullscreen state to %s", desiredFullscreenState ? "true" : "false");
 			else
-				DebugLogf(OsDebugMessage_Warning, "Failed to switch fullscreen state to %s", desiredFullscreenState ? "true" : "false");
+				debug_logf(OsDbgMsg_Warning, "Failed to switch fullscreen state to %s", desiredFullscreenState ? "true" : "false");
 		}
 
 		if(App->windowState != AppWindow_Fullscreen)
 		{
 			if(App->windowState == AppWindow_Normal)
 			{
-				DebugLog(OsDebugMessage_Info, STR("Restoring window"));
+				debug_log(OsDbgMsg_Info, STR("Restoring window"));
 
 				if(self.window.isZoomed)
 					[self.window setIsZoomed:NO];
@@ -799,7 +852,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 			{
 				if(!self.window.isZoomed)
 				{
-					DebugLog(OsDebugMessage_Info, STR("Maximizing window"));
+					debug_log(OsDbgMsg_Info, STR("Maximizing window"));
 					[self.window zoom:nil];
 					WindowState = AppWindow_Maximized;
 				}
@@ -808,7 +861,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 			{
 				if(!self.window.isMiniaturized)
 				{
-					DebugLog(OsDebugMessage_Info, STR("Minimizing window"));
+					debug_log(OsDbgMsg_Info, STR("Minimizing window"));
 					[self.window miniaturize:nil];
 					WindowState = AppWindow_Minimized;
 				}
@@ -820,11 +873,11 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 
 	if(CapturingCursor != App->captureCursor)
 	{
-		CaptureCursorInWindow(App->captureCursor, App->hideCursor, self.window);
+		cursor_capture_in_window(App->captureCursor, App->hideCursor, self.window);
 		CapturingCursor = App->captureCursor;
 	}
 
-	InputStateNewFrame(&Input);
+	input_new_frame(&Input);
 }
 
 - (BOOL)acceptsFirstResponder
@@ -872,7 +925,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 		if(Input.keyboard.charCount >= MAX_INPUT_CHARS)
 			break;
 
-		u32 codepoint = Utf8ToCodepoint((u8*)chars);
+		u32 codepoint = utf8_decode((u8*)chars);
 
 		// HACK: Convert backspace and delete to make it consistent with windows
 		if(codepoint == 0x7F)
@@ -900,11 +953,11 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 			++Input.keyboard.charCount;
 		}
 
-		chars += Utf8CharSize((u8)*chars);
+		chars += utf8_char_size((u8)*chars);
 	}
 
-	if(!Input.keyboard.keys[KeyCodeMap[keyCode]].isPressed){ // Ignore repeat
-		Input.keyboard.keys[KeyCodeMap[keyCode]].isPressed = true;
+	if(!Input.keyboard.keys[KeyCodeMap[keyCode]].isDown){ // Ignore repeat
+		Input.keyboard.keys[KeyCodeMap[keyCode]].isDown = true;
 		++Input.keyboard.keys[KeyCodeMap[keyCode]].transitionCount;
 	}
 }
@@ -916,9 +969,9 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 	if(keyCode >= ARRAY_COUNT(KeyCodeMap))
 		return;
 
-	if(Input.keyboard.keys[KeyCodeMap[keyCode]].isPressed)
+	if(Input.keyboard.keys[KeyCodeMap[keyCode]].isDown)
 	{
-		Input.keyboard.keys[KeyCodeMap[keyCode]].isPressed = false;
+		Input.keyboard.keys[KeyCodeMap[keyCode]].isDown = false;
 		++Input.keyboard.keys[KeyCodeMap[keyCode]].transitionCount;
 	}
 }
@@ -969,7 +1022,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 		break;
 	}
 
-	Input.keyboard.keys[key].isPressed = pressed;
+	Input.keyboard.keys[key].isDown = pressed;
 	++Input.keyboard.keys[key].transitionCount;
 }
 
@@ -990,8 +1043,8 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 {
 	ASSERT(event.window == self.window);
 
-	if(!g_CapturingCursor && self.window == g_CursorCaptureWindow && NSPointInRect(event.locationInWindow, self.frame))
-		CaptureCursorInWindow(true, App->hideCursor, event.window);
+	if(!g_capturingCursor && self.window == g_cursorCaptureWindow && NSPointInRect(event.locationInWindow, self.frame))
+		cursor_capture_in_window(true, App->hideCursor, event.window);
 }
 
 - (void)mouseDown:(NSEvent*)event
@@ -999,12 +1052,12 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 	switch(event.type)
 	{
 	case NSEventTypeLeftMouseDown:
-		Input.mouse.buttons[MouseButton_Left].isPressed = true;
+		Input.mouse.buttons[MouseButton_Left].isDown = true;
 		++Input.mouse.buttons[MouseButton_Left].transitionCount;
 		[self checkCursorCapture:event];
 		break;
 	case NSEventTypeRightMouseDown:
-		Input.mouse.buttons[MouseButton_Right].isPressed = true;
+		Input.mouse.buttons[MouseButton_Right].isDown = true;
 		++Input.mouse.buttons[MouseButton_Right].transitionCount;
 		[self checkCursorCapture:event];
 		break;
@@ -1012,15 +1065,15 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 		switch(event.buttonNumber)
 		{
 		case 2:
-			Input.mouse.buttons[MouseButton_Middle].isPressed = true;
+			Input.mouse.buttons[MouseButton_Middle].isDown = true;
 			++Input.mouse.buttons[MouseButton_Middle].transitionCount;
 			break;
 		case 3:
-			Input.mouse.buttons[MouseButton_Extra1].isPressed = true;
+			Input.mouse.buttons[MouseButton_Extra1].isDown = true;
 			++Input.mouse.buttons[MouseButton_Extra1].transitionCount;
 			break;
 		case 4:
-			Input.mouse.buttons[MouseButton_Extra2].isPressed = true;
+			Input.mouse.buttons[MouseButton_Extra2].isDown = true;
 			++Input.mouse.buttons[MouseButton_Extra2].transitionCount;
 		}
 	default:
@@ -1035,26 +1088,26 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 	switch(event.type)
 	{
 	case NSEventTypeLeftMouseUp:
-		Input.mouse.buttons[MouseButton_Left].isPressed = false;
+		Input.mouse.buttons[MouseButton_Left].isDown = false;
 		++Input.mouse.buttons[MouseButton_Left].transitionCount;
 		break;
 	case NSEventTypeRightMouseUp:
-		Input.mouse.buttons[MouseButton_Right].isPressed = false;
+		Input.mouse.buttons[MouseButton_Right].isDown = false;
 		++Input.mouse.buttons[MouseButton_Right].transitionCount;
 		break;
 	case NSEventTypeOtherMouseUp:
 		switch(event.buttonNumber)
 		{
 		case 2:
-			Input.mouse.buttons[MouseButton_Middle].isPressed = false;
+			Input.mouse.buttons[MouseButton_Middle].isDown = false;
 			++Input.mouse.buttons[MouseButton_Middle].transitionCount;
 			break;
 		case 3:
-			Input.mouse.buttons[MouseButton_Extra1].isPressed = false;
+			Input.mouse.buttons[MouseButton_Extra1].isDown = false;
 			++Input.mouse.buttons[MouseButton_Extra1].transitionCount;
 			break;
 		case 4:
-			Input.mouse.buttons[MouseButton_Extra2].isPressed = false;
+			Input.mouse.buttons[MouseButton_Extra2].isDown = false;
 			++Input.mouse.buttons[MouseButton_Extra2].transitionCount;
 		}
 	default:
@@ -1129,7 +1182,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 - (void)controllerDidConnect:(NSNotification*)notification
 {
 	GCController* controller = notification.object;
-	DebugLogf(OsDebugMessage_Info, "Controller connected: %s", controller.vendorName.UTF8String);
+	debug_logf(OsDbgMsg_Info, "Controller connected: %s", controller.vendorName.UTF8String);
 	GCExtendedGamepad* gamepad = controller.extendedGamepad;
 	controller.playerIndex     = GCControllerPlayerIndex1;
 
@@ -1149,7 +1202,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 
 		if(gamepadIndex >= MAX_GAMEPADS)
 		{
-			DebugLogf(OsDebugMessage_Warning, "Cannot use newly connected gamepad because the maximum number (%i) is already connected", MAX_GAMEPADS);
+			debug_logf(OsDbgMsg_Warning, "Cannot use newly connected gamepad because the maximum number (%i) is already connected", MAX_GAMEPADS);
 			return;
 		}
 
@@ -1188,22 +1241,22 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 				const b8 rightPressed = !!gp.dpad.right.isPressed;
 				b8 directionChange = true;
 
-				if(upPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_DpadUp].isPressed)
+				if(upPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_DpadUp].isDown)
 				{
 					button  = GamepadButton_DpadUp;
 					pressed = upPressed;
 				}
-				else if(downPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_DpadDown].isPressed)
+				else if(downPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_DpadDown].isDown)
 				{
 					button  = GamepadButton_DpadDown;
 					pressed = downPressed;
 				}
-				else if(leftPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_DpadLeft].isPressed)
+				else if(leftPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_DpadLeft].isDown)
 				{
 					button  = GamepadButton_DpadLeft;
 					pressed = leftPressed;
 				}
-				else if(rightPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_DpadRight].isPressed)
+				else if(rightPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_DpadRight].isDown)
 				{
 					button  = GamepadButton_DpadRight;
 					pressed = rightPressed;
@@ -1234,7 +1287,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 				Input.gamepads[gamepadIndex].leftTrigger = gp.leftTrigger.value;
 				pressed = !!gp.leftTrigger.isPressed;
 
-				if(pressed == Input.gamepads[gamepadIndex].buttons[GamepadButton_LeftTrigger].isPressed)
+				if(pressed == Input.gamepads[gamepadIndex].buttons[GamepadButton_LeftTrigger].isDown)
 					return;
 
 				button = GamepadButton_LeftTrigger;
@@ -1244,7 +1297,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 				Input.gamepads[gamepadIndex].rightTrigger = gp.rightTrigger.value;
 				pressed = !!gp.rightTrigger.isPressed;
 
-				if(pressed == Input.gamepads[gamepadIndex].buttons[GamepadButton_RightTrigger].isPressed)
+				if(pressed == Input.gamepads[gamepadIndex].buttons[GamepadButton_RightTrigger].isDown)
 					return;
 
 				button = GamepadButton_RightTrigger;
@@ -1257,22 +1310,22 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 				const b8 rightPressed = !!gp.leftThumbstick.right.isPressed;
 				b8 directionChange = true;
 
-				if(upPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_LeftStickUp].isPressed)
+				if(upPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_LeftStickUp].isDown)
 				{
 					button  = GamepadButton_LeftStickUp;
 					pressed = upPressed;
 				}
-				else if(downPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_LeftStickDown].isPressed)
+				else if(downPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_LeftStickDown].isDown)
 				{
 					button  = GamepadButton_LeftStickDown;
 					pressed = downPressed;
 				}
-				else if(leftPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_LeftStickLeft].isPressed)
+				else if(leftPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_LeftStickLeft].isDown)
 				{
 					button  = GamepadButton_LeftStickLeft;
 					pressed = leftPressed;
 				}
-				else if(rightPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_LeftStickRight].isPressed)
+				else if(rightPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_LeftStickRight].isDown)
 				{
 					button  = GamepadButton_LeftStickRight;
 					pressed = rightPressed;
@@ -1301,22 +1354,22 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 				const b8 rightPressed = !!gp.rightThumbstick.right.isPressed;
 				b8 directionChange = true;
 
-				if(upPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_RightStickUp].isPressed)
+				if(upPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_RightStickUp].isDown)
 				{
 					button  = GamepadButton_RightStickUp;
 					pressed = upPressed;
 				}
-				else if(downPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_RightStickDown].isPressed)
+				else if(downPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_RightStickDown].isDown)
 				{
 					button  = GamepadButton_RightStickDown;
 					pressed = downPressed;
 				}
-				else if(leftPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_RightStickLeft].isPressed)
+				else if(leftPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_RightStickLeft].isDown)
 				{
 					button  = GamepadButton_RightStickLeft;
 					pressed = leftPressed;
 				}
-				else if(rightPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_RightStickRight].isPressed)
+				else if(rightPressed != Input.gamepads[gamepadIndex].buttons[GamepadButton_RightStickRight].isDown)
 				{
 					button  = GamepadButton_RightStickRight;
 					pressed = rightPressed;
@@ -1354,11 +1407,11 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 			}
 			else
 			{
-				DebugLog(OsDebugMessage_Warning, STR("Unknown gamepad input"));
+				debug_log(OsDbgMsg_Warning, STR("Unknown gamepad input"));
 				return;
 			}
 
-			Input.gamepads[gamepadIndex].buttons[button].isPressed = pressed;
+			Input.gamepads[gamepadIndex].buttons[button].isDown = pressed;
 			++Input.gamepads[gamepadIndex].buttons[button].transitionCount;
 		};
 	}
@@ -1372,13 +1425,13 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 	{
 		if(ConnectedGamepads[i] == controller.extendedGamepad)
 		{
-			MemoryZero(&Input.gamepads[i], sizeof(GamepadState));
+			mem_zero(&Input.gamepads[i], sizeof(GamepadState));
 			ConnectedGamepads[i] = nil;
 			break;
 		}
 	}
 
-	DebugLogf(OsDebugMessage_Info, "Controller disconnected %s", controller.vendorName.UTF8String);
+	debug_logf(OsDbgMsg_Info, "Controller disconnected %s", controller.vendorName.UTF8String);
 }
 
 // Window delegate
@@ -1386,7 +1439,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 - (BOOL)windowShouldClose:(NSWindow*)sender
 {
 	UNUSED(sender);
-	DebugLog(OsDebugMessage_Info, STR("Exit requested by attempting to close window"));
+	debug_log(OsDbgMsg_Info, STR("Exit requested by attempting to close window"));
 	App->state = AppState_ExitRequested;
 	return false;
 }
@@ -1395,7 +1448,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 {
 	UNUSED(notification);
 
-	if(g_CursorCaptureWindow == self.window)
+	if(g_cursorCaptureWindow == self.window)
 	{
 		const NSPoint windowLocation = [self.window convertPointFromScreen:NSEvent.mouseLocation];
 		const NSPoint viewLocation   = [self convertPoint:windowLocation fromView:nil];
@@ -1403,7 +1456,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 		const BOOL    inContentView  = NSPointInRect(viewLocation, self.bounds);
 
 		if(!inWindow || inContentView)
-			CaptureCursorInWindow(true, App->hideCursor, self.window); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
+			cursor_capture_in_window(true, App->hideCursor, self.window); // Only capture the cursor again if the mouse is either in the content view or outside of the window but not in the title bar
 	}
 
 	App->onEvent(App, AppEvent_GainedFocus);
@@ -1414,16 +1467,16 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 	UNUSED(notification);
 	App->onEvent(App, AppEvent_LostFocus);
 
-	if(g_CursorCaptureWindow == self.window)
-		CaptureCursor(false, App->hideCursor);
+	if(g_cursorCaptureWindow == self.window)
+		cursor_capture(false, App->hideCursor);
 }
 
 - (void)windowDidResize:(NSNotification*)notification
 {
 	UNUSED(notification);
 
-	if(g_CapturingCursor && g_CursorCaptureWindow == self.window)
-		MoveCursorToWindow(self.window);
+	if(g_capturingCursor && g_cursorCaptureWindow == self.window)
+		cursor_move_to_window(self.window);
 }
 
 /*
@@ -1436,18 +1489,18 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 {
 	for(u32 i = 0; i < Key_MAX; ++i)
 	{
-		if(Input.keyboard.keys[i].isPressed)
+		if(Input.keyboard.keys[i].isDown)
 		{
-			Input.keyboard.keys[i].isPressed = false;
+			Input.keyboard.keys[i].isDown = false;
 			++Input.keyboard.keys[i].transitionCount;
 		}
 	}
 
 	for(u32 i = 0; i < MouseButton_MAX; ++i)
 	{
-		if(Input.mouse.buttons[i].isPressed)
+		if(Input.mouse.buttons[i].isDown)
 		{
-			Input.mouse.buttons[i].isPressed = false;
+			Input.mouse.buttons[i].isDown = false;
 			++Input.mouse.buttons[i].transitionCount;
 		}
 	}
@@ -1489,8 +1542,8 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 {
 	UNUSED(notification);
 
-	if(g_CapturingCursor && g_CursorCaptureWindow == self.window)
-		MoveCursorToWindow(self.window);
+	if(g_capturingCursor && g_cursorCaptureWindow == self.window)
+		cursor_move_to_window(self.window);
 }
 
 @end
@@ -1501,13 +1554,13 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 
 @interface MacOsWindow : NSWindow
 {
-	ApplicationInterface* App;
+	AppInterface* App;
 }
 @end
 
 @implementation MacOsWindow : NSWindow
 
-- (id)initWithApp:(ApplicationInterface*)app renderer:(RenderInterface*)renderer width:(u32)width height:(u32)height
+- (id)initWithApp:(AppInterface*)app gfx:(GfxInterface*)gfx width:(u32)width height:(u32)height
 {
 	self = [super initWithContentRect:NSMakeRect(0, 0, width, height)
 		            styleMask:NSWindowStyleMaskTitled |
@@ -1520,7 +1573,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 	if(self)
 	{
 		App = app;
-		MacOsWindowContentView* contentView = [[MacOsWindowContentView alloc] initWithApp:app andRenderer:renderer];
+		MacOsWindowContentView* contentView = [[MacOsWindowContentView alloc] initWithApp:app andGfx:gfx];
 		self.delegate = contentView;
 		self.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
 		self.contentView = contentView;
@@ -1534,7 +1587,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 {
 	UNUSED(event);
 	UNUSED(replyEvent);
-	DebugLog(OsDebugMessage_Info, STR("Exit requested via quit event"));
+	debug_log(OsDbgMsg_Info, STR("Exit requested via quit event"));
 	App->state = AppState_ExitRequested;
 }
 
@@ -1545,16 +1598,16 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 }
 @end
 
-static NSWindow* MacOsCreateMainWindow(String title, u32 width, u32 height, b32 alwaysOnTop, ApplicationInterface* app, RenderInterface* renderer)
+static NSWindow* macos_main_window_create(Str title, u32 width, u32 height, b32 alwaysOnTop, AppInterface* app, GfxInterface* gfx)
 {
 	@autoreleasepool
 	{
-		DebugLogf(OsDebugMessage_Info, "Creating main window - Title: '%.*s', Dimensions: %ix%i", EXPAND_STRING(title), width, height);
+		debug_logf(OsDbgMsg_Info, "Creating main window - Title: '%.*s', Dimensions: %ix%i", STR_EXPAND(title), width, height);
 
-		NSWindow* window = [[MacOsWindow alloc] initWithApp:app renderer:renderer width:width height:height];
+		NSWindow* window = [[MacOsWindow alloc] initWithApp:app gfx:gfx width:width height:height];
 
 		if(!window)
-			MacOsUserMessage(OsMessage_FatalError, STR("Failed to create window"));
+			macos_msg_user(OsMsg_Fatal, STR("Failed to create window"));
 
 		[window cascadeTopLeftFromPoint:NSMakePoint(20, 20)];
 		window.minSize = NSMakeSize(64, 64);
@@ -1580,7 +1633,7 @@ static NSWindow* MacOsCreateMainWindow(String title, u32 width, u32 height, b32 
  * Initialization
  */
 
-static b32 SetupAppSpecificPaths(String appName)
+static b32 app_paths_setup(Str appName)
 {
 	@autoreleasepool
 	{
@@ -1588,85 +1641,85 @@ static b32 SetupAppSpecificPaths(String appName)
 			appName = STR("DefaultApp");
 
 		NSString*    applicationSupportNSString = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).lastObject;
-		const String applicationSupportDir      = StringFromCString(applicationSupportNSString.UTF8String);
+		const Str    applicationSupportDir      = str_from_cstr(applicationSupportNSString.UTF8String);
 
-		if(applicationSupportDir.len >= ARRAY_COUNT(g_UserPathBuffer) - 2)
+		if(applicationSupportDir.len >= ARRAY_COUNT(g_userPathBuf) - 2)
 		{
-			DebugLogf(OsDebugMessage_Error, "Application Support directory path is too long: %s", applicationSupportNSString.UTF8String);
+			debug_logf(OsDbgMsg_Error, "Application Support directory path is too long: %s", applicationSupportNSString.UTF8String);
 			return false;
 		}
 
 		// User path
 
 		{
-			MemoryCopy(g_UserPathBuffer, applicationSupportDir.data, applicationSupportDir.len);
-			g_UserPathBuffer[applicationSupportDir.len] = '\0';
-			g_UserPath = StringFromCString(g_UserPathBuffer);
+			mem_copy(g_userPathBuf, applicationSupportDir.data, applicationSupportDir.len);
+			g_userPathBuf[applicationSupportDir.len] = '\0';
+			g_userPath = str_from_cstr(g_userPathBuf);
 
-			if(g_UserPath.data[g_UserPath.len - 1] != '/')
-				g_UserPathBuffer[g_UserPath.len++] = '/';
+			if(g_userPath.data[g_userPath.len - 1] != '/')
+				g_userPathBuf[g_userPath.len++] = '/';
 
-			if(g_UserPath.len + appName.len + 2 >= ARRAY_COUNT(g_UserPathBuffer))
+			if(g_userPath.len + appName.len + 2 >= ARRAY_COUNT(g_userPathBuf))
 			{
-				DebugLogf(OsDebugMessage_Error, "User path is too long: %.*s%.*s", EXPAND_STRING(g_UserPath), EXPAND_STRING(appName));
+				debug_logf(OsDbgMsg_Error, "User path is too long: %.*s%.*s", STR_EXPAND(g_userPath), STR_EXPAND(appName));
 				return false;
 			}
 
-			StringBuffer tempBuffer = MakeStringBuffer(g_UserPathBuffer, sizeof(g_UserPathBuffer));
-			tempBuffer.used = g_UserPath.len;
-			g_UserPath.len += OsMakeValidDirectoryOrFileName(appName, true, &tempBuffer).len;
-			g_UserPath.len += StringBufferPush(&tempBuffer, STR("/")).len;
+			StrBuf tempBuffer = make_strbuf(g_userPathBuf, sizeof(g_userPathBuf));
+			tempBuffer.used = g_userPath.len;
+			g_userPath.len += os_filename_make_valid(appName, true, &tempBuffer).len;
+			g_userPath.len += str_push(&tempBuffer, STR("/")).len;
 		}
 
 		// Save path
 
 		{
-			MemoryCopy(g_SavePathBuffer, g_UserPathBuffer, ARRAY_COUNT(g_UserPathBuffer));
-			g_SavePath = MakeString((const u8*)g_SavePathBuffer, g_UserPath.len);
+			mem_copy(g_savePathBuf, g_userPathBuf, ARRAY_COUNT(g_userPathBuf));
+			g_savePath = make_str((const u8*)g_savePathBuf, g_userPath.len);
 
-			const String saveDir = STR("Saves/");
+			const Str saveDir = STR("Saves/");
 
-			if(g_SavePath.len + saveDir.len + 2 >= ARRAY_COUNT(g_UserPathBuffer))
+			if(g_savePath.len + saveDir.len + 2 >= ARRAY_COUNT(g_userPathBuf))
 			{
-				DebugLogf(OsDebugMessage_Error, "Save path is too long: %.*s%.*s%.*s", EXPAND_STRING(g_UserPath), EXPAND_STRING(appName), EXPAND_STRING(saveDir));
+				debug_logf(OsDbgMsg_Error, "Save path is too long: %.*s%.*s%.*s", STR_EXPAND(g_userPath), STR_EXPAND(appName), STR_EXPAND(saveDir));
 				return false;
 			}
 
-			StringBuffer tempBuffer = MakeStringBuffer(g_SavePathBuffer, sizeof(g_SavePathBuffer));
-			tempBuffer.used = g_SavePath.len;
-			g_SavePath.len += StringBufferPush(&tempBuffer, saveDir).len;
+			StrBuf tempBuffer = make_strbuf(g_savePathBuf, sizeof(g_savePathBuf));
+			tempBuffer.used = g_savePath.len;
+			g_savePath.len += str_push(&tempBuffer, saveDir).len;
 		}
 
 		// Temp path
 
 		{
 			NSString*    tempDirNSString = NSTemporaryDirectory();
-			const String tempDir         = StringFromCString(tempDirNSString.UTF8String);
+			const Str    tempDir         = str_from_cstr(tempDirNSString.UTF8String);
 
-			if(tempDir.len + appName.len + 2 >= ARRAY_COUNT(g_UserPathBuffer))
+			if(tempDir.len + appName.len + 2 >= ARRAY_COUNT(g_userPathBuf))
 			{
-				DebugLogf(OsDebugMessage_Error, "Temp path is too long: %.*s%.*s", EXPAND_STRING(g_TempPath), EXPAND_STRING(appName));
+				debug_logf(OsDbgMsg_Error, "Temp path is too long: %.*s%.*s", STR_EXPAND(g_tempPath), STR_EXPAND(appName));
 				return false;
 			}
 
-			MemoryCopy(g_TempPathBuffer, tempDir.data, tempDir.len);
-			g_TempPathBuffer[tempDir.len] = '\0';
-			g_TempPath = StringFromCString(g_TempPathBuffer);
+			mem_copy(g_tempPathBuf, tempDir.data, tempDir.len);
+			g_tempPathBuf[tempDir.len] = '\0';
+			g_tempPath = str_from_cstr(g_tempPathBuf);
 
-			if(g_TempPath.data[g_TempPath.len - 1] != '/')
-				g_TempPathBuffer[g_TempPath.len++] = '/';
+			if(g_tempPath.data[g_tempPath.len - 1] != '/')
+				g_tempPathBuf[g_tempPath.len++] = '/';
 
-			StringBuffer tempBuffer = MakeStringBuffer(g_TempPathBuffer, sizeof(g_TempPathBuffer));
-			tempBuffer.used = g_TempPath.len;
-			g_TempPath.len += OsMakeValidDirectoryOrFileName(appName, false, &tempBuffer).len;
-			g_TempPath.len += StringBufferPush(&tempBuffer, STR("/")).len;
+			StrBuf tempBuffer = make_strbuf(g_tempPathBuf, sizeof(g_tempPathBuf));
+			tempBuffer.used = g_tempPath.len;
+			g_tempPath.len += os_filename_make_valid(appName, false, &tempBuffer).len;
+			g_tempPath.len += str_push(&tempBuffer, STR("/")).len;
 		}
 
 		return true;
 	}
 }
 
-static b32 InitializeMacOsLayer(void)
+static b32 macos_interface_init(void)
 {
 	@autoreleasepool
 	{
@@ -1682,49 +1735,49 @@ static b32 InitializeMacOsLayer(void)
 				uint32_t bufferSize = ARRAY_COUNT(buffer);
 				if(_NSGetExecutablePath(buffer, &bufferSize) >= 0)
 				{
-					buffer[PathWithoutFileName(StringFromCString(buffer)).len] = '\0';
+					buffer[path_dir(str_from_cstr(buffer)).len] = '\0';
 					chdir(buffer);
 				}
 			}
 		}
 
-		g_Log = os_log_create("com.lel.macos", "DebugLog");
+		g_log = os_log_create("com.lel.macos", "debug_log");
 
 		NSProcessInfo* processInfo = NSProcessInfo.processInfo;
 
-		DebugLogf(OsDebugMessage_Info, "macOS %s", processInfo.operatingSystemVersionString.UTF8String);
-		DebugLogf(OsDebugMessage_Info, "Logical cpu cores: %i", processInfo.activeProcessorCount);
-		DebugLogf(OsDebugMessage_Info, "Physical memory: %i gb", processInfo.physicalMemory / GIGABYTES(1));
+		debug_logf(OsDbgMsg_Info, "macOS %s", processInfo.operatingSystemVersionString.UTF8String);
+		debug_logf(OsDbgMsg_Info, "Logical cpu cores: %i", processInfo.activeProcessorCount);
+		debug_logf(OsDbgMsg_Info, "Physical memory: %i gb", processInfo.physicalMemory / GIGABYTES(1));
 
 		// Initialize os interface
 
 		// If we're an app bundle, we're a GUI app and display user messages using a message box (might be overridden if the app reports itself as a console app in its Startup function)
-		g_ErrorMessageBox = NSBundle.mainBundle && NSBundle.mainBundle.bundleIdentifier;
+		g_errorMessageBox = NSBundle.mainBundle && NSBundle.mainBundle.bundleIdentifier;
 
-		g_MacOs.processorCount    = (u32)processInfo.activeProcessorCount;
-		g_MacOs.physicalMemory    = processInfo.physicalMemory;
-		g_MacOs.pageSize          = (usize)getpagesize();
-		g_MacOs.commitMemory      = MacOsCommitMemory;
-		g_MacOs.decommitMemory    = MacOsDecommitMemory;
-		g_MacOs.nanoseconds       = MacOsNanoseconds;
-		g_MacOs.localTime         = MacOsLocalTime;
-		g_MacOs.sleep             = MacOsSleep;
-		g_MacOs.consoleMessage    = MacOsConsoleMessage;
-		g_MacOs.userMessage       = MacOsUserMessage;
-		g_MacOs.debugMessage      = MacOsDebugMessage;
-		g_MacOs.makeDirectory     = MacOsMakeDirectory;
-		g_MacOs.findFile          = MacOsFindFile;
-		g_MacOs.findMatchingFiles = MacOsFindMatchingFiles;
-		g_MacOs.realPath          = MacOsRealPath;
-		g_MacOs.openFile          = MacOsOpenFile;
-		g_MacOs.closeFile         = MacOsCloseFile;
-		g_MacOs.readFile          = MacOsReadFile;
-		g_MacOs.writeFile         = MacOsWriteFile;
-		g_MacOs.filePos           = MacOsFilePos;
-		g_MacOs.setFilePos        = MacOsSetFilePos;
-		g_MacOs.copyFile          = MacOsCopyFile;
-		g_MacOs.deleteFile        = MacOsDeleteFile;
-		g_MacOs.queryInterface    = MacOsQueryInterface;
+		g_macOs.cpuCount          = (u32)processInfo.activeProcessorCount;
+		g_macOs.physMem           = processInfo.physicalMemory;
+		g_macOs.pageSize          = (usize)getpagesize();
+		g_macOs.memCommit         = macos_mem_commit;
+		g_macOs.memDecommit       = macos_mem_decommit;
+		g_macOs.timeNanosec       = macos_time_nanosec;
+		g_macOs.timeLocal         = macos_time_local;
+		g_macOs.sleep             = macos_sleep;
+		g_macOs.msgConsole        = macos_msg_console;
+		g_macOs.msgUser           = macos_msg_user;
+		g_macOs.msgDebug          = macos_msg_debug;
+		g_macOs.mkdir             = macos_mkdir;
+		g_macOs.fileFind          = macos_file_find;
+		g_macOs.fileFindMatching  = macos_file_find_matching;
+		g_macOs.pathResolve       = macos_path_resolve;
+		g_macOs.fileOpen          = macos_file_open;
+		g_macOs.fileClose         = macos_file_close;
+		g_macOs.fileRead          = macos_file_read;
+		g_macOs.fileWrite         = macos_file_write;
+		g_macOs.filePos           = macos_file_pos;
+		g_macOs.fileSeek          = macos_file_seek;
+		g_macOs.fileCopy          = macos_file_copy;
+		g_macOs.fileDelete        = macos_file_delete;
+		g_macOs.queryInterface    = macos_query_interface;
 
 		// Initialize base and current working directory
 
@@ -1732,64 +1785,64 @@ static b32 InitializeMacOsLayer(void)
 
 		if(bundle && bundle.bundleIdentifier)
 		{
-			const String resourcesDir = StringFromCString(bundle.resourcePath.UTF8String);
+			const Str resourcesDir = str_from_cstr(bundle.resourcePath.UTF8String);
 
-			if(resourcesDir.len >= ARRAY_COUNT(g_BasePathBuffer) - 2)
+			if(resourcesDir.len >= ARRAY_COUNT(g_basePathBuf) - 2)
 			{
-				DebugLogf(OsDebugMessage_Error, "Resource directory path is too long: %.*s", EXPAND_STRING(resourcesDir));
+				debug_logf(OsDbgMsg_Error, "Resource directory path is too long: %.*s", STR_EXPAND(resourcesDir));
 				return false;
 			}
 
-			MemoryCopy(g_BasePathBuffer, resourcesDir.data, resourcesDir.len);
-			g_BasePathBuffer[resourcesDir.len] = '\0';
+			mem_copy(g_basePathBuf, resourcesDir.data, resourcesDir.len);
+			g_basePathBuf[resourcesDir.len] = '\0';
 		}
 		else
 		{
-			uint32_t bufferSize = sizeof(g_BasePathBuffer);
+			uint32_t bufferSize = sizeof(g_basePathBuf);
 
-			if(_NSGetExecutablePath(g_BasePathBuffer, &bufferSize) < 0)
+			if(_NSGetExecutablePath(g_basePathBuf, &bufferSize) < 0)
 			{
-				DebugLog(OsDebugMessage_Error, STR("Path to executable is too long"));
+				debug_log(OsDbgMsg_Error, STR("Path to executable is too long"));
 				return false;
 			}
 
-			char* realPath = realpath(g_BasePathBuffer, NULL);
+			char* realPath = realpath(g_basePathBuf, NULL);
 
 			if(realPath)
 			{
-				const usize len = CStringLength(realPath);
+				const usize len = cstr_len(realPath);
 
-				if(len >= sizeof(g_BasePathBuffer) + 2)
+				if(len >= sizeof(g_basePathBuf) + 2)
 				{
-					DebugLogf(OsDebugMessage_Error, "Path to executable is too long: %s", realPath);
+					debug_logf(OsDbgMsg_Error, "Path to executable is too long: %s", realPath);
 					free(realPath);
 					return false;
 				}
 
-				const String executableDir = PathWithoutFileName(StringFromCString(realPath));
-				MemoryCopy(g_BasePathBuffer, executableDir.data, executableDir.len);
-				g_BasePathBuffer[executableDir.len] = '\0';
+				const Str executableDir = path_dir(str_from_cstr(realPath));
+				mem_copy(g_basePathBuf, executableDir.data, executableDir.len);
+				g_basePathBuf[executableDir.len] = '\0';
 				free(realPath);
 			}
 		}
 
-		g_BasePath = StringFromCString(g_BasePathBuffer);
+		g_basePath = str_from_cstr(g_basePathBuf);
 
-		if(g_BasePath.data[g_BasePath.len - 1] != '/')
-			g_BasePathBuffer[g_BasePath.len++] = '/';
+		if(g_basePath.data[g_basePath.len - 1] != '/')
+			g_basePathBuf[g_basePath.len++] = '/';
 
-		if(!getcwd(g_CurrPathBuffer, ARRAY_COUNT(g_CurrPathBuffer) - 2))
+		if(!getcwd(g_currPathBuf, ARRAY_COUNT(g_currPathBuf) - 2))
 		{
-			DebugLog(OsDebugMessage_Error, STR("Current working directory path is too long"));
+			debug_log(OsDbgMsg_Error, STR("Current working directory path is too long"));
 			return false;
 		}
 
-		g_CurrPath = StringFromCString(g_CurrPathBuffer);
+		g_currPath = str_from_cstr(g_currPathBuf);
 
-		if(g_CurrPath.data[g_CurrPath.len - 1] != '/')
-			g_CurrPathBuffer[g_CurrPath.len++] = '/';
+		if(g_currPath.data[g_currPath.len - 1] != '/')
+			g_currPathBuf[g_currPath.len++] = '/';
 
-		if(!SetupAppSpecificPaths(STR("DefaultApp")))
+		if(!app_paths_setup(STR("DefaultApp")))
 			return false;
 	}
 
@@ -1797,45 +1850,45 @@ static b32 InitializeMacOsLayer(void)
 }
 
 typedef struct ModuleInfo{
-	String name;
+	Str    name;
 	u64    lastModified;
 	void*  handle;
 } ModuleInfo;
 
 #ifndef STATIC_BUILD
-static b32 ReloadModule(ModuleInfo* module, String moduleNamePrefix)
+static b32 module_reload(ModuleInfo* module, Str moduleNamePrefix)
 {
 	@autoreleasepool
 	{
-		u8           modulePathBufferData[MAX_PATH_LENGTH * 2];
-		StringBuffer modulePathBuffer = STR_BUFFER(modulePathBufferData);
-		NSBundle*    bundle           = NSBundle.mainBundle;
-		String       modulePath;
+		u8        modulePathBufferData[MAX_PATH_LENGTH * 2];
+		StrBuf    modulePathBuffer = STR_BUF(modulePathBufferData);
+		NSBundle* bundle           = NSBundle.mainBundle;
+		Str       modulePath;
 
 		if(bundle && bundle.bundleIdentifier)
 		{
-			modulePath = StringFromCString(bundle.builtInPlugInsPath.UTF8String);
+			modulePath = str_from_cstr(bundle.builtInPlugInsPath.UTF8String);
 		}
 		else
 		{
-			modulePath = g_BasePath;
-			modulePath = PathConcat(modulePath, STR("Modules"), &modulePathBuffer);
+			modulePath = g_basePath;
+			modulePath = path_join(modulePath, STR("Modules"), &modulePathBuffer);
 		}
 
-		if(moduleNamePrefix.len > 0 && !StringStartsWithCaseInsensitive(module->name, moduleNamePrefix))
+		if(moduleNamePrefix.len > 0 && !str_iprefix(module->name, moduleNamePrefix))
 		{
-			modulePath = PathConcat(modulePath, moduleNamePrefix, &modulePathBuffer);
-			modulePath = StringConcat(modulePath, module->name, &modulePathBuffer);
+			modulePath = path_join(modulePath, moduleNamePrefix, &modulePathBuffer);
+			modulePath = str_cat(modulePath, module->name, &modulePathBuffer);
 		}
 		else
 		{
-			modulePath = PathConcat(modulePath, module->name, &modulePathBuffer);
+			modulePath = path_join(modulePath, module->name, &modulePathBuffer);
 		}
 
-		const String moduleExt = STR(".dylib");
+		const Str moduleExt = STR(".dylib");
 
-		if(!StringEndsWithCaseInsensitive(modulePath, moduleExt))
-			modulePath = StringConcat(modulePath, moduleExt, &modulePathBuffer);
+		if(!str_isuffix(modulePath, moduleExt))
+			modulePath = str_cat(modulePath, moduleExt, &modulePathBuffer);
 
 		// Add zero terminator so modulePath.data can be used directly instead of having to copy to a separate temporary buffer
 		ASSERT(modulePathBuffer.used < modulePathBuffer.size);
@@ -1851,19 +1904,19 @@ static b32 ReloadModule(ModuleInfo* module, String moduleNamePrefix)
 
 				if(module->handle)
 				{
-					DebugLogf(OsDebugMessage_Info, "dlclose %.*s (%p)", EXPAND_STRING(modulePath), module->handle);
+					debug_logf(OsDbgMsg_Info, "dlclose %.*s (%p)", STR_EXPAND(modulePath), module->handle);
 					dlclose(module->handle);
 				}
 
 				module->handle = dlopen((const char*)modulePath.data, RTLD_LAZY);
-				DebugLogf(module->handle ? OsDebugMessage_Info : OsDebugMessage_Error, "dlopen %.*s (%p) - error: %s", EXPAND_STRING(modulePath), module->handle, dlerror());
+				debug_logf(module->handle ? OsDbgMsg_Info : OsDbgMsg_Error, "dlopen %.*s (%p) - error: %s", STR_EXPAND(modulePath), module->handle, dlerror());
 
 				return module->handle != NULL;
 			}
 		}
 		else
 		{
-			DebugLogf(OsDebugMessage_Error, "Unable to find module '%.*s' at %.*s", EXPAND_STRING(module->name), EXPAND_STRING(modulePath));
+			debug_logf(OsDbgMsg_Error, "Unable to find module '%.*s' at %.*s", STR_EXPAND(module->name), STR_EXPAND(modulePath));
 		}
 	}
 
@@ -1872,18 +1925,18 @@ static b32 ReloadModule(ModuleInfo* module, String moduleNamePrefix)
 #endif
 
 #ifdef STATIC_BUILD
-void InitializeApplicationInterface(ApplicationInterface* interface);
+void app_interface_init(AppInterface* interface);
 #endif
 
-static b32 ReloadAppModule(ModuleInfo* module, ApplicationInterface* interface)
+static b32 app_module_reload(ModuleInfo* module, AppInterface* interface)
 {
 #ifndef STATIC_BUILD
-	if(ReloadModule(module, STR("app_")))
+	if(module_reload(module, STR("app_")))
 	{
-		InitializeApplicationInterfaceFn* initInterface = (InitializeApplicationInterfaceFn*)dlsym(module->handle, "InitializeApplicationInterface");
+		AppInterfaceInit* initInterface = (AppInterfaceInit*)dlsym(module->handle, "app_interface_init");
 
 		if(!initInterface)
-			MacOsUserMessage(OsMessage_FatalError, STR("InitializeApplicationInterface not found in app module"));
+			macos_msg_user(OsMsg_Fatal, STR("app_interface_init not found in app module"));
 
 		initInterface(interface);
 
@@ -1893,26 +1946,26 @@ static b32 ReloadAppModule(ModuleInfo* module, ApplicationInterface* interface)
 	return false;
 #else
 	UNUSED(module);
-	InitializeApplicationInterface(interface);
+	app_interface_init(interface);
 	return true;
 #endif
 }
 
 #ifdef STATIC_BUILD
-void InitializeRenderInterface(RenderInterface* renderer);
+void gfx_interface_init(GfxInterface* gfx);
 #endif
 
-static b32 ReloadRenderModule(ModuleInfo* module, RenderInterface* renderer)
+static b32 render_module_reload(ModuleInfo* module, GfxInterface* gfx)
 {
 #ifndef STATIC_BUILD
-	if(ReloadModule(module, STR("render_")))
+	if(module_reload(module, STR("render_")))
 	{
-		InitializeRenderInterfaceFn* initInterface = (InitializeRenderInterfaceFn*)dlsym(module->handle, "InitializeRenderInterface");
+		GfxInterfaceInit* initInterface = (GfxInterfaceInit*)dlsym(module->handle, "gfx_interface_init");
 
 		if(!initInterface)
-			MacOsUserMessage(OsMessage_FatalError, STR("InitializeRenderInterface not found in app module"));
+			macos_msg_user(OsMsg_Fatal, STR("gfx_interface_init not found in app module"));
 
-		initInterface(renderer);
+		initInterface(gfx);
 
 		return true;
 	}
@@ -1920,20 +1973,20 @@ static b32 ReloadRenderModule(ModuleInfo* module, RenderInterface* renderer)
 	return false;
 #else
 	UNUSED(module);
-	InitializeRenderInterface(renderer);
+	gfx_interface_init(gfx);
 	return true;
 #endif
 }
 
 // Entry point
 
-static void SignalHandler(int signal)
+static void signal_handler(int signal)
 {
 	UNUSED(signal);
-	g_Interrupted = true;
+	g_interrupted = true;
 }
 
-static void InitGuiApp(String appName)
+static void init_gui_app(Str appName)
 {
 	[NSApplication sharedApplication];
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
@@ -1942,155 +1995,155 @@ static void InitGuiApp(String appName)
 
 	NSMenu*     mainMenu = [NSMenu new];
 	NSMenuItem* item     = [NSMenuItem new];
-	NSString*   quitText = [[NSString alloc] initWithFormat:@"Quit %.*s", EXPAND_STRING(appName)];
+	NSString*   quitText = [[NSString alloc] initWithFormat:@"Quit %.*s", STR_EXPAND(appName)];
 
 	item.submenu           = [NSMenu new];
 	item.submenu.itemArray = @[[[NSMenuItem alloc] initWithTitle:quitText action:@selector(handleQuitEvent:withReplyEvent:) keyEquivalent:@"q"]];
 	mainMenu.itemArray     = @[item];
 	NSApp.mainMenu         = mainMenu;
 
-	g_ErrorMessageBox = true;
+	g_errorMessageBox = true;
 }
 
 int main(int argc, char** argv)
 {
-	if(!InitializeMacOsLayer())
+	if(!macos_interface_init())
 	{
-		MacOsUserMessage(OsMessage_FatalError, STR("Failed to initialize platform"));
+		macos_msg_user(OsMsg_Fatal, STR("Failed to initialize platform"));
 		return 1;
 	}
 
 	OsFileInfo initCfgFile = {0};
-	initCfgFile.prefix = OsPathPrefix_Base;
+	initCfgFile.prefix = OsPath_Base;
 	initCfgFile.path   = STR("init.cfg");
-	OsReadInitConfig(&g_MacOs, &argc, &argv, &initCfgFile, &g_Config);
+	os_cfg_read(&g_macOs, &argc, &argv, &initCfgFile, &g_config);
 
-	ApplicationInterface app       = {0};
-	ModuleInfo           appModule = {.name = g_Config.app};
+	AppInterface         app       = {0};
+	ModuleInfo           appModule = {.name = g_config.app};
 
-	if(!ReloadAppModule(&appModule, &app))
+	if(!app_module_reload(&appModule, &app))
 	{
-		MacOsUserMessage(OsMessage_FatalError, STR("Failed to load app"));
+		macos_msg_user(OsMsg_Fatal, STR("Failed to load app"));
 		return 1;
 	}
 
-	if(!SetupAppSpecificPaths(app.appName))
+	if(!app_paths_setup(app.name))
 	{
-		MacOsUserMessage(OsMessage_FatalError, STR("Failed to set up the application specific paths"));
+		macos_msg_user(OsMsg_Fatal, STR("Failed to set up the application specific paths"));
 		return 1;
 	}
 
 	// Read config again from the user directory now that the path is initialized
-	initCfgFile.prefix = OsPathPrefix_User;
-	OsReadInitConfig(&g_MacOs, NULL, NULL, &initCfgFile, &g_Config);
+	initCfgFile.prefix = OsPath_User;
+	os_cfg_read(&g_macOs, NULL, NULL, &initCfgFile, &g_config);
 
 	// Reload app module if the config overrides the name
-	if(g_Config.app.len > 0 && !StringEqualCaseInsensitive(appModule.name, g_Config.app))
+	if(g_config.app.len > 0 && !str_ieq(appModule.name, g_config.app))
 	{
-		appModule.name = g_Config.app;
+		appModule.name = g_config.app;
 
-		if(!ReloadAppModule(&appModule, &app))
+		if(!app_module_reload(&appModule, &app))
 		{
-			MacOsUserMessage(OsMessage_FatalError, STR("Failed to load app"));
+			macos_msg_user(OsMsg_Fatal, STR("Failed to load app"));
 			return 1;
 		}
 
-		SetupAppSpecificPaths(app.appName);
+		app_paths_setup(app.name);
 	}
 
-	DebugLogf(OsDebugMessage_Info, "Base path: %.*s", EXPAND_STRING(g_BasePath));
-	DebugLogf(OsDebugMessage_Info, "User path: %.*s", EXPAND_STRING(g_UserPath));
-	DebugLogf(OsDebugMessage_Info, "Save path: %.*s", EXPAND_STRING(g_SavePath));
-	DebugLogf(OsDebugMessage_Info, "Temp path: %.*s", EXPAND_STRING(g_TempPath));
-	DebugLogf(OsDebugMessage_Info, "Curr path: %.*s", EXPAND_STRING(g_CurrPath));
+	debug_logf(OsDbgMsg_Info, "Base path: %.*s", STR_EXPAND(g_basePath));
+	debug_logf(OsDbgMsg_Info, "User path: %.*s", STR_EXPAND(g_userPath));
+	debug_logf(OsDbgMsg_Info, "Save path: %.*s", STR_EXPAND(g_savePath));
+	debug_logf(OsDbgMsg_Info, "Temp path: %.*s", STR_EXPAND(g_tempPath));
+	debug_logf(OsDbgMsg_Info, "Curr path: %.*s", STR_EXPAND(g_currPath));
 
 	// Allocate application memory
 
-	ASSERT(g_MacOs.physicalMemory > 0);
-	const usize memorySize = g_Config.memory > 0 ? g_Config.memory : g_MacOs.physicalMemory;
+	ASSERT(g_macOs.physMem > 0);
+	const usize memorySize = g_config.memory > 0 ? g_config.memory : g_macOs.physMem;
 	void*       memory     = mmap(NULL, memorySize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
 	if(!memory || memory == MAP_FAILED)
 	{
-		MacOsUserMessage(OsMessage_FatalError, STR("Failed to reserve memory"));
+		macos_msg_user(OsMsg_Fatal, STR("Failed to reserve memory"));
 		return 1;
 	}
 
-	DebugLogf(OsDebugMessage_Info, "Total reserved memory: %.2f mb", (f32)memorySize / MEGABYTES(1));
+	debug_logf(OsDbgMsg_Info, "Total reserved memory: %.2f mb", (f32)memorySize / MEGABYTES(1));
 
 	// Initialize application
 
-	String       startupError   = {0};
+	Str       startupError   = {0};
 	AppStartupInfo startupInfo    = {.windowWidth = 800, .windowHeight = 600};
-	AppOsInfo    osInfo         = {&g_MacOs, argv, (u32)argc, memory, memorySize};
+	AppOsInfo    osInfo         = {&g_macOs, argv, (u32)argc, memory, memorySize};
 	b32          appInitialized = app.startup(&app, &osInfo, &startupInfo, &startupError);
 
 	if(startupInfo.appType == App_GUI)
-		InitGuiApp(app.appName); // Initialize gui even if app failed to initialize so a message box can be shown
+		init_gui_app(app.name); // Initialize gui even if app failed to initialize so a message box can be shown
 
 	if(!appInitialized)
 	{
-		MacOsUserMessage(OsMessage_FatalError, startupError.len > 0 ? startupError : STR("Failed to initialize app"));
+		macos_msg_user(OsMsg_Fatal, startupError.len > 0 ? startupError : STR("Failed to initialize app"));
 		return 1;
 	}
 
-	const usize appMemorySize = ALIGN_UP(startupInfo.memoryBudget, g_MacOs.pageSize);
+	const usize appMemorySize = ALIGN_UP(startupInfo.memoryBudget, g_macOs.pageSize);
 
 	if(appMemorySize > memorySize)
 	{
-		MacOsUserMessage(OsMessage_FatalError, STR("Application requested more than the available memory"));
+		macos_msg_user(OsMsg_Fatal, STR("Application requested more than the available memory"));
 		return 1;
 	}
 
-	DebugLogf(OsDebugMessage_Info, "Memory reserved for app: %.2f mb", (f32)appMemorySize / MEGABYTES(1));
+	debug_logf(OsDbgMsg_Info, "Memory reserved for app: %.2f mb", (f32)appMemorySize / MEGABYTES(1));
 
 	// Run main loop with message pump for GUI apps
 
 	if(startupInfo.appType == App_GUI)
 	{
-		signal(SIGINT, SignalHandler);
-		signal(SIGTERM, SignalHandler);
+		signal(SIGINT, signal_handler);
+		signal(SIGTERM, signal_handler);
 
-		RenderInterface renderer    = {0};
-		ModuleInfo      renderModule = {.name = g_Config.renderer};
+		GfxInterface    gfx          = {0};
+		ModuleInfo      renderModule = {.name = g_config.renderer};
 
-		if(!ReloadRenderModule(&renderModule, &renderer))
+		if(!render_module_reload(&renderModule, &gfx))
 		{
-			MacOsUserMessage(OsMessage_FatalError, STR("Failed to load renderer"));
+			macos_msg_user(OsMsg_Fatal, STR("Failed to load renderer"));
 			return 1;
 		}
 
-		NSWindow* mainWindow = MacOsCreateMainWindow(
-			startupInfo.windowTitle.len > 0 ? startupInfo.windowTitle : app.appName,
+		NSWindow* mainWindow = macos_main_window_create(
+			startupInfo.windowTitle.len > 0 ? startupInfo.windowTitle : app.name,
 			startupInfo.windowWidth,
 			startupInfo.windowHeight,
 			DEBUG,
 			&app,
-			&renderer);
+			&gfx);
 
 		const usize rendererMemorySize = memorySize - appMemorySize;
 		void*       memoryRenderer     = (u8*)memory + appMemorySize;
 
-		DebugLogf(OsDebugMessage_Info, "Memory available to renderer: %.2f mb", (f32)rendererMemorySize / MEGABYTES(1));
+		debug_logf(OsDbgMsg_Info, "Memory available to renderer: %.2f mb", (f32)rendererMemorySize / MEGABYTES(1));
 
-		startupError = (String){0};
+		startupError = (Str){0};
 
-		if(!renderer.initialize(&renderer, (__bridge void*)mainWindow, memoryRenderer, rendererMemorySize, &g_MacOs, &startupError))
+		if(!gfx_init(&gfx, (__bridge void*)mainWindow, memoryRenderer, rendererMemorySize, &g_macOs, &startupError))
 		{
-			MacOsUserMessage(OsMessage_FatalError, startupError.len > 0 ? startupError : STR("Failed to initialize renderer"));
+			macos_msg_user(OsMsg_Fatal, startupError.len > 0 ? startupError : STR("Failed to initialize renderer"));
 			return 1;
 		}
 
 		[NSApp finishLaunching];
 		[NSApp activateIgnoringOtherApps:YES];
 
-		DebugLog(OsDebugMessage_Info, STR("Entering main loop"));
+		debug_log(OsDbgMsg_Info, STR("Entering main loop"));
 
 		while(app.state == AppState_Running)
 		{
 #if !defined(STATIC_BUILD) && !defined(SHIPPING_BUILD)
-			app.wasReloaded      = ReloadAppModule(&appModule, &app);
-			renderer.wasReloaded = ReloadRenderModule(&renderModule, &renderer);
+			app.wasReloaded = app_module_reload(&appModule, &app);
+			gfx.wasReloaded = render_module_reload(&renderModule, &gfx);
 #endif
 
 			@autoreleasepool
@@ -2105,23 +2158,23 @@ int main(int argc, char** argv)
 				}
 			}
 
-			if(g_Interrupted)
+			if(g_interrupted)
 			{
-				DebugLog(OsDebugMessage_Info, STR("Interrupted"));
+				debug_log(OsDbgMsg_Info, STR("Interrupted"));
 				app.state     = AppState_ExitRequested;
-				g_Interrupted = false;
+				g_interrupted = false;
 			}
 
 			// The app is updated and rendered in the drawRect function of the window's content view which is triggered here
 			mainWindow.contentView.needsDisplay = YES;
 		}
 
-		DebugLog(OsDebugMessage_Info, STR("Exiting main loop"));
-		renderer.shutdown(&renderer);
+		debug_log(OsDbgMsg_Info, STR("Exiting main loop"));
+		gfx_shutdown(&gfx);
 		mainWindow = nil;
 	}
 
-	DebugLog(OsDebugMessage_Info, STR("Shutting down"));
+	debug_log(OsDbgMsg_Info, STR("Shutting down"));
 	app.shutdown(&app);
 
 	return app.exitCode;
