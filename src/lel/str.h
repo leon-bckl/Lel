@@ -17,22 +17,22 @@ BEGIN_API
  * Chars
  */
 
-INLINE b32 ascii_is_upper(u32 c){ return c >= 'A' && c <= 'Z'; }
-INLINE b32 ascii_is_lower(u32 c){ return c >= 'a' && c <= 'z'; }
-INLINE u32 ascii_upper(u32 c){ return ascii_is_lower(c) ? c - 32 : c; }
-INLINE u32 ascii_lower(u32 c){ return ascii_is_upper(c) ? c + 32 : c; }
-INLINE b32 ascii_is_printable(u32 c){ return c >= 0x20 && c <= 0x7E; }
-INLINE b32 ascii_is_space(u32 c){ return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'; }
-INLINE b32 ascii_is_digit(u32 c){ return c >= '0' && c <= '9'; }
-INLINE b32 ascii_is_alpha(u32 c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
-INLINE b32 ascii_is_alnum(u32 c){ return ascii_is_alpha(c) || ascii_is_digit(c); }
-INLINE b32 latin1_is_upper(u32 c){ return c >= 0xC0 && c <= 0xDE && c != 0xD7; }
-INLINE b32 latin1_is_lower(u32 c){ return c >= 0xE0 && c <= 0xFE && c != 0xF7; }
-INLINE u32 latin1_upper(u32 c){ return ascii_is_lower(c) || latin1_is_lower(c) ? c - 32 : c; }
-INLINE u32 latin1_lower(u32 c){ return ascii_is_upper(c) || latin1_is_upper(c) ? c + 32 : c; }
-INLINE b32 latin1_is_printable(u32 c){ return ascii_is_printable(c) || (c >= 0xA1 && c <= 0xFF); }
+INLINE b32 ascii_isupr(u32 c){ return c >= 'A' && c <= 'Z'; }
+INLINE b32 ascii_islwr(u32 c){ return c >= 'a' && c <= 'z'; }
+INLINE u32 ascii_upr(u32 c){ return ascii_islwr(c) ? c - 32 : c; }
+INLINE u32 ascii_lwr(u32 c){ return ascii_isupr(c) ? c + 32 : c; }
+INLINE b32 ascii_isprint(u32 c){ return c >= 0x20 && c <= 0x7E; }
+INLINE b32 ascii_isspace(u32 c){ return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'; }
+INLINE b32 ascii_isdigit(u32 c){ return c >= '0' && c <= '9'; }
+INLINE b32 ascii_isalpha(u32 c){ return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+INLINE b32 ascii_isalnum(u32 c){ return ascii_isalpha(c) || ascii_isdigit(c); }
+INLINE b32 latin1_isupr(u32 c){ return c >= 0xC0 && c <= 0xDE && c != 0xD7; }
+INLINE b32 latin1_islwr(u32 c){ return c >= 0xE0 && c <= 0xFE && c != 0xF7; }
+INLINE u32 latin1_upr(u32 c){ return ascii_islwr(c) || latin1_islwr(c) ? c - 32 : c; }
+INLINE u32 latin1_lwr(u32 c){ return ascii_isupr(c) || latin1_isupr(c) ? c + 32 : c; }
+INLINE b32 latin1_isprint(u32 c){ return ascii_isprint(c) || (c >= 0xA1 && c <= 0xFF); }
 
-API b32 CALL ascii_is_digit_for_base(u32 c, u32 base);
+API b32 CALL ascii_isbasedigit(u32 c, u32 base);
 
 /*
  * String buffer
@@ -87,13 +87,13 @@ API b32   CALL str_contains(Str s1, Str s2);
 API b32   CALL str_icontains(Str s1, Str s2);
 API isize CALL str_find(Str haystack, Str needle);
 API isize CALL str_ifind(Str haystack, Str needle);
-API Str   CALL str_upper(Str str, StrBuf* buffer);
-API Str   CALL str_lower(Str str, StrBuf* buffer);
+API Str   CALL str_upr(Str str, StrBuf* buffer);
+API Str   CALL str_lwr(Str str, StrBuf* buffer);
 API Str   CALL str_cat(Str s1, Str s2, StrBuf* buffer);
-API Str   CALL str_replace(Str pattern, Str replacement, Str str, StrBuf* buffer);
-API Str   CALL str_ireplace(Str pattern, Str replacement, Str str, StrBuf* buffer);
-API Str   CALL str_escape(Str str, StrBuf* buffer);
-API Str   CALL str_unescape(Str str, StrBuf* buffer);
+API Str   CALL str_repl(Str pattern, Str replacement, Str str, StrBuf* buffer);
+API Str   CALL str_irepl(Str pattern, Str replacement, Str str, StrBuf* buffer);
+API Str   CALL str_esc(Str str, StrBuf* buffer);
+API Str   CALL str_unesc(Str str, StrBuf* buffer);
 API Str   CALL str_fmt(StrBuf* buffer, Str fmt, Str* args, u32 argCount);
 API Str   CALL str_fmt1(StrBuf* buffer, Str fmt, Str arg);
 API Str   CALL str_fmt2(StrBuf* buffer, Str fmt, Str arg1, Str arg2);
@@ -106,7 +106,7 @@ API u32   CALL str_ihash(Str str);
  * File path operations
  */
 
-INLINE b32 path_is_sep(u32 c)
+INLINE b32 path_issep(u32 c)
 {
 #ifdef OS_WINDOWS
 	return c == '/' || c == '\\';
@@ -117,7 +117,7 @@ INLINE b32 path_is_sep(u32 c)
 
 API Str CALL path_ext(Str path);
 API Str CALL path_filename(Str path);
-API Str CALL path_strip_ext(Str path);
+API Str CALL path_stripext(Str path);
 API Str CALL path_dir(Str path);
 API Str CALL path_join(Str p1, Str p2, StrBuf* buffer);
 
@@ -143,7 +143,7 @@ API Str CALL str_from_f64(f64 number, u32 precision, StrBuf* buffer);
  * UTF-8
  */
 
-INLINE u32 utf8_char_size(u8 c)
+INLINE u32 utf8_charsize(u8 c)
 {
 	if((c & 0xF8) == 0xF0)
 		return 4;

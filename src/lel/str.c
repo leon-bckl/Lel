@@ -9,16 +9,16 @@ static b32 ascii_digit_value_for_base(u8 c, u32 base, u32* value)
 {
 	ASSERT(base <= 36);
 
-	if(ascii_is_digit(c))
+	if(ascii_isdigit(c))
 	{
 		*value = c - '0';
 
 		return *value < base;
 	}
 
-	if(ascii_is_alpha(c))
+	if(ascii_isalpha(c))
 	{
-		*value = ascii_upper(c) - 'A' + 10;
+		*value = ascii_upr(c) - 'A' + 10;
 
 		return *value < base;
 	}
@@ -30,15 +30,15 @@ static b32 ascii_digit_value_for_base(u8 c, u32 base, u32* value)
  * String interface
  */
 
-b32 CALL ascii_is_digit_for_base(u32 c, u32 base)
+b32 CALL ascii_isbasedigit(u32 c, u32 base)
 {
 	ASSERT(base <= 36);
 
-	if(ascii_is_digit(c))
+	if(ascii_isdigit(c))
 		return c - '0' < base;
 
-	if(ascii_is_alpha(c))
-		return ascii_upper(c) - 'A' + 10 < base;
+	if(ascii_isalpha(c))
+		return ascii_upr(c) - 'A' + 10 < base;
 
 	return false;
 }
@@ -119,7 +119,7 @@ Str CALL str_right(Str str, usize count)
 
 Str CALL str_ltrim(Str str)
 {
-	while(str.len > 0 && ascii_is_space(*str.data))
+	while(str.len > 0 && ascii_isspace(*str.data))
 	{
 		++str.data;
 		--str.len;
@@ -130,7 +130,7 @@ Str CALL str_ltrim(Str str)
 
 Str CALL str_rtrim(Str str)
 {
-	while(str.len > 0 && ascii_is_space(str.data[str.len - 1]))
+	while(str.len > 0 && ascii_isspace(str.data[str.len - 1]))
 		--str.len;
 
 	return str;
@@ -176,8 +176,8 @@ i32 CALL str_icmp(Str s1, Str s2)
 		if(s1Index >= s1.len || s2Index >= s2.len)
 			break;
 
-		u32 lower1 = latin1_lower(utf8_decode(s1.data + s1Index));
-		u32 lower2 = latin1_lower(utf8_decode(s2.data + s2Index));
+		u32 lower1 = latin1_lwr(utf8_decode(s1.data + s1Index));
+		u32 lower2 = latin1_lwr(utf8_decode(s2.data + s2Index));
 
 		if(lower1 != lower2)
 		{
@@ -185,8 +185,8 @@ i32 CALL str_icmp(Str s1, Str s2)
 			break;
 		}
 
-		s1Index += utf8_char_size(s1.data[s1Index]);
-		s2Index += utf8_char_size(s2.data[s2Index]);
+		s1Index += utf8_charsize(s1.data[s1Index]);
+		s2Index += utf8_charsize(s2.data[s2Index]);
 	}
 
 	if(result == 0)
@@ -251,7 +251,7 @@ isize CALL str_find(Str haystack, Str needle)
 	const u8 first = needle.data[0];
 	const u8 last  = needle.data[needle.len - 1];
 
-	for(usize i = 0; i <= haystack.len - needle.len; i += utf8_char_size(*(haystack.data + i)))
+	for(usize i = 0; i <= haystack.len - needle.len; i += utf8_charsize(*(haystack.data + i)))
 	{
 		if(haystack.data[i] == first &&
 		   (needle.len == 1 || (haystack.data[i + needle.len - 1] == last &&
@@ -273,13 +273,13 @@ isize CALL str_ifind(Str haystack, Str needle)
 	if(needle.len == 0)
 		return 0;
 
-	const u32 first = latin1_lower(utf8_decode(needle.data));
-	const u32 last  = latin1_lower(utf8_decode(needle.data + needle.len - 1));
+	const u32 first = latin1_lwr(utf8_decode(needle.data));
+	const u32 last  = latin1_lwr(utf8_decode(needle.data + needle.len - 1));
 
-	for(usize i = 0; i <= haystack.len - needle.len; i += utf8_char_size(*(haystack.data + i)))
+	for(usize i = 0; i <= haystack.len - needle.len; i += utf8_charsize(*(haystack.data + i)))
 	{
-		if(latin1_lower(utf8_decode(haystack.data + i)) == first &&
-		   (needle.len == 1 || (latin1_lower(utf8_decode(haystack.data + i + needle.len - 1)) == last &&
+		if(latin1_lwr(utf8_decode(haystack.data + i)) == first &&
+		   (needle.len == 1 || (latin1_lwr(utf8_decode(haystack.data + i + needle.len - 1)) == last &&
 		                        (needle.len == 2 || str_ieq(needle, make_str(haystack.data + i, needle.len))))
 		  ))
 		{
@@ -290,7 +290,7 @@ isize CALL str_ifind(Str haystack, Str needle)
 	return INVALID_INDEX;
 }
 
-Str CALL str_upper(Str str, StrBuf* buffer)
+Str CALL str_upr(Str str, StrBuf* buffer)
 {
 	u8*   data     = buffer->data + buffer->used;
 	usize length   = 0;
@@ -299,7 +299,7 @@ Str CALL str_upper(Str str, StrBuf* buffer)
 
 	for(usize i = 0; i < str.len; i += charSize)
 	{
-		charSize = utf8_encode(latin1_upper(utf8_decode(str.data + i)), utf8Char);
+		charSize = utf8_encode(latin1_upr(utf8_decode(str.data + i)), utf8Char);
 
 		if(buffer->used + charSize >= buffer->size)
 			break;
@@ -314,7 +314,7 @@ Str CALL str_upper(Str str, StrBuf* buffer)
 	return make_str(data, length);
 }
 
-Str CALL str_lower(Str str, StrBuf* buffer)
+Str CALL str_lwr(Str str, StrBuf* buffer)
 {
 	u8*   data     = buffer->data + buffer->used;
 	usize length   = 0;
@@ -323,7 +323,7 @@ Str CALL str_lower(Str str, StrBuf* buffer)
 
 	for(usize i = 0; i < str.len; i += charSize)
 	{
-		charSize = utf8_encode(latin1_lower(utf8_decode(str.data + i)), utf8Char);
+		charSize = utf8_encode(latin1_lwr(utf8_decode(str.data + i)), utf8Char);
 
 		if(buffer->used + charSize >= buffer->size)
 			break;
@@ -365,7 +365,7 @@ Str CALL str_cat(Str s1, Str s2, StrBuf* buffer)
 	return make_str(buffer->data + buffer->used - resultSize, resultSize);
 }
 
-Str CALL str_replace(Str pattern, Str replacement, Str str, StrBuf* buffer)
+Str CALL str_repl(Str pattern, Str replacement, Str str, StrBuf* buffer)
 {
 	if(pattern.len == 0)
 		return str_push(buffer, str);
@@ -384,7 +384,7 @@ Str CALL str_replace(Str pattern, Str replacement, Str str, StrBuf* buffer)
 	return result;
 }
 
-Str CALL str_ireplace(Str pattern, Str replacement, Str str, StrBuf* buffer)
+Str CALL str_irepl(Str pattern, Str replacement, Str str, StrBuf* buffer)
 {
 	if(pattern.len == 0)
 		return str_push(buffer, str);
@@ -403,7 +403,7 @@ Str CALL str_ireplace(Str pattern, Str replacement, Str str, StrBuf* buffer)
 	return result;
 }
 
-Str CALL str_escape(Str str, StrBuf* buffer)
+Str CALL str_esc(Str str, StrBuf* buffer)
 {
 	usize bufferSize = buffer->size - buffer->used;
 
@@ -485,7 +485,7 @@ Str CALL str_escape(Str str, StrBuf* buffer)
 	return make_str(dest, destIndex);
 }
 
-Str CALL str_unescape(Str str, StrBuf* buffer)
+Str CALL str_unesc(Str str, StrBuf* buffer)
 {
 	usize bufferSize = buffer->size - buffer->used;
 
@@ -654,7 +654,7 @@ Str CALL str_fmt(StrBuf* buffer, Str fmt, Str* args, u32 argCount)
 		{
 			u32 argIndex = 0;
 
-			for(usize i = (usize)index + 1; i < fmt.len && ascii_is_digit(fmt.data[i]); ++i)
+			for(usize i = (usize)index + 1; i < fmt.len && ascii_isdigit(fmt.data[i]); ++i)
 			{
 				argIndex *= 10;
 				argIndex += fmt.data[i] - '0';
@@ -729,8 +729,8 @@ u32 CALL str_ihash(Str str)
 {
 	u32 hash = 5381;
 
-	for(usize i = 0; i < str.len; i += utf8_char_size(str.data[i]))
-		hash = ((hash << 5) + hash) + latin1_lower(utf8_decode(str.data + i));
+	for(usize i = 0; i < str.len; i += utf8_charsize(str.data[i]))
+		hash = ((hash << 5) + hash) + latin1_lwr(utf8_decode(str.data + i));
 
 	return hash;
 }
@@ -742,7 +742,7 @@ Str CALL path_ext(Str path)
 		if(path.data[i - 1] == '.')
 			return make_str(path.data + i, path.len - i);
 
-		if(path_is_sep(path.data[i - 1]))
+		if(path_issep(path.data[i - 1]))
 			break;
 	}
 
@@ -753,21 +753,21 @@ Str CALL path_filename(Str path)
 {
 	for(usize i = path.len; i > 0; --i)
 	{
-		if(path_is_sep(path.data[i - 1]))
+		if(path_issep(path.data[i - 1]))
 			return make_str(path.data + i, path.len - i);
 	}
 
 	return path;
 }
 
-Str CALL path_strip_ext(Str path)
+Str CALL path_stripext(Str path)
 {
 	for(usize i = path.len; i > 0; --i)
 	{
 		if(path.data[i - 1] == '.')
 			return make_str(path.data, i - 1);
 
-		if(path_is_sep(path.data[i - 1]))
+		if(path_issep(path.data[i - 1]))
 			break;
 	}
 
@@ -778,7 +778,7 @@ Str CALL path_dir(Str path)
 {
 	for(usize i = path.len; i > 0; --i)
 	{
-		if(path_is_sep(path.data[i - 1]))
+		if(path_issep(path.data[i - 1]))
 			return make_str(path.data, i);
 	}
 
@@ -789,12 +789,12 @@ Str CALL path_join(Str p1, Str p2, StrBuf* buffer)
 {
 	Str result;
 
-	if(p1.len > 0 && !path_is_sep(p1.data[p1.len - 1]) && (p2.len == 0 || !path_is_sep(p2.data[0])))
+	if(p1.len > 0 && !path_issep(p1.data[p1.len - 1]) && (p2.len == 0 || !path_issep(p2.data[0])))
 	{
 		result = str_cat(p1, STR("/"), buffer);
 		result = str_cat(result, p2, buffer);
 	}
-	else if(p1.len > 0 && p2.len > 0 && path_is_sep(p1.data[p1.len - 1]) && path_is_sep(p2.data[0]))
+	else if(p1.len > 0 && p2.len > 0 && path_issep(p1.data[p1.len - 1]) && path_issep(p2.data[0]))
 	{
 		result = str_cat(p1, str_right(p2, p2.len - 1), buffer);
 	}
@@ -841,7 +841,7 @@ static u64 str_to_u64_impl(Str str, u32 base, StrToNumErr* error, b32 isSigned)
 		if(str.len >= 2 && *str.data == '0')
 		{
 			// Detect base from prefix
-			switch(latin1_lower(str.data[1]))
+			switch(latin1_lwr(str.data[1]))
 			{
 			case 'x':
 				base = 16;
@@ -863,7 +863,7 @@ static u64 str_to_u64_impl(Str str, u32 base, StrToNumErr* error, b32 isSigned)
 				str.data += 2;
 			}
 		}
-		else if(ascii_is_digit(*str.data))
+		else if(ascii_isdigit(*str.data))
 		{
 			base = 10;
 		}
@@ -987,7 +987,7 @@ f64 CALL str_to_f64(Str str, StrToNumErr* error)
 	usize digitCount = 0;
 	f64   result;
 
-	while(digitCount < str.len && ascii_is_digit(str.data[digitCount]))
+	while(digitCount < str.len && ascii_isdigit(str.data[digitCount]))
 		++digitCount;
 
 	StrToNumErr tempError;
@@ -1015,7 +1015,7 @@ f64 CALL str_to_f64(Str str, StrToNumErr* error)
 
 		digitCount = 0;
 
-		while(digitCount < str.len && ascii_is_digit(str.data[digitCount]))
+		while(digitCount < str.len && ascii_isdigit(str.data[digitCount]))
 			++digitCount;
 
 		if(digitCount > 0)
@@ -1175,7 +1175,7 @@ Str CALL str_from_f64(f64 number, u32 precision, StrBuf* buffer)
 
 u32 CALL utf8_decode(const u8* ch)
 {
-	u32 size = utf8_char_size(*ch);
+	u32 size = utf8_charsize(*ch);
 	u32 result;
 
 	switch(size)

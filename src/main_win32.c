@@ -658,7 +658,7 @@ static OS_MSG_CONSOLE(win32_msg_console)
 			usize tempLen = MIN(message.len, bufferSize);
 
 			// Make sure the buffer does not end with a partial utf8 character
-			if((message.data[tempLen - 1] & 0xC0) == 0x80 || utf8_char_size(message.data[tempLen - 1]) > 1)
+			if((message.data[tempLen - 1] & 0xC0) == 0x80 || utf8_charsize(message.data[tempLen - 1]) > 1)
 			{
 				while(tempLen > 0 && (message.data[tempLen] & 0xC0) == 0x80)
 					--tempLen;

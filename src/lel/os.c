@@ -76,7 +76,7 @@ b32 CALL os_path_is_safe_rel(Str path)
 	while(path.len > 0)
 	{
 		// Skip initial path separators
-		while(path.len > 0 && path_is_sep(path.data[0]))
+		while(path.len > 0 && path_issep(path.data[0]))
 		{
 			++path.data;
 			--path.len;
@@ -85,7 +85,7 @@ b32 CALL os_path_is_safe_rel(Str path)
 		Str segment = make_str(path.data, 0);
 
 		// Find next segment
-		while(path.len > 0 && !path_is_sep(path.data[0]))
+		while(path.len > 0 && !path_issep(path.data[0]))
 		{
 			++segment.len;
 			++path.data;
@@ -162,7 +162,7 @@ static OS_FILE_INFO_CALLBACK(copy_dir_content)
 	const u32 oldDstPathLength = data->dstPathLength;
 
 	// Rename copied file or directory to destination if destination does not end with '/'
-	if(path_is_sep(data->dstPathBuffer[data->dstPathLength - 1]))
+	if(path_issep(data->dstPathBuffer[data->dstPathLength - 1]))
 	{
 		mem_copy(data->dstPathBuffer + data->dstPathLength, fileName.data, fileName.len);
 		data->dstPathLength += (u32)fileName.len;
@@ -260,8 +260,8 @@ Str CALL os_filename_make_valid(Str name, b32 allowSpaces, StrBuf* buffer)
 			break;
 		default:
 			if((name.data[i] <= 0x1F) ||
-			   (ascii_is_space(name.data[i]) && name.data[i] != ' ') ||
-			   (!allowSpaces && ascii_is_space(name.data[i])))
+			   (ascii_isspace(name.data[i]) && name.data[i] != ' ') ||
+			   (!allowSpaces && ascii_isspace(name.data[i])))
 			{
 				chars[i] = '_';
 			}
@@ -275,10 +275,10 @@ Str CALL os_filename_make_valid(Str name, b32 allowSpaces, StrBuf* buffer)
 	// File names should not start or end with whitespace
 	if(name.len >= 1)
 	{
-		if(ascii_is_space(name.data[0]))
+		if(ascii_isspace(name.data[0]))
 			chars[0] = '_';
 
-		if(ascii_is_space(name.data[name.len - 1]) || name.data[name.len - 1] == '.')
+		if(ascii_isspace(name.data[name.len - 1]) || name.data[name.len - 1] == '.')
 			chars[name.len - 1] = '_';
 	}
 
@@ -289,7 +289,7 @@ static void cfg_set_mem_from_str(Str value, OsCfg* config)
 {
 	usize factor;
 
-	switch(ascii_upper(value.data[value.len - 1]))
+	switch(ascii_upr(value.data[value.len - 1]))
 	{
 	case 'K':
 		factor = KILOBYTES(1);

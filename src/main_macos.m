@@ -359,7 +359,7 @@ static OS_FILE_FIND_MATCHING(macos_file_find_matching)
 	usize       dirPathLen        = cstr_len(tempPath);
 	const usize relativePathStart = dirPathLen - path.len;
 
-	if(!path_is_sep((u32)tempPath[dirPathLen - 1]))
+	if(!path_issep((u32)tempPath[dirPathLen - 1]))
 	{
 		if(dirPathLen + 2 >= ARRAY_COUNT(tempPath))
 			return;
@@ -953,7 +953,7 @@ static const KeyboardKey KeyCodeMap[] = { // Mapping between carbon key codes an
 			++Input.keyboard.charCount;
 		}
 
-		chars += utf8_char_size((u8)*chars);
+		chars += utf8_charsize((u8)*chars);
 	}
 
 	if(!Input.keyboard.keys[KeyCodeMap[keyCode]].isDown){ // Ignore repeat

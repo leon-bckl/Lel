@@ -10,8 +10,9 @@
 #remedybg
 *.rdbg
 
-#build directory
-build/
+#build and install directories
+.build*/
+bin/
 
 #ctags
 tags
